@@ -1,0 +1,118 @@
+﻿# Tests de bout en bout du serveur de l'outil PO : vrai serveur (port 47898,
+# sans navigateur, Jira simulé autorisé) + faux Jira (47897) + faux Claude (17844).
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Security
+$script:TestCount = 0; $script:TestFailures = 0
+function Assert-True([string]$Label, [bool]$Condition, [string]$Detail = '') { $script:TestCount++; if ($Condition) { Write-Host "ok    $Label" } else { $script:TestFailures++; Write-Host "ECHEC $Label $Detail" -ForegroundColor Red } }
+
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$work = Join-Path ([IO.Path]::GetTempPath()) ('opo-e2e-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory $work | Out-Null
+$creds = Join-Path $work 'credentials.json'
+$requests = Join-Path $work 'requests'
+$jiraBase = 'http://127.0.0.1:47897'
+function Quote([string]$Path) { return '"' + $Path + '"' }
+$mockAi = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-ai.ps1')), '-RequestDir', (Quote $requests), '-FixtureDir', (Quote (Join-Path $PSScriptRoot 'fixtures')) -PassThru -WindowStyle Hidden
+$mockJira = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-jira.ps1')) -PassThru -WindowStyle Hidden
+$srv = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $repo 'serveur-outil-PO.ps1')), '-Port', '47898', '-TestJiraSite', $jiraBase, '-CredentialPath', (Quote $creds), '-NoBrowser' -PassThru -WindowStyle Hidden
+$base = 'http://localhost:47898'
+Add-Type -AssemblyName System.Net.Http
+$http = New-Object System.Net.Http.HttpClient
+$http.Timeout = [TimeSpan]::FromMinutes(5)
+$script:Key = ''
+function Call([string]$Method, [string]$Path, $Body = $null, [switch]$NoKey) {
+    $m = New-Object System.Net.Http.HttpRequestMessage((New-Object System.Net.Http.HttpMethod($Method)), "$base$Path")
+    if (-not $NoKey) { [void]$m.Headers.TryAddWithoutValidation('X-Outil-Key', $script:Key) }
+    if ($null -ne $Body) { $m.Content = New-Object System.Net.Http.StringContent(($Body | ConvertTo-Json -Depth 12 -Compress), [Text.Encoding]::UTF8, 'application/json') }
+    $r = $http.SendAsync($m).GetAwaiter().GetResult()
+    $text = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+    $data = $null
+    if ($Path -eq '/api/invest/analyze') { $data = (@($text -split "`n" | Where-Object { $_.Trim() }) | Select-Object -Last 1 | ConvertFrom-Json) }
+    else { try { $data = $text | ConvertFrom-Json } catch { $data = $text } }
+    return [pscustomobject]@{ Status = [int]$r.StatusCode; Data = $data; Text = $text }
+}
+function Get-RequestText($N) {
+    $req = [IO.File]::ReadAllText((Join-Path $requests "req-$N.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
+    return @{ Body = $req; Text = (@($req.messages[0].content) | Where-Object { $_.type -eq 'text' }).text }
+}
+try {
+    for ($i = 0; $i -lt 80; $i++) { try { $html = $http.GetStringAsync("$base/").GetAwaiter().GetResult(); break } catch { Start-Sleep -Milliseconds 250 } }
+    $script:Key = [regex]::Match($html, "OUTIL_PO_KEY = '([0-9a-f]{32})'").Groups[1].Value
+    Assert-True 'page servie avec une clé de session' ($script:Key.Length -eq 32 -and $html.Contains('Découpage INVEST'))
+    Assert-True 'moteur non exposé (fichiers .ps1 / .cs)' ((Call GET '/moteur-invest.ps1' -NoKey).Status -eq 404 -and (Call GET '/PdfTextExtractor.cs' -NoKey).Status -eq 404)
+    Assert-True 'API refusée sans clé' ((Call GET '/api/health' -NoKey).Status -eq 403)
+    Assert-True 'santé' ((Call GET '/api/health').Data.ok)
+
+    # --- Session Jira
+    $s = (Call GET '/api/jira/session').Data
+    Assert-True 'pas de session au démarrage' (-not $s.authenticated -and -not $s.hasSavedToken)
+    Assert-True 'relais refusé sans session (401)' ((Call GET '/jira/rest/api/3/myself').Status -eq 401)
+    $r = Call POST '/api/jira/login' @{ url = 'https://evil.example.com'; email = 'po@x.fr'; token = 'bon-token'; remember = $true }
+    Assert-True 'adresse non Atlassian refusée' ($r.Status -eq 401 -and $r.Data.error -match 'atlassian')
+    $r = Call POST '/api/jira/login' @{ url = $jiraBase; email = 'po@x.fr'; token = 'mauvais'; remember = $true }
+    Assert-True 'mauvais token refusé' ($r.Status -eq 401 -and -not $r.Data.ok) "$($r.Text)"
+    $r = Call POST '/api/jira/login' @{ url = $jiraBase; email = 'po@x.fr'; token = 'bon-token'; remember = $true }
+    Assert-True 'connexion Jira' ($r.Data.ok -and $r.Data.name -eq 'Jérémy Test') "$($r.Text)"
+    Assert-True 'token mémorisé chiffré (DPAPI)' ((Test-Path $creds) -and -not ([IO.File]::ReadAllText($creds).Contains('bon-token')))
+    $s = (Call GET '/api/jira/session').Data
+    Assert-True 'session active' ($s.authenticated -and $s.hasSavedToken -and $s.email -eq 'po@x.fr')
+
+    # --- Relais en lecture seule
+    $r = Call GET '/jira/rest/api/3/myself'
+    Assert-True 'relais GET avec la session serveur' ($r.Status -eq 200 -and $r.Data.displayName -eq 'Jérémy Test')
+    Assert-True 'relais : écriture refusée (405)' ((Call PUT '/jira/rest/api/3/issue/PAY-10' @{ fields = @{} }).Status -eq 405 -and (Call POST '/jira/rest/api/3/issue' @{}).Status -eq 405)
+    Assert-True 'relais : chemin hors API refusé' ((Call GET '/jira/secure/Dashboard.jspa').Status -eq 400)
+
+    # --- Reconnexion avec le token mémorisé (token vide)
+    [void](Call POST '/api/jira/logout' @{ forget = $false })
+    Assert-True 'déconnexion' (-not (Call GET '/api/jira/session').Data.authenticated)
+    $r = Call POST '/api/jira/login' @{ url = $jiraBase; email = 'po@x.fr'; token = ''; remember = $true }
+    Assert-True 'reconnexion sans ressaisir le token' ($r.Data.ok) "$($r.Text)"
+
+    # --- Découpage INVEST
+    $ai = @{ enabled = $true; provider = 'anthropic'; apiKey = 'sk-ant-test'; endpoint = 'http://127.0.0.1:17844'; model = '' }
+    $r = Call POST '/api/invest/ai-test' @{ ai = $ai }
+    Assert-True 'test IA' ($r.Data.ok) "$($r.Text)"
+    $doc = @{ name = 'regles.txt'; type = 'text/plain'; data = 'data:text/plain;base64,' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("Règle R12 : le paiement en trois fois n'est proposé qu'au-delà de 100 euros.")) }
+    $raw = Call POST '/api/invest/analyze' @{ input = 'PAY-10'; ai = $ai; documents = @($doc) }
+    if ($env:OPO_DEBUG) { Write-Host $raw.Text }
+    $a = $raw.Data.data
+    Assert-True 'analyse : Feature lue dans Jira' ($a.mode -eq 'jira' -and $a.title -eq 'Paiement en trois fois' -and $a.description -match 'trois fois sans frais') "mode=$($a.mode) jiraError=$($a.jiraError)"
+    Assert-True 'analyse : pièce jointe Jira extraite' (@($a.attachments | Where-Object { $_.name -eq 'regles-jira.txt' -and $_.status -match 'extrait' }).Count -eq 1)
+    Assert-True 'analyse : document importé extrait' (@($a.attachments | Where-Object { $_.name -eq 'regles.txt' -and $_.status -match 'extrait' }).Count -eq 1)
+    Assert-True 'analyse IA : 2 US au format du template' ($a.aiUsed -and @($a.stories).Count -eq 2) "aiError=$($a.aiError)"
+    $r1 = Get-RequestText 2
+    Assert-True 'contexte IA : Feature + pièce jointe + document' ($r1.Text -match 'Règle R7' -and $r1.Text -match 'Règle R12' -and $r1.Text -match 'trois fois sans frais')
+    $u1 = $a.stories[0]; $u2 = $a.stories[1]
+    if ($env:OPO_DUMP) { [IO.File]::WriteAllText((Join-Path $env:OPO_DUMP 'analyze.ndjson'), $raw.Text, (New-Object Text.UTF8Encoding($false))) }
+    $r = (Call POST '/api/invest/regenerate' @{ analysisId = $a.analysisId; story = $u1; otherStories = @($u2.story); instruction = 'Ajoute le cas du refus bancaire'; ai = $ai }).Data
+    if ($env:OPO_DUMP) { [IO.File]::WriteAllText((Join-Path $env:OPO_DUMP 'regenerate.json'), ($r | ConvertTo-Json -Depth 30 -Compress), (New-Object Text.UTF8Encoding($false))) }
+    Assert-True 'régénération' ($r.ok -and $r.story.title -and @($r.story.scenarios).Count -ge 1) "error=$($r.error)"
+    $ai.model = 'mock-split3'
+    $r = (Call POST '/api/invest/regenerate' @{ analysisId = $a.analysisId; story = $u1; otherStories = @(); instruction = ''; splitCount = 3; ai = $ai }).Data
+    if ($env:OPO_DUMP) { [IO.File]::WriteAllText((Join-Path $env:OPO_DUMP 'split.json'), ($r | ConvertTo-Json -Depth 30 -Compress), (New-Object Text.UTF8Encoding($false))) }
+    Assert-True 'découpage en 3 US' ($r.ok -and @($r.stories).Count -eq 3) "error=$($r.error)"
+    $l = (Call POST '/api/invest/analyze' @{ input = "Le salarié doit pouvoir saisir une demande de congés en indiquant la date de début et la date de fin."; ai = @{ enabled = $false }; documents = @() }).Data.data
+    Assert-True 'moteur local (sans IA, description libre)' (@($l.stories).Count -ge 1 -and $l.stories[0].title) "aiError=$($l.aiError)"
+
+    # --- Oubli du token
+    [void](Call POST '/api/jira/logout' @{ forget = $true })
+    Assert-True 'oublier le token supprime le fichier' (-not (Test-Path $creds) -and -not (Call GET '/api/jira/session').Data.hasSavedToken)
+
+    # --- Token de l'ancien Splitter : repris, jamais modifié, ignoré après « oublier »
+    $legacy = $creds + '.legacy'
+    $prot = [Convert]::ToBase64String([System.Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('bon-token'), $null, 'CurrentUser'))
+    [IO.File]::WriteAllText($legacy, (@{ url = $jiraBase; email = 'po@x.fr'; tokenProtected = $prot } | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+    Remove-Item (Join-Path $work 'ignorer-ancien-splitter') -ErrorAction SilentlyContinue
+    $s = (Call GET '/api/jira/session').Data
+    Assert-True 'token de l''ancien Splitter détecté' ($s.hasSavedToken -and $s.email -eq 'po@x.fr')
+    $r = Call POST '/api/jira/login' @{ url = $jiraBase; email = 'po@x.fr'; token = ''; remember = $true }
+    Assert-True 'connexion avec le token de l''ancien Splitter' ($r.Data.ok -and (Test-Path $creds)) "$($r.Text)"
+    [void](Call POST '/api/jira/logout' @{ forget = $true })
+    Assert-True 'oublier : fichier du Splitter intact mais ignoré' ((Test-Path $legacy) -and -not (Call GET '/api/jira/session').Data.hasSavedToken)
+} finally {
+    foreach ($p in $srv, $mockAi, $mockJira) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host ("{0}/{1} réussis" -f ($script:TestCount - $script:TestFailures), $script:TestCount)
+if ($script:TestFailures -gt 0) { exit 1 }

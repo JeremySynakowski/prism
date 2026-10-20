@@ -1,46 +1,66 @@
 ﻿# =====================================================================
-#  Outil PO - serveur local et relais Jira
-#  - Sert l'outil (outil-PO.html) sur http://localhost:47815/
-#  - Relaie les appels de LECTURE (GET) vers Jira Cloud (*.atlassian.net) pour contourner
-#    le blocage CORS du navigateur.
-#  - N'écoute QUE sur la machine locale. Le token Jira n'est jamais écrit
-#    sur le disque : il transite seulement du navigateur vers Jira.
+#  Outil PO - serveur local
+#  - Sert l'application (outil-PO.html) sur http://localhost:47815/
+#  - Session Jira côté serveur : le token reste dans ce processus (et, si
+#    vous le demandez, chiffré par Windows DPAPI pour votre compte Windows).
+#  - Relaie les appels de LECTURE (GET) vers Jira Cloud (*.atlassian.net)
+#    pour contourner le blocage CORS du navigateur.
+#  - Découpage INVEST d'une Feature en User Stories (moteur-invest.ps1) :
+#    lecture de la Feature Jira, documents, IA ou moteur local, contrôle qualité.
+#  - N'écoute QUE sur la machine locale. Ne modifie jamais Jira.
 # =====================================================================
-param([int]$Port = 47815)
+param(
+    [int]$Port = 47815,
+    # Réservé aux tests automatisés : autorise une adresse Jira simulée.
+    [string]$TestJiraSite = '',
+    # Réservé aux tests automatisés : fichier de token mémorisé de substitution.
+    [string]$CredentialPath = '',
+    [switch]$NoBrowser
+)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Add-Type -AssemblyName System.Net.Http
 
-$root   = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Root       = Split-Path -Parent $MyInvocation.MyCommand.Path
+$EnginePath = Join-Path $Root 'moteur-invest.ps1'
+. $EnginePath
+
 $prefix = "http://localhost:$Port/"
 # Clé de session aléatoire : seule la page servie par ce serveur la connaît,
-# ce qui empêche un autre site web d'utiliser le relais.
-$key    = [guid]::NewGuid().ToString('N')
+# ce qui empêche un autre site web d'utiliser le serveur local.
+$key = [guid]::NewGuid().ToString('N')
 
-$listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add($prefix)
-try {
-    $listener.Start()
-} catch {
-    Write-Host "Le port $Port est déjà utilisé : l'outil est probablement déjà lancé." -ForegroundColor Yellow
-    Write-Host "Ouverture de l'outil dans le navigateur..."
-    Start-Process $prefix
-    Start-Sleep -Seconds 3
-    exit 0
+$script:JiraSession = $null
+$script:JiraCredentialPath = Join-Path $env:LOCALAPPDATA 'OutilPO\credentials.json'
+# Token mémorisé par l'ancien Jira INVEST Splitter : repris s'il existe.
+$LegacyCredentialPath = Join-Path $env:LOCALAPPDATA 'JiraInvestSplitter\credentials.json'
+if ($CredentialPath) { $script:JiraCredentialPath = $CredentialPath; $LegacyCredentialPath = $CredentialPath + '.legacy' }
+
+function Get-StoredJiraCredentials {
+    $saved = Get-SavedJiraCredentials
+    if ($saved) { return $saved }
+    # Repris une seule fois : après une déconnexion avec oubli, le token de
+    # l'ancien Splitter n'est plus consulté (son fichier n'est jamais modifié).
+    $ignoreLegacy = Join-Path (Split-Path -Parent $script:JiraCredentialPath) 'ignorer-ancien-splitter'
+    if ((Test-Path -LiteralPath $LegacyCredentialPath) -and -not (Test-Path -LiteralPath $ignoreLegacy)) {
+        $current = $script:JiraCredentialPath
+        try { $script:JiraCredentialPath = $LegacyCredentialPath; return Get-SavedJiraCredentials }
+        finally { $script:JiraCredentialPath = $current }
+    }
+    return $null
 }
 
-$client = New-Object System.Net.Http.HttpClient
-$client.Timeout = [TimeSpan]::FromSeconds(60)
+function Remove-StoredJiraCredentials {
+    if (Test-Path -LiteralPath $script:JiraCredentialPath) { Remove-Item -LiteralPath $script:JiraCredentialPath -Force -ErrorAction SilentlyContinue }
+    $folder = Split-Path -Parent $script:JiraCredentialPath
+    if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
+    [IO.File]::WriteAllText((Join-Path $folder 'ignorer-ancien-splitter'), 'Token de Jira INVEST Splitter ignoré par l''outil PO.', $Utf8NoBom)
+}
 
-$types = @{
-    '.html' = 'text/html; charset=utf-8'
-    '.js'   = 'application/javascript; charset=utf-8'
-    '.css'  = 'text/css; charset=utf-8'
-    '.json' = 'application/json; charset=utf-8'
-    '.png'  = 'image/png'
-    '.svg'  = 'image/svg+xml'
-    '.ico'  = 'image/x-icon'
+function Test-JiraSite([string]$Url) {
+    if ($Url -match '^https://[A-Za-z0-9-]+\.atlassian\.net$') { return $true }
+    return ($TestJiraSite -and $Url -eq $TestJiraSite)
 }
 
 function Send-Bytes($ctx, [int]$code, [byte[]]$bytes, [string]$ctype) {
@@ -58,43 +78,84 @@ function Send-Text($ctx, [int]$code, [string]$text) {
     Send-Bytes $ctx $code ([Text.Encoding]::UTF8.GetBytes($text)) 'text/plain; charset=utf-8'
 }
 
+function Get-SessionCopy {
+    if ($script:JiraSession) {
+        return [pscustomobject]@{ url = $script:JiraSession.url; email = $script:JiraSession.email; token = $script:JiraSession.token }
+    }
+    return [pscustomobject]@{ url = ''; email = ''; token = '' }
+}
+
+$listener = New-Object System.Net.HttpListener
+$listener.Prefixes.Add($prefix)
+try {
+    $listener.Start()
+} catch {
+    Write-Host "Le port $Port est déjà utilisé : l'outil est probablement déjà lancé." -ForegroundColor Yellow
+    Write-Host "Ouverture de l'outil dans le navigateur..."
+    if (-not $NoBrowser) { Start-Process $prefix }
+    Start-Sleep -Seconds 3
+    exit 0
+}
+
+$client = New-Object System.Net.Http.HttpClient
+$client.Timeout = [TimeSpan]::FromSeconds(60)
+
+# Les requêtes longues du découpage (appel IA de plusieurs minutes) s'exécutent
+# dans un pool de runspaces : l'outil reste utilisable pendant l'analyse.
+$AnalysisCache = [hashtable]::Synchronized(@{})
+$sessionState = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+foreach ($function in Get-ChildItem function: | Where-Object { $_.ScriptBlock.File -eq $EnginePath }) {
+    $sessionState.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry -ArgumentList $function.Name, $function.Definition))
+}
+foreach ($name in @('Root', 'Utf8NoBom', 'Utf8Strict', 'Cp1252HighBytes', 'MojibakePattern', 'AnalysisCache')) {
+    $sessionState.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry -ArgumentList $name, (Get-Variable -Name $name -ValueOnly), ''))
+}
+$sessionState.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry -ArgumentList 'ErrorActionPreference', 'Stop', ''))
+$script:RequestPool = [RunspaceFactory]::CreateRunspacePool(1, 4, $sessionState, $Host)
+$script:RequestPool.Open()
+$script:BackgroundRequests = New-Object System.Collections.Generic.List[object]
+
+$types = @{
+    '.html' = 'text/html; charset=utf-8'
+    '.js'   = 'application/javascript; charset=utf-8'
+    '.css'  = 'text/css; charset=utf-8'
+    '.json' = 'application/json; charset=utf-8'
+    '.png'  = 'image/png'
+    '.svg'  = 'image/svg+xml'
+    '.ico'  = 'image/x-icon'
+}
+
 Write-Host ""
 Write-Host "  Outil PO démarré sur $prefix" -ForegroundColor Green
 Write-Host "  Laissez cette fenêtre ouverte pendant l'utilisation."
 Write-Host "  Pour arrêter l'outil : fermez cette fenêtre."
 Write-Host ""
-Start-Process $prefix
+if (-not $NoBrowser) { Start-Process $prefix }
 
 while ($listener.IsListening) {
     try {
         $ctx  = $listener.GetContext()
+        Clear-BackgroundRequests
         $req  = $ctx.Request
         $path = $req.Url.AbsolutePath
 
-        # ---------- Relais Jira : /jira/rest/... ----------
-        if ($path.StartsWith('/jira/')) {
+        # ---------- Contrôle d'accès : relais Jira et API ----------
+        if ($path.StartsWith('/jira/') -or $path.StartsWith('/api/')) {
             if ($req.Headers['X-Outil-Key'] -ne $key) {
                 Send-Text $ctx 403 'Clé de session invalide : rechargez l outil depuis le lanceur.'
                 continue
             }
-            $site = [string]$req.Headers['X-Jira-Site']
-            if ($site -notmatch '^https://[A-Za-z0-9-]+\.atlassian\.net$') {
-                Send-Text $ctx 400 'Adresse Jira invalide : attendu https://votre-site.atlassian.net'
-                continue
-            }
-            # Lecture seule : l'outil ne peut rien modifier dans Jira.
-            if ($req.HttpMethod -ne 'GET') {
-                Send-Text $ctx 405 'Lecture seule : l outil ne modifie jamais Jira.'
-                continue
-            }
-            if ($req.Url.AbsolutePath.Substring(5) -notmatch '^/rest/(api/3|agile/1\.0)/') {
-                Send-Text $ctx 400 'Chemin Jira non autorisé'
-                continue
-            }
-            $target = $site + $req.RawUrl.Substring(5)   # retire le préfixe "/jira"
-            $msg    = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $target)
-            $auth   = $req.Headers['Authorization']
-            if ($auth) { [void]$msg.Headers.TryAddWithoutValidation('Authorization', $auth) }
+        }
+
+        # ---------- Relais Jira en lecture seule : /jira/rest/... ----------
+        if ($path.StartsWith('/jira/')) {
+            if ($req.HttpMethod -ne 'GET') { Send-Text $ctx 405 'Lecture seule : l outil ne modifie jamais Jira.'; continue }
+            if ($path.Substring(5) -notmatch '^/rest/(api/3|agile/1\.0)/') { Send-Text $ctx 400 'Chemin Jira non autorisé'; continue }
+            if (-not $script:JiraSession) { Send-Json $ctx ([ordered]@{ errorMessages = @('Connectez-vous à Jira (onglet Jira).') }) 401; continue }
+            $target = $script:JiraSession.url + $req.RawUrl.Substring(5)   # retire le préfixe "/jira"
+            $msg = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $target)
+            $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:JiraSession.email + ':' + $script:JiraSession.token))
+            [void]$msg.Headers.TryAddWithoutValidation('Authorization', 'Basic ' + $basic)
             [void]$msg.Headers.TryAddWithoutValidation('Accept', 'application/json')
             try {
                 $resp  = $client.SendAsync($msg).GetAwaiter().GetResult()
@@ -102,7 +163,7 @@ while ($listener.IsListening) {
                 $ctype = 'application/json; charset=utf-8'
                 if ($resp.Content.Headers.ContentType) { $ctype = $resp.Content.Headers.ContentType.ToString() }
                 Send-Bytes $ctx ([int]$resp.StatusCode) $bytes $ctype
-                Write-Host ("  Jira {0} {1} -> {2}" -f $req.HttpMethod, $req.Url.AbsolutePath.Substring(5), [int]$resp.StatusCode)
+                Write-Host ("  Jira GET {0} -> {1}" -f $req.Url.AbsolutePath.Substring(5), [int]$resp.StatusCode)
             } catch {
                 Send-Text $ctx 502 ("Impossible de joindre Jira : " + $_.Exception.InnerException.Message)
                 Write-Host ("  Jira injoignable : " + $_.Exception.Message) -ForegroundColor Red
@@ -110,12 +171,87 @@ while ($listener.IsListening) {
             continue
         }
 
+        # ---------- API ----------
+        if ($path -eq '/api/health') {
+            Send-Json $ctx ([ordered]@{ ok = $true; app = 'outil-po'; version = '3.0'; engine = 'INVEST 3.8' })
+            continue
+        }
+
+        if ($path -eq '/api/jira/session' -and $req.HttpMethod -eq 'GET') {
+            $saved = Get-StoredJiraCredentials
+            Send-Json $ctx ([ordered]@{
+                ok = $true
+                authenticated = [bool]$script:JiraSession
+                name = if ($script:JiraSession) { $script:JiraSession.name } else { '' }
+                url = if ($script:JiraSession) { $script:JiraSession.url } elseif ($saved) { $saved.url } else { '' }
+                email = if ($script:JiraSession) { $script:JiraSession.email } elseif ($saved) { $saved.email } else { '' }
+                hasSavedToken = [bool]$saved
+            })
+            continue
+        }
+
+        if ($path -eq '/api/jira/login' -and $req.HttpMethod -eq 'POST') {
+            try {
+                $body  = Read-Body $req | ConvertFrom-Json
+                $url   = Normalize-BaseUrl ([string]$body.url)
+                $email = ([string]$body.email).Trim()
+                $token = ([string]$body.token).Trim()
+                if ([string]::IsNullOrWhiteSpace($url)) { throw "Saisissez l'adresse Jira." }
+                if (-not (Test-JiraSite $url)) { throw "Adresse Jira non prise en charge : attendu https://votre-entreprise.atlassian.net" }
+                if ([string]::IsNullOrWhiteSpace($email)) { throw 'Saisissez votre adresse e-mail Atlassian.' }
+                if ([string]::IsNullOrWhiteSpace($token)) {
+                    $saved = Get-StoredJiraCredentials
+                    if ($saved -and $saved.email -eq $email -and (Normalize-BaseUrl $saved.url) -eq $url) { $token = $saved.token }
+                    else { throw 'Saisissez votre token API Jira (première connexion ou changement de compte).' }
+                }
+                $headers = Get-JiraHeaders $email $token
+                $me = Invoke-RestMethod -Uri "$url/rest/api/3/myself" -Headers $headers -Method Get -TimeoutSec 20
+                $display = if ($me.displayName) { [string]$me.displayName } else { [string]$email.Split('@')[0] }
+                if ($body.remember) { Save-SavedJiraCredentials -Url $url -Email $email -Token $token }
+                else { Remove-StoredJiraCredentials }
+                $script:JiraSession = [pscustomobject]@{ url = $url; email = $email; token = $token; name = $display }
+                Send-Json $ctx ([ordered]@{ ok = $true; name = $display; url = $url; email = $email; remembered = [bool]$body.remember })
+                Write-Host "  Connecté à Jira : $display"
+            } catch {
+                $script:JiraSession = $null
+                $detail = $_.Exception.Message
+                if ($detail -match '401|Unauthorized|Non autoris') { $detail = 'Authentification refusée : vérifiez votre e-mail et votre token API.' }
+                Send-Json $ctx ([ordered]@{ ok = $false; error = $detail }) 401
+            }
+            continue
+        }
+
+        if ($path -eq '/api/jira/logout' -and $req.HttpMethod -eq 'POST') {
+            $body = $null
+            try { $body = Read-Body $req | ConvertFrom-Json } catch {}
+            $script:JiraSession = $null
+            if ($body -and $body.forget) { Remove-StoredJiraCredentials }
+            Send-Json $ctx ([ordered]@{ ok = $true })
+            continue
+        }
+
+        if ($path -eq '/api/invest/ai-test' -and $req.HttpMethod -eq 'POST') {
+            Start-BackgroundRequest 'Invoke-AiTestRequest' @{ Context = $ctx }
+            continue
+        }
+        if ($path -eq '/api/invest/regenerate' -and $req.HttpMethod -eq 'POST') {
+            Start-BackgroundRequest 'Invoke-RegenerateRequest' @{ Context = $ctx }
+            continue
+        }
+        if ($path -eq '/api/invest/analyze' -and $req.HttpMethod -eq 'POST') {
+            # Copie figée de la session : une déconnexion pendant l'analyse
+            # n'affecte pas la requête déjà lancée. Sans session : mode description libre.
+            Start-BackgroundRequest 'Invoke-AnalyzeRequest' @{ Context = $ctx; Session = (Get-SessionCopy) }
+            continue
+        }
+        if ($path.StartsWith('/api/')) { Send-Json $ctx ([ordered]@{ ok = $false; error = 'Route inconnue' }) 404; continue }
+
         # ---------- Fichiers de l'outil ----------
         if ($req.HttpMethod -ne 'GET') { Send-Text $ctx 405 'Méthode non autorisée'; continue }
         $rel = [Uri]::UnescapeDataString($path.TrimStart('/'))
         if ($rel -eq '') { $rel = 'outil-PO.html' }
-        $file = [IO.Path]::GetFullPath((Join-Path $root $rel))
-        if (-not $file.StartsWith($root, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        $file = [IO.Path]::GetFullPath((Join-Path $Root $rel))
+        if (-not $file.StartsWith($Root, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $file -PathType Leaf)) {
             Send-Text $ctx 404 'Introuvable'
             continue
         }

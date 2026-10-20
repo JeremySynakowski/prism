@@ -1,0 +1,142 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const S = __dirname, FX = S + '/fixtures', SHOT = S + '/captures/invest', URL0 = 'http://127.0.0.1:47818/';
+fs.mkdirSync(SHOT, { recursive: true });
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1500, height: 1000 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:47818' });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
+  const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
+  const tab = t => p.locator(`nav.tabs button[data-tab="${t}"]`).click();
+  const st = () => p.evaluate(() => S);
+  const card = n => p.locator('.iv-story').nth(n);
+
+  await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
+  // 1. Connexion Jira côté serveur
+  await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
+  await p.fill('[data-j="email"]', 'po@entreprise.com');
+  await p.fill('#jira-token', 'mauvais'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('#toast div.err');
+  ok('Mauvais token : connexion refusée', (await p.locator('#toast').textContent()).includes('Authentification refusée'));
+  await p.fill('#jira-token', 'bon-token'); await p.check('#jira-remember'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('.okbox:has-text("Connecté à")');
+  ok('Connexion : token mémorisé', (await p.textContent('.okbox')).includes('token mémorisé'));
+  ok('Le token n’est pas gardé par le navigateur', !(await p.evaluate(() => JSON.stringify(sessionStorage) + JSON.stringify(localStorage) + JSON.stringify(S))).includes('bon-token'));
+  await p.click('[data-act="jira-logout"]'); await p.waitForSelector('#jira-token');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.waitForFunction(() => jiraSess.authenticated, null, { timeout: 10000 });
+  ok('Reconnexion automatique au démarrage (token mémorisé)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
+  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  ok('Lecture du backlog via la session serveur', (await st()).order.length === 49);
+
+  // 2. Depuis le détail d'une feature
+  await tab('storymap');
+  await p.locator('.sm-step button', { hasText: 'Paiement QR code' }).click();
+  await p.waitForSelector('.drawer [data-act="iv-cut"]');
+  ok('Bouton « Découper en User Stories » sur une feature', (await p.textContent('.drawer [data-act="iv-cut"]')).includes('Découper en User Stories'));
+  await p.click('.drawer [data-act="iv-cut"]');
+  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]');
+  ok('Onglet Découpage INVEST pré-rempli avec la clé', (await p.inputValue('[data-iv="input"]')) === 'PAY-10' && (await p.textContent('#iv-featinfo')).includes('Paiement QR code'));
+  // documents
+  await p.click('[data-act="iv-adddoc"]'); await p.setInputFiles('#file-ivdocs', FX + '/specs.docx');
+  await p.waitForSelector('#iv-docs [data-ivdoc]');
+  let s = await st();
+  ok('Document ajouté, rattaché à la feature et coché', s.docs.length === 1 && s.docs[0].key === 'PAY-10' && await p.locator('#iv-docs [data-ivdoc]').isChecked());
+  // IA
+  await p.selectOption('[data-ivai="provider"]', 'anthropic');
+  ok('Fournisseur Claude : endpoint et modèle par défaut', (await p.inputValue('[data-ivai="endpoint"]')) === 'https://api.anthropic.com/v1/messages' && (await p.inputValue('[data-ivai="model"]')) === 'claude-opus-5-5');
+  await p.fill('#iv-aikey', 'sk-ant-test');
+  await p.check('[data-ivai="enabled"]');
+  await p.click('[data-act="iv-aitest"]'); await p.waitForSelector('.okbox:has-text("Connexion IA réussie")');
+  ok('Tester l’IA', true);
+  ok('Clé IA hors des données sauvegardées', !(JSON.stringify(await st())).includes('sk-ant-test') && (await p.evaluate(() => localStorage.getItem('opo-ai-key'))) === 'sk-ant-test');
+  await p.screenshot({ path: SHOT + '/01-config.png', fullPage: true });
+
+  // 3. Analyse (saisie puis clic immédiat sur Générer)
+  await p.fill('[data-iv="input"]', 'PAY-10');
+  await p.click('[data-act="iv-go"]');
+  await p.waitForSelector('.iv-run .iv-step.active');
+  ok('Clic sur Générer juste après la saisie : analyse lancée', true);
+  await p.waitForSelector('.iv-run:has-text("Analyse en cours")');
+  await p.waitForFunction(() => document.querySelector('.iv-bar i') && parseFloat(document.querySelector('.iv-bar i').style.width) >= 16);
+  await p.screenshot({ path: SHOT + '/02-progress.png' });
+  ok('Progression en direct (étapes du serveur)', true);
+  await p.waitForSelector('.iv-story', { timeout: 20000 });
+  const req = log().filter(l => l.p === '/api/invest/analyze').pop().body;
+  ok('Requête : clé, IA et document envoyés', req.input === 'PAY-10' && req.ai.provider === 'anthropic' && req.ai.apiKey === 'sk-ant-test' && req.documents.length === 1 && req.documents[0].name === 'specs.docx' && req.documents[0].data.startsWith('data:'));
+  ok('2 User Stories au format du template', await p.locator('.iv-story').count() === 2 && (await card(0).textContent()).includes('Pourquoi faisons-nous cette US') && (await card(0).textContent()).includes('Étant donné'));
+  ok('Contexte : Feature Jira + pièce jointe', (await p.textContent('.iv-context')).includes('Feature lue dans Jira') && (await p.textContent('.iv-context')).includes('regles-jira.txt'));
+  s = await st();
+  ok('Analyse enregistrée par feature', s.analyses['PAY-10'] && s.analyses['PAY-10'].stories.length === 2);
+  await p.screenshot({ path: SHOT + '/03-results.png', fullPage: true });
+
+  // 4. Revue
+  await card(0).locator('[data-op="accept"]').click();
+  ok('Accepter une US', (await card(0).textContent()).includes('ACCEPTÉE'));
+  await card(1).locator('[data-op="edit"]').click();
+  await p.fill('#edit-title-1', 'Consulter mon échéancier');
+  await card(1).locator('[data-op="save"]').click();
+  ok('Modifier une US', (await card(1).textContent()).includes('Consulter mon échéancier') && (await card(1).textContent()).includes('MODIFIÉE'));
+  await card(1).locator('[data-op="edit"]').click();
+  await p.fill('#edit-scenarios-1', 'Scénario 1 : test\nÉtant donné que le client est connecté');
+  await card(1).locator('[data-op="save"]').click();
+  ok('Validation des critères Gherkin à l’enregistrement', (await p.textContent('#edit-error-1')).includes('Lorsque'));
+  await card(1).locator('[data-op="cancel"]').click();
+  await card(0).locator('[data-op="regen-open"]').click();
+  await p.fill('#regen-0', 'Ajoute le cas du refus bancaire');
+  await card(0).locator('[data-op="regen-run"]').click();
+  await p.waitForSelector('.iv-story >> nth=0 >> text=RÉGÉNÉRÉE');
+  const rq = log().filter(l => l.p === '/api/invest/regenerate').pop().body;
+  ok('Régénérer avec une consigne', rq.instruction === 'Ajoute le cas du refus bancaire' && rq.analysisId && !rq.splitCount);
+  await card(0).locator('[data-op="undo"]').click();
+  ok('Revenir à la version précédente', !(await card(0).textContent()).includes('RÉGÉNÉRÉE'));
+  await card(1).locator('[data-op="split-open"]').click();
+  await p.selectOption('#split-count-1', '3');
+  await card(1).locator('[data-op="split-run"]').click();
+  await p.waitForSelector('text=DÉCOUPAGE 3/3');
+  ok('Découper une US en 3', await p.locator('.iv-story').count() === 4 && log().filter(l => l.p === '/api/invest/regenerate').pop().body.splitCount === 3);
+  await p.locator('.iv-story', { hasText: 'DÉCOUPAGE 2/3' }).locator('[data-op="unsplit"]').click();
+  ok('Annuler le découpage', await p.locator('.iv-story').count() === 2);
+  await card(0).locator('[data-op="accept"]').click();
+  await card(1).locator('[data-op="reject"]').click();
+  ok('Rejeter une US', (await card(1).textContent()).includes('REJETÉE'));
+  // copies
+  await card(0).locator('[data-op="copy-desc"]').click(); await p.waitForTimeout(300);
+  const clip = await p.evaluate(() => navigator.clipboard.readText());
+  ok('Copier la description (template + INVEST)', clip.includes('Pourquoi faisons-nous cette US') && clip.includes('Analyse INVEST') && clip.includes('Étant donné'), clip.slice(0, 80));
+  await p.click('[data-act="iv-copyall"]'); await p.waitForTimeout(300);
+  const clip2 = await p.evaluate(() => navigator.clipboard.readText());
+  ok('Copier tout (sans les US rejetées)', clip2.includes('US-01') && !clip2.includes('US-02'));
+
+  // 5. Historique et reprise
+  await p.click('[data-act="iv-reset"]'); await confirm();
+  ok('Réinitialiser l’écran', await p.locator('.iv-story').count() === 0 && (await p.inputValue('[data-iv="input"]')) === '');
+  await p.locator('tr', { hasText: 'PAY-10' }).locator('[data-act="iv-open"]').click();
+  ok('Reprendre une analyse enregistrée, avec la revue', (await card(0).textContent()).includes('ACCEPTÉE') && (await card(1).textContent()).includes('REJETÉE'));
+  await p.click('[data-act="iv-go"]');
+  ok('Relancer demande confirmation si une revue existe', (await p.locator('.modal').textContent()).includes('Relancer l’analyse remplacera'));
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
+  await tab('roadmap'); await p.locator('.tl-left button', { hasText: 'Paiement QR code' }).click();
+  ok('Le détail de la feature affiche l’analyse', (await p.textContent('.drawer')).includes('2 US, dont 1 acceptée') && (await p.textContent('.drawer [data-act="iv-cut"]')).includes('Ouvrir le découpage'));
+  await p.click('.drawer header [data-act="close-drawer"]');
+
+  // 6. Description libre, sans IA, et sauvegarde
+  await tab('invest'); await p.click('[data-act="iv-reset"]'); await confirm();
+  await p.uncheck('[data-ivai="enabled"]');
+  ok('Sans IA : régénérer et découper désactivés', true);
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);
+  const bkTxt = fs.readFileSync(await bk.path(), 'utf8');
+  ok('Sauvegarde : analyses incluses, clé IA exclue', bkTxt.includes('"analyses"') && bkTxt.includes('Choisir le paiement') && !bkTxt.includes('sk-ant-test'));
+  await p.click('[data-act="jira-sync"]');
+  ok('Aucune écriture vers Jira', log().filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+  ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });

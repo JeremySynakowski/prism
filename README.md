@@ -7,15 +7,16 @@ Il lit le backlog Jira pour vous aider à :
 - **Prioriser** : notation WSJF (Fibonacci) des tickets, comparaison rang Jira / rang WSJF, export CSV.
 - **Planifier** : roadmap chronologique (mois, trimestres, PI), barres déplaçables, avancement calculé, jalons (dont versions Jira), dépendances « bloque », regroupements par epic, équipe, composant…, vue parties prenantes, vue *Maintenant / Ensuite / Plus tard*, export HTML et impression PDF.
 - **Visualiser** : story map *Epics → Features → stories* avec tranches de release (MVP, R2…), export HTML.
+- **Découper** : une Feature Jira en User Stories INVEST au format du template de l'équipe (ex-Jira INVEST Splitter, intégré) : IA (OpenRouter, OpenAI, Anthropic Claude) ou moteur local, documents métier, contrôle qualité, revue (accepter, modifier, régénérer, découper), copier-coller vers Jira.
 - **Documenter** : specs et maquettes rattachées à un ticket Jira.
 
-L'outil ne crée ni ne modifie jamais rien dans Jira : le relais local n'accepte que des requêtes de lecture (GET).
+L'outil ne crée ni ne modifie jamais rien dans Jira : toutes ses requêtes vers Jira sont des lectures (GET).
 
 ## Démarrage (Windows)
 
 1. Double-cliquez sur `Lancer-outil-PO.cmd`.
 2. L'outil s'ouvre sur <http://localhost:47815>. Laissez la fenêtre du serveur ouverte pendant l'utilisation.
-3. Onglet **Jira** : adresse `https://votre-entreprise.atlassian.net`, e-mail Atlassian, [token API](https://id.atlassian.com/manage-profile/security/api-tokens), clé du projet, puis **Lire le backlog Jira**.
+3. Onglet **Jira** : adresse `https://votre-entreprise.atlassian.net`, e-mail Atlassian, [token API](https://id.atlassian.com/manage-profile/security/api-tokens) (option : le mémoriser, chiffré par Windows), puis clé du projet et **Lire le backlog Jira**.
 
 Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
 
@@ -24,7 +25,9 @@ Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
 | Fichier | Rôle |
 |---|---|
 | `Lancer-outil-PO.cmd` | Lanceur (double-clic) |
-| `serveur-outil-PO.ps1` | Mini-serveur PowerShell sur `localhost` : sert l'application et relaie les appels de **lecture** vers `*.atlassian.net`, ce qui contourne le blocage CORS du navigateur |
+| `serveur-outil-PO.ps1` | Serveur PowerShell sur `localhost` : sert l'application, tient la session Jira, relaie les appels de **lecture** vers `*.atlassian.net` (contourne le blocage CORS) et expose l'API du découpage INVEST (requêtes longues dans un pool de runspaces) |
+| `moteur-invest.ps1` | Moteur de découpage issu de Jira INVEST Splitter : lecture de la Feature et des pièces jointes, extraction documentaire, appels IA, moteur local, contrôle qualité, template US |
+| `PdfTextExtractor.cs` | Extraction locale du texte des PDF, compilée à la volée par le compilateur C# de Windows |
 | `outil-PO.html` | L'application (HTML / CSS / JavaScript, sans framework) |
 | `lib/` | Bibliothèques open source pour l'aperçu des documents |
 
@@ -32,7 +35,8 @@ Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
 
 - Le serveur n'écoute que sur la machine locale. Une clé de session aléatoire empêche d'autres sites web d'utiliser le relais.
 - Seules les adresses `https://*.atlassian.net` et les chemins `/rest/api/3/` et `/rest/agile/1.0/` sont autorisés, en GET uniquement.
-- Le token API reste dans l'onglet du navigateur (sessionStorage) et n'est jamais écrit sur le disque.
+- Le token API est tenu par le serveur local, jamais par le navigateur ; s'il est mémorisé, il est chiffré par Windows DPAPI (compte Windows courant) dans `%LOCALAPPDATA%\OutilPO`.
+- La clé de l'IA reste dans le navigateur (localStorage) et n'est pas incluse dans les sauvegardes. Le contenu de la Feature et des documents est envoyé au fournisseur d'IA choisi.
 - Les données de l'outil (notes WSJF, dates, jalons, tranches, documents) sont stockées localement dans le navigateur (IndexedDB). Des sauvegardes JSON peuvent être exportées et restaurées.
 
 Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts PowerShell est autorisé dans votre entreprise.
@@ -41,3 +45,9 @@ Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts PowerShe
 
 - [SheetJS](https://sheetjs.com) 0.20.3 (Apache 2.0) : aperçu des fichiers Excel / CSV.
 - [mammoth.js](https://github.com/mwilliamson/mammoth.js) 1.8.0 (BSD-2-Clause) : aperçu des fichiers Word.
+
+## Tests (développement)
+
+- Moteur INVEST : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\Template.Tests.ps1`
+- Serveur de bout en bout (faux Jira, fausse IA) : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1`
+- Interface (Playwright, Linux / WSL) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh`

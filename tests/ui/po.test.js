@@ -1,0 +1,218 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const S = __dirname, FX = S + '/fixtures', SHOT = S + '/captures/po', URL0 = 'http://127.0.0.1:47818/';
+fs.mkdirSync(SHOT, { recursive: true });
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1500, height: 950 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
+  const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
+  const tab = t => p.locator(`nav.tabs button[data-tab="${t}"]`).click();
+  const st = () => p.evaluate(() => S);
+
+  // 0. Migration d'un état v1
+  await p.goto(URL0); await p.waitForSelector('nav.tabs button.on');
+  await p.evaluate(async () => {
+    const v1 = { version: 1, items: [{ id: 'a', key: 'PAY-100', bv: 13, tc: 8, rr: 1, js: 2, objective: 'Conversion', horizon: 0 }, { id: 'b', key: '', title: 'local' }],
+      docs: [], settings: { jira: { site: 'https://monentreprise.atlassian.net', email: 'po@entreprise.com', project: 'PAY', fields: { bv: 'customfield_10050' } } } };
+    await DB.put('state', 'main', v1);
+  });
+  await p.reload(); await p.waitForSelector('text=Connexion à Jira Cloud');
+  let s = await st();
+  ok('Migration v1 → v2 (scores et réglages repris)', s.version === 2 && s.local['PAY-100'].bv === 13 && s.settings.jira.project === 'PAY' && s.settings.jira.fields.bv === 'customfield_10050');
+  ok('Démarre sur l’onglet Jira quand rien n’est synchronisé', await p.locator('nav.tabs button.on[data-tab="jira"]').count() === 1);
+
+  // 1. Connexion + champs + synchro
+  await p.fill('#jira-token', 'bon-token');
+  await p.click('[data-act="jira-login"]'); await p.waitForSelector('.okbox:has-text("Connecté à")');
+  ok('Connexion Jira (session serveur)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
+  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  const F = (await st()).settings.jira.fields;
+  ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.js === 'customfield_10053', JSON.stringify(F));
+  await p.fill('[data-j="jql"]', 'project = PAY AND type != Epic ORDER BY rank');
+  await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  s = await st();
+  ok('Parents absents de la JQL récupérés (epics)', !!s.issues['PAY-1'] && s.issues['PAY-1'].level === 2 && s.order.length === 49, (await p.textContent('#jira-result')).trim());
+  await p.fill('[data-j="jql"]', ''); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  s = await st();
+  const i10 = s.issues['PAY-10'];
+  ok('Ticket lu : dates, équipe, liens, hiérarchie', i10.start === '2026-09-01' && i10.due === '2026-11-30' && i10.team === 'Alpha' && i10.blocks.includes('PAY-12') && s.issues['PAY-11'].blocks.includes('PAY-13') && s.issues['PAY-100'].parent === 'PAY-10' && s.issues['PAY-100'].sp === 1);
+  ok('WSJF pré-rempli depuis Jira sans écraser vos notes', s.local['PAY-100'].bv === 13 && s.local['PAY-101'].bv === 5 && s.local['PAY-101'].js === 5);
+  const log = JSON.parse(fs.readFileSync(S + '/mock-log.json')).filter(l => l.p.startsWith('/jira/'));
+  ok('Aucun appel en écriture vers Jira, ni token envoyé par le navigateur', log.length > 0 && log.every(l => l.m === 'GET' && !l.auth));
+  await p.screenshot({ path: SHOT + '/01-jira.png', fullPage: true });
+
+  // 2. WSJF
+  await tab('wsjf');
+  const nRows = await p.locator('tbody tr').count();
+  ok('Backlog WSJF : tickets non terminés, sans sous-tâches', nRows === 32, nRows + ' lignes');
+  await p.locator('tr', { has: p.locator('button.key', { hasText: /^PAY-104$/ }) }).locator('select[data-wsjf="tc"]').selectOption('20');
+  await p.locator('tr', { has: p.locator('button.key', { hasText: /^PAY-104$/ }) }).locator('select[data-wsjf="rr"]').selectOption('8');
+  const sc104 = (await p.locator('[data-score="PAY-104"]').first().textContent()).trim();
+  ok('Score calculé (13+20+8)/1 = 41', sc104 === '41,0', sc104);
+  const wr = (await p.locator('[data-wrank="PAY-104"]').textContent()).trim();
+  ok('Rang WSJF et écart avec Jira', wr.startsWith('1') && wr.includes('▲'), wr);
+  await p.click('[data-act="wsjf-sort"][data-v="wsjf"]');
+  ok('Ordre WSJF', (await p.locator('tbody tr').first().locator('button.key').textContent()).trim() === 'PAY-104');
+  await p.screenshot({ path: SHOT + '/02-wsjf.png' });
+  const [csv] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="wsjf-csv"]')]);
+  const csvTxt = fs.readFileSync(await csv.path(), 'utf8');
+  ok('Export CSV (BOM, ;, rang WSJF)', csvTxt.charCodeAt(0) === 0xfeff && csvTxt.split('\r\n')[1].startsWith('1;') && csvTxt.includes('PAY-104;Bug') && csvTxt.includes('41,0'), csvTxt.split('\r\n')[1]);
+  await p.uncheck('[data-wtype="Bug"]');
+  ok('Filtre par type', !(await p.locator('tbody').textContent()).includes('PAY-104'));
+  await p.check('[data-wtype="Bug"]');
+
+  // 3. Roadmap chronologique
+  await tab('roadmap');
+  await p.waitForSelector('#tl-scroll');
+  const bars = await p.locator('.bar[data-bar]').count();
+  s = await st();
+  ok('Frise : epics (dates déduites des features) + features datés', bars === 8, bars + ' barres');
+  ok('Repère « Aujourd’hui »', await p.locator('.today').count() === 1);
+  const und = await p.locator('[data-act="tl-place"]').count();
+  ok('Éléments sans dates listés', und === 2, und + ' (PAY-14, PAY-16)');
+  const deps = await p.locator('svg.deps > path').count();
+  ok('Dépendances Jira dessinées', deps === 2, deps + ' flèches');
+  const red = await p.locator('svg.deps path[stroke="var(--danger)"]').count();
+  ok('Conflit de dates en rouge (PAY-12 démarre avant la fin de PAY-10)', red >= 1);
+  const pct = await p.locator('.tl-left .r', { hasText: 'PAY-10' }).locator('.pct').textContent();
+  ok('Avancement calculé (3/5 = 60 %)', pct.trim() === '60 %', pct);
+  await p.screenshot({ path: SHOT + '/03-roadmap.png' });
+  // déplacement d'une barre
+  const bar = p.locator('.bar[data-bar="PAY-11"]');
+  const bb = await bar.boundingBox();
+  await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down();
+  await p.mouse.move(bb.x + bb.width / 2 + 120, bb.y + bb.height / 2, { steps: 6 }); await p.mouse.up();
+  s = await st();
+  ok('Déplacer une barre (≈ +30 jours)', s.local['PAY-11'] && s.local['PAY-11'].start === '2026-12-01' && s.local['PAY-11'].end === '2027-03-02', JSON.stringify(s.local['PAY-11']));
+  const bar2 = p.locator('.bar[data-bar="PAY-11"] .h.r'); const bb2 = await bar2.boundingBox();
+  await p.mouse.move(bb2.x + 3, bb2.y + 5); await p.mouse.down(); await p.mouse.move(bb2.x + 3 - 40, bb2.y + 5, { steps: 4 }); await p.mouse.up();
+  s = await st();
+  ok('Étirer la fin d’une barre (−10 jours)', s.local['PAY-11'].start === '2026-12-01' && s.local['PAY-11'].end === '2027-02-20', JSON.stringify(s.local['PAY-11']));
+  // clic sur barre = tiroir
+  await p.locator('.bar[data-bar="PAY-15"]').click({ force: true });
+  await p.waitForSelector('.drawer');
+  ok('Clic sur une barre ouvre le détail', (await p.textContent('.drawer header')).includes('PAY-15'));
+  await p.click('.drawer header [data-act="close-drawer"]');
+  // placer les non datés
+  await p.locator('[data-act="tl-place"]').first().click();
+  ok('Placer un élément sans dates', await p.locator('[data-act="tl-place"]').count() === 1);
+  // jalons
+  await p.click('[data-act="ms-versions"]');
+  ok('Versions Jira → jalons', (await st()).milestones.length === 2);
+  await p.click('[data-act="ms-new"]');
+  await p.fill('#ms-date', '2027-01-12'); await p.fill('#ms-label', 'PI Planning PI 7'); await p.selectOption('#ms-kind', 'PI Planning');
+  await p.click('.modal button:has-text("Enregistrer")');
+  ok('Jalon ajouté et affiché', await p.locator('.ms', { hasText: 'PI Planning PI 7' }).count() === 1);
+  // regroupements et échelles
+  await p.selectOption('[data-rmsel="group"]', 'team');
+  const groups = await p.locator('.tl-left .r.g').allTextContents();
+  ok('Regroupement par équipe', groups.join('|').includes('Alpha') && groups.join('|').includes('Gamma'), groups.join(' | '));
+  await p.click('[data-act="rm-set"][data-k="scale"][data-v="quarter"]');
+  ok('Échelle trimestres', (await p.locator('.seg2').first().textContent()).startsWith('T'));
+  await p.goto(URL0); await tab('settings');
+  await p.fill('[data-pi="start"]', '2026-09-07'); await p.locator('[data-pi="start"]').blur();
+  await p.fill('[data-pi="first"]', '5'); await p.locator('[data-pi="first"]').blur();
+  await tab('roadmap'); await p.click('[data-act="rm-set"][data-k="scale"][data-v="pi"]');
+  const pis = await p.locator('.seg1').allTextContents();
+  ok('Échelle PI (cadence réglée : PI 5 au 07/09/2026)', pis.includes('PI 5') && pis.includes('PI 6'), pis.join(' '));
+  await p.click('[data-act="rm-set"][data-k="scale"][data-v="month"]');
+  await p.selectOption('[data-rmsel="group"]', 'parent');
+  await p.check('[data-rmopt="simple"]');
+  ok('Vue parties prenantes : clés masquées', !(await p.locator('.tl-left').textContent()).includes('PAY-10'));
+  await p.screenshot({ path: SHOT + '/04-roadmap-pp.png' });
+  const [ex] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="rm-export"]')]);
+  const html = fs.readFileSync(await ex.path(), 'utf8'); fs.writeFileSync(SHOT + '/roadmap.html', html);
+  ok('Export HTML de la frise (autonome, sans interaction)', html.includes('class="bar') && html.includes('Paiement QR code') && !html.includes('data-bar=') && !html.includes('lib/'));
+  const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('[data-act="rm-print"]')]);
+  await pop.waitForLoadState(); ok('Imprimer / PDF', (await pop.title()) === 'Roadmap produit'); await pop.close();
+  await p.uncheck('[data-rmopt="simple"]');
+  // vue colonnes
+  await p.click('[data-act="rm-set"][data-k="view"][data-v="board"]');
+  await p.locator('[data-col="pool"] [data-card="PAY-13"]').dragTo(p.locator('.board [data-col="1"]'));
+  ok('Vue Maintenant / Ensuite : glisser une carte', (await st()).local['PAY-13'].horizon === 1);
+  await p.click('[data-act="rm-set"][data-k="view"][data-v="timeline"]');
+
+  // 4. Story map
+  await tab('storymap');
+  await p.waitForSelector('table.sm');
+  const acts = await p.locator('.sm-act').count(), steps = await p.locator('.sm-step:not(.none)').count();
+  ok('Story map 3 niveaux : 3 epics + orphelines, 7 features', acts === 4 && steps === 7, `${acts} activités, ${steps} étapes`);
+  ok('Sous-tâches exclues', !(await p.textContent('table.sm')).includes('Sous-tâche technique'));
+  await p.click('[data-act="sm-versions"]');
+  s = await st();
+  ok('Tranches depuis versions R1 / R2', s.slices.some(x => x.name === 'R1') && s.slices.some(x => x.name === 'R2') && s.local['PAY-100'].slice === s.slices.find(x => x.name === 'R1').id);
+  const mvp = s.slices.find(x => x.name === 'MVP').id;
+  await p.setViewportSize({ width: 1500, height: 2200 });
+  const card = p.locator('[data-story="PAY-104"]'); const ci = await card.getAttribute('data-ci');
+  await card.dragTo(p.locator(`[data-cell="${ci}"][data-lane="${mvp}"]`));
+  ok('Glisser une story dans la tranche MVP', (await st()).local['PAY-104'].slice === mvp, JSON.stringify((await st()).local['PAY-104']) + ' ci=' + ci + ' mvp=' + mvp);
+  const other = await p.locator('[data-story="PAY-110"]').getAttribute('data-ci');
+  await p.locator('[data-story="PAY-110"]').dragTo(p.locator(`[data-cell="${ci}"][data-lane="${mvp}"]`));
+  ok('Changement de feature refusé (géré dans Jira)', ci !== other && (await st()).local['PAY-110'].slice !== mvp);
+  await p.screenshot({ path: SHOT + '/05-storymap.png' });
+  await p.setViewportSize({ width: 1500, height: 950 });
+  await p.click('[data-act="sm-slices"]');
+  await p.click('#sl-add');
+  ok('Gérer les tranches : ajout', (await p.locator('#sl-list .slice-row').count()) === (await st()).slices.length);
+  await p.locator('.modal footer button', { hasText: 'Fermer' }).click();
+  await p.selectOption('[data-smsel="filter"]', 'PAY-2');
+  ok('Filtre par activité', await p.locator('.sm-act').count() === 1);
+  await p.selectOption('[data-smsel="filter"]', '');
+  const [smx] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="sm-export"]')]);
+  const smHtml = fs.readFileSync(await smx.path(), 'utf8'); fs.writeFileSync(SHOT + '/storymap.html', smHtml);
+  ok('Export HTML de la story map', smHtml.includes('table class="sm"') && smHtml.includes('Déclarer un litige') && !smHtml.includes('data-story='));
+
+  // 5. Tiroir : dépendance locale, notes, dates
+  await tab('roadmap');
+  await p.locator('.tl-left button', { hasText: 'Déclarer un litige' }).click();
+  await p.selectOption('#dep-add', 'PAY-12'); await p.click('[data-act="dep-add"]');
+  ok('Dépendance ajoutée dans l’outil', (await st()).local['PAY-13'].deps.includes('PAY-12'));
+  await p.fill('[data-lf="notes"]', 'À valider avec le métier');
+  await p.fill('[data-ld="start"]', '2026-12-01'); await p.locator('[data-ld="start"]').dispatchEvent('change');
+  s = await st();
+  ok('Notes et dates modifiables dans le détail', s.local['PAY-13'].notes === 'À valider avec le métier' && s.local['PAY-13'].start === '2026-12-01');
+  await p.screenshot({ path: SHOT + '/06-drawer.png' });
+  await p.click('.drawer header [data-act="close-drawer"]');
+  ok('Flèche pointillée pour la dépendance de l’outil', await p.locator('svg.deps path[stroke-dasharray]').count() >= 1);
+
+  // 6. Documents
+  await tab('docs');
+  await p.setInputFiles('#file-docs', [FX + '/specs.docx', FX + '/maquette.png']);
+  await p.waitForFunction(() => S.docs.length === 2);
+  await p.locator('tr', { hasText: 'specs.docx' }).locator('[data-doclink]').fill('pay-10');
+  await p.locator('tr', { hasText: 'specs.docx' }).locator('[data-doclink]').dispatchEvent('change');
+  ok('Document rattaché à un ticket Jira', (await st()).docs.find(d => d.name === 'specs.docx').key === 'PAY-10');
+  await p.locator('[data-act="doc-preview"]', { hasText: 'specs.docx' }).click();
+  await p.waitForSelector('.modal p');
+  ok('Aperçu Word', (await p.textContent('.modal')).includes('En tant que client connecté'));
+  await p.locator('.modal footer button').click();
+  await tab('roadmap'); await p.locator('.tl-left button', { hasText: 'Paiement QR code' }).click();
+  ok('Document visible dans le détail du ticket', (await p.textContent('.drawer')).includes('specs.docx'));
+  await p.click('.drawer header [data-act="close-drawer"]');
+
+  // 7. Re-synchro conserve les données locales
+  await tab('jira'); await p.locator('.panel [data-act="jira-sync"]').click(); await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  s = await st();
+  ok('Re-synchronisation : vos données locales sont conservées', s.local['PAY-104'].tc === 20 && s.local['PAY-11'].start === '2026-12-01' && s.milestones.length === 3, JSON.stringify([s.local['PAY-104'], s.local['PAY-11'], s.milestones.length]));
+
+  // 8. Sauvegarde / restauration / rechargement
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);
+  const bkPath = SHOT + '/' + bk.suggestedFilename(); await bk.saveAs(bkPath);
+  await tab('settings'); await p.click('[data-act="wipe"]'); await confirm();
+  await p.waitForFunction(() => S.order.length === 0);
+  await p.setInputFiles('#file-backup', bkPath); await confirm();
+  await p.waitForFunction(() => S.order.length === 49);
+  await p.reload(); await p.waitForSelector('nav.tabs');
+  s = await st();
+  ok('Sauvegarde / restauration / rechargement', s.order.length === 49 && s.docs.length === 2 && s.local['PAY-13'].deps.includes('PAY-12'));
+  ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 600)); process.exit(1); });

@@ -1,0 +1,119 @@
+# Faux serveur pour les tests d'interface : imite serveur-outil-PO.ps1 (clé de session,
+# session Jira, relais en lecture seule, API du découpage INVEST) et un Jira Cloud
+# à 3 niveaux (Epic → Feature → Story). Usage : python3 mock-server.py <dossier outil> <port>
+import http.server, json, os, sys, base64, urllib.parse, re
+ROOT = sys.argv[1]; PORT = int(sys.argv[2]); KEY = 'k' * 32
+LOG = []
+T = {"Epic": 2, "Feature": 1, "Story": 0, "Bug": 0, "Sous-tâche": -1}
+def it(name): return {"name": name, "hierarchyLevel": T[name], "subtask": name == "Sous-tâche"}
+def st(cat): return {"name": {"new": "À faire", "indeterminate": "En cours", "done": "Terminé"}[cat], "statusCategory": {"key": cat}}
+R1 = {"name": "R1", "releaseDate": "2026-12-15"}; R2 = {"name": "R2", "releaseDate": "2027-03-31"}
+I = []
+def add(key, summary, t, cat="new", parent=None, **f):
+    fields = {"summary": summary, "issuetype": it(t), "status": st(cat), "labels": f.pop("labels", []), "components": [{"name": c} for c in f.pop("components", [])],
+              "fixVersions": f.pop("fixVersions", []), "issuelinks": f.pop("links", []), "duedate": f.pop("due", None)}
+    if parent: fields["parent"] = {"key": parent}
+    fields.update(f); I.append({"key": key, "fields": fields})
+add("PAY-1", "Payer avec son mobile", "Epic", "indeterminate")
+add("PAY-2", "Gérer ses litiges", "Epic")
+add("PAY-3", "Piloter l'activité", "Epic", "done")
+feats = [("PAY-10", "Paiement QR code", "PAY-1", "2026-09-01", "2026-11-30", "Alpha"), ("PAY-11", "Paiement sans contact", "PAY-1", "2026-11-01", "2027-01-31", "Alpha"),
+         ("PAY-12", "Plafonds de paiement", "PAY-1", "2026-10-15", None, "Bêta"), ("PAY-13", "Déclarer un litige", "PAY-2", None, "2027-02-28", "Gamma"),
+         ("PAY-14", "Suivre un litige", "PAY-2", None, None, "Gamma"), ("PAY-15", "Tableau de bord", "PAY-3", "2026-06-01", "2026-08-31", "Delta"),
+         ("PAY-16", "Exports comptables", "PAY-3", None, None, "Delta")]
+for k, s, p, sd, due, team in feats:
+    links = []
+    if k == "PAY-10": links.append({"type": {"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, "outwardIssue": {"key": "PAY-12"}})
+    if k == "PAY-13": links.append({"type": {"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, "inwardIssue": {"key": "PAY-11"}})
+    add(k, s, "Feature", "done" if p == "PAY-3" else "indeterminate" if k in ("PAY-10", "PAY-12") else "new", p, customfield_10015=sd, due=due,
+        customfield_10001={"id": "t", "name": team}, links=links, components=["Mobile" if p == "PAY-1" else "Back-office"])
+n = 100
+for k, s, p, sd, due, team in feats:
+    for j in range(5):
+        cat = "done" if (p == "PAY-3" or (k == "PAY-10" and j < 3)) else "indeterminate" if j == 0 else "new"
+        add(f"PAY-{n}", f"Story {j+1} de {s}", "Bug" if j == 4 else "Story", cat, k, customfield_10016=[1, 2, 3, 5, 8][j],
+            fixVersions=[R1] if j < 2 else [R2] if j < 4 else [], customfield_10050=[8, 5, None, 3, 13][j], customfield_10053=[3, 5, 8, 2, 1][j])
+        n += 1
+for j in range(3): add(f"PAY-{200+j}", f"Story orpheline {j+1}", "Story")
+add("PAY-300", "Sous-tâche technique", "Sous-tâche", "new", "PAY-100")
+import time, threading
+INV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'invest')
+SESSION = {'auth': None, 'saved': None}
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, body=b'', ctype='application/json'):
+        if isinstance(body, (dict, list)): body = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+    def body(self):
+        n = int(self.headers.get('Content-Length', 0) or 0)
+        return json.loads(self.rfile.read(n).decode() or 'null') if n else None
+    def dump(self): json.dump(LOG, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mock-log.json'), 'w'), ensure_ascii=False, indent=1)
+    def do_GET(self):
+        if self.path.startswith('/jira/') or self.path.startswith('/api/'): return self.api('GET')
+        rel = urllib.parse.unquote(urllib.parse.urlparse(self.path).path.lstrip('/')) or 'outil-PO.html'
+        f = os.path.join(ROOT, rel)
+        if not os.path.isfile(f) or not rel.endswith(('.html', '.js')): return self.send(404, b'', 'text/plain')
+        data = open(f, 'rb').read()
+        if f.endswith('.html'): data = data.replace(b'__OUTIL_PO_KEY__', KEY.encode()); ct = 'text/html; charset=utf-8'
+        else: ct = 'application/javascript'
+        self.send(200, data, ct)
+    def do_POST(self): self.api('POST')
+    def do_PUT(self): self.api('PUT')
+    def api(self, method):
+        if self.headers.get('X-Outil-Key') != KEY: return self.send(403, b'bad key', 'text/plain')
+        u = urllib.parse.urlparse(self.path); p = u.path
+        if p.startswith('/jira/'):
+            LOG.append({'m': method, 'p': p, 'auth': self.headers.get('Authorization')}); self.dump()
+            if method != 'GET': return self.send(405, b'lecture seule', 'text/plain')
+            if not SESSION['auth']: return self.send(401, {"errorMessages": ["Connectez-vous"]})
+            return self.jira(p[5:], urllib.parse.parse_qs(u.query))
+        b = self.body() if method == 'POST' else None
+        LOG.append({'m': method, 'p': p, 'body': b}); self.dump()
+        if p == '/api/jira/session':
+            a = SESSION['auth'] or {}; sv = SESSION['saved'] or {}
+            return self.send(200, {"ok": True, "authenticated": bool(SESSION['auth']), "name": a.get('name', ''), "url": a.get('url') or sv.get('url', ''), "email": a.get('email') or sv.get('email', ''), "hasSavedToken": bool(SESSION['saved'])})
+        if p == '/api/jira/login':
+            tok = b.get('token') or (SESSION['saved'] or {}).get('token', '')
+            if not re.match(r'^https://[a-z0-9-]+\.atlassian\.net$', b.get('url', '')): return self.send(401, {"ok": False, "error": "Adresse Jira non prise en charge"})
+            if tok != 'bon-token': SESSION['auth'] = None; return self.send(401, {"ok": False, "error": "Authentification refusée : vérifiez votre e-mail et votre token API."})
+            SESSION['auth'] = {'url': b['url'], 'email': b['email'], 'name': 'Jérémy Test'}
+            SESSION['saved'] = {'url': b['url'], 'email': b['email'], 'token': tok} if b.get('remember') else None
+            return self.send(200, {"ok": True, "name": "Jérémy Test", "url": b['url'], "email": b['email']})
+        if p == '/api/jira/logout':
+            SESSION['auth'] = None
+            if b and b.get('forget'): SESSION['saved'] = None
+            return self.send(200, {"ok": True})
+        if p == '/api/invest/ai-test':
+            return self.send(200, {"ok": True, "message": "Connexion IA réussie avec claude-opus-5-5"} if (b.get('ai') or {}).get('apiKey') else {"ok": False, "error": "Clé IA absente."})
+        if p == '/api/invest/regenerate':
+            f = 'split.json' if b.get('splitCount') else 'regenerate.json'
+            return self.send(200, open(os.path.join(INV, f), 'rb').read())
+        if p == '/api/invest/analyze':
+            lines = open(os.path.join(INV, 'analyze.ndjson'), encoding='utf-8').read().strip().split('\n')
+            self.send_response(200); self.send_header('Content-Type', 'application/x-ndjson; charset=utf-8'); self.end_headers()
+            for ln in lines:
+                self.wfile.write((ln + '\n').encode()); self.wfile.flush(); time.sleep(0.25)
+            self.close_connection = True
+            return
+        return self.send(404, {"ok": False, "error": "route inconnue " + p})
+    def jira(self, p, q):
+        if p == '/rest/api/3/myself': return self.send(200, {"displayName": "Jérémy Test"})
+        if p == '/rest/api/3/field': return self.send(200, [
+            {"id": "summary", "name": "Résumé", "custom": False, "schema": {"type": "string"}}, {"id": "duedate", "name": "Échéance", "custom": False, "schema": {"type": "date"}},
+            {"id": "customfield_10015", "name": "Start date", "custom": True, "schema": {"type": "date"}},
+            {"id": "customfield_10001", "name": "Team", "custom": True, "schema": {"type": "team"}},
+            {"id": "customfield_10016", "name": "Story point estimate", "custom": True, "schema": {"type": "number"}},
+            {"id": "customfield_10050", "name": "Business Value", "custom": True, "schema": {"type": "number"}},
+            {"id": "customfield_10053", "name": "Job Size", "custom": True, "schema": {"type": "number"}}])
+        if p == '/rest/api/3/search/jql':
+            jql = q['jql'][0]; fields = q.get('fields', [''])[0].split(',')
+            m = re.match(r'key in \((.*)\)', jql)
+            pool = [x for x in I if x['key'] in m.group(1).split(',')] if m else I
+            pool = [{"key": x["key"], "fields": {k: v for k, v in x["fields"].items() if k in fields}} for x in pool]
+            start = int(q.get('nextPageToken', ['0'])[0]); size = int(q['maxResults'][0])
+            page = pool[start:start + size]; last = start + size >= len(pool)
+            d = {"issues": page, "isLast": last}
+            if not last: d["nextPageToken"] = str(start + size)
+            return self.send(200, d)
+        return self.send(404, {"errorMessages": ["not found " + p]})
+http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()

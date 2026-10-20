@@ -1,0 +1,36 @@
+﻿# Faux Jira Cloud pour les tests : compte valide = token « bon-token ».
+param([int] $Port = 47897)
+$listener = New-Object System.Net.HttpListener
+$listener.Prefixes.Add("http://127.0.0.1:$Port/")
+$listener.Start()
+$base = "http://127.0.0.1:$Port"
+function Reply($ctx, [int]$code, [string]$text, [string]$type = 'application/json') {
+    $bytes = [Text.Encoding]::UTF8.GetBytes($text)
+    $ctx.Response.StatusCode = $code; $ctx.Response.ContentType = "$type; charset=utf-8"
+    $ctx.Response.ContentLength64 = $bytes.Length; $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.Close()
+}
+while ($true) {
+    $ctx = $listener.GetContext()
+    $path = $ctx.Request.Url.AbsolutePath
+    $auth = [string]$ctx.Request.Headers['Authorization']
+    $user = ''
+    if ($auth.StartsWith('Basic ')) { $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($auth.Substring(6))) }
+    if ($ctx.Request.HttpMethod -ne 'GET') { Reply $ctx 405 '{"errorMessages":["écriture interdite pendant les tests"]}'; continue }
+    if (-not $user.EndsWith(':bon-token')) { Reply $ctx 401 '{"errorMessages":["Client must be authenticated"]}'; continue }
+    switch -Regex ($path) {
+        '^/rest/api/3/myself$' { Reply $ctx 200 '{"displayName":"Jérémy Test","accountId":"acc-1"}' }
+        '^/rest/api/[23]/serverInfo$' { Reply $ctx 200 ('{"baseUrl":"' + $base + '","version":"1001.0.0"}') }
+        '^/rest/api/[23]/issue/PAY-10$' {
+            $issue = [ordered]@{ key = 'PAY-10'; fields = [ordered]@{
+                summary = 'Paiement en trois fois'
+                issuetype = @{ name = 'Feature' }
+                description = @{ type = 'doc'; version = 1; content = @(@{ type = 'paragraph'; content = @(@{ type = 'text'; text = 'Permettre au client de payer sa commande en trois fois sans frais.' }) }) }
+                attachment = @(@{ filename = 'regles-jira.txt'; mimeType = 'text/plain'; size = 80; content = "$base/attach/1" })
+            } }
+            Reply $ctx 200 ($issue | ConvertTo-Json -Depth 12 -Compress)
+        }
+        '^/attach/1$' { Reply $ctx 200 "Règle R7 : le paiement en trois fois est refusé si une échéance précédente est impayée." 'text/plain' }
+        '^/rest/api/3/search/jql$' { Reply $ctx 200 '{"issues":[],"isLast":true}' }
+        default { Reply $ctx 404 ('{"errorMessages":["introuvable ' + $path + '"]}') }
+    }
+}

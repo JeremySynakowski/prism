@@ -2,9 +2,10 @@ OUTIL PO · MODE D'EMPLOI
 ==========================================================================
 
 L'outil est un compagnon de Jira, en LECTURE SEULE : il lit votre backlog
-Jira pour vous aider à prioriser (WSJF), planifier (roadmap) et visualiser
-(story map). Il ne crée et ne modifie jamais rien dans Jira : le relais
-local refuse techniquement toute écriture.
+Jira pour vous aider à prioriser (WSJF), planifier (roadmap), visualiser
+(story map) et découper vos Features en User Stories INVEST (ex-Jira INVEST
+Splitter, désormais intégré). Il ne crée et ne modifie jamais rien dans
+Jira : le serveur local refuse techniquement toute écriture.
 
 
 DÉMARRER
@@ -24,7 +25,9 @@ PREMIÈRE CONNEXION À JIRA CLOUD
 -------------------------------
 1. Créez un token API : https://id.atlassian.com/manage-profile/security/api-tokens
 2. Onglet Jira : adresse (https://votre-entreprise.atlassian.net), votre
-   e-mail Atlassian, le token, puis « Tester la connexion ».
+   e-mail Atlassian, le token, puis « Se connecter ». Cochez « Mémoriser le
+   token » pour ne plus avoir à le ressaisir : l'outil se reconnecte alors
+   tout seul au démarrage.
 3. Indiquez la clé du projet (ex. PAY). La requête JQL est facultative ;
    gardez « ORDER BY rank » pour respecter l'ordre du backlog Jira.
 4. « Charger les champs Jira » : l'outil propose les champs Date de début,
@@ -33,8 +36,12 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    relit Jira à tout moment. Vos notes (WSJF, dates, tranches…) sont
    conservées d'une synchronisation à l'autre.
 
-Le token reste dans l'onglet du navigateur pendant la session : il n'est
-jamais écrit sur le disque et doit être ressaisi après fermeture de l'onglet.
+Le token est confié au serveur local (la fenêtre noire), jamais au
+navigateur. S'il est mémorisé, il est chiffré par Windows (DPAPI) pour votre
+seul compte Windows, dans %LOCALAPPDATA%\OutilPO. Un token déjà mémorisé
+par l'ancien Jira INVEST Splitter est repris automatiquement (le fichier du
+Splitter n'est jamais modifié).
+« Se déconnecter et oublier le token » le supprime du poste.
 Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts
 PowerShell est autorisé dans l'entreprise.
 
@@ -77,9 +84,34 @@ STORY MAP
 - « Gérer les tranches », « Tranches depuis les versions Jira »,
   export HTML et impression.
 
+DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
+- Transforme une Feature Jira (ou une description libre) en User Stories
+  au format du template de l'équipe : contexte, objectif (En tant que / Je
+  veux / Afin de), enjeux, dépendances, risques, critères d'acceptation
+  (Étant donné que / Lorsque / Alors), infos techniques, règles métier,
+  liens, puis analyse INVEST.
+- Point d'entrée le plus simple : dans le détail d'une Feature (roadmap,
+  story map…), bouton « ✂ Découper en User Stories ».
+- La Feature, sa description et ses pièces jointes sont lues dans Jira.
+  Ajoutez vos documents métier (PDF, Word, Excel, PowerPoint, images…) :
+  ils sont rangés dans la bibliothèque, rattachés à la Feature.
+- IA : OpenRouter (gratuit), OpenAI, Anthropic Claude ou endpoint
+  compatible. Renseignez la clé API puis « Tester l'IA ». Sans IA, un
+  moteur local propose un premier découpage. La clé IA reste dans le
+  navigateur et n'est pas incluse dans les sauvegardes. ATTENTION : le
+  contenu de la Feature et des documents est envoyé au fournisseur d'IA
+  choisi ; respectez les règles de votre entreprise.
+- Revue : accepter, rejeter, modifier, régénérer avec une consigne,
+  découper une US trop grosse (2 à 6), revenir en arrière.
+- « Copier le titre » (champ Résumé de Jira), « Copier la description »
+  (à coller dans la description Jira), « Copier tout ».
+- Chaque analyse est enregistrée par Feature (avec votre revue) et peut
+  être reprise plus tard ; elle est incluse dans les sauvegardes.
+
 DOCUMENTS
 - Specs, comptes rendus, maquettes… rattachés à un ticket Jira (saisissez
-  sa clé). Ils apparaissent aussi dans le détail du ticket.
+  sa clé). Ils apparaissent aussi dans le détail du ticket et sont proposés
+  au découpage INVEST de la Feature.
 
 DÉTAIL D'UN TICKET (clic sur une clé, une barre ou une carte)
 - Infos Jira (lecture seule) + vos données : WSJF, dates de roadmap,
@@ -102,6 +134,10 @@ EN CAS DE PROBLÈME
 - « Le port 47815 est déjà utilisé » : l'outil est déjà lancé ; le
   navigateur s'ouvre sur l'instance existante.
 - Jira répond 401 : e-mail ou token incorrect (ou token expiré).
+- Découpage : « IA indisponible » : vérifiez la clé et le crédit chez le
+  fournisseur ; l'outil bascule alors sur le moteur local.
+- Un PDF scanné n'a pas de texte : il est transmis tel quel à l'IA
+  (OpenAI, Claude) quand elle est activée.
 - Story map à deux niveaux seulement : votre Jira n'a pas de niveau
   « Feature » au-dessus des stories ; choisissez les types à la main.
 - Plus de 5 000 tickets : affinez la requête JQL.
@@ -110,8 +146,14 @@ EN CAS DE PROBLÈME
 CONTENU DU DOSSIER
 ------------------
 Lancer-outil-PO.cmd     lanceur (double-clic)
-serveur-outil-PO.ps1    serveur local et relais Jira en lecture seule
+serveur-outil-PO.ps1    serveur local : session Jira, relais en lecture
+                        seule, API du découpage INVEST
+moteur-invest.ps1       moteur de découpage (IA, moteur local, contrôle
+                        qualité, template US), issu de Jira INVEST Splitter
+PdfTextExtractor.cs     extraction locale du texte des PDF (compilée au
+                        premier PDF par le compilateur C# de Windows)
 outil-PO.html           l'application
+tests\                  tests automatisés (développement uniquement)
 lib\                    bibliothèques open source pour l'aperçu des
                         documents : SheetJS (Excel, Apache 2.0),
                         mammoth (Word, BSD-2)

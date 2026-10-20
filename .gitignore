@@ -4,3 +4,9 @@ outil-PO-sauvegarde-*.json
 roadmap-*.html
 story-map-*.html
 priorisation-WSJF-*.csv
+
+# Tests d'interface
+tests/ui/node_modules/
+tests/ui/package-lock.json
+tests/ui/captures/
+tests/ui/mock-log.json

@@ -1,0 +1,6 @@
+{
+  "name": "outil-po-ui-tests",
+  "private": true,
+  "description": "Tests d'interface (Playwright) — non requis pour utiliser l'outil",
+  "dependencies": { "playwright": "1.48.2" }
+}

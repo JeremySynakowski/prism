@@ -1,0 +1,158 @@
+﻿. "$PSScriptRoot\TestHelpers.ps1"
+
+# --- Fumée : chargement des fonctions du serveur
+Assert-Equal 'Format-UserStory (existant)' (Format-UserStory 'client' 'payer' 'suivre ses achats') 'En tant que client, je veux payer, afin de suivre ses achats.'
+
+# --- Tâche 2 : fonctions du template
+Assert-Equal 'élision que + il' (Join-WithElision 'Étant donné que' 'il est connecté') "Étant donné qu'il est connecté"
+Assert-Equal 'élision lorsque + une' (Join-WithElision 'Lorsque' 'une échéance échoue') "Lorsqu'une échéance échoue"
+Assert-Equal 'pas d''élision devant consonne' (Join-WithElision 'Et que' 'le dossier est ouvert') 'Et que le dossier est ouvert'
+Assert-Equal 'afin d''' (Join-WithElision 'Afin de' 'étaler mes dépenses') "Afin d'étaler mes dépenses"
+Assert-Equal 'texte vide' (Join-WithElision 'En tant que' '') 'En tant que'
+
+$s = Split-ScenarioStep 'Lorsque je valide'
+Assert-True 'mot-clé Lorsque retiré' ($s.Kind -eq 'when' -and $s.Text -eq 'je valide')
+$s = Split-ScenarioStep "Étant donné qu'il est connecté"
+Assert-True 'Étant donné qu'' retiré' ($s.Kind -eq 'given' -and $s.Text -eq 'il est connecté')
+$s = Split-ScenarioStep 'Quand il clique'
+Assert-True 'Quand reconnu comme Lorsque' ($s.Kind -eq 'when' -and $s.Text -eq 'il clique')
+$s = Split-ScenarioStep 'Et que le panier est rempli'
+Assert-True 'Et que' ($s.Kind -eq 'and' -and $s.Text -eq 'le panier est rempli')
+$s = Split-ScenarioStep '- le nom du client'
+Assert-True 'sous-puce' ($s.Kind -eq 'sub' -and $s.Text -eq 'le nom du client')
+$s = Split-ScenarioStep 'le client est connecté'
+Assert-True 'sans mot-clé' ($s.Kind -eq '' -and $s.Text -eq 'le client est connecté')
+
+# Étapes préfixées et regroupées dans une seule chaîne (Review Focus 1 et 2)
+$raw = @([pscustomobject]@{ title = 'Scénario 1 : Payer'; given = @("Étant donné que le client est connecté`nEt que son panier dépasse 100 euros`nLorsque il choisit le paiement en trois fois`nAlors l'échéancier s'affiche"); when = @(); then = @() })
+$sc = @(ConvertTo-StoryScenarios $raw)
+Assert-Equal 'un scénario' $sc.Count 1
+Assert-Equal 'titre sans préfixe Scénario n' $sc[0].title 'Payer'
+Assert-Equal 'given réparti' (@($sc[0].given) -join '|') 'le client est connecté|son panier dépasse 100 euros'
+Assert-Equal 'when réparti' (@($sc[0].when) -join '|') 'il choisit le paiement en trois fois'
+Assert-Equal 'then réparti' (@($sc[0].then) -join '|') "l'échéancier s'affiche"
+
+$raw = @([pscustomobject]@{ title = 'Générer'; given = @('connecté'); when = @('Lorsque je soumets'); then = @('Alors un PDF est généré contenant :', 'Et le nom du client', '- la période') })
+$sc = @(ConvertTo-StoryScenarios $raw)
+Assert-Equal 'then : résultat + sous-éléments' (@($sc[0].then) -join '|') 'un PDF est généré contenant :|le nom du client|la période'
+Assert-Equal 'scénario vide ignoré' @(ConvertTo-StoryScenarios @([pscustomobject]@{ title = ''; given = @(); when = @(); then = @() })).Count 0
+
+$sc = @(ConvertFrom-GherkinLines @("Étant donné que l'utilisateur est connecté", 'Quand il valide', 'Alors le dossier est clôturé') 'Cas nominal')
+Assert-True 'conversion Gherkin ancien format' ($sc[0].title -eq 'Cas nominal' -and $sc[0].given[0] -eq "l'utilisateur est connecté" -and $sc[0].when[0] -eq 'il valide' -and $sc[0].then[0] -eq 'le dossier est clôturé')
+
+Assert-Equal 'titre court' (Get-ShortTitle 'consulter la liste des déclarations reçues.') 'Consulter la liste des déclarations reçues'
+$source = 'valider ' + ('la demande du client ' * 10)
+$long = Get-ShortTitle $source
+Assert-True 'titre ≤ 80 sans mot coupé' ($long.Length -le 80 -and $source.StartsWith($long.Substring(0, 1).ToLower() + $long.Substring(1) + ' '))
+Assert-Equal 'liste nettoyée' (@(Get-CleanList @(' a ', '', $null, 'b')) -join '|') 'a|b'
+
+$story = [pscustomobject]@{ title = 'Payer en trois fois'; context = 'Demande des clients'; role = 'client'; want = 'payer en trois fois'; benefit = 'étaler mes dépenses'; businessValue = ''; dependencies = @(); risks = @('Refus bancaire')
+    scenarios = @([pscustomobject]@{ title = 'Choisir'; given = @('il a un panier de 150 euros'); when = @('il choisit le paiement en trois fois'); then = @('trois échéances s''affichent', 'chacune de 50 euros') })
+    technicalInfo = @(); businessRules = @('Au-delà de 100 euros'); docLinks = @(); dashboardLinks = @() }
+$text = Format-StoryTemplateText $story
+Assert-True 'rendu texte : objectif élidé' ($text.Contains("En tant que client") -and $text.Contains("Afin d'étaler mes dépenses"))
+Assert-True 'rendu texte : scénario' ($text.Contains('Scénario 1 : Choisir') -and $text.Contains("- Étant donné qu'il a un panier de 150 euros") -and $text.Contains('- Lorsque il choisit') -eq $false -and $text.Contains("- Lorsqu'il choisit le paiement en trois fois") -and $text.Contains("- Alors trois échéances s'affichent") -and $text.Contains('  - chacune de 50 euros'))
+Assert-True 'rendu texte : sections vides conservées' ($text.Contains("Enjeux métier / Valeur Métier`nDépendances`nRisques`n- Refus bancaire"))
+
+# --- Tâche 3 : contrôle qualité des scénarios
+function New-TestStory($Scenarios) {
+    [pscustomobject]@{ id = 'US-01'; title = 'Choisir le paiement'; story = ''; role = 'client'; want = 'choisir le paiement en trois fois lors de la validation de ma commande'; benefit = 'étaler mes dépenses'; scenarios = $Scenarios }
+}
+$good = @([pscustomobject]@{ title = 'Choisir'; given = @('le client valide une commande de 150 euros'); when = @('il choisit le paiement en trois fois'); then = @('trois échéances de 50 euros s''affichent') })
+$gate = Invoke-StoryQualityGate @(New-TestStory $good) 'Paiement'
+Assert-Equal 'scénario valide accepté' @($gate.accepted).Count 1
+Assert-Equal 'story recomposée' $gate.accepted[0].story "En tant que client, je veux choisir le paiement en trois fois lors de la validation de ma commande, afin d'étaler mes dépenses."
+
+function Get-Issues($Scenarios) { (@((Invoke-StoryQualityGate @(New-TestStory $Scenarios) 'Paiement').rejected)[0].qualityIssues) -join ' | ' }
+Assert-True 'aucun scénario rejeté' ((Get-Issues @()) -match "aucun scénario d'acceptation")
+Assert-True 'sans Lorsque rejeté' ((Get-Issues @([pscustomobject]@{ title = 'X'; given = @('a'); when = @(); then = @('b est affiché') })) -match 'scénario 1 : étape Lorsque absente')
+Assert-True 'sans Alors rejeté' ((Get-Issues @([pscustomobject]@{ title = 'X'; given = @('a'); when = @('il valide'); then = @() })) -match 'scénario 1 : étape Alors absente')
+Assert-True 'sans titre rejeté' ((Get-Issues @([pscustomobject]@{ title = ''; given = @('a'); when = @('il valide'); then = @('b est affiché') })) -match 'scénario 1 : titre absent')
+Assert-True 'Lorsque recopiant la story rejeté' ((Get-Issues @([pscustomobject]@{ title = 'X'; given = @('a'); when = @('choisir le paiement en trois fois lors de la validation de ma commande'); then = @('b est affiché') })) -match 'le Lorsque recopie la User Story')
+Assert-True 'Alors générique rejeté' ((Get-Issues @([pscustomobject]@{ title = 'X'; given = @('a'); when = @('il valide'); then = @('le résultat attendu correspondant au besoin est obtenu') })) -match 'le Alors est générique')
+
+# --- Tâche 4 : moteur local
+$local = @(Build-LocalStories 'Demande de congés' "Le salarié doit pouvoir saisir une demande de congés en indiquant la date de début et la date de fin.`nLe manager reçoit une notification et peut valider ou refuser la demande." @())
+Assert-True 'moteur local : au moins une US' ($local.Count -ge 1)
+$u = $local[0]
+Assert-True 'moteur local : titre et objectif' ($u.title -and $u.role -and $u.want -and $u.benefit)
+Assert-True 'moteur local : scénario complet sans mot-clé' (@($u.scenarios).Count -eq 1 -and $u.scenarios[0].title -eq 'Cas nominal' -and @($u.scenarios[0].when).Count -eq 1 -and $u.scenarios[0].when[0] -notmatch '^(?i)(Quand|Lorsque)\b')
+Assert-True 'moteur local : règle métier source' (@($u.businessRules).Count -eq 1)
+Assert-True 'moteur local : sections vides' ($u.context -eq '' -and @($u.risks).Count -eq 0 -and @($u.docLinks).Count -eq 0)
+$gate = Invoke-StoryQualityGate $local 'Demande de congés'
+Assert-Equal 'moteur local : US acceptées par le contrôle qualité' @($gate.accepted).Count $local.Count
+
+# --- Tâche 5 : schéma, consignes et normalisation
+$schema = Get-StorySchemaJson | ConvertFrom-Json
+$item = $schema.properties.stories.items
+$expected = 'title,context,role,want,benefit,businessValue,dependencies,risks,scenarios,technicalInfo,businessRules,docLinks,dashboardLinks,invest,sourceEvidence,notes'
+Assert-Equal 'schéma : champs du template' (@($item.properties.PSObject.Properties.Name) -join ',') $expected
+function Test-StrictSchema($Node) {
+    if ($Node.type -eq 'object') {
+        $props = @($Node.properties.PSObject.Properties.Name)
+        if ($Node.additionalProperties -ne $false) { return $false }
+        if ((@($Node.required) -join ',') -ne ($props -join ',')) { return $false }
+        foreach ($p in $props) { if (-not (Test-StrictSchema $Node.properties.$p)) { return $false } }
+    }
+    if ($Node.type -eq 'array') { return (Test-StrictSchema $Node.items) }
+    return $true
+}
+Assert-True 'schéma strict (required complets, additionalProperties false)' (Test-StrictSchema $schema)
+$instructions = Get-StoryInstructions
+Assert-True 'consignes : template et mots-clés' ($instructions.Contains('TEMPLATE US') -and $instructions.Contains('Lorsque') -and $instructions.Contains('laisse-le vide'))
+Assert-True 'consignes : plus de format Quand' (-not $instructions.Contains('« Quand ... »'))
+
+$ai = [pscustomobject]@{ stories = @(
+    [pscustomobject]@{ title = ''; context = 'Les clients demandent à étaler leurs paiements.'; role = 'le client'; want = 'Je veux choisir le paiement en trois fois lors de la validation de ma commande'; benefit = 'afin d''étaler mes dépenses'; businessValue = 'Hausse du panier moyen'; dependencies = @(); risks = @('Refus bancaire', '')
+        scenarios = @([pscustomobject]@{ title = 'Choisir'; given = @('Étant donné que le client valide une commande de 150 euros'); when = @('Lorsque il choisit le paiement en trois fois'); then = @('Alors trois échéances s''affichent') })
+        technicalInfo = @(); businessRules = @('Au-delà de 100 euros'); docLinks = @(); dashboardLinks = @()
+        invest = [pscustomobject]@{ Independent = $true; Negotiable = $true; Valuable = $true; Estimable = $true; Small = $true; Testable = $true }
+        sourceEvidence = @('regles.pdf'); notes = 'INVEST — Independent : true — livrable seul' }) }
+$n = @(Normalize-AiStories $ai 'Paiement' 'IA')
+Assert-Equal 'normalisation : une US' $n.Count 1
+Assert-Equal 'normalisation : rôle sans article' $n[0].role 'client'
+Assert-Equal 'normalisation : want sans « je veux »' $n[0].want 'choisir le paiement en trois fois lors de la validation de ma commande'
+Assert-Equal 'normalisation : titre de repli' $n[0].title 'Choisir le paiement en trois fois lors de la validation de ma commande'
+Assert-Equal 'normalisation : story' $n[0].story "En tant que client, je veux choisir le paiement en trois fois lors de la validation de ma commande, afin d'étaler mes dépenses."
+Assert-Equal 'normalisation : étapes sans mot-clé' $n[0].scenarios[0].when[0] 'il choisit le paiement en trois fois'
+Assert-Equal 'normalisation : liste nettoyée' (@($n[0].risks) -join '|') 'Refus bancaire'
+Assert-Equal 'normalisation : sources' (@($n[0].sourceEvidence) -join '|') 'regles.pdf'
+
+$ai.stories[0].scenarios = @()
+$n = @(Normalize-AiStories $ai 'Paiement' 'IA')
+Assert-True 'normalisation : scénario de repli si aucun scénario exploitable' (@($n[0].scenarios).Count -eq 1 -and @($n[0].scenarios[0].when).Count -eq 1 -and @($n[0].scenarios[0].then).Count -eq 1)
+
+# --- Revue finale : réponses IA imparfaites et scénarios multiples
+function New-AiStory($Scenarios) {
+    [pscustomobject]@{ stories = @([pscustomobject]@{ title = 'Payer'; context = ''; role = 'client'; want = 'choisir le paiement en trois fois lors de la validation de ma commande'; benefit = 'étaler mes dépenses'; businessValue = ''; dependencies = @(); risks = @()
+        scenarios = $Scenarios; technicalInfo = @(); businessRules = @(); docLinks = @(); dashboardLinks = @()
+        invest = [pscustomobject]@{ Independent = $true; Negotiable = $true; Valuable = $true; Estimable = $true; Small = $true; Testable = $true }; sourceEvidence = @(); notes = '' }) }
+}
+$good = [pscustomobject]@{ title = 'Choisir'; given = @('le panier dépasse 100 euros'); when = @('il choisit le paiement en trois fois'); then = @('trois échéances s''affichent', 'avec mes coordonnées (nom, adresse…)') }
+$noWhen = [pscustomobject]@{ title = 'Incomplet'; given = @('a'); when = @(); then = @('b est affiché') }
+$n = @(Normalize-AiStories (New-AiStory @($good, $noWhen)) 'Paiement' 'IA')
+Assert-Equal 'scénario inexploitable écarté, bon scénario gardé' @($n[0].scenarios).Count 1
+$gate = Invoke-StoryQualityGate $n 'Paiement'
+Assert-Equal 'US gardée malgré « … » légitime dans un sous-élément' @($gate.accepted).Count 1
+$noGiven = [pscustomobject]@{ title = 'Sans précondition'; given = @(); when = @('il choisit le paiement en trois fois'); then = @('trois échéances s''affichent') }
+$gate = Invoke-StoryQualityGate @(Normalize-AiStories (New-AiStory @($noGiven)) 'Paiement' 'IA') 'Paiement'
+Assert-Equal 'US gardée sans « Étant donné que » (règle de remplissage)' @($gate.accepted).Count 1
+$noTitle = [pscustomobject]@{ title = ''; given = @('a'); when = @('il valide la commande'); then = @('la commande est enregistrée') }
+$n = @(Normalize-AiStories (New-AiStory @($good, $noTitle)) 'Paiement' 'IA')
+Assert-Equal 'titre de scénario vide : « Cas n »' $n[0].scenarios[1].title 'Cas 2'
+$copy = [pscustomobject]@{ title = 'Copie'; given = @('a'); when = @('choisir le paiement en trois fois lors de la validation de ma commande'); then = @('b est affiché') }
+$n = @(Normalize-AiStories (New-AiStory @($copy, $good)) 'Paiement' 'IA')
+Assert-True 'Lorsque recopiant la story : scénario écarté, US gardée' (@($n[0].scenarios).Count -eq 1 -and $n[0].scenarios[0].title -eq 'Choisir' -and @((Invoke-StoryQualityGate $n 'Paiement').accepted).Count -eq 1)
+$packed = @([pscustomobject]@{ title = 'Ancien'; given = @("Étant donné que A`nQuand B`nAlors C`nÉtant donné que D`nQuand E`nAlors F"); when = @(); then = @() })
+$sc = @(ConvertTo-StoryScenarios $packed)
+Assert-True 'deux scénarios regroupés : séparés' ($sc.Count -eq 2 -and (@($sc[0].given) -join '|') -eq 'A' -and (@($sc[0].then) -join '|') -eq 'C' -and (@($sc[1].given) -join '|') -eq 'D' -and (@($sc[1].when) -join '|') -eq 'E' -and (@($sc[1].then) -join '|') -eq 'F')
+$instr = Get-StoryInstructions
+Assert-True 'consignes restaurées (spec §4.1)' ($instr.Contains('revue de chaque paire') -and $instr.Contains('indique false') -and $instr.Contains('numéros isolés') -and $instr.Contains('jamais « le utilisateur »') -and $instr.Contains('étapes des scénarios'))
+
+# --- Correctif : titres de repli
+Assert-Equal 'titre court : « que » grammatical retiré' (Get-ShortTitle 'que le système calcule les cotisations') 'Le système calcule les cotisations'
+Assert-Equal 'titre court : « qu'' » retiré' (Get-ShortTitle "qu'une alerte soit envoyée au gestionnaire") 'Une alerte soit envoyée au gestionnaire'
+$t = Get-ShortTitle 'le calcul annuel des cotisations à compter de 2026 exonère les cotisations des exploitants éligibles'
+Assert-True 'titre coupé : ne finit pas sur un mot vide' ($t.Length -le 80 -and $t -notmatch '(?i)\s(de|des|du|la|le|les|à|au|aux|et|ou|en|pour|par|sur|avec|un|une|d''|l'')$') "-> « $t »"
+
+Complete-Tests
