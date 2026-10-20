@@ -1,0 +1,6 @@
+# Sauvegardes de l'outil : elles contiennent vos données (notes, tickets, documents)
+outil-PO-sauvegarde-*.json
+# Exports
+roadmap-*.html
+story-map-*.html
+priorisation-WSJF-*.csv

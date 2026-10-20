@@ -1,0 +1,117 @@
+OUTIL PO · MODE D'EMPLOI
+==========================================================================
+
+L'outil est un compagnon de Jira, en LECTURE SEULE : il lit votre backlog
+Jira pour vous aider à prioriser (WSJF), planifier (roadmap) et visualiser
+(story map). Il ne crée et ne modifie jamais rien dans Jira : le relais
+local refuse techniquement toute écriture.
+
+
+DÉMARRER
+--------
+1. Double-cliquez sur « Lancer-outil-PO.cmd ».
+2. Une fenêtre noire s'ouvre (le serveur local) et l'outil s'affiche dans
+   votre navigateur à l'adresse http://localhost:47815
+3. Laissez la fenêtre noire ouverte pendant l'utilisation.
+   Pour arrêter l'outil : fermez-la.
+
+Important : ouvrez toujours l'outil avec le lanceur. Si vous ouvrez
+directement « outil-PO.html », la connexion Jira est désactivée et vous ne
+retrouverez pas vos données (elles sont liées à l'adresse localhost:47815).
+
+
+PREMIÈRE CONNEXION À JIRA CLOUD
+-------------------------------
+1. Créez un token API : https://id.atlassian.com/manage-profile/security/api-tokens
+2. Onglet Jira : adresse (https://votre-entreprise.atlassian.net), votre
+   e-mail Atlassian, le token, puis « Tester la connexion ».
+3. Indiquez la clé du projet (ex. PAY). La requête JQL est facultative ;
+   gardez « ORDER BY rank » pour respecter l'ordre du backlog Jira.
+4. « Charger les champs Jira » : l'outil propose les champs Date de début,
+   Équipe, Story points (et vos champs WSJF s'ils existent). Vérifiez.
+5. « Lire le backlog Jira ». Ensuite, le bouton « ↻ Synchroniser » en haut
+   relit Jira à tout moment. Vos notes (WSJF, dates, tranches…) sont
+   conservées d'une synchronisation à l'autre.
+
+Le token reste dans l'onglet du navigateur pendant la session : il n'est
+jamais écrit sur le disque et doit être ressaisi après fermeture de l'onglet.
+Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts
+PowerShell est autorisé dans l'entreprise.
+
+
+LES ONGLETS
+-----------
+PRIORISATION WSJF
+- Les tickets du backlog Jira, dans l'ordre Jira (rang).
+- Notez Valeur métier, Urgence, Réduction de risque / opportunité et
+  Taille (Fibonacci) : le WSJF se calcule tout seul.
+- « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
+  l'écart avec le rang Jira (▲ à remonter, ▼ à descendre).
+- « Exporter le classement (CSV) » : fichier lisible dans Excel, pratique
+  pour un atelier de priorisation ou pour réordonner ensuite dans Jira.
+
+ROADMAP
+- Vue « Chronologie » : frise par mois, trimestres ou PI (cadence des PI
+  dans Réglages), repère « Aujourd'hui ».
+- Dates reprises de Jira (date de début, échéance, ou date de la version).
+  Un epic sans dates prend l'enveloppe de ses features.
+- Glissez une barre pour la déplacer, tirez ses bords pour changer les
+  dates (ajustements gardés dans l'outil ; « Revenir aux dates Jira » dans
+  le détail). Le symbole ✎ signale une date ajustée.
+- Avancement : % des stories terminées sous chaque epic / feature.
+- Jalons : « + Jalon » ou « Versions Jira → jalons ».
+- Dépendances : liens « bloque » de Jira (trait plein) et dépendances
+  ajoutées dans l'outil (pointillés). En rouge : conflit de dates.
+- « Regrouper par » : epic parent, équipe, composant, label, objectif…
+- « Vue parties prenantes » : masque clés, avancement et scores.
+- Vue « Maintenant / Ensuite / Plus tard » : colonnes à glisser-déposer.
+- « Exporter en HTML » : fichier autonome à partager ; « Imprimer / PDF ».
+
+STORY MAP
+- 1re ligne : les epics (activités) ; 2e ligne : les features (étapes) ;
+  dessous : les stories, rangées par tranches de release.
+- La structure suit la hiérarchie Jira ; elle se modifie dans
+  « Structure… (modifier) » si besoin.
+- Glissez une story d'une tranche à l'autre (MVP, Release 2…). Le
+  rattachement à une feature, lui, se change dans Jira.
+- « Gérer les tranches », « Tranches depuis les versions Jira »,
+  export HTML et impression.
+
+DOCUMENTS
+- Specs, comptes rendus, maquettes… rattachés à un ticket Jira (saisissez
+  sa clé). Ils apparaissent aussi dans le détail du ticket.
+
+DÉTAIL D'UN TICKET (clic sur une clé, une barre ou une carte)
+- Infos Jira (lecture seule) + vos données : WSJF, dates de roadmap,
+  objectif, tranche, dépendances, notes, documents, lien « Ouvrir dans Jira ».
+
+
+VOS DONNÉES
+-----------
+- Tout est stocké dans le navigateur de ce poste.
+- Sauvegardez régulièrement : bouton « Sauvegarder » (fichier .json,
+  documents inclus). « Restaurer » recharge une sauvegarde, y compris sur
+  un autre poste.
+- Vider les données du navigateur efface aussi les données de l'outil.
+
+
+EN CAS DE PROBLÈME
+------------------
+- La fenêtre noire se ferme aussitôt : PowerShell est peut-être bloqué par
+  une stratégie de l'entreprise. Contactez votre support informatique.
+- « Le port 47815 est déjà utilisé » : l'outil est déjà lancé ; le
+  navigateur s'ouvre sur l'instance existante.
+- Jira répond 401 : e-mail ou token incorrect (ou token expiré).
+- Story map à deux niveaux seulement : votre Jira n'a pas de niveau
+  « Feature » au-dessus des stories ; choisissez les types à la main.
+- Plus de 5 000 tickets : affinez la requête JQL.
+
+
+CONTENU DU DOSSIER
+------------------
+Lancer-outil-PO.cmd     lanceur (double-clic)
+serveur-outil-PO.ps1    serveur local et relais Jira en lecture seule
+outil-PO.html           l'application
+lib\                    bibliothèques open source pour l'aperçu des
+                        documents : SheetJS (Excel, Apache 2.0),
+                        mammoth (Word, BSD-2)
