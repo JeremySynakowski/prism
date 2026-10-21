@@ -2,12 +2,16 @@
 'use strict';
 
 /* ------------------------- Priorisation WSJF ------------------------- */
+/* Deux familles, deux classements (voir famOf, modele.js) : les Epics / Features, dimensionnées en
+   jours, classées entre elles ; les Stories / Tâches, en Fibonacci, classées à l'intérieur de leur parent. */
 function wsjfTypes() { const t = S.settings.wsjf.types; return t || typesPresent().map(x => x.name); }
+const wsjfFamily = () => S.settings.wsjf.family === 'work' ? 'work' : 'big';
+// Groupes affichés : un seul pour les Epics / Features (grp null), un par parent pour les Stories / Tâches
 function wsjfList() {
-  const w = S.settings.wsjf, types = wsjfTypes(), q = filters.q.toLowerCase();
-  const list = ordered().filter(i => !i.subtask && types.includes(i.type) && (w.showDone || i.cat !== 'done') &&
+  const w = S.settings.wsjf, fam = wsjfFamily(), types = wsjfTypes(), q = filters.q.toLowerCase();
+  const list = ordered().filter(i => !i.subtask && famOf(i) === fam && types.includes(i.type) && (w.showDone || i.cat !== 'done') &&
     (!q || (i.key + ' ' + i.summary + ' ' + (LV(i.key).objective || '')).toLowerCase().includes(q)));
-  return rankList(list, w.sort);
+  return fam === 'big' ? [{ grp: null, ...rankList(list, w.sort) }] : workGroups(list, w.sort);
 }
 // Rangs Jira et WSJF d'une liste dans l'ordre du backlog (onglet WSJF, classement de la roadmap)
 function rankList(list, sort) {
@@ -17,6 +21,28 @@ function rankList(list, sort) {
   const wRank = new Map(byScore.filter(i => score.get(i.key) !== null).map((i, n) => [i.key, n + 1]));
   return { list: sort === 'wsjf' ? byScore : list, jiraRank, wRank, score };
 }
+// Parent de rattachement d'une story : son premier ancêtre de la famille Epics / Features ('' : sans parent)
+function workParent(i) {
+  const seen = new Set(); let k = i.parent;
+  while (k && !seen.has(k)) { seen.add(k); const p = iss(k); if (!p || famOf(p) === 'big') return k; k = p.parent; }
+  return '';
+}
+// Un groupe par parent, rangs calculés dans le groupe ; groupes dans l'ordre des parents (rang Jira,
+// ou rang WSJF parmi les Epics / Features), « Sans parent » en dernier
+function workGroups(list, sort) {
+  const by = new Map();
+  list.forEach(i => { const k = workParent(i); if (!by.has(k)) by.set(k, []); by.get(k).push(i); });
+  const pos = new Map(rankList(ordered().filter(i => !i.subtask && famOf(i) === 'big'), sort).list.map((i, n) => [i.key, n]));
+  const at = k => k === '' ? 2e9 : pos.has(k) ? pos.get(k) : 1e9;
+  return [...by.keys()].sort((a, b) => at(a) - at(b)).map(k => ({ grp: k, ...rankList(by.get(k), sort) }));
+}
+// Ligne d'en-tête d'un groupe (parent cliquable, nombre de tickets, WSJF du parent)
+function grpHead(k, n, cols) {
+  const p = k && iss(k), s = p ? scoreText(k) : '';
+  const who = !k ? '<b>Sans parent</b>' : p ? `${typeBadge(p)} <button class="link grp-key" data-act="open" data-key="${esc(k)}">${esc(k)}</button> <b>${esc(p.summary)}</b>` : `<b>${esc(k)}</b>`;
+  return `<tr class="grp" data-grp="${esc(k)}"><td colspan="${cols}">${who} <span class="muted">· ${n} ticket${n > 1 ? 's' : ''}${s ? ` · WSJF ${s}` : ''}</span></td></tr>`;
+}
+const grpAttr = g => g.grp === null ? '' : ` data-grp="${esc(g.grp)}"`;
 // Rang WSJF et écart avec le rang Jira (▲ plus haut, ▼ plus bas)
 function wRankHTML(jr, wr) {
   const d = wr ? jr - wr : 0;
@@ -28,34 +54,53 @@ function fibSelect(k, f) {
   if (v !== null && !opts.includes(v)) { opts.push(v); opts.sort((a, b) => a - b); }
   return `<select data-wsjf="${f}" data-key="${esc(k)}" aria-label="${f}"><option value="">–</option>${opts.map(n => `<option value="${n}" ${v === n ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
 }
+// Taille en jours (Epics / Features) : nombre positif, demi-journées acceptées, affiché « 45 j »
+const fmtDays = v => v === null || v === undefined ? '' : String(v).replace('.', ',');
+function daysInput(k) {
+  return `<span class="days"><input type="text" inputmode="decimal" data-wsjfd="jd" data-key="${esc(k)}" value="${esc(fmtDays(num(LV(k).jd)))}" placeholder="–" aria-label="Taille en jours" title="Taille en jours (demi-journées acceptées, ex. 4,5)"> j</span>`;
+}
+const wsjfInput = (k, f) => f === 'jd' ? daysInput(k) : fibSelect(k, f);
+// Saisie d'une taille en jours : vide (efface), ou nombre positif arrondi à la demi-journée
+function parseDays(s) {
+  s = String(s || '').trim().replace(/\s*j(ours?)?$/i, '').replace(',', '.');
+  if (!s) return { v: null };
+  const n = num(s);
+  return n === null || n <= 0 ? { err: true } : { v: Math.max(0.5, Math.round(n * 2) / 2) };
+}
 function viewWsjf() {
   if (!S.order.length) return `<section class="panel"><h2>Priorisation WSJF</h2>${needJira()}</section>`;
-  const w = S.settings.wsjf, types = wsjfTypes();
-  const { list, jiraRank, wRank, score } = wsjfList();
-  const scored = list.filter(i => score.get(i.key) !== null).length;
-  const rows = list.map(i => {
-    const jr = jiraRank.get(i.key), wr = wRank.get(i.key);
-    return `<tr>
+  const w = S.settings.wsjf, types = wsjfTypes(), fam = wsjfFamily(), fields = famFields(fam);
+  const groups = wsjfList(), all = groups.flatMap(g => g.list);
+  const scored = all.filter(i => wsjf(i.key) !== null).length, cols = 7 + fields.length;
+  const rows = groups.map(g => (g.grp === null ? '' : grpHead(g.grp, g.list.length, cols)) + g.list.map(i => {
+    const jr = g.jiraRank.get(i.key), wr = g.wRank.get(i.key);
+    return `<tr${grpAttr(g)}>
       <td class="muted">${jr}</td>
       <td>${typeBadge(i)}</td>
       <td class="key"><button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button></td>
       <td>${esc(i.summary)}${chgMark(i.key)}${LV(i.key).objective ? ` <span class="chip">${esc(LV(i.key).objective)}</span>` : ''}</td>
       <td>${stBadge(i)}</td>
-      ${WSJF_FIELDS.map(([f]) => `<td>${fibSelect(i.key, f)}</td>`).join('')}
+      ${fields.map(([f]) => `<td>${wsjfInput(i.key, f)}</td>`).join('')}
       <td class="score" data-score="${esc(i.key)}">${scoreHTML(i.key)}</td>
       <td data-wrank="${esc(i.key)}">${wRankHTML(jr, wr)}</td>
     </tr>`;
-  }).join('');
+  }).join('')).join('');
+  const famTypes = typesPresent().filter(t => famOfType(t.name, t.level) === fam);
   return `
   <section class="panel">
     <h2>Priorisation WSJF du backlog Jira</h2>
-    <p class="sub">WSJF = (Valeur métier + Urgence + Réduction de risque / opportunité) ÷ Taille, en Fibonacci (1 à 20). Vos notes restent dans l’outil jusqu’à ce que vous les envoyiez vers Jira, après aperçu ; l’ordre du backlog Jira n’est jamais modifié.</p>
+    <p class="sub">WSJF = (Valeur métier + Urgence + Réduction de risque / opportunité) ÷ Taille, notes en Fibonacci (1 à 20).
+      ${fam === 'big' ? 'Epics / Features : taille en jours, un seul classement pour toute la famille.' : 'Stories / Tâches : taille en Fibonacci, classement à l’intérieur de chaque parent (feature, ou epic à défaut).'}
+      Les scores ne se comparent qu’au sein d’une famille. Vos notes restent dans l’outil jusqu’à ce que vous les envoyiez vers Jira, après aperçu ; l’ordre du backlog Jira n’est jamais modifié.</p>
     <div class="stats">
-      <div class="stat"><b>${list.length}</b><span>tickets affichés</span></div>
+      <div class="stat"><b>${all.length}</b><span>tickets affichés</span></div>
       <div class="stat"><b>${scored}</b><span>notés</span></div>
-      <div class="stat"><b>${list.length - scored}</b><span>à noter</span></div>
+      <div class="stat"><b>${all.length - scored}</b><span>à noter</span></div>
     </div>
     <div class="toolbar">
+      <div class="seg" role="group" aria-label="Famille">
+        ${Object.entries(FAMS).map(([f, l]) => `<button class="${fam === f ? 'on' : ''}" data-act="wsjf-family" data-v="${f}">${esc(l)}</button>`).join('')}
+      </div>
       <div class="seg" role="group" aria-label="Ordre">
         <button class="${w.sort === 'jira' ? 'on' : ''}" data-act="wsjf-sort" data-v="jira">Ordre Jira</button>
         <button class="${w.sort === 'wsjf' ? 'on' : ''}" data-act="wsjf-sort" data-v="wsjf">Ordre WSJF</button>
@@ -67,37 +112,47 @@ function viewWsjf() {
       <button class="btn" data-act="wsjf-push" title="Écrit vos notes et le score WSJF dans les champs Jira associés, après aperçu">Envoyer vers Jira</button>
     </div>
     <div class="toolbar chips"><span class="muted">Types :</span>
-      ${typesPresent().map(t => `<label class="chk"><input type="checkbox" data-wtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('')}
+      ${famTypes.map(t => `<label class="chk"><input type="checkbox" data-wtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('') || '<span class="muted">aucun type dans cette famille (réglage : onglet Jira)</span>'}
     </div>
     <div class="tablewrap"><table class="grid">
-      <thead><tr><th title="Rang dans le backlog Jira">Rang Jira</th><th>Type</th><th>Clé</th><th>Résumé</th><th>Statut</th>
-        ${WSJF_FIELDS.map(([, l, a, d]) => `<th title="${esc(l + ' : ' + d)}">${a}</th>`).join('')}<th>WSJF</th><th title="Rang selon le score WSJF, et écart avec le rang Jira">Rang WSJF</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="12" class="empty">Aucun ticket ne correspond aux filtres.</td></tr>'}</tbody>
+      <thead><tr><th title="${fam === 'big' ? 'Rang dans le backlog Jira' : 'Rang dans le backlog Jira, au sein du parent'}">Rang Jira</th><th>Type</th><th>Clé</th><th>Résumé</th><th>Statut</th>
+        ${fields.map(([, l, a, d]) => `<th title="${esc(l + ' : ' + d)}">${a}</th>`).join('')}<th>WSJF</th><th title="Rang selon le score WSJF${fam === 'big' ? '' : ' au sein du parent'}, et écart avec le rang Jira">Rang WSJF</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="${cols}" class="empty">Aucun ticket ne correspond aux filtres.</td></tr>`}</tbody>
     </table></div>
   </section>`;
 }
 function wsjfCSV() {
-  const { list, jiraRank, wRank } = wsjfList();
+  const fam = wsjfFamily(), groups = wsjfList();
   const q = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  const lines = [['Rang WSJF', 'Rang Jira', 'Clé', 'Type', 'Résumé', 'Statut', 'Valeur métier', 'Urgence', 'RR|OE', 'Taille', 'WSJF', 'Objectif'].join(';')];
-  list.slice().sort((a, b) => (wRank.get(a.key) || 1e9) - (wRank.get(b.key) || 1e9) || jiraRank.get(a.key) - jiraRank.get(b.key)).forEach(i => {
-    const l = LV(i.key), s = wsjf(i.key);
-    lines.push([wRank.get(i.key) || '', jiraRank.get(i.key), i.key, i.type, i.summary, i.status, l.bv ?? '', l.tc ?? '', l.rr ?? '', l.js ?? '', s === null ? '' : fr1(s), l.objective || ''].map(q).join(';'));
+  const head = ['Rang WSJF', 'Rang Jira', 'Clé', 'Type', 'Résumé', 'Statut', 'Valeur métier', 'Urgence', 'RR|OE', fam === 'big' ? 'Taille (jours)' : 'Taille', 'WSJF', 'Objectif'];
+  const lines = [(fam === 'big' ? head : head.concat('Parent')).join(';')];
+  groups.forEach(({ grp, list, jiraRank, wRank }) => {
+    list.slice().sort((a, b) => (wRank.get(a.key) || 1e9) - (wRank.get(b.key) || 1e9) || jiraRank.get(a.key) - jiraRank.get(b.key)).forEach(i => {
+      const l = LV(i.key), size = l[sizeKey(i)];
+      const row = [wRank.get(i.key) || '', jiraRank.get(i.key), i.key, i.type, i.summary, i.status, l.bv ?? '', l.tc ?? '', l.rr ?? '', fam === 'big' ? fmtDays(size) : size ?? '', scoreText(i.key), l.objective || ''];
+      if (grp !== null) row.push(grp ? parentLabel(grp) : 'Sans parent');
+      lines.push(row.map(q).join(';'));
+    });
   });
-  download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `priorisation-WSJF-${todayS()}.csv`);
+  download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `priorisation-WSJF-${fam === 'big' ? 'epics-features' : 'stories-taches'}-${todayS()}.csv`);
 }
 
 /* --------------------- Envoi des notes WSJF vers Jira --------------------- */
-// Seule écriture de Prism vers Jira, sur demande : champs WSJF associés, jamais l'ordre du backlog
-const round1 = v => Math.round(v * 10) / 10;
+// Seule écriture de Prism vers Jira, sur demande : champs WSJF associés, jamais l'ordre du backlog.
+// Chaque taille va dans le champ de sa famille (jours ou Fibonacci) ; un seul champ « Score WSJF ».
 const fmtN = v => v === null || v === undefined ? '—' : String(v).replace('.', ',');
+// Taille : nommée par son champ Jira (« Story point estimate », « Effort »), car elle peut toucher l'estimation de l'équipe
+const fieldName = (id, label) => ((J().allFields || []).find(x => x.id === id) || {}).name || `${label} (${id})`;
 function wsjfPending() {
   const F = J().fields, out = [];
   ordered().filter(i => !i.subtask).forEach(i => {
     const jw = i.jw || {}, what = [];
-    WSJF_FIELDS.forEach(([f, label]) => { const v = num(LV(i.key)[f]); if (F[f] && v !== null && v !== num(jw[f])) what.push({ f, label, from: jw[f], to: v }); });
-    const s = wsjf(i.key);
-    if (F.ws && s !== null && round1(s) !== num(jw.ws)) what.push({ f: 'ws', label: 'Score WSJF', from: jw.ws, to: round1(s) });
+    wsjfFieldsOf(i).forEach(([f, label]) => {
+      const v = num(LV(i.key)[f]);
+      if (F[f] && v !== null && v !== num(jw[f])) what.push({ f, label: f === 'js' || f === 'jd' ? fieldName(F[f], label) : label, from: jw[f], to: v });
+    });
+    const s = scoreRound(i.key);
+    if (F.ws && s !== null && s !== num(jw.ws)) what.push({ f: 'ws', label: 'Score WSJF', from: jw.ws, to: s });
     if (what.length) out.push({ i, what });
   });
   return out;
@@ -105,14 +160,16 @@ function wsjfPending() {
 function wsjfPush() {
   const F = J().fields;
   if (!jiraSess.authenticated) { go('jira'); return toast('Connectez-vous à Jira pour envoyer vos notes', 'err'); }
-  if (![...WSJF_FIELDS.map(([f]) => f), 'ws'].some(f => F[f])) { go('jira'); return toast('Associez d’abord vos champs WSJF (onglet Jira, « Champs Jira utilisés »)', 'err'); }
+  if (![...WSJF_FIELDS.map(([f]) => f), 'jd', 'ws'].some(f => F[f])) { go('jira'); return toast('Associez d’abord vos champs WSJF (onglet Jira, « Champs Jira utilisés »)', 'err'); }
   if (ordered().some(i => !i.jw)) return toast('Relisez d’abord le backlog Jira : Prism doit connaître les valeurs actuelles de Jira', 'err');
   const list = wsjfPending();
   if (!list.length) return toast('Rien à envoyer : Jira a déjà vos notes', 'ok');
   const n = list.reduce((a, x) => a + x.what.length, 0);
+  const sp = list.some(x => x.what.some(w => w.f === 'js'));
   const rows = list.map(({ i, what }) => `<tr><td class="key">${esc(i.key)}</td><td>${esc(short(i.summary, 60))}</td>
     <td>${what.map(w => `${esc(w.label)} : ${esc(fmtN(w.from))} → ${esc(fmtN(w.to))}`).join('<br>')}</td></tr>`).join('');
   const m = modal('Envoyer vers Jira', `<p>${list.length} ticket(s), ${n} valeur(s) à écrire dans Jira. Seules les valeurs qui diffèrent sont envoyées ; l’ordre du backlog n’est pas modifié.</p>
+    ${sp ? `<div class="hint">La taille des stories / tâches est écrite dans « ${esc(fieldName(F.js, 'Taille'))} »${F.js === F.sp ? ', le champ des story points' : ''} : c’est l’estimation de l’équipe, vérifiez avec elle avant d’envoyer.</div>` : ''}
     <div style="max-height:55vh;overflow:auto"><table class="grid"><tbody>${rows}</tbody></table></div>`, [
     { label: 'Annuler' },
     { label: 'Écrire dans Jira', cls: 'primary', act: () => wsjfSend(list, m) },
@@ -142,7 +199,8 @@ async function wsjfSend(list, m) {
     }
     r.data.results.forEach(x => {
       const it = part.find(y => y.i.key === x.key);
-      if (x.ok && it) { it.what.forEach(w => { it.i.jw[w.f] = w.to; }); done.push(x.key); } else failed.push(x);
+      // Taille écrite dans le champ des story points : la copie locale suit, la relecture n'y voit pas un changement
+      if (x.ok && it) { it.what.forEach(w => { it.i.jw[w.f] = w.to; if (F.sp && F[w.f] === F.sp) it.i.sp = w.to; }); done.push(x.key); } else failed.push(x);
     });
   }
   jiraDirty = true; save();

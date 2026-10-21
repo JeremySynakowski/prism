@@ -16,9 +16,9 @@ const HEALTH_RULES = [
   { id: 'estimate', label: 'Sans estimation', hint: 'stories et bugs sans story points',
     need: () => J().fields.sp ? '' : 'Associez le champ « Story points » (onglet Jira, « Champs Jira utilisés ») pour repérer les tickets sans estimation.',
     test: i => isOpen(i) && i.level <= 0 && (i.sp === null || i.sp === undefined) ? 'pas de story points' : '' },
-  { id: 'wsjf', label: 'WSJF non noté', hint: 'types retenus dans l’onglet WSJF',
+  { id: 'wsjf', label: 'WSJF non noté', hint: 'types retenus dans l’onglet WSJF ; taille en jours pour les epics / features',
     test: (i, c) => isOpen(i) && c.wtypes.has(i.type) && wsjf(i.key) === null
-      ? 'à noter : ' + WSJF_FIELDS.filter(([f]) => num(LV(i.key)[f]) === null).map(([, , a]) => a).join(', ') : '' },
+      ? 'à noter : ' + wsjfFieldsOf(i).filter(([f]) => num(LV(i.key)[f]) === null).map(([, , a]) => a).join(', ') : '' },
   { id: 'blocked', label: 'Bloqués par un ticket ouvert', hint: 'liens « bloque » de Jira et dépendances de l’outil',
     test: (i, c) => !isOpen(i) ? '' : (c.blockers[i.key] || []).map(e => `bloqué par ${e.from} (${iss(e.from).status}${e.src === 'local' ? ', dépendance de l’outil' : ''})`).join(' · ') },
   { id: 'parentDone', label: 'Parent terminé, enfants ouverts', hint: 'statut du parent ou des enfants à revoir',

@@ -148,7 +148,7 @@ function boardHTML() {
       <div class="m">${typeBadge(i)}<span class="key">${rm.simple ? '' : esc(i.key)}</span></div>
       <div class="t"><button class="link" data-act="open" data-key="${esc(i.key)}">${esc(i.summary)}</button></div>
       ${p && !rm.simple ? `<div class="prog" title="${p.done}/${p.total}"><i style="width:${p.pct}%"></i></div>` : ''}
-      <div class="m" style="margin-top:4px"><span>${LV(i.key).objective ? `<span class="chip">${esc(LV(i.key).objective)}</span>` : ''}</span><span>${s !== null && !rm.simple ? 'WSJF ' + fr1(s) : ''}</span></div></div>`;
+      <div class="m" style="margin-top:4px"><span>${LV(i.key).objective ? `<span class="chip">${esc(LV(i.key).objective)}</span>` : ''}</span><span>${s !== null && !rm.simple ? 'WSJF ' + scoreText(i.key) : ''}</span></div></div>`;
   };
   const h = i => { const v = LV(i.key).horizon; return (v === null || v === undefined || v >= rm.columns.length) ? null : v; };
   const pool = items.filter(i => h(i) === null);
@@ -158,7 +158,7 @@ function boardHTML() {
   </div>`;
 }
 /* Classement à côté de la frise : un niveau de la hiérarchie (epics, features ou stories), dans
-   l'ordre Jira ou WSJF (rankList, comme l'onglet WSJF). Affichage seulement : rien n'est écrit dans Jira. */
+   l'ordre Jira ou WSJF (rankList et workGroups, comme l'onglet WSJF). Affichage seulement : rien n'est écrit dans Jira. */
 function rankLevels() {
   const m = new Map();
   Object.values(S.issues).forEach(i => {
@@ -177,13 +177,16 @@ const dShort = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)}` : 
 function rankHTML() {
   const rk = S.settings.roadmap.rank, level = rankLevel(), wsjfOrder = rk.sort === 'wsjf';
   const items = ordered().filter(i => !i.subtask && i.level === level && (rk.showDone || i.cat !== 'done'));
-  const { list, jiraRank, wRank } = rankList(items, rk.sort);
-  const prog = level >= 1;
-  const rows = list.map(i => {
-    const jr = jiraRank.get(i.key), d = itemDates(i), p = prog ? progress(i.key) : null;
+  // Scores comparables seulement au sein d'une famille (comme l'onglet WSJF) : Epics / Features
+  // classées ensemble, Stories / Tâches classées à l'intérieur de leur parent
+  const big = items.filter(i => famOf(i) === 'big'), work = items.filter(i => famOf(i) !== 'big');
+  const groups = [...(big.length ? [{ grp: null, ...rankList(big, rk.sort) }] : []), ...(work.length ? workGroups(work, rk.sort) : [])];
+  const prog = level >= 1, cols = prog ? 7 : 6;
+  const rows = groups.map(g => (g.grp === null ? '' : grpHead(g.grp, g.list.length, cols)) + g.list.map(i => {
+    const jr = g.jiraRank.get(i.key), d = itemDates(i), p = prog ? progress(i.key) : null;
     const dates = d.s && d.e ? `<span ${d.rollup ? 'class="muted" title="Dates déduites des enfants"' : ''}>${dShort(d.s)} → ${dShort(d.e)}</span>` : '<span class="muted" title="Sans dates">–</span>';
-    return `<tr>
-      <td>${wsjfOrder ? wRankHTML(jr, wRank.get(i.key)) : `<span class="muted">${jr}</span>`}</td>
+    return `<tr${grpAttr(g)}>
+      <td>${wsjfOrder ? wRankHTML(jr, g.wRank.get(i.key)) : `<span class="muted">${jr}</span>`}</td>
       <td class="key"><button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button></td>
       <td>${esc(i.summary)}</td>
       <td>${stBadge(i)}</td>
@@ -191,9 +194,9 @@ function rankHTML() {
       <td class="dates">${dates}</td>
       ${prog ? `<td class="pct" ${p ? `title="${p.done}/${p.total}"` : ''}>${p ? `${p.pct} %` : '<span class="muted">–</span>'}</td>` : ''}
     </tr>`;
-  }).join('');
+  }).join('')).join('');
   return `<aside class="rm-rank" id="rm-rank" aria-label="Classement">
-    <h3>Classement <span class="muted">${list.length}</span></h3>
+    <h3>Classement <span class="muted">${items.length}</span></h3>
     <div class="toolbar">
       <div class="seg" role="group" aria-label="Niveau">
         ${rankLevels().map(x => `<button class="${x.level === level ? 'on' : ''}" data-act="rm-rank-set" data-k="level" data-v="${x.level}" title="${esc(x.label)}">${esc(short(x.label, 28))}</button>`).join('')}
@@ -208,7 +211,7 @@ function rankHTML() {
       <thead><tr><th title="${wsjfOrder ? 'Rang selon le score WSJF, et écart avec le rang Jira' : 'Rang dans le backlog Jira'}">${wsjfOrder ? 'Rang WSJF' : 'Rang Jira'}</th><th>Clé</th><th>Résumé</th><th>Statut</th><th>WSJF</th><th title="Dates sur la roadmap">Dates</th>${prog ? '<th title="Stories terminées">Avanc.</th>' : ''}</tr></thead>
       <tbody>${rows || `<tr><td colspan="${prog ? 7 : 6}" class="empty">Aucun ticket à ce niveau.</td></tr>`}</tbody>
     </table></div>
-    <p class="muted" style="margin:8px 0 0">Cliquez sur une clé pour modifier ses notes WSJF ou ses dates. L’ordre du backlog Jira n’est jamais modifié.</p>
+    <p class="muted" style="margin:8px 0 0">${work.length ? 'Stories / Tâches classées à l’intérieur de leur parent. ' : ''}Cliquez sur une clé pour modifier ses notes WSJF ou ses dates. L’ordre du backlog Jira n’est jamais modifié.</p>
   </aside>`;
 }
 // Après une modification dans le tiroir : le classement suit sans redessiner la frise
