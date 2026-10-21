@@ -33,12 +33,12 @@ function viewSettings() {
   </section>
   <section class="panel">
     <h2>Données</h2>
-    <p class="sub">Vos notes WSJF, dates, jalons, tranches et documents sont enregistrés dans le navigateur de ce poste (http://localhost:47815). Les tickets sont relus depuis Jira à chaque synchronisation.</p>
+    <p class="sub">Vos notes WSJF, dates, jalons, tranches, fiches Discovery et documents sont enregistrés dans le navigateur de ce poste (http://localhost:47815). Les tickets sont relus depuis Jira à chaque synchronisation.</p>
     <div class="toolbar">
       <button class="btn" data-act="backup">Télécharger une sauvegarde</button>
       <button class="btn" data-act="restore">Restaurer une sauvegarde</button>
       <button class="btn danger" data-act="wipe">Effacer toutes les données</button>
     </div>
-    <p class="muted">${S.order.length} ticket(s) Jira · ${Object.keys(S.local).length} ticket(s) annoté(s) · ${S.milestones.length} jalon(s) · ${S.docs.length} document(s)</p>
+    <p class="muted">${S.order.length} ticket(s) Jira · ${Object.keys(S.local).length} ticket(s) annoté(s) · ${S.milestones.length} jalon(s) · ${S.discovery.length} fiche(s) Discovery · ${S.docs.length} document(s)</p>
   </section>`;
 }

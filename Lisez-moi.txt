@@ -90,7 +90,7 @@ PowerShell est autorisé dans l'entreprise.
 
 LES ONGLETS
 -----------
-PRIORISATION WSJF
+WSJF (PRIORISATION)
 - Les tickets du backlog Jira, dans l'ordre Jira (rang).
 - Notez Valeur métier, Urgence, Réduction de risque / opportunité et
   Taille (Fibonacci) : le WSJF se calcule tout seul.
@@ -135,6 +135,25 @@ STORY MAP
 - « Gérer les tranches », « Tranches depuis les versions Jira »,
   export HTML et impression.
 
+DISCOVERY
+- Fiches de cadrage d'une opportunité, avant qu'elle n'existe dans Jira :
+  titre, énoncé du problème, persona, job à accomplir (Quand… / je veux… /
+  afin de…), résultat visé, solution retenue, hors périmètre, critères de
+  succès (un par ligne) et statut (à explorer, en test, validée,
+  abandonnée). « + Nouvelle fiche » ; la saisie est enregistrée au fil de
+  la frappe.
+- « Copier pour Jira » : copie une description de Feature mise en forme, à
+  coller dans Jira. Prism ne crée pas la Feature : créez-la vous-même.
+- « Découper en User Stories » : ouvre le découpage INVEST avec le texte
+  de la fiche. Le découpage obtenu reste attaché à la fiche : si vous la
+  modifiez, le bouton le retrouve, avec le texte à jour pour le relancer.
+- « Clé Jira de la Feature » (ex. PAY-12), une fois la Feature créée : le
+  détail de ce ticket affiche un lien « Cadrage Discovery » vers la fiche.
+- Les fiches restent dans le navigateur et sont incluses dans les
+  sauvegardes. Évitez d'y mettre des données personnelles (noms de
+  clients interviewés…) : le découpage avec IA les enverrait au
+  fournisseur d'IA.
+
 DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
 - Transforme une Feature Jira (ou une description libre) en User Stories
   au format du template de l'équipe : contexte, objectif (En tant que / Je
@@ -166,7 +185,8 @@ DOCUMENTS
 
 DÉTAIL D'UN TICKET (clic sur une clé, une barre ou une carte)
 - Infos Jira (lecture seule) + vos données : WSJF, dates de roadmap,
-  objectif, tranche, dépendances, notes, documents, lien « Ouvrir dans Jira ».
+  objectif, tranche, dépendances, notes, documents, lien « Ouvrir dans Jira »,
+  et lien « Cadrage Discovery » si une fiche Discovery porte sa clé.
 
 
 VOS DONNÉES

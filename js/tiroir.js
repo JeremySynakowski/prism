@@ -50,6 +50,7 @@ function renderDrawer() {
       ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ↗</a></p>` : ''}
       ${i.level >= 1 ? (() => { const an = analysesOf(i.key); return `<h4>Découpage INVEST</h4>${an ? `<p class="muted" style="margin:4px 0">Analyse du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s).</p>` : ''}
         <button class="btn primary small" data-act="iv-cut" data-key="${esc(i.key)}">✂ ${an ? 'Ouvrir le découpage' : 'Découper en User Stories'}</button>`; })() : ''}
+      ${discOf(i.key).length ? `<h4>Discovery</h4>${discOf(i.key).map(f => `<p style="margin:4px 0"><button class="link" data-act="disc-open" data-id="${esc(f.id)}">Cadrage Discovery : ${esc(f.title || 'Sans titre')}</button> <span class="disc-st ${esc(f.status)}">${esc(discStatus(f.status))}</span></p>`).join('')}` : ''}
 
       <h4>Priorisation WSJF</h4>
       <div class="wsjf-box">

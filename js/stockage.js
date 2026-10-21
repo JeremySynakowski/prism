@@ -35,12 +35,13 @@ const DB = {
     S.order  : clés dans l'ordre du backlog Jira (rank)
     S.local  : vos données par clé Jira (WSJF, dates, tranche, objectif, dépendances, notes)
     S.changes : changements constatés par la dernière synchro (S.lastJql : requête de cette synchro)
+    S.discovery : fiches de cadrage de l'onglet Discovery (avant Jira)
     Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
     rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), docs: [], analyses: {}, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), docs: [], analyses: {}, discovery: [], settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -53,6 +54,7 @@ function loadState(st) {
   if (!st) return;
   if (st.version === 2) {
     Object.assign(S, st);
+    if (!Array.isArray(S.discovery)) S.discovery = [];
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     return;
   }

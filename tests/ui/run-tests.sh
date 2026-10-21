@@ -4,7 +4,7 @@
 set -u
 DIR="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$DIR/../.." && pwd)"
 status=0
-for t in "${@:-po.test.js invest.test.js}"; do
+for t in "${@:-po.test.js invest.test.js discovery.test.js}"; do
   for f in $t; do
     rm -f "$DIR/mock-log.json"
     python3 -I "$DIR/mock-server.py" "$ROOT" 47818 & pid=$!

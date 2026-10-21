@@ -1,0 +1,135 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const S = __dirname, SHOT = S + '/captures/discovery', URL0 = 'http://127.0.0.1:47818/';
+fs.mkdirSync(SHOT, { recursive: true });
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1500, height: 1000 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:47818' });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
+  p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
+  const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
+  const tab = t => p.locator(`nav.tabs button[data-tab="${t}"]`).click();
+  const st = () => p.evaluate(() => S);
+  const fiche = async () => (await st()).discovery[0];
+  const clip = async () => { await p.waitForTimeout(300); return p.evaluate(() => navigator.clipboard.readText()); };
+
+  // 0. Connexion Jira et lecture du backlog (pour relier une fiche à une Feature)
+  await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
+  await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
+  await p.fill('[data-j="email"]', 'po@entreprise.com');
+  await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('.okbox:has-text("Connecté à")');
+  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
+
+  // 1. Onglet et fiche vide
+  ok('Onglet « Discovery » dans le bandeau', (await p.textContent('nav.tabs button[data-tab="discovery"]')).trim() === 'Discovery');
+  const topH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
+  ok('Bandeau sur une seule ligne (1 500 px) avec l’onglet Discovery', topH < 70, topH + ' px');
+  await tab('discovery');
+  ok('Aucune fiche : message et bouton de création', (await p.textContent('#view')).includes('Aucune fiche de cadrage') && await p.locator('[data-act="disc-new"]').count() >= 1);
+  await p.locator('[data-act="disc-new"]').first().click();
+  let s = await st();
+  ok('Nouvelle fiche créée, statut « À explorer »', s.discovery.length === 1 && s.discovery[0].status === 'explore' && await p.locator('[data-disc="title"]').count() === 1);
+
+  // 2. Saisie de la fiche
+  await p.fill('[data-disc="title"]', 'Paiement fractionné');
+  ok('Le titre se met à jour dans la liste pendant la frappe', (await p.textContent('.disc-list')).includes('Paiement fractionné'));
+  await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 300 €.');
+  await p.fill('[data-disc="persona"]', 'Client particulier, achat ponctuel');
+  await p.fill('[data-disc="when"]', 'mon panier dépasse mon budget du mois');
+  await p.fill('[data-disc="want"]', 'étaler le paiement');
+  await p.fill('[data-disc="so"]', 'acheter sans attendre');
+  await p.fill('[data-disc="outcome"]', 'Moins d’abandons de panier au-delà de 300 €');
+  await p.fill('[data-disc="solution"]', 'Paiement en trois fois sans frais');
+  await p.fill('[data-disc="outOfScope"]', 'Paiement en dix fois\nClients professionnels');
+  await p.fill('[data-disc="success"]', 'Taux d’abandon < 20 %\n5 % des commandes en trois fois');
+  ok('Aperçu du job à accomplir', (await p.textContent('#disc-job')).includes('Quand mon panier dépasse mon budget du mois, je veux étaler le paiement, afin d’acheter sans attendre.'), await p.textContent('#disc-job'));
+  await p.selectOption('[data-disc="status"]', 'test');
+  s = await st();
+  ok('Champs enregistrés dans S.discovery', s.discovery[0].title === 'Paiement fractionné' && s.discovery[0].job.want === 'étaler le paiement' && s.discovery[0].status === 'test' && s.discovery[0].success.includes('5 %'));
+  ok('Statut affiché dans la liste', (await p.textContent('.disc-list')).includes('En test'));
+  await p.fill('[data-disc="persona"]', 'Client particulier, achat ponctuel en ligne');
+  await p.waitForTimeout(600);   // enregistrement différé pendant la frappe (saveSoon)
+  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await tab('discovery');
+  s = await st();
+  ok('Fiche conservée après rechargement (frappe enregistrée)', s.discovery.length === 1 && s.discovery[0].persona === 'Client particulier, achat ponctuel en ligne' && (await p.inputValue('[data-disc="problem"]')).includes('300 €'), JSON.stringify(s.discovery).slice(0, 300));
+  await p.screenshot({ path: SHOT + '/01-fiche.png', fullPage: true });
+
+  // 3. Copier pour Jira
+  await p.click('[data-act="disc-copy"]');
+  const c1 = await clip();
+  ok('Copier pour Jira : description de Feature mise en forme', ['Problème', 'Les clients abandonnent', 'Persona', 'Job à accomplir', 'Quand mon panier dépasse', 'Résultat visé', 'Solution retenue', 'Hors périmètre', '- Paiement en dix fois', 'Critères de succès', '- Taux d’abandon < 20 %'].every(t => c1.includes(t)), c1.slice(0, 200));
+
+  // 4. Découper en User Stories
+  await p.click('[data-act="disc-cut"]');
+  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]');
+  const input = await p.inputValue('[data-iv="input"]');
+  ok('Découpage INVEST pré-rempli en description libre', input.startsWith('Feature : Paiement fractionné') && input.includes('Les clients abandonnent') && input.includes('Critères de succès'), input.slice(0, 80));
+  await p.click('[data-act="iv-go"]');
+  await p.waitForSelector('.iv-story', { timeout: 20000 });
+  s = await st();
+  const ak = await p.evaluate(() => IV.cur.featureKey);
+  ok('Clé de l’analyse mémorisée sur la fiche', s.discovery[0].analysisKey === ak && !!s.analyses[ak], ak);
+  ok('Requête d’analyse : texte de la fiche', log().filter(l => l.p === '/api/invest/analyze').pop().body.input === input);
+  await tab('discovery');
+  ok('La fiche indique son découpage', (await p.textContent('#view')).includes('2 US'));
+  // Fiche modifiée : le découpage précédent est retrouvé
+  await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 250 €.');
+  await p.click('[data-act="disc-cut"]');
+  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]');
+  ok('Fiche modifiée : son découpage est retrouvé', await p.locator('.iv-story').count() === 2 && (await p.inputValue('[data-iv="input"]')).includes('250 €'));
+  ok('Fiche modifiée : invitation à relancer', (await p.textContent('#view')).includes('La fiche a changé'));
+
+  // 5. Clé Jira de la Feature et lien depuis le tiroir
+  await tab('discovery');
+  await p.fill('[data-disc="jiraKey"]', ' pay-10 '); await p.locator('[data-disc="jiraKey"]').blur();
+  s = await st();
+  ok('Clé Jira saisie, normalisée', s.discovery[0].jiraKey === 'PAY-10' && (await p.inputValue('[data-disc="jiraKey"]')) === 'PAY-10');
+  ok('Feature reconnue dans le backlog', (await p.textContent('#disc-jira')).includes('Paiement QR code'));
+  await p.click('#disc-jira [data-act="open"]');
+  await p.waitForSelector('.drawer');
+  ok('Le tiroir de la Feature affiche « Cadrage Discovery »', (await p.textContent('.drawer')).includes('Cadrage Discovery'));
+  await p.screenshot({ path: SHOT + '/02-tiroir.png' });
+  await p.click('.drawer header [data-act="close-drawer"]');
+  await tab('wsjf');
+  await p.locator('button.key', { hasText: /^PAY-10$/ }).first().click();
+  await p.click('.drawer [data-act="disc-open"]');
+  ok('Le lien ouvre la fiche dans l’onglet Discovery', await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1 && await p.locator('.drawer').count() === 0 && (await p.inputValue('[data-disc="title"]')) === 'Paiement fractionné');
+  await p.fill('[data-disc="jiraKey"]', 'ZZZ-9'); await p.locator('[data-disc="jiraKey"]').blur();
+  ok('Clé absente du backlog : signalée', (await p.textContent('#disc-jira')).includes('pas dans le backlog'));
+  await p.fill('[data-disc="jiraKey"]', 'PAY-10'); await p.locator('[data-disc="jiraKey"]').blur();
+
+  // 6. Deuxième fiche, échappement, sélection
+  await p.locator('[data-act="disc-new"]').first().click();
+  await p.fill('[data-disc="title"]', '<img src=x onerror="window.__xss=1">Idée');
+  await p.selectOption('[data-disc="status"]', 'drop');
+  await tab('wsjf'); await tab('discovery');
+  ok('Texte échappé dans la liste', await p.locator('.disc-list img').count() === 0 && !(await p.evaluate(() => window.__xss)) && (await p.textContent('.disc-list')).includes('<img'));
+  ok('Deux fiches, la plus récente en tête', (await st()).discovery.length === 2 && (await p.locator('.disc-item').first().textContent()).includes('Idée'));
+  await p.locator('.disc-item', { hasText: 'Paiement fractionné' }).click();
+  ok('Sélection d’une fiche dans la liste', (await p.inputValue('[data-disc="title"]')) === 'Paiement fractionné');
+  await p.screenshot({ path: SHOT + '/03-liste.png', fullPage: true });
+
+  // 7. Sauvegarde, suppression
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);
+  const bkTxt = fs.readFileSync(await bk.path(), 'utf8');
+  ok('Sauvegarde : fiches Discovery incluses', JSON.parse(bkTxt).state.discovery.length === 2 && bkTxt.includes('Paiement fractionné'));
+  await p.locator('.disc-item', { hasText: 'Idée' }).click();
+  await p.click('[data-act="disc-del"]'); await confirm();
+  s = await st();
+  ok('Supprimer une fiche', s.discovery.length === 1 && s.discovery[0].title === 'Paiement fractionné');
+
+  ok('Aucune écriture vers Jira', !log().some(l => l.p === '/api/jira/wsjf') && log().filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+  ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });
