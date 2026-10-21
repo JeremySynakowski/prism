@@ -12,7 +12,12 @@ const filters = { q: '' };
 function go(t) { tab = t; render(); window.scrollTo(0, 0); }
 function render() {
   invalidateModel();
-  $$('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $$('nav.tabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $$('nav.tabs .tab-group').forEach(g => {
+    const cur = $(`[data-tab="${tab}"]`, g);
+    g.classList.toggle('on', !!cur); $('.tab-group-btn', g).classList.toggle('on', !!cur);
+    $('.cur', g).textContent = cur ? cur.dataset.short : '';
+  });
   const si = $('#sync-info');
   si.textContent = jiraSess.authenticated ? '● Jira' : '○ Jira';
   si.style.color = jiraSess.authenticated ? 'var(--ok)' : 'var(--muted)';
@@ -94,8 +99,11 @@ const ACT = {
   },
 };
 document.addEventListener('click', e => {
-  const t = e.target.closest('nav.tabs button');
-  if (t) return go(t.dataset.tab);
+  const gb = e.target.closest('.tab-group-btn');
+  if (gb) return toggleMenu(gb.parentElement);
+  const t = e.target.closest('nav.tabs button[data-tab]');
+  if (t) { closeMenus(true); return go(t.dataset.tab); }
+  if (!e.target.closest('.tab-group')) closeMenus();
   const a = e.target.closest('[data-act]');
   if (a && !a.disabled && ACT[a.dataset.act]) { e.preventDefault(); ACT[a.dataset.act](a, e); }
 });
@@ -189,8 +197,23 @@ document.addEventListener('change', async e => {
 // Bouton de la souris enfoncé (glisser-déposer possible) : la lecture automatique attend
 document.addEventListener('pointerdown', () => { pointerHeld = true; }, true);
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { pointerHeld = false; }, true));
+/* Menus du bandeau (voir .tab-group dans prism.css) */
+function closeMenus(shut = false) {
+  $$('nav.tabs .tab-group').forEach(g => { g.classList.remove('open'); $('.tab-group-btn', g).setAttribute('aria-expanded', 'false'); if (shut) g.classList.add('shut'); });
+  if (document.activeElement && document.activeElement.closest('nav.tabs')) document.activeElement.blur();
+}
+function toggleMenu(g) {
+  const open = !g.classList.contains('open');
+  closeMenus(); g.classList.remove('shut'); g.classList.toggle('open', open);
+  $('.tab-group-btn', g).setAttribute('aria-expanded', String(open));
+}
+$$('nav.tabs .tab-group').forEach(g => {
+  g.addEventListener('mouseleave', () => g.classList.remove('shut'));
+  g.addEventListener('mouseover', e => { if (e.target.closest('.tab-group-btn')) g.classList.remove('shut'); });   // retour sur le titre du menu
+});
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  if ($('nav.tabs .tab-group.open, nav.tabs .tab-group:focus-within')) return closeMenus(true);
   const m = $('#modal-root .modal-back:last-child');
   if (m) return m._close();
   if (drawerKey) closeDrawer();

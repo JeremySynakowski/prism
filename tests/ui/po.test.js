@@ -2,6 +2,8 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const S = __dirname, FX = S + '/fixtures', SHOT = S + '/captures/po', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
 fs.mkdirSync(SHOT, { recursive: true });
+// Journal des requêtes reçues par le faux serveur (route de test /__test/log)
+const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
 const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
 (async () => {
   const b = await chromium.launch();
@@ -11,7 +13,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
-  const tab = t => p.locator(`nav.tabs button[data-tab="${t}"]`).click();
+  // Onglet : directement, ou via le menu « Gestion du backlog » / « Discovery » (ouvert au survol)
+  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   // Attend la fin d'une lecture du backlog (bandeau du haut ou onglet Jira)
   const synced = async go => { const t0 = await p.evaluate(() => S.lastSync || 0); await go(); await p.waitForFunction(t => !jiraBusy && (S.lastSync || 0) > t, t0, { timeout: 15000 }); };
@@ -51,7 +54,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const i10 = s.issues['PAY-10'];
   ok('Ticket lu : dates, équipe, liens, hiérarchie', i10.start === '2026-09-01' && i10.due === '2026-11-30' && i10.team === 'Alpha' && i10.blocks.includes('PAY-12') && s.issues['PAY-11'].blocks.includes('PAY-13') && s.issues['PAY-100'].parent === 'PAY-10' && s.issues['PAY-100'].sp === 1);
   ok('WSJF pré-rempli depuis Jira sans écraser vos notes', s.local['PAY-100'].bv === 13 && s.local['PAY-101'].bv === 5 && s.local['PAY-101'].js === 5);
-  const log = JSON.parse(fs.readFileSync(S + '/mock-log.json')).filter(l => l.p.startsWith('/jira/'));
+  const log = (await readLog()).filter(l => l.p.startsWith('/jira/'));
   ok('Aucun appel en écriture vers Jira, ni token envoyé par le navigateur', log.length > 0 && log.every(l => l.m === 'GET' && !l.auth));
   await p.screenshot({ path: SHOT + '/01-jira.png', fullPage: true });
 
@@ -76,7 +79,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.check('[data-wtype="Bug"]');
 
   // 2 bis. Envoi des notes WSJF vers Jira : aperçu, confirmation, bilan (l'ordre du backlog n'est jamais touché)
-  const wsjfLog = () => JSON.parse(fs.readFileSync(S + '/mock-log.json')).filter(l => l.p === '/api/jira/wsjf');
+  const wsjfLog = async () => (await readLog()).filter(l => l.p === '/api/jira/wsjf');
   // Serveur lancé avant la mise à jour : la route n'existe pas encore (404 « Route inconnue »)
   let calls404 = 0;
   await p.route('**/api/jira/wsjf', r => { calls404++; return r.fulfill({ status: 404, contentType: 'application/json', body: '{"ok":false,"error":"Route inconnue"}' }); });
@@ -91,11 +94,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const preview = await p.locator('.modal').last().textContent();
   const nPreview = await p.locator('.modal').last().locator('tbody tr').count();
   ok('Aperçu avant envoi : seulement ce qui diffère de Jira', preview.includes('Score WSJF : — → 41') && preview.includes('Valeur métier : 8 → 13') && preview.includes('Taille : 3 → 2') && preview.includes('l’ordre du backlog n’est pas modifié'), preview.slice(0, 300));
-  ok('Rien n’est écrit avant confirmation', wsjfLog().length === 0);
+  ok('Rien n’est écrit avant confirmation', (await wsjfLog()).length === 0);
   await p.locator('.modal-back button', { hasText: 'Écrire dans Jira' }).click();
   await p.waitForSelector('.modal header:has-text("Envoi vers Jira terminé")', { timeout: 15000 });
-  const sent = wsjfLog().flatMap(l => l.body.updates), u104 = sent.find(u => u.key === 'PAY-104'), u100 = sent.find(u => u.key === 'PAY-100');
-  ok('Envoi par lots : un ticket par ligne de l’aperçu', wsjfLog().length === Math.ceil(nPreview / 10) && sent.length === nPreview, `${wsjfLog().length} lot(s), ${sent.length}/${nPreview}`);
+  const sent = (await wsjfLog()).flatMap(l => l.body.updates), u104 = sent.find(u => u.key === 'PAY-104'), u100 = sent.find(u => u.key === 'PAY-100');
+  ok('Envoi par lots : un ticket par ligne de l’aperçu', (await wsjfLog()).length === Math.ceil(nPreview / 10) && sent.length === nPreview, `${(await wsjfLog()).length} lot(s), ${sent.length}/${nPreview}`);
   ok('Valeurs envoyées : champs associés et score calculé', JSON.stringify(u104 && u104.fields) === '{"customfield_10060":41}' && JSON.stringify(u100 && u100.fields) === '{"customfield_10050":13,"customfield_10053":2,"customfield_10060":11}', JSON.stringify([u104, u100]));
   const bilan = await p.locator('.modal').last().textContent();
   ok('Bilan : tickets mis à jour et refus de Jira expliqué', bilan.includes(`${nPreview - 1} ticket(s) mis à jour`) && bilan.includes('PAY-101') && bilan.includes('écran approprié'), bilan);
@@ -313,6 +316,22 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Bandeau : nombre de changements', (await p.textContent('header [data-act="changes"]')).includes('6 changements'));
   const topH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
   ok('Bandeau sur une seule ligne (1 500 px)', topH < 70, topH + ' px');
+  // Menus du bandeau : survol, choix, fermeture ; clic et Échap pour le clavier ou le tactile
+  const menu = g => p.locator(`nav.tabs .tab-group[data-group="${g}"] .tab-menu`);
+  ok('Menus fermés par défaut', !(await menu('backlog').isVisible()) && !(await menu('discovery').isVisible()));
+  await p.hover('nav.tabs .tab-group[data-group="backlog"]');
+  ok('Survol : le menu « Gestion du backlog » s’ouvre', await menu('backlog').isVisible()
+    && (await menu('backlog').textContent()).replace(/\s+/g, ' ').includes('Priorisation WSJF Roadmap Story map Découpage INVEST'));
+  await p.screenshot({ path: SHOT + '/00-menu.png', clip: { x: 0, y: 0, width: 1500, height: 260 } });
+  await p.click('nav.tabs button[data-tab="roadmap"]');
+  ok('Choix dans le menu : onglet affiché et menu refermé', await p.locator('nav.tabs button.on[data-tab="roadmap"]').count() === 1 && !(await menu('backlog').isVisible())
+    && (await p.textContent('nav.tabs .tab-group.on .tab-group-btn')).includes('Roadmap'));
+  await p.mouse.move(5, 600);
+  await p.click('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn');
+  ok('Clic : le menu « Discovery » s’ouvre', await menu('discovery').isVisible());
+  await p.mouse.move(5, 600); await p.keyboard.press('Escape');
+  ok('Échap referme le menu', !(await menu('discovery').isVisible()));
+  await tab('wsjf');
   await p.locator('header.top').screenshot({ path: SHOT + '/00-bandeau.png' });
   const rowOf = k => p.locator('tbody tr', { has: p.locator('button.key', { hasText: new RegExp(`^${k}$`) }) });
   ok('Repères dans la liste WSJF : nouveau, modifié', (await rowOf('PAY-400').textContent()).includes('nouveau') && (await rowOf('PAY-107').textContent()).includes('modifié') && !(await rowOf('PAY-104').textContent()).includes('modifié'));
@@ -376,7 +395,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Règles désactivées ou sans ticket absentes du panneau', await p.locator('#health [data-rule="wsjf"]').count() === 0 && await p.locator('#health [data-rule="old"]').count() === 0);
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.check('[data-hrule="wsjf"]'); await p.fill('[data-hdays]', '90'); await p.locator('[data-hdays]').blur();
-  ok('Santé du backlog : aucune écriture vers Jira', JSON.parse(fs.readFileSync(S + '/mock-log.json')).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+  ok('Santé du backlog : aucune écriture vers Jira', (await readLog()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   await mock('base'); await syncTop();
 
   // 7 ter. Synchronisation automatique (Réglages) : à l'ouverture et à intervalle régulier

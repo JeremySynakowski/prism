@@ -23,6 +23,16 @@ nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 nav.tabs button { border: 0; background: transparent; padding: 7px 8px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 600; }
 nav.tabs button:hover { background: var(--panel2); color: var(--text); }
 nav.tabs button.on { background: var(--accent-soft); color: var(--accent); }
+/* Menus « Gestion du backlog » / « Discovery » : ouverts au survol, au clic (.open) ou au clavier ;
+   refermés après un choix (.shut) jusqu'à ce que la souris quitte le menu */
+.tab-group { position: relative; }
+.tab-group-btn .cur { font-weight: 500; opacity: .8; }
+.tab-group-btn .cur:not(:empty)::before { content: ' · '; }
+.tab-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 30; min-width: 210px; flex-direction: column; gap: 2px;
+  padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(16,24,40,.14); }
+.tab-group:hover .tab-menu, .tab-group:focus-within .tab-menu, .tab-group.open .tab-menu { display: flex; }
+.tab-group.shut .tab-menu { display: none; }
+nav.tabs .tab-menu button { text-align: left; width: 100%; }
 .top .spacer { flex: 1; }
 header.top { gap: 8px; } header.top > .btn { padding: 5px 10px; font-size: 13px; }
 .sync { font-size: 12px; color: var(--muted); }

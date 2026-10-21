@@ -3,7 +3,9 @@ const fs = require('fs');
 const S = __dirname, SHOT = S + '/captures/discovery', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
 fs.mkdirSync(SHOT, { recursive: true });
 const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
-const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
+// Journal des requêtes reçues par le faux serveur (route de test /__test/log)
+const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
+const log = readLog;
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1500, height: 1000 } });
@@ -14,7 +16,8 @@ const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
-  const tab = t => p.locator(`nav.tabs button[data-tab="${t}"]`).click();
+  // Onglet : directement, ou via le menu « Gestion du backlog » / « Discovery » (ouvert au survol)
+  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const fiche = async () => (await st()).discovery[0];
   const clip = async () => { await p.waitForTimeout(300); return p.evaluate(() => navigator.clipboard.readText()); };
@@ -29,7 +32,8 @@ const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
 
   // 1. Onglet et fiche vide
-  ok('Onglet « Discovery » dans le bandeau', (await p.textContent('nav.tabs button[data-tab="discovery"]')).trim() === 'Discovery');
+  ok('Menu « Discovery » du bandeau, entrée « Fiches de cadrage »', (await p.textContent('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn')).includes('Discovery')
+    && (await p.textContent('nav.tabs button[data-tab="discovery"]')).trim() === 'Fiches de cadrage');
   const topH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
   ok('Bandeau sur une seule ligne (1 500 px) avec l’onglet Discovery', topH < 70, topH + ' px');
   await tab('discovery');
@@ -70,7 +74,7 @@ const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
 
   // 4. Découper en User Stories
   await p.click('[data-act="disc-cut"]');
-  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]');
+  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
   const input = await p.inputValue('[data-iv="input"]');
   ok('Découpage INVEST pré-rempli en description libre', input.startsWith('Feature : Paiement fractionné') && input.includes('Les clients abandonnent') && input.includes('Critères de succès'), input.slice(0, 80));
   await p.click('[data-act="iv-go"]');
@@ -78,13 +82,13 @@ const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
   s = await st();
   const ak = await p.evaluate(() => IV.cur.featureKey);
   ok('Clé de l’analyse mémorisée sur la fiche', s.discovery[0].analysisKey === ak && !!s.analyses[ak], ak);
-  ok('Requête d’analyse : texte de la fiche', log().filter(l => l.p === '/api/invest/analyze').pop().body.input === input);
+  ok('Requête d’analyse : texte de la fiche', (await log()).filter(l => l.p === '/api/invest/analyze').pop().body.input === input);
   await tab('discovery');
   ok('La fiche indique son découpage', (await p.textContent('#view')).includes('2 US'));
   // Fiche modifiée : le découpage précédent est retrouvé
   await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 250 €.');
   await p.click('[data-act="disc-cut"]');
-  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]');
+  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
   ok('Fiche modifiée : son découpage est retrouvé', await p.locator('.iv-story').count() === 2 && (await p.inputValue('[data-iv="input"]')).includes('250 €'));
   ok('Fiche modifiée : invitation à relancer', (await p.textContent('#view')).includes('La fiche a changé'));
 
@@ -127,7 +131,7 @@ const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
   s = await st();
   ok('Supprimer une fiche', s.discovery.length === 1 && s.discovery[0].title === 'Paiement fractionné');
 
-  ok('Aucune écriture vers Jira', !log().some(l => l.p === '/api/jira/wsjf') && log().filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+  ok('Aucune écriture vers Jira', !(await log()).some(l => l.p === '/api/jira/wsjf') && (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

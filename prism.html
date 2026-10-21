@@ -12,11 +12,21 @@
 <header class="top">
   <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3 3 19l9-3z" fill="#fff"/><path d="M12 3l9 16-9-3z" fill="#fff" opacity=".55"/></svg></span>Prism</div>
   <nav class="tabs" aria-label="Sections">
-    <button data-tab="wsjf" title="Priorisation WSJF">WSJF</button>
-    <button data-tab="roadmap">Roadmap</button>
-    <button data-tab="storymap">Story map</button>
-    <button data-tab="discovery">Discovery</button>
-    <button data-tab="invest">Découpage INVEST</button>
+    <div class="tab-group" data-group="backlog">
+      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Gestion du backlog<span class="cur"></span> ▾</button>
+      <div class="tab-menu" role="menu">
+        <button data-tab="wsjf" data-short="WSJF" role="menuitem">Priorisation WSJF</button>
+        <button data-tab="roadmap" data-short="Roadmap" role="menuitem">Roadmap</button>
+        <button data-tab="storymap" data-short="Story map" role="menuitem">Story map</button>
+        <button data-tab="invest" data-short="INVEST" role="menuitem">Découpage INVEST</button>
+      </div>
+    </div>
+    <div class="tab-group" data-group="discovery">
+      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Discovery<span class="cur"></span> ▾</button>
+      <div class="tab-menu" role="menu">
+        <button data-tab="discovery" data-short="Cadrage" role="menuitem">Fiches de cadrage</button>
+      </div>
+    </div>
     <button data-tab="docs">Documents</button>
     <button data-tab="jira">Jira</button>
     <button data-tab="settings">Réglages</button>

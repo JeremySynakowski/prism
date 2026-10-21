@@ -90,6 +90,12 @@ PowerShell est autorisé dans l'entreprise.
 
 LES ONGLETS
 -----------
+En haut de l'écran, « Gestion du backlog » regroupe Priorisation WSJF,
+Roadmap, Story map et Découpage INVEST ; « Discovery » regroupe les
+fiches de cadrage. Survolez le menu (ou cliquez dessus) puis choisissez ;
+le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
+Documents, Jira et Réglages restent des onglets directs.
+
 WSJF (PRIORISATION)
 - Les tickets du backlog Jira, dans l'ordre Jira (rang).
 - Notez Valeur métier, Urgence, Réduction de risque / opportunité et

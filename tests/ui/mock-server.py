@@ -76,13 +76,11 @@ class H(http.server.BaseHTTPRequestHandler):
     def body(self):
         n = int(self.headers.get('Content-Length', 0) or 0)
         return json.loads(self.rfile.read(n).decode() or 'null') if n else None
-    def dump(self):
-        # Écriture atomique : le test peut lire le journal à tout moment
-        f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mock-log.json')
-        with LOCK:
-            with open(f + '.tmp', 'w') as out: json.dump(LOG, out, ensure_ascii=False, indent=1)
-            os.replace(f + '.tmp', f)
     def do_GET(self):
+        # Journal des requêtes, lu par les tests (route de test seulement) : servi en mémoire, sans fichier,
+        # car un fichier lu pendant sa réécriture échoue ou bloque sur le disque Windows vu depuis WSL
+        if self.path == '/__test/log':
+            with LOCK: return self.send(200, list(LOG))
         if self.path.startswith('/jira/') or self.path.startswith('/api/'): return self.api('GET')
         rel = urllib.parse.unquote(urllib.parse.urlparse(self.path).path.lstrip('/')) or 'prism.html'
         f = os.path.join(ROOT, rel)
@@ -100,12 +98,12 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.headers.get('X-Outil-Key') != KEY: return self.send(403, b'bad key', 'text/plain')
         u = urllib.parse.urlparse(self.path); p = u.path
         if p.startswith('/jira/'):
-            LOG.append({'m': method, 'p': p, 'auth': self.headers.get('Authorization')}); self.dump()
+            with LOCK: LOG.append({'m': method, 'p': p, 'auth': self.headers.get('Authorization')})
             if method != 'GET': return self.send(405, b'lecture seule', 'text/plain')
             if not SESSION['auth']: return self.send(401, {"errorMessages": ["Connectez-vous"]})
             return self.jira(p[5:], urllib.parse.parse_qs(u.query))
         b = self.body() if method == 'POST' else None
-        LOG.append({'m': method, 'p': p, 'body': b}); self.dump()
+        with LOCK: LOG.append({'m': method, 'p': p, 'body': b})
         if p == '/api/jira/session':
             a = SESSION['auth'] or {}; sv = SESSION['saved'] or {}
             return self.send(200, {"ok": True, "authenticated": bool(SESSION['auth']), "name": a.get('name', ''), "url": a.get('url') or sv.get('url', ''), "email": a.get('email') or sv.get('email', ''), "hasSavedToken": bool(SESSION['saved'])})

@@ -8,7 +8,6 @@ status=0
 free_port() { python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'; }
 for t in "${@:-po.test.js invest.test.js discovery.test.js}"; do
   for f in $t; do
-    rm -f "$DIR/mock-log.json"
     port="${PRISM_TEST_PORT:-$(free_port)}"
     python3 -I "$DIR/mock-server.py" "$ROOT" "$port" & pid=$!
     sleep 1
