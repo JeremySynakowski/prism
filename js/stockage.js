@@ -71,15 +71,27 @@ function loadState(st) {
   if (st.settings && st.settings.roadmap) S.settings.roadmap.columns = st.settings.roadmap.columns || S.settings.roadmap.columns;
 }
 let saveTimer = null;
+/* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est
+   abandonnée avec la page. flushSave garde donc aussi l'état dans le localStorage (écriture
+   synchrone, « opo-pending »), repris au démarrage s'il est plus récent que la base (savedAt). */
+const PENDING_KEY = 'opo-pending';
+let pendingRestored = false;
+function readPending() { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch { return null; } }
+function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch {} }
 async function readState() {
   const [main, jira] = await Promise.all([DB.get('state', 'main'), DB.get('state', 'jira')]);
-  return main && jira ? Object.assign({}, main, jira) : main;
+  const st = main && jira ? Object.assign({}, main, jira) : main;
+  const pending = readPending();
+  if (pending && pending.user && pending.at > ((st && st.savedAt) || 0)) { pendingRestored = true; return Object.assign({}, st || {}, pending.user); }
+  if (pending) clearPending();   // périmé : la base a été enregistrée depuis (autre onglet, par exemple)
+  return st;
 }
 function persist() {
+  S.savedAt = Date.now();
   const { issues, order, ...user } = S, entries = [['main', user]], withJira = jiraDirty;
   if (withJira) entries.push(['jira', { issues, order }]);
   jiraDirty = false;
-  return DB.putMany('state', entries).catch(e => { if (withJira) jiraDirty = true; throw e; });
+  return DB.putMany('state', entries).then(clearPending, e => { if (withJira) jiraDirty = true; throw e; });
 }
 // Enregistrement immédiat après chaque action ; différé (saveSoon) seulement pendant la frappe
 function save() {
@@ -90,7 +102,12 @@ function saveSoon() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 300);
 }
-function flushSave() { if (saveTimer !== null) save(); }
+function flushSave() {
+  if (saveTimer === null) return;
+  const { issues, order, ...user } = S;
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify({ at: Date.now(), user })); } catch {}
+  save();
+}
 // Enregistre immédiatement si l'onglet est fermé ou rechargé juste après une modification
 window.addEventListener('pagehide', flushSave);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });

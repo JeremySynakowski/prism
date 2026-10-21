@@ -13,3 +13,6 @@ tests/ui/captures/
 tests/ui/mock-log.json
 tests/ui/mock-log.json.tmp
 tests/ui/.deps/
+
+# Copies de travail des agents Claude Code
+.claude/worktrees/

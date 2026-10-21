@@ -1,13 +1,13 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
-const S = __dirname, FX = S + '/fixtures', SHOT = S + '/captures/invest', URL0 = 'http://127.0.0.1:47818/';
+const S = __dirname, FX = S + '/fixtures', SHOT = S + '/captures/invest', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
 fs.mkdirSync(SHOT, { recursive: true });
 const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
 const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1500, height: 1000 } });
-  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:47818' });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));

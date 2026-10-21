@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
-const S = __dirname, FX = S + '/fixtures', SHOT = S + '/captures/po', URL0 = 'http://127.0.0.1:47818/';
+const S = __dirname, FX = S + '/fixtures', SHOT = S + '/captures/po', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
 fs.mkdirSync(SHOT, { recursive: true });
 const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
 (async () => {
@@ -218,6 +218,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.screenshot({ path: SHOT + '/06-drawer.png' });
   await p.click('.drawer header [data-act="close-drawer"]');
   ok('Flèche pointillée pour la dépendance de l’outil', await p.locator('svg.deps path[stroke-dasharray]').count() >= 1);
+  // Rechargement aussitôt après une frappe : l'enregistrement IndexedDB est abandonné avec la page
+  await p.locator('.tl-left button', { hasText: 'Déclarer un litige' }).click();
+  await p.fill('[data-lf="notes"]', 'Dernière frappe gardée');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  ok('Frappe gardée malgré un rechargement immédiat', (await st()).local['PAY-13'].notes === 'Dernière frappe gardée', (await st()).local['PAY-13'].notes);
+  // Un état en attente plus ancien que la base (autre onglet fermé avant) ne l'écrase pas
+  await p.evaluate(() => localStorage.setItem('opo-pending', JSON.stringify({ at: 1, user: Object.assign({}, S, { local: {} }) })));
+  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  ok('État en attente périmé ignoré', (await st()).local['PAY-13'].notes === 'Dernière frappe gardée' && await p.evaluate(() => localStorage.getItem('opo-pending')) === null);
 
   // 6. Documents
   await tab('docs');

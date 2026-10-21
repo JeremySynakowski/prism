@@ -64,7 +64,7 @@ Les tickets Jira sont enregistrés à part de vos données (clé `jira` d'Indexe
 - Seule écriture : la route `/api/jira/wsjf` écrit des nombres dans des champs personnalisés (`customfield_*`, 5 au plus par ticket) ; le serveur vérifie toute la demande avant la première écriture. Jira notifie les observateurs des tickets modifiés comme pour une modification à la main.
 - Le token API est tenu par le serveur local, jamais par le navigateur ; s'il est mémorisé, il est chiffré par Windows DPAPI (compte Windows courant) dans `%LOCALAPPDATA%\OutilPO` (nom de dossier conservé depuis l'ancien nom de l'outil, pour garder les tokens déjà mémorisés).
 - La clé de l'IA reste dans le navigateur (localStorage) et n'est pas incluse dans les sauvegardes. Le contenu de la Feature et des documents est envoyé au fournisseur d'IA choisi.
-- Les données de l'outil (notes WSJF, dates, jalons, tranches, documents) sont stockées localement dans le navigateur (IndexedDB). Des sauvegardes JSON peuvent être exportées et restaurées.
+- Les données de l'outil (notes WSJF, dates, jalons, tranches, documents) sont stockées localement dans le navigateur (IndexedDB ; à la fermeture de la page juste après une saisie, l'état en attente passe aussi par le localStorage le temps d'être repris). Des sauvegardes JSON peuvent être exportées et restaurées.
 
 Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts PowerShell est autorisé dans votre entreprise.
 

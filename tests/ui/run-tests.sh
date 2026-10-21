@@ -4,12 +4,15 @@
 set -u
 DIR="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$DIR/../.." && pwd)"
 status=0
+# Port libre choisi à chaque passage (ou imposé par PRISM_TEST_PORT) : deux suites peuvent tourner en même temps
+free_port() { python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'; }
 for t in "${@:-po.test.js invest.test.js discovery.test.js}"; do
   for f in $t; do
     rm -f "$DIR/mock-log.json"
-    python3 -I "$DIR/mock-server.py" "$ROOT" 47818 & pid=$!
+    port="${PRISM_TEST_PORT:-$(free_port)}"
+    python3 -I "$DIR/mock-server.py" "$ROOT" "$port" & pid=$!
     sleep 1
-    node "$DIR/$f" || status=1
+    PRISM_TEST_PORT="$port" node "$DIR/$f" || status=1
     kill $pid 2>/dev/null; wait $pid 2>/dev/null
   done
 done

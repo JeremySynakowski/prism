@@ -197,7 +197,7 @@ const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */
 (async () => {
-  try { await DB.open(); loadState(await readState()); }
+  try { await DB.open(); loadState(await readState()); if (pendingRestored) save(); }
   catch (e) { loadState(null); toast('Stockage local indisponible : ' + e.message, 'err'); }
   if (!S.order.length) tab = 'jira';
   render();

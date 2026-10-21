@@ -1,5 +1,6 @@
-﻿# Tests de bout en bout du serveur de Prism : vrai serveur (port 47898,
-# sans navigateur, Jira simulé autorisé) + faux Jira (47897) + faux Claude (17844).
+﻿# Tests de bout en bout du serveur de Prism : vrai serveur (sans navigateur, Jira simulé
+# autorisé) + faux Jira + faux Claude, chacun sur un port libre choisi à chaque passage
+# (deux suites peuvent tourner en même temps).
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
 $script:TestCount = 0; $script:TestFailures = 0
@@ -10,12 +11,14 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('opo-e2e-' + [Guid]::NewGuid().ToS
 New-Item -ItemType Directory $work | Out-Null
 $creds = Join-Path $work 'credentials.json'
 $requests = Join-Path $work 'requests'
-$jiraBase = 'http://127.0.0.1:47897'
+function Get-FreePort { $l = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $l.Start(); $p = $l.LocalEndpoint.Port; $l.Stop(); return $p }
+$srvPort = Get-FreePort; $jiraPort = Get-FreePort; $aiPort = Get-FreePort
+$jiraBase = "http://127.0.0.1:$jiraPort"
 function Quote([string]$Path) { return '"' + $Path + '"' }
-$mockAi = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-ai.ps1')), '-RequestDir', (Quote $requests), '-FixtureDir', (Quote (Join-Path $PSScriptRoot 'fixtures')) -PassThru -WindowStyle Hidden
-$mockJira = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-jira.ps1')) -PassThru -WindowStyle Hidden
-$srv = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $repo 'serveur-prism.ps1')), '-Port', '47898', '-TestJiraSite', $jiraBase, '-CredentialPath', (Quote $creds), '-NoBrowser' -PassThru -WindowStyle Hidden
-$base = 'http://localhost:47898'
+$mockAi = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-ai.ps1')), '-RequestDir', (Quote $requests), '-FixtureDir', (Quote (Join-Path $PSScriptRoot 'fixtures')), '-Port', $aiPort -PassThru -WindowStyle Hidden
+$mockJira = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-jira.ps1')), '-Port', $jiraPort -PassThru -WindowStyle Hidden
+$srv = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $repo 'serveur-prism.ps1')), '-Port', $srvPort, '-TestJiraSite', $jiraBase, '-CredentialPath', (Quote $creds), '-NoBrowser' -PassThru -WindowStyle Hidden
+$base = "http://localhost:$srvPort"
 Add-Type -AssemblyName System.Net.Http
 $http = New-Object System.Net.Http.HttpClient
 $http.Timeout = [TimeSpan]::FromMinutes(5)
@@ -91,7 +94,7 @@ try {
     Assert-True 'reconnexion sans ressaisir le token' ($r.Data.ok) "$($r.Text)"
 
     # --- Découpage INVEST
-    $ai = @{ enabled = $true; provider = 'anthropic'; apiKey = 'sk-ant-test'; endpoint = 'http://127.0.0.1:17844'; model = '' }
+    $ai = @{ enabled = $true; provider = 'anthropic'; apiKey = 'sk-ant-test'; endpoint = "http://127.0.0.1:$aiPort"; model = '' }
     $r = Call POST '/api/invest/ai-test' @{ ai = $ai }
     Assert-True 'test IA' ($r.Data.ok) "$($r.Text)"
     $doc = @{ name = 'regles.txt'; type = 'text/plain'; data = 'data:text/plain;base64,' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("Règle R12 : le paiement en trois fois n'est proposé qu'au-delà de 100 euros.")) }
