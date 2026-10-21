@@ -178,10 +178,15 @@ STORY MAP
 DISCOVERY
 - Fiches de cadrage d'une opportunité, avant qu'elle n'existe dans Jira :
   titre, énoncé du problème, persona, job à accomplir (Quand… / je veux… /
-  afin de…), résultat visé, solution retenue, hors périmètre, critères de
-  succès (un par ligne) et statut (à explorer, en test, validée,
-  abandonnée). « + Nouvelle fiche » ; la saisie est enregistrée au fil de
-  la frappe.
+  afin de…), résultat visé, solution retenue, comportements attendus,
+  hors périmètre, critères de succès (un par ligne) et statut (à explorer,
+  en test, validée, abandonnée). « + Nouvelle fiche » ; la saisie est
+  enregistrée au fil de la frappe.
+- Comportements attendus : ce que l'utilisateur pourra faire, un par
+  ligne, avec un acteur et une action (« Le client doit pouvoir choisir le
+  nombre d'échéances », « Le système doit afficher l'échéancier »). C'est
+  ce que le découpage INVEST transforme en User Stories : sans IA, le
+  moteur local ne trouve rien dans une fiche qui n'en contient pas.
 - La sortie d'une fiche est une Feature dans Jira. Un parcours en haut de
   l'onglet montre où en est la fiche sélectionnée : 1 Cadrer, 2 Valider
   (statut « Validée »), 3 Créer dans Jira (clé de la Feature saisie),
@@ -196,6 +201,15 @@ DISCOVERY
   modifiez, le bouton le retrouve, avec le texte à jour pour le relancer.
 - « Clé Jira de la Feature » (ex. PAY-12), une fois la Feature créée : le
   détail de ce ticket affiche un lien « Cadrage Discovery » vers la fiche.
+- « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
+  la partager ; « Importer une fiche » ajoute une fiche exportée depuis
+  Prism (jamais d'écrasement : un réimport crée une copie). Le lien vers
+  un découpage, propre à votre poste, ne voyage pas.
+- Exemple prêt à importer : exemples\fiche-cadrage-paiement-fractionne.json
+  (opportunité « Paiement fractionné », statut Validée). Importez-la, puis
+  suivez le parcours : Copier pour Jira, clé de la Feature, découpage
+  INVEST, puis WSJF, Roadmap et Story map une fois la Feature et ses
+  stories lues dans Jira.
 - Les fiches restent dans le navigateur et sont incluses dans les
   sauvegardes. Évitez d'y mettre des données personnelles (noms de
   clients interviewés…) : le découpage avec IA les enverrait au

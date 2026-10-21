@@ -90,6 +90,8 @@ const ACT = {
   'disc-copy': () => discCopy(),
   'disc-cut': () => discCut(),
   'disc-open': a => discOpen(a.dataset.id),
+  'disc-export': () => discExport(),
+  'disc-import': () => $('#file-disc').click(),
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
   'backup': () => exportBackup(),
@@ -205,6 +207,7 @@ document.addEventListener('change', async e => {
   }
   if (el.id === 'file-docs') { await addFiles([...el.files]); el.value = ''; return; }
   if (el.id === 'file-attach') { await addFiles([...el.files], drawerKey); el.value = ''; return; }
+  if (el.id === 'file-disc') { if (el.files[0]) await discImport(el.files[0]); el.value = ''; return; }
   if (el.id === 'file-backup') { if (el.files[0]) await restoreBackup(el.files[0]); el.value = ''; return; }
 });
 // Bouton de la souris enfoncé (glisser-déposer possible) : la lecture automatique attend

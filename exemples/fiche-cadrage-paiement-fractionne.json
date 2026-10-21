@@ -1,0 +1,25 @@
+{
+  "app": "outil-po",
+  "type": "fiche-cadrage",
+  "version": 1,
+  "exported": "2026-10-21T09:00:00.000Z",
+  "fiches": [
+    {
+      "title": "Paiement fractionné",
+      "status": "valid",
+      "problem": "Au-delà de 150 € de panier, 38 % des clients abandonnent sur la page de paiement, contre 21 % en dessous. Lors des 8 entretiens menés en septembre, 6 clients ont cité le montant à régler en une fois comme frein principal (« je repousse l'achat à la fin du mois »). Les concurrents directs proposent déjà le paiement en 3 ou 4 fois.",
+      "persona": "Client particulier, 25-45 ans, achat ponctuel d'équipement entre 150 € et 1 500 €, paie par carte bancaire, attentif à son budget mensuel.",
+      "job": {
+        "when": "je valide un panier important en fin de mois",
+        "want": "étaler mon paiement en plusieurs fois sans frais cachés",
+        "so": "acheter maintenant sans déséquilibrer mon budget"
+      },
+      "outcome": "Réduire l'abandon au paiement des paniers de plus de 150 € de 38 % à 25 % en 3 mois, sans hausse des impayés au-delà de 1,5 %.",
+      "solution": "Proposer, à l'étape de paiement, le paiement en 3 ou 4 fois sans frais pour les paniers de 100 € à 2 000 €, via un partenaire de financement : choix du nombre d'échéances, échéancier affiché avant validation (dates et montants), première échéance débitée à la commande, rappel par e-mail avant chaque échéance.",
+      "behaviors": "Le client doit pouvoir choisir de payer en 3 ou 4 fois sans frais à l'étape de paiement lorsque son panier est compris entre 100 € et 2 000 €\nLe système doit afficher l'échéancier, avec la date et le montant de chaque échéance, avant que le client valide sa commande\nLe système doit débiter la première échéance au moment de la validation de la commande\nLe client doit recevoir un e-mail de rappel 3 jours avant chaque échéance\nLe client doit pouvoir consulter ses échéances restantes depuis son espace client\nLe système doit proposer le paiement comptant lorsque le partenaire de financement refuse le paiement fractionné",
+      "outOfScope": "Crédit à la consommation au-delà de 4 échéances\nPaiement fractionné en magasin\nPaniers de moins de 100 €\nRemboursement anticipé des échéances depuis l'espace client",
+      "success": "Taux d'abandon au paiement des paniers > 150 € inférieur à 25 % après 3 mois\nAu moins 15 % des paniers éligibles payés en plusieurs fois\nTaux d'impayés inférieur à 1,5 %\nMoins de 2 % des contacts au service client liés au paiement fractionné",
+      "jiraKey": ""
+    }
+  ]
+}

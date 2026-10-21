@@ -160,6 +160,46 @@ const log = readLog;
   s = await st();
   ok('Supprimer une fiche', s.discovery.length === 1 && s.discovery[0].title === 'Paiement fractionné');
 
+  // 8. Export et import de fiches (fichier JSON à partager)
+  const [ex] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="disc-export"]')]);
+  const exJson = JSON.parse(fs.readFileSync(await ex.path(), 'utf8')), exF = exJson.fiches && exJson.fiches[0];
+  ok('Export : fichier de la fiche, sans les liens propres à ce poste', ex.suggestedFilename() === 'fiche-cadrage-paiement-fractionne.json' && exJson.type === 'fiche-cadrage'
+    && exJson.fiches.length === 1 && exF.title === 'Paiement fractionné' && exF.job && !('id' in exF) && !('analysisKey' in exF), ex.suggestedFilename() + ' ' + JSON.stringify(exF).slice(0, 200));
+  const exemple = S + '/../../exemples/fiche-cadrage-paiement-fractionne.json';
+  await p.setInputFiles('#file-disc', exemple);
+  await p.waitForFunction(() => S.discovery.length === 2);
+  s = await st();
+  const imp = s.discovery[0];
+  ok('Import de la fiche d’exemple : nouvelle fiche, sélectionnée', imp.title === 'Paiement fractionné' && imp.status === 'valid' && imp.persona.startsWith('Client particulier')
+    && imp.job.want.includes('étaler') && imp.id !== s.discovery[1].id && imp.analysisKey === '' && (await p.inputValue('[data-disc="persona"]')).startsWith('Client particulier'));
+  ok('Fiche importée : parcours à l’étape ② Valider', (await p.textContent('.disc-path li.on')).includes('Valider'));
+  // Comportements attendus : rubrique de la fiche, reprise dans la copie pour Jira et dans le texte du découpage
+  ok('Rubrique « Comportements attendus » remplie par l’import', (await p.inputValue('[data-disc="behaviors"]')).startsWith('Le client doit pouvoir choisir') && imp.behaviors.split('\n').length === 6);
+  await p.click('[data-act="disc-copy"]');
+  const cpy = await clip();
+  ok('Copie pour Jira : comportements attendus en liste, après la solution', /Solution retenue\n[^]*\n\nComportements attendus\n- Le client doit pouvoir choisir/.test(cpy) && cpy.indexOf('Comportements attendus') < cpy.indexOf('Hors périmètre'), cpy.slice(0, 120));
+  await p.click('[data-act="disc-cut"]');
+  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
+  ok('Découpage : le texte envoyé contient les comportements attendus', (await p.evaluate(() => IV.input)).includes("Comportements attendus\n- Le client doit pouvoir choisir") && (await p.evaluate(() => IV.input)).includes("\n- Le système doit afficher l'échéancier"));
+  await tab('discovery');
+  await p.fill('[data-disc="behaviors"]', 'Le client doit pouvoir annuler');
+  ok('Saisie des comportements attendus enregistrée', (await st()).discovery[0].behaviors === 'Le client doit pouvoir annuler');
+  await p.setInputFiles('#file-disc', await ex.path());
+  await p.waitForFunction(() => S.discovery.length === 3);
+  ok('Réimport d’une fiche exportée : copie ajoutée, rien d’écrasé', (await st()).discovery.filter(f => f.title === 'Paiement fractionné').length === 3);
+  const tmp = S + '/captures/discovery';
+  fs.writeFileSync(tmp + '/pas-une-fiche.json', JSON.stringify({ app: 'outil-po', state: {} }));
+  await p.setInputFiles('#file-disc', tmp + '/pas-une-fiche.json');
+  await p.waitForSelector('#toast .err:has-text("fiche de cadrage")');
+  ok('Fichier qui n’est pas une fiche : refusé', (await st()).discovery.length === 3);
+  fs.writeFileSync(tmp + '/piege.json', JSON.stringify({ app: 'outil-po', type: 'fiche-cadrage', version: 1, fiches: [{ title: '<img src=x onerror="window.pirate=1">', status: 'pirate', analysisKey: 'x', id: 'imposé', problem: 42, job: 'texte' }] }));
+  await p.setInputFiles('#file-disc', tmp + '/piege.json');
+  await p.waitForFunction(() => S.discovery.length === 4);
+  s = await st();
+  ok('Import contrôlé : texte échappé, statut, clés internes et types ramenés aux valeurs sûres', s.discovery[0].status === 'explore' && s.discovery[0].analysisKey === '' && s.discovery[0].id !== 'imposé'
+    && s.discovery[0].problem === '42' && s.discovery[0].job.when === '' && await p.locator('.disc-list img').count() === 0 && !(await p.evaluate(() => window.pirate)));
+  await p.screenshot({ path: SHOT + '/04-import.png', fullPage: true });
+
   ok('Aucune écriture vers Jira', !(await log()).some(l => l.p === '/api/jira/wsjf') && (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();

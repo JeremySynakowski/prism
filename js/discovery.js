@@ -3,7 +3,7 @@
 
 /* =====================================================================
    Fiches de cadrage (S.discovery) : problème, persona, job à accomplir,
-   résultat visé, solution, hors périmètre, critères de succès, statut.
+   résultat visé, solution, comportements attendus, hors périmètre, critères de succès, statut.
    Rien n'est écrit dans Jira : la Feature se crée à la main (« Copier pour Jira »).
    ===================================================================== */
 const DISC_STATUS = [['explore', 'À explorer'], ['test', 'En test'], ['valid', 'Validée'], ['drop', 'Abandonnée']];
@@ -14,6 +14,9 @@ const DISC_TEXT = [
   ['solution', 'Solution retenue', 'La piste choisie pour répondre au problème'],
   ['outOfScope', 'Hors périmètre (un point par ligne)', 'Ce que cette opportunité ne traite pas'],
   ['success', 'Critères de succès (un par ligne)', 'Définis à l’avance : ex. Taux d’abandon < 20 %'],
+  // Capacités de la solution, formulées avec un acteur et une action : c'est ce que le découpage INVEST
+  // (y compris le moteur local, sans IA) transforme en User Stories
+  ['behaviors', 'Comportements attendus (un par ligne)', 'Ce que l’utilisateur pourra faire, ex. :\nLe client doit pouvoir choisir le nombre d’échéances\nLe système doit afficher l’échéancier avant la validation'],
 ];
 const DISC = { sel: null, cut: null };   // fiche affichée ; fiche envoyée au découpage INVEST
 const discStatus = v => (DISC_STATUS.find(s => s[0] === v) || DISC_STATUS[0])[1];
@@ -22,7 +25,7 @@ const discOf = k => S.discovery.filter(f => k && f.jiraKey === k);
 const discLines = s => String(s || '').split(/\r?\n/).map(x => x.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
 
 function discNew() {
-  const f = { id: uid(), title: '', problem: '', persona: '', job: { when: '', want: '', so: '' }, outcome: '', solution: '', outOfScope: '', success: '',
+  const f = { id: uid(), title: '', problem: '', persona: '', job: { when: '', want: '', so: '' }, outcome: '', solution: '', behaviors: '', outOfScope: '', success: '',
     status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
   S.discovery.unshift(f); DISC.sel = f.id; save(); render();
   const t = $('[data-disc="title"]'); if (t) t.focus();
@@ -38,7 +41,7 @@ function discJob(j) {
 // Sections de la description de Feature : [titre, texte] ou [titre, liste]
 function discSections(f) {
   return [['Problème', f.problem], ['Persona', f.persona], ['Job à accomplir', discJob(f.job || {})], ['Résultat visé', f.outcome], ['Solution retenue', f.solution],
-    ['Hors périmètre', discLines(f.outOfScope)], ['Critères de succès', discLines(f.success)]]
+    ['Comportements attendus', discLines(f.behaviors)], ['Hors périmètre', discLines(f.outOfScope)], ['Critères de succès', discLines(f.success)]]
     .filter(([, v]) => Array.isArray(v) ? v.length : String(v || '').trim());
 }
 const discText = f => discSections(f).map(([t, v]) => `${t}\n${Array.isArray(v) ? v.map(x => '- ' + x).join('\n') : String(v).trim()}`).join('\n\n');
@@ -107,6 +110,36 @@ function discJiraHTML(f) {
     : `<span class="muted">${esc(f.jiraKey)} n’est pas dans le backlog synchronisé.</span>`;
 }
 
+/* ---- Export et import de fiches (fichier JSON à partager) ----
+   Seuls les champs de la fiche voyagent : ni identifiant, ni lien vers un découpage de ce poste.
+   À l'import, chaque fiche est ajoutée (jamais écrasée) et ses valeurs sont contrôlées. */
+const DISC_FIELDS = ['title', 'problem', 'persona', 'outcome', 'solution', 'behaviors', 'outOfScope', 'success'];
+const discSlug = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'fiche';
+function discExport() {
+  const f = discCur(); if (!f) return;
+  const j = f.job || {};
+  const out = { ...Object.fromEntries(DISC_FIELDS.map(k => [k, f[k] || ''])), job: { when: j.when || '', want: j.want || '', so: j.so || '' }, status: f.status || 'explore', jiraKey: f.jiraKey || '' };
+  download(new Blob([JSON.stringify({ app: 'outil-po', type: 'fiche-cadrage', version: 1, exported: new Date().toISOString(), fiches: [out] }, null, 2)], { type: 'application/json' }),
+    `fiche-cadrage-${discSlug(f.title)}.json`);
+  toast('Fiche exportée', 'ok');
+}
+const discStr = v => typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 20000) : '';
+function discClean(x) {
+  const j = x.job && typeof x.job === 'object' ? x.job : {}, key = discStr(x.jiraKey).trim().toUpperCase();
+  return { id: uid(), ...Object.fromEntries(DISC_FIELDS.map(k => [k, discStr(x[k])])), job: { when: discStr(j.when), want: discStr(j.want), so: discStr(j.so) },
+    status: DISC_STATUS.some(s => s[0] === x.status) ? x.status : 'explore', jiraKey: /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? key : '',
+    analysisKey: '', created: Date.now(), updated: Date.now() };
+}
+async function discImport(file) {
+  const bad = 'Ce fichier n’est pas une fiche de cadrage exportée par Prism';
+  let data; try { data = JSON.parse(await file.text()); } catch { return toast(bad, 'err'); }
+  const list = data && data.app === 'outil-po' && data.type === 'fiche-cadrage' && Array.isArray(data.fiches) ? data.fiches.filter(x => x && typeof x === 'object') : [];
+  if (!list.length) return toast(bad, 'err');
+  const added = list.slice(0, 200).map(discClean);
+  S.discovery.unshift(...added); DISC.sel = added[0].id; save(); render();
+  toast(`${added.length} fiche(s) importée(s)`, 'ok');
+}
+
 /* ---- Parcours de la fiche : ① Cadrer → ② Valider → ③ Créer dans Jira → ④ Découper ---- */
 const DISC_STEPS = [['Cadrer', 'Problème, persona, résultat visé'], ['Valider', 'Statut « Validée »'],
   ['Créer dans Jira', 'Copier-coller, puis saisir la clé'], ['Découper en User Stories', 'Découpage INVEST rattaché']];
@@ -126,12 +159,12 @@ function discPathHTML(f) {
 function viewDiscovery() {
   const f = discCur(); if (f) DISC.sel = f.id;
   const intro = `<p class="sub">Une fiche cadre une opportunité avant d’en faire un ticket : problème, persona, job à accomplir, résultat visé et critères de succès. Une fois l’opportunité validée, sa sortie est une Feature dans Jira, que vous créez vous-même par copier-coller, puis son découpage en User Stories. Les fiches restent dans ce navigateur (et dans les sauvegardes) ; rien n’est envoyé à Jira.</p>${discPathHTML(f)}`;
-  if (!f) return `<section class="panel"><h2>Discovery</h2>${intro}<div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button></div></section>`;
+  if (!f) return `<section class="panel"><h2>Discovery</h2>${intro}<div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import">Importer une fiche</button></div></section>`;
   const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {};
   const txt = (k, label, ph) => `<label class="f" for="disc-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="disc-${k}" data-disc="${k}" placeholder="${esc(ph)}">${esc(f[k] || '')}</textarea>`;
   const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}">${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"></div>`;
   return `
-  <section class="panel"><div class="toolbar" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">Discovery</h2><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button></div>${intro}</section>
+  <section class="panel"><div class="toolbar" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">Discovery</h2><span class="grow"></span><button class="btn" data-act="disc-import" title="Ajouter une fiche exportée depuis Prism (fichier .json)">Importer une fiche</button><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button></div>${intro}</section>
   <div class="disc-grid">
     <section class="panel disc-list"><h3>Fiches <span class="muted">(${S.discovery.length})</span></h3>
       ${S.discovery.map(x => `<button class="disc-item ${x === f ? 'on' : ''}" data-act="disc-sel" data-id="${esc(x.id)}"><span class="disc-t">${esc(x.title || 'Sans titre')}</span>
@@ -145,6 +178,8 @@ function viewDiscovery() {
       <div class="grid3">${jobIn('when', 'Quand…', 'la situation')}${jobIn('want', 'je veux…', 'la motivation')}${jobIn('so', 'afin de…', 'le bénéfice attendu')}</div>
       <p class="muted" style="margin:6px 0 0" id="disc-job">${esc(discJob(j) || '—')}</p>
       ${txt(...DISC_TEXT[2])}${txt(...DISC_TEXT[3])}
+      ${txt(...DISC_TEXT[6])}
+      <p class="muted" style="margin:4px 0 0">Un comportement par ligne, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… ») : le découpage INVEST en fait des User Stories, même sans IA.</p>
       <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
       <h4>Passage à la Delivery</h4>
       <p class="muted" style="margin:0 0 8px">Cette fiche deviendra une Feature dans Jira : « Copier pour Jira » copie son titre et sa description, à coller dans une nouvelle Feature (Prism ne la crée pas), puis saisissez ci-dessous la clé de cette Feature.</p>
@@ -152,7 +187,7 @@ function viewDiscovery() {
       <div class="toolbar"><button class="btn primary" data-act="disc-copy" title="Copier une description de Feature à coller dans Jira">Copier pour Jira</button>
         <button class="btn" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">✂ Découper en User Stories</button>
         ${an ? `<span class="muted">Découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s)</span>` : ''}
-        <span class="grow"></span><button class="btn danger" data-act="disc-del">Supprimer la fiche</button></div>
+        <span class="grow"></span><button class="btn" data-act="disc-export" title="Télécharger la fiche (fichier .json) pour la partager ou l’importer ailleurs">Exporter la fiche</button><button class="btn danger" data-act="disc-del">Supprimer la fiche</button></div>
       <div class="grid2" style="margin-top:8px"><div><label class="f" for="disc-jiraKey">Clé Jira de la Feature</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12"></div>
         <div id="disc-jira" style="align-self:end">${discJiraHTML(f)}</div></div>
     </section>

@@ -155,4 +155,15 @@ Assert-Equal 'titre court : « qu'' » retiré' (Get-ShortTitle "qu'une alerte s
 $t = Get-ShortTitle 'le calcul annuel des cotisations à compter de 2026 exonère les cotisations des exploitants éligibles'
 Assert-True 'titre coupé : ne finit pas sur un mot vide' ($t.Length -le 80 -and $t -notmatch '(?i)\s(de|des|du|la|le|les|à|au|aux|et|ou|en|pour|par|sur|avec|un|une|d''|l'')$') "-> « $t »"
 
+# --- Fiche de cadrage Discovery (exemple livré) : texte envoyé au découpage, comme js/discovery.js (discText)
+$fiche = ([IO.File]::ReadAllText((Join-Path $Root 'exemples\fiche-cadrage-paiement-fractionne.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json).fiches[0]
+function Format-FicheList([string] $Text) { return (@($Text -split "`r?`n" | Where-Object { $_.Trim() } | ForEach-Object { '- ' + $_.Trim() }) -join "`n") }
+$sections = @("Problème`n$($fiche.problem)", "Persona`n$($fiche.persona)", "Résultat visé`n$($fiche.outcome)", "Solution retenue`n$($fiche.solution)")
+$avec = ($sections + @("Comportements attendus`n$(Format-FicheList $fiche.behaviors)", "Hors périmètre`n$(Format-FicheList $fiche.outOfScope)", "Critères de succès`n$(Format-FicheList $fiche.success)")) -join "`n`n"
+$sans = ($sections + @("Hors périmètre`n$(Format-FicheList $fiche.outOfScope)", "Critères de succès`n$(Format-FicheList $fiche.success)")) -join "`n`n"
+$us = @(Build-LocalStories 'Paiement fractionné' $avec @())
+$titres = (@($us | ForEach-Object { $_.title }) -join ' | ')
+Assert-True 'fiche de cadrage : le moteur local tire des US des comportements attendus' ($us.Count -ge 5 -and $titres -match '(?i)échéancier' -and $titres -match '(?i)rappel') "-> $($us.Count) US : $titres"
+Assert-True 'fiche de cadrage sans comportements attendus : aucune exigence (raison de la rubrique)' (@(Build-LocalStories 'Paiement fractionné' $sans @()).Count -eq 0)
+
 Complete-Tests
