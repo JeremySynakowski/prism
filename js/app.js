@@ -76,12 +76,18 @@ const ACT = {
   'iv-del': async a => { if (!await confirmBox('Supprimer cette analyse enregistrée ?')) return; delete S.analyses[a.dataset.k]; if (IV.cur && IV.cur.featureKey === a.dataset.k) IV.cur = null; save(); render(); },
   'iv-adddoc': () => $('#file-ivdocs').click(),
   'iv-cut': a => { IV.input = a.dataset.key; IV.picked = {}; if (!IV.running) { const prev = analysesOf(a.dataset.key); IV.cur = prev ? Object.assign({}, prev, { stories: prev.stories.map(upgradeStory) }) : null; IV.msg = null; ivResetUi(); } drawerKey = null; $('#drawer-root').innerHTML = ''; go('invest'); },
+  'disc-new': () => discNew(),
+  'disc-sel': a => { DISC.sel = a.dataset.id; render(); },
+  'disc-del': () => discDelete(),
+  'disc-copy': () => discCopy(),
+  'disc-cut': () => discCut(),
+  'disc-open': a => discOpen(a.dataset.id),
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
   'backup': () => exportBackup(),
   'restore': () => $('#file-backup').click(),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.')) return;
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.')) return;
     await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },
 };
@@ -98,6 +104,7 @@ document.addEventListener('input', e => {
   if (d.rm === 'title') { S.settings.roadmap.title = el.value; saveSoon(); return; }
   if (d.j) { J()[d.j] = d.j === 'project' ? el.value.trim().toUpperCase() : el.value.trim(); saveSoon(); return; }
   if (d.iv === 'input') { IV.input = el.value; return; }
+  if (d.disc) { discInput(el); return; }
   if (el.id === 'iv-aikey') { try { localStorage.setItem(AI_KEY_STORE, el.value.trim()); } catch {} return; }
   if (d.ivai === 'endpoint' || d.ivai === 'model') { S.settings.ai[d.ivai] = el.value; saveSoon(); return; }
 });
@@ -117,6 +124,7 @@ document.addEventListener('change', async e => {
   if (el.id === 'iv-aikey') { paintInvest(); return; }
   if (d.ivai) { save(); return; }
   if (d.iv === 'input') { paintInvest(); return; }
+  if (d.disc) { discChange(el); return; }
   if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
   if (d.ivdoc) { IV.picked[d.ivdoc] = el.checked; return; }
   if (el.id === 'file-ivdocs') {
@@ -184,7 +192,7 @@ document.addEventListener('keydown', e => {
   if (drawerKey) closeDrawer();
 });
 
-const VIEWS = { wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */
