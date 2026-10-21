@@ -23,7 +23,8 @@ const DEFAULT_SETTINGS = {
   health: { off: [], oldDays: 90 },   // santé du backlog : règles désactivées, ancienneté (jours) d'un ticket « ancien »
   wsjf: { types: null, showDone: false, sort: 'jira' },
   roadmap: { title: 'Roadmap produit', view: 'timeline', scale: 'month', group: 'parent', types: null, showDone: true, simple: false, deps: true,
-             from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'] },
+             from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'],
+             rank: { show: false, level: null, sort: 'jira', showDone: false } },   // classement à côté de la roadmap (level : niveau de hiérarchie, null = le plus haut)
   pi: { start: '', weeks: 10, first: 1 },
   storymap: { act: null, step: null, filter: '', showDone: true, simple: false },
   ai: { enabled: false, provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free' },

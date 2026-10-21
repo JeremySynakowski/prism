@@ -40,6 +40,8 @@ const ACT = {
   'wsjf-csv': () => wsjfCSV(),
   'wsjf-push': () => wsjfPush(),
   'rm-set': a => { S.settings.roadmap[a.dataset.k] = a.dataset.v; if (a.dataset.k === 'scale') tlScroll = null; save(); render(); },
+  'rm-rank': () => { const r = S.settings.roadmap.rank; r.show = !r.show; save(); render(); },
+  'rm-rank-set': a => { S.settings.roadmap.rank[a.dataset.k] = a.dataset.k === 'level' ? +a.dataset.v : a.dataset.v; save(); render(); },
   'rm-export': () => download(new Blob([roadmapExport()], { type: 'text/html' }), `roadmap-${todayS()}.html`),
   'rm-print': () => printDoc(roadmapExport()),
   'tl-place': a => { const l = L(a.dataset.key), s = todayS(); l.start = s; l.end = addDays(s, 55); save(); render(); },
@@ -114,6 +116,7 @@ document.addEventListener('change', async e => {
     const k = d.key; L(k)[d.wsjf] = num(el.value); save();
     $$(`[data-score="${CSS.escape(k)}"]`).forEach(c => c.innerHTML = scoreHTML(k));
     if (tab === 'wsjf' && !drawerKey) render(); else paintHealth();
+    if (tab === 'roadmap') paintRank();
     return;
   }
   if (d.ivai === 'provider') {
@@ -148,6 +151,7 @@ document.addEventListener('change', async e => {
     let t = rmTypes().slice(); if (el.checked) t.push(d.rmtype); else t = t.filter(x => x !== d.rmtype);
     S.settings.roadmap.types = t; save(); render(); return;
   }
+  if (d.rmrank) { S.settings.roadmap.rank[d.rmrank] = el.checked; save(); render(); return; }
   if (d.rmopt) { S.settings.roadmap[d.rmopt] = el.checked; save(); render(); return; }
   if (d.rmsel) { S.settings.roadmap[d.rmsel] = el.value; if (d.rmsel !== 'group') tlScroll = null; save(); render(); return; }
   if (d.smopt) { S.settings.storymap[d.smopt] = el.checked; save(); render(); return; }
@@ -159,7 +163,7 @@ document.addEventListener('change', async e => {
     l.start = d.ld === 'start' ? el.value : (l.start || cur.s || el.value);
     l.end = d.ld === 'end' ? el.value : (l.end || cur.e || el.value);
     if (l.end < l.start) { if (d.ld === 'start') l.end = l.start; else l.start = l.end; }
-    save(); renderDrawer(); return;
+    save(); renderDrawer(); if (tab === 'roadmap') paintRank(); return;
   }
   if (d.lh) { L(drawerKey).horizon = el.value === '' ? null : +el.value; save(); return; }
   if (d.lslice) { L(drawerKey).slice = el.value || null; save(); return; }

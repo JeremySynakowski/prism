@@ -176,6 +176,53 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Vue Maintenant / Ensuite : glisser une carte', (await st()).local['PAY-13'].horizon === 1);
   await p.click('[data-act="rm-set"][data-k="view"][data-v="timeline"]');
 
+  // 3 bis. Classement à côté de la frise : epics ou stories, ordre Jira ou WSJF, sans quitter l'onglet
+  const rank = '#rm-rank', rankRows = () => p.locator(`${rank} tbody tr`);
+  const rankKeys = async () => (await p.locator(`${rank} tbody button.key`).allTextContents()).map(x => x.trim());
+  ok('Classement masqué par défaut', await p.locator(rank).count() === 0 && await p.locator('[data-act="rm-rank"]').count() === 1);
+  const order0 = JSON.stringify((await st()).order);
+  await p.click('[data-act="rm-rank"]');
+  await p.waitForSelector(rank);
+  const lvls = (await p.locator(`${rank} [data-act="rm-rank-set"][data-k="level"]`).allTextContents()).map(x => x.trim());
+  ok('Niveaux proposés d’après la hiérarchie détectée', lvls.join('|') === 'Epic|Feature|Story / Bug', lvls.join(' | '));
+  ok('Niveau par défaut : le plus haut (epics non terminés, ordre Jira)', JSON.stringify(await rankKeys()) === '["PAY-1","PAY-2"]', JSON.stringify(await rankKeys()));
+  const pay1 = (await rankRows().filter({ hasText: 'PAY-1' }).first().textContent()).replace(/\s+/g, ' ');
+  ok('Classement : statut, dates de la roadmap et avancement', pay1.includes('En cours') && pay1.includes('01/09/26') && pay1.includes('20 %'), pay1);
+  const tlBox = await p.locator('.tl-wrap').boundingBox(), rkBox = await p.locator(rank).boundingBox();
+  ok('À 1 500 px : panneau à côté de la frise', rkBox.x >= tlBox.x + tlBox.width - 1 && rkBox.y < tlBox.y + tlBox.height && rkBox.x + rkBox.width <= 1500, JSON.stringify([tlBox, rkBox]));
+  await p.check(`${rank} [data-rmrank="showDone"]`);
+  ok('Inclure les tickets terminés', JSON.stringify(await rankKeys()) === '["PAY-1","PAY-2","PAY-3"]', JSON.stringify(await rankKeys()));
+  await p.uncheck(`${rank} [data-rmrank="showDone"]`);
+  await p.click(`${rank} [data-act="rm-rank-set"][data-k="level"][data-v="0"]`);
+  ok('Niveau Stories : stories et bugs non terminés', await rankRows().count() === 25, await rankRows().count() + ' lignes');
+  await p.click(`${rank} [data-act="rm-rank-set"][data-k="sort"][data-v="wsjf"]`);
+  const first = (await rankRows().first().textContent()).replace(/\s+/g, ' ');
+  ok('Ordre WSJF : même classement que l’onglet WSJF (score et écart avec Jira)', (await rankKeys())[0] === 'PAY-104' && first.includes('41,0') && first.includes('▲'), first);
+  await p.locator(`${rank} button.key`, { hasText: /^PAY-200$/ }).click();
+  await p.waitForSelector('.drawer');
+  ok('Clic sur une clé du classement : détail du ticket', (await p.textContent('.drawer header')).includes('PAY-200'));
+  await p.selectOption('.drawer select[data-wsjf="bv"]', '20'); await p.selectOption('.drawer select[data-wsjf="js"]', '1');
+  ok('Note WSJF modifiée dans le détail : classement mis à jour', (await rankKeys())[1] === 'PAY-200' && (await p.locator(`${rank} [data-score="PAY-200"]`).textContent()).trim() === '20,0', JSON.stringify((await rankKeys()).slice(0, 3)));
+  await p.selectOption('.drawer select[data-wsjf="bv"]', ''); await p.selectOption('.drawer select[data-wsjf="js"]', '');
+  await p.click('.drawer header [data-act="close-drawer"]');
+  ok('Ordre du backlog Jira inchangé', JSON.stringify((await st()).order) === order0);
+  await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + '/03b-roadmap-classement.png' });
+  await p.reload(); await p.waitForSelector('nav.tabs button.on'); await p.evaluate(() => go('roadmap')); await p.waitForSelector(rank);
+  const rk = (await st()).settings.roadmap.rank;
+  ok('Panneau et choix mémorisés', rk.show === true && rk.level === 0 && rk.sort === 'wsjf' && (await rankKeys())[0] === 'PAY-104', JSON.stringify(rk));
+  const [ex2] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="rm-export"]')]);
+  const html2 = fs.readFileSync(await ex2.path(), 'utf8');
+  ok('Export HTML de la roadmap sans le classement', html2.includes('class="bar') && !html2.includes('id="rm-rank"') && !html2.includes('data-act="rm-rank'));
+  await p.click('[data-act="rm-set"][data-k="view"][data-v="board"]');
+  ok('Classement aussi à côté de la vue Maintenant / Ensuite', await p.locator(`.rm-split ${rank}`).count() === 1 && await p.locator('.rm-split .board').count() === 1);
+  await p.click('[data-act="rm-set"][data-k="view"][data-v="timeline"]');
+  await p.setViewportSize({ width: 1000, height: 950 });
+  const tlN = await p.locator('.tl-wrap').boundingBox(), rkN = await p.locator(rank).boundingBox();
+  ok('Écran étroit : classement sous la frise', rkN.y >= tlN.y + tlN.height - 1 && rkN.x + rkN.width <= 1000, JSON.stringify([tlN, rkN]));
+  await p.setViewportSize({ width: 1500, height: 950 });
+  await p.click('[data-act="rm-rank"]');
+  ok('Masquer le classement', await p.locator(rank).count() === 0 && (await st()).settings.roadmap.rank.show === false);
+
   // 4. Story map
   await tab('storymap');
   await p.waitForSelector('table.sm');

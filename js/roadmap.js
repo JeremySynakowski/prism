@@ -157,6 +157,62 @@ function boardHTML() {
     ${rm.columns.map((c, n) => { const list = items.filter(i => h(i) === n); return `<div class="col" data-col="${n}"><h3>${esc(c)} <span class="muted">${list.length}</span></h3>${list.map(card).join('')}</div>`; }).join('')}
   </div>`;
 }
+/* Classement à côté de la frise : un niveau de la hiérarchie (epics, features ou stories), dans
+   l'ordre Jira ou WSJF (rankList, comme l'onglet WSJF). Affichage seulement : rien n'est écrit dans Jira. */
+function rankLevels() {
+  const m = new Map();
+  Object.values(S.issues).forEach(i => {
+    if (i.subtask) return;
+    const t = m.get(i.level) || new Map(); t.set(i.type, (t.get(i.type) || 0) + 1); m.set(i.level, t);
+  });
+  // Libellé : les types du niveau, du plus fréquent au moins fréquent (ex. « Story / Bug »)
+  return [...m.entries()].sort((a, b) => b[0] - a[0])
+    .map(([level, t]) => ({ level, label: [...t.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr')).map(x => x[0]).join(' / ') }));
+}
+function rankLevel() {
+  const lv = rankLevels(), cur = S.settings.roadmap.rank.level;
+  return lv.some(x => x.level === cur) ? cur : (lv[0] ? lv[0].level : 0);
+}
+const dShort = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(2, 4)}` : '';
+function rankHTML() {
+  const rk = S.settings.roadmap.rank, level = rankLevel(), wsjfOrder = rk.sort === 'wsjf';
+  const items = ordered().filter(i => !i.subtask && i.level === level && (rk.showDone || i.cat !== 'done'));
+  const { list, jiraRank, wRank } = rankList(items, rk.sort);
+  const prog = level >= 1;
+  const rows = list.map(i => {
+    const jr = jiraRank.get(i.key), d = itemDates(i), p = prog ? progress(i.key) : null;
+    const dates = d.s && d.e ? `<span ${d.rollup ? 'class="muted" title="Dates déduites des enfants"' : ''}>${dShort(d.s)} → ${dShort(d.e)}</span>` : '<span class="muted" title="Sans dates">–</span>';
+    return `<tr>
+      <td>${wsjfOrder ? wRankHTML(jr, wRank.get(i.key)) : `<span class="muted">${jr}</span>`}</td>
+      <td class="key"><button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button></td>
+      <td>${esc(i.summary)}</td>
+      <td>${stBadge(i)}</td>
+      <td class="score" data-score="${esc(i.key)}">${scoreHTML(i.key)}</td>
+      <td class="dates">${dates}</td>
+      ${prog ? `<td class="pct" ${p ? `title="${p.done}/${p.total}"` : ''}>${p ? `${p.pct} %` : '<span class="muted">–</span>'}</td>` : ''}
+    </tr>`;
+  }).join('');
+  return `<aside class="rm-rank" id="rm-rank" aria-label="Classement">
+    <h3>Classement <span class="muted">${list.length}</span></h3>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Niveau">
+        ${rankLevels().map(x => `<button class="${x.level === level ? 'on' : ''}" data-act="rm-rank-set" data-k="level" data-v="${x.level}" title="${esc(x.label)}">${esc(short(x.label, 28))}</button>`).join('')}
+      </div>
+      <div class="seg" role="group" aria-label="Ordre">
+        <button class="${wsjfOrder ? '' : 'on'}" data-act="rm-rank-set" data-k="sort" data-v="jira">Ordre Jira</button>
+        <button class="${wsjfOrder ? 'on' : ''}" data-act="rm-rank-set" data-k="sort" data-v="wsjf">Ordre WSJF</button>
+      </div>
+      <label class="chk"><input type="checkbox" data-rmrank="showDone" ${rk.showDone ? 'checked' : ''}> Inclure les tickets terminés</label>
+    </div>
+    <div class="tablewrap"><table class="grid">
+      <thead><tr><th title="${wsjfOrder ? 'Rang selon le score WSJF, et écart avec le rang Jira' : 'Rang dans le backlog Jira'}">${wsjfOrder ? 'Rang WSJF' : 'Rang Jira'}</th><th>Clé</th><th>Résumé</th><th>Statut</th><th>WSJF</th><th title="Dates sur la roadmap">Dates</th>${prog ? '<th title="Stories terminées">Avanc.</th>' : ''}</tr></thead>
+      <tbody>${rows || `<tr><td colspan="${prog ? 7 : 6}" class="empty">Aucun ticket à ce niveau.</td></tr>`}</tbody>
+    </table></div>
+    <p class="muted" style="margin:8px 0 0">Cliquez sur une clé pour modifier ses notes WSJF ou ses dates. L’ordre du backlog Jira n’est jamais modifié.</p>
+  </aside>`;
+}
+// Après une modification dans le tiroir : le classement suit sans redessiner la frise
+function paintRank() { const el = $('#rm-rank'); if (el) { invalidateModel(); el.outerHTML = rankHTML(); } }
 function viewRoadmap() {
   if (!S.order.length) return `<section class="panel"><h2>Roadmap</h2>${needJira()}</section>`;
   const rm = S.settings.roadmap, types = rmTypes();
@@ -200,8 +256,10 @@ function viewRoadmap() {
     <div class="toolbar chips"><span class="muted">Types affichés :</span>
       ${typesPresent().map(t => `<label class="chk"><input type="checkbox" data-rmtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('')}
       ${rm.view === 'timeline' ? '<span class="muted">· Glissez une barre pour la déplacer, tirez ses bords pour changer les dates.</span>' : '<span class="muted">· Glissez les cartes entre les colonnes.</span>'}
+      <span class="grow"></span>
+      <button class="btn" data-act="rm-rank" aria-pressed="${rm.rank.show ? 'true' : 'false'}" title="Classe les epics ou les stories, dans l’ordre Jira ou WSJF, à côté de la roadmap (cliquez de nouveau pour le masquer)">${rm.rank.show ? '✓ ' : ''}Classement</button>
     </div>
-    ${body}
+    ${rm.rank.show ? `<div class="rm-split"><div class="rm-main">${body}</div>${rankHTML()}</div>` : body}
   </section>`;
 }
 function bindRoadmap(v) {
