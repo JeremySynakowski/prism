@@ -31,7 +31,7 @@ function viewWsjf() {
       <td class="muted">${jr}</td>
       <td>${typeBadge(i)}</td>
       <td class="key"><button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button></td>
-      <td>${esc(i.summary)}${LV(i.key).objective ? ` <span class="chip">${esc(LV(i.key).objective)}</span>` : ''}</td>
+      <td>${esc(i.summary)}${chgMark(i.key)}${LV(i.key).objective ? ` <span class="chip">${esc(LV(i.key).objective)}</span>` : ''}</td>
       <td>${stBadge(i)}</td>
       ${WSJF_FIELDS.map(([f]) => `<td>${fibSelect(i.key, f)}</td>`).join('')}
       <td class="score" data-score="${esc(i.key)}">${scoreHTML(i.key)}</td>

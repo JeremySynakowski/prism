@@ -68,8 +68,6 @@ table.grid th { text-align: left; font-size: 12px; color: var(--muted); font-wei
 table.grid td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 table.grid tr:hover td { background: var(--panel2); }
 table.grid select { padding: 3px 4px; }
-table.grid.chg { table-layout: fixed; margin: 4px 0 10px; }
-table.grid.chg td { overflow-wrap: anywhere; }
 td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: nowrap; }
 .type { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); white-space: nowrap; }
 .lvl2 { background: #f3f0ff; border-color: #d0bfff; color: #6741d9; } .lvl1 { background: #e7f5ff; border-color: #a5d8ff; color: #1864ab; }
@@ -86,6 +84,12 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .okbox { background: var(--ok-soft); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
 .errbox { background: var(--danger-soft); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; white-space: pre-wrap; }
 .chip { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 999px; font-size: 11px; padding: 1px 8px; font-weight: 600; white-space: nowrap; }
+.chip.chg-new { background: var(--ok-soft); color: var(--ok); }
+.chip.chg-mod { background: var(--warn-soft); color: var(--warn); }
+.sync-status { font-size: 13px; color: var(--muted); }
+.chg-item { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.chg-item .muted { margin-top: 2px; font-size: 13px; }
+#changes details { margin-top: 12px; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 /* Tiroir */

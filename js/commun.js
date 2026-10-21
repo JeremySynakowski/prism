@@ -17,7 +17,8 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
 const GROUPS = [['none', 'Aucun regroupement'], ['parent', 'Parent (epic)'], ['team', 'Équipe'], ['component', 'Composant'], ['label', 'Label'], ['objective', 'Objectif (outil)'], ['type', 'Type de ticket']];
 const MS_KINDS = ['Release', 'Démo', 'Échéance', 'PI Planning', 'Autre'];
 const DEFAULT_SETTINGS = {
-  jira: { site: '', email: '', project: '', jql: '', fields: { start: '', team: '', sp: '', bv: '', tc: '', rr: '', js: '', ws: '' }, allFields: [] },
+  jira: { site: '', email: '', project: '', jql: '', autoSync: false, fields: { start: '', team: '', sp: '', bv: '', tc: '', rr: '', js: '', ws: '' }, allFields: [] },
+  sync: { every: 0 },   // rafraîchissement automatique, en minutes (0 : désactivé)
   wsjf: { types: null, showDone: false, sort: 'jira' },
   roadmap: { title: 'Roadmap produit', view: 'timeline', scale: 'month', group: 'parent', types: null, showDone: true, simple: false, deps: true,
              from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'] },

@@ -33,7 +33,7 @@ const log = () => JSON.parse(fs.readFileSync(S + '/mock-log.json'));
   await p.waitForFunction(() => jiraSess.authenticated, null, { timeout: 10000 });
   ok('Reconnexion automatique au démarrage (token mémorisé)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
   await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
-  await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
   ok('Lecture du backlog via la session serveur', (await st()).order.length === 49);
 
   // 2. Depuis le détail d'une feature

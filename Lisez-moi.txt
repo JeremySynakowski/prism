@@ -34,15 +34,29 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    gardez « ORDER BY rank » pour respecter l'ordre du backlog Jira.
 4. « Charger les champs Jira » : l'outil propose les champs Date de début,
    Équipe, Story points (et vos champs WSJF s'ils existent). Vérifiez.
-5. « Lire le backlog Jira ». Ensuite, le bouton « ↻ Synchroniser » en haut
-   relit Jira à tout moment. Vos notes (WSJF, dates, tranches…) sont
-   conservées d'une synchronisation à l'autre.
-6. À chaque nouvelle lecture, l'onglet Jira affiche les changements depuis
-   la lecture précédente : tickets nouveaux, terminés, modifiés (statut,
+5. « Enregistrer et lire le backlog » vérifie le paramétrage. L'onglet
+   Jira ne sert ensuite qu'au paramétrage : au quotidien, le bouton
+   « ↻ Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
+   onglet. Vos notes (WSJF, dates, tranches…) sont conservées d'une
+   synchronisation à l'autre.
+   Synchronisation automatique : onglet Réglages, section « Synchronisation
+   avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
+   15 ou 30 minutes, toutes les heures ou toutes les 2 heures) et cochez
+   « Lire le backlog à l'ouverture de Prism » pour qu'il soit relu au
+   démarrage (token mémorisé). Prism attend que vous ayez fini une saisie,
+   une fenêtre ou un glisser-déposer, ne relit pas Jira quand son onglet
+   est en arrière-plan et rattrape la lecture à votre retour. Une lecture
+   automatique ne vous notifie que s'il y a des changements ; l'infobulle
+   de l'heure de lecture, en haut, indique la prochaine.
+6. À côté du bouton, le bandeau indique l'heure de la dernière lecture et
+   le nombre de changements depuis la lecture précédente. Cliquez dessus :
+   un panneau liste les tickets nouveaux, terminés, modifiés (statut,
    parent, version, estimation, titre) et sortis du backlog (supprimés
    dans Jira ou ne correspondant plus à la requête). Cliquez sur une clé
-   pour ouvrir le ticket. Si vous changez la clé du projet ou la requête,
-   la comparaison est sautée pour cette lecture.
+   pour ouvrir le ticket, puis « ← Changements » pour revenir à la liste.
+   Dans l'onglet WSJF, une pastille « nouveau » ou « modifié » signale ces
+   tickets jusqu'à la lecture suivante. Si vous changez la clé du projet
+   ou la requête, la comparaison est sautée pour cette lecture.
 
 Le token est confié au serveur local (la fenêtre noire), jamais au
 navigateur. S'il est mémorisé, il est chiffré par Windows (DPAPI) pour votre
@@ -139,8 +153,8 @@ VOS DONNÉES
 -----------
 - Tout est stocké dans le navigateur de ce poste.
 - Sauvegardez régulièrement : bouton « Sauvegarder » (fichier .json,
-  documents inclus). « Restaurer » recharge une sauvegarde, y compris sur
-  un autre poste.
+  documents inclus). « Restaurer une sauvegarde » (onglet Réglages)
+  recharge une sauvegarde, y compris sur un autre poste.
 - Vider les données du navigateur efface aussi les données de l'outil.
 
 

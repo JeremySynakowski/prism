@@ -2,9 +2,23 @@
 'use strict';
 
 /* ------------------------- Tiroir de détail ------------------------- */
-function openDrawer(k) { drawerKey = k; renderDrawer(); }
-function closeDrawer() { drawerKey = null; $('#drawer-root').innerHTML = ''; render(); }
+// Le tiroir montre un ticket, ou la liste des changements (CHANGES) ; un ticket ouvert
+// depuis cette liste garde un lien « ← Changements » (drawerFrom)
+const CHANGES = '#changes';
+let drawerFrom = null;
+function openDrawer(k) { drawerFrom = drawerKey === CHANGES ? 'changes' : drawerKey ? drawerFrom : null; drawerKey = k; renderDrawer(); }
+function openChanges() { drawerKey = CHANGES; drawerFrom = null; renderDrawer(); }
+function closeDrawer() { drawerKey = null; drawerFrom = null; $('#drawer-root').innerHTML = ''; render(); }
+function renderChanges() {
+  $('#drawer-root').innerHTML = `
+  <div class="drawer-back" data-act="close-drawer"></div>
+  <aside class="drawer" id="changes" role="dialog" aria-label="Changements depuis la lecture précédente">
+    <header><h3>Changements depuis la lecture précédente</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
+    <div class="body">${changesHTML()}</div>
+  </aside>`;
+}
 function renderDrawer() {
+  if (drawerKey === CHANGES) return renderChanges();
   const i = iss(drawerKey);
   if (!i) { $('#drawer-root').innerHTML = ''; return; }
   const l = LV(i.key), d = itemDates(i), p = progress(i.key), par = i.parent && iss(i.parent);
@@ -17,7 +31,7 @@ function renderDrawer() {
   $('#drawer-root').innerHTML = `
   <div class="drawer-back" data-act="close-drawer"></div>
   <aside class="drawer" role="dialog" aria-label="Détail du ticket">
-    <header>${typeBadge(i)}<h3><span class="key">${esc(i.key)}</span> · ${esc(i.summary)}</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
+    <header>${drawerFrom === 'changes' ? '<button class="btn small" data-act="changes">← Changements</button>' : ''}${typeBadge(i)}<h3><span class="key">${esc(i.key)}</span> · ${esc(i.summary)}</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
     <div class="body">
       <h4>Dans Jira (lecture seule)</h4>
       <dl class="kv">

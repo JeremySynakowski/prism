@@ -18,6 +18,13 @@ function viewSettings() {
     </div>
   </section>
   <section class="panel">
+    <h2>Synchronisation avec Jira</h2>
+    <p class="sub">Prism relit le backlog Jira tout seul, avec la connexion de l’onglet Jira. Il attend que vous ayez fini une saisie, une fenêtre ou un glisser-déposer, et rattrape la lecture quand vous revenez sur son onglet.</p>
+    <div class="grid3"><div><label class="f">Rafraîchissement automatique</label>
+      <select class="f-input" data-syncevery="1">${SYNC_EVERY.map(([v, l]) => `<option value="${v}" ${s.sync.every === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" data-jopt="autoSync" ${s.jira.autoSync ? 'checked' : ''}> Lire le backlog à l’ouverture de Prism (token mémorisé sur ce poste)</label>
+  </section>
+  <section class="panel">
     <h2>Données</h2>
     <p class="sub">Vos notes WSJF, dates, jalons, tranches et documents sont enregistrés dans le navigateur de ce poste (http://localhost:47815). Les tickets sont relus depuis Jira à chaque synchronisation.</p>
     <div class="toolbar">

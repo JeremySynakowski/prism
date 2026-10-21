@@ -17,6 +17,7 @@ function render() {
   si.textContent = jiraSess.authenticated ? '● Jira' : '○ Jira';
   si.style.color = jiraSess.authenticated ? 'var(--ok)' : 'var(--muted)';
   si.title = (jiraSess.authenticated ? `Connecté à Jira (${jiraSess.name})` : 'Non connecté à Jira') + (S.lastSync ? ` · backlog lu le ${new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '');
+  paintSync();
   const v = $('#view');
   v.innerHTML = VIEWS[tab]();
   if (BIND[tab]) BIND[tab](v);
@@ -29,6 +30,7 @@ function needJira() {
 /* ------------------------------- Actions ------------------------------- */
 const ACT = {
   'open': a => openDrawer(a.dataset.key),
+  'changes': () => openChanges(),
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
   'wsjf-sort': a => { S.settings.wsjf.sort = a.dataset.v; save(); render(); },
@@ -119,6 +121,8 @@ document.addEventListener('change', async e => {
     await addFiles([...el.files].filter(f => { if (f.size > 20 * 1024 * 1024) { toast(`${f.name} dépasse 20 Mo`, 'err'); return false; } return true; }), ivKey() || null);
     S.docs.filter(x => !before.has(x.id)).forEach(x => { IV.picked[x.id] = true; }); el.value = ''; render(); return;
   }
+  if (d.jopt) { J()[d.jopt] = el.checked; save(); return; }
+  if (d.syncevery) { S.settings.sync.every = +el.value; save(); paintSync(); toast('Réglage enregistré', 'ok'); return; }
   if (d.wsjfopt) { S.settings.wsjf[d.wsjfopt] = el.checked; save(); render(); return; }
   if (d.wtype) {
     let t = wsjfTypes().slice(); if (el.checked) t.push(d.wtype); else t = t.filter(x => x !== d.wtype);
@@ -162,6 +166,9 @@ document.addEventListener('change', async e => {
   if (el.id === 'file-attach') { await addFiles([...el.files], drawerKey); el.value = ''; return; }
   if (el.id === 'file-backup') { if (el.files[0]) await restoreBackup(el.files[0]); el.value = ''; return; }
 });
+// Bouton de la souris enfoncé (glisser-déposer possible) : la lecture automatique attend
+document.addEventListener('pointerdown', () => { pointerHeld = true; }, true);
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { pointerHeld = false; }, true));
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const m = $('#modal-root .modal-back:last-child');
@@ -185,4 +192,9 @@ const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, docs: bindDocs };
     await jiraLogin('', true, true);
   }
   render();
+  // Lecture du backlog à l'ouverture, si demandée (onglet Jira) et possible sans ressaisie
+  if (J().autoSync && jiraSess.authenticated && S.order.length) jiraSync(true);
+  // Rafraîchissement automatique (Réglages) : contrôle toutes les 30 s, et au retour sur l'onglet
+  setInterval(autoSyncTick, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSyncTick(); });
 })();

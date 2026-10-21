@@ -80,17 +80,19 @@ async function searchAll(jql, fields, onProgress) {
   } while (next && out.length < 5000);
   return out;
 }
-async function jiraSync() {
+// Lecture en cours (bandeau du haut) : { n: tickets lus } ou null
+let jiraBusy = null;
+async function jiraSync(auto = false) {
+  if (jiraBusy) return;
   const j = J();
   const jql = j.jql || (j.project ? `project = "${j.project}" ORDER BY rank` : '');
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
   const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'issuelinks',
     ...['start', 'team', 'sp', 'bv', 'tc', 'rr', 'js', 'ws'].map(k => F[k]).filter(Boolean)].join(',');
-  const say = h => { const out = $('#jira-result'); if (out) out.innerHTML = h; };
-  say('<p class="muted">Lecture du backlog Jira…</p>'); toast('Synchronisation avec Jira…');
+  jiraBusy = { n: 0 }; paintSync();
   try {
-    const raw = await searchAll(jql, fields, n => say(`<p class="muted">${n} ticket(s) lus…</p>`));
+    const raw = await searchAll(jql, fields, n => { jiraBusy.n = n; paintSync(); });
     const list = raw.map(parseIssue);
     const have = new Set(list.map(i => i.key));
     // Récupère les parents absents de la requête (epics, features), sur 3 niveaux
@@ -117,11 +119,50 @@ async function jiraSync() {
     // Comparaison avec la lecture précédente, seulement si la requête n'a pas changé
     S.changes = !hadSync ? null : { at: Date.now(), since: S.lastSync, ...(S.lastJql && S.lastJql !== jql ? { queryChanged: true } : diffBacklog(prev, S.issues)) };
     S.lastJql = jql; S.lastSync = Date.now();
-    save(); render();
+    jiraBusy = null;
+    save(); render(); if (drawerKey) renderDrawer();
     const n = chgCount(S.changes);
-    say(`<div class="okbox">${raw.length} ticket(s) lus${list.length > raw.length ? ` + ${list.length - raw.length} parent(s)` : ''}.${S.changes && !S.changes.queryChanged ? ` ${n ? `${n} changement(s) depuis la lecture précédente : voir ci-dessous.` : 'Aucun changement depuis la lecture précédente.'}` : ''} ${raw.length >= 5000 ? 'Limite de 5 000 tickets atteinte : affinez la requête JQL.' : ''}</div>`);
-    toast(`Jira synchronisé : ${list.length} ticket(s)`, 'ok');
-  } catch (e) { say(`<div class="errbox">${esc(e.message)}</div>`); toast(e.message, 'err'); }
+    // Lecture automatique : notification seulement s'il y a du nouveau
+    if (!auto) toast(`Jira synchronisé : ${list.length} ticket(s)${n ? ` · ${n} changement${n > 1 ? 's' : ''}` : ''}`, 'ok');
+    else if (n) toast(`Jira relu automatiquement : ${n} changement${n > 1 ? 's' : ''}`, 'ok');
+    if (raw.length >= 5000) toast('Limite de 5 000 tickets atteinte : affinez la requête JQL (onglet Jira)', 'err');
+  } catch (e) { toast(e.message, 'err'); }
+  finally { jiraBusy = null; paintSync(); }
+}
+// Bandeau du haut : lecture en cours, ou heure de la dernière lecture et changements
+function syncLabel() {
+  if (jiraBusy) return `Lecture de Jira…${jiraBusy.n ? ` ${jiraBusy.n} ticket(s)` : ''}`;
+  if (!S.lastSync) return '';
+  const d = new Date(S.lastSync), t = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const day = d.toDateString() === new Date().toDateString() ? `Lu à ${t}`
+    : d.toDateString() === new Date(Date.now() - DAY).toDateString() ? `Lu hier à ${t}` : `Lu le ${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}`;
+  const c = S.changes, n = chgCount(c);
+  if (!c) return day;
+  if (c.queryChanged) return `${day} · <span title="Requête ou projet modifié : pas de comparaison avec la lecture précédente">nouvelle requête</span>`;
+  return `${day} · ${n ? `<button class="link" data-act="changes" title="Voir les changements depuis la lecture précédente">${n} changement${n > 1 ? 's' : ''} ▸</button>` : 'aucun changement'}`;
+}
+function paintSync() {
+  const el = $('#sync-status'); if (!el) return;
+  el.innerHTML = syncLabel();
+  const at = nextAutoSync();
+  el.title = !at ? '' : at > Date.now() ? `Prochaine lecture automatique vers ${new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+    : 'Lecture automatique dès que vous aurez fini (saisie, fenêtre ou glisser-déposer en cours)';
+}
+
+/* ---------------------- Synchronisation automatique ---------------------- */
+const SYNC_EVERY = [[0, 'Désactivé'], [5, 'Toutes les 5 minutes'], [15, 'Toutes les 15 minutes'], [30, 'Toutes les 30 minutes'], [60, 'Toutes les heures'], [120, 'Toutes les 2 heures']];
+let pointerHeld = false;
+// Prism attend que vous ayez fini (saisie, fenêtre, glisser-déposer, découpage) et que son onglet soit affiché
+function userBusy() {
+  const a = document.activeElement;
+  return pointerHeld || document.visibilityState !== 'visible' || !!$('#modal-root .modal-back') || IV.running
+    || !!(a && a !== document.body && a.matches('input, textarea, select, [contenteditable="true"]'));
+}
+const nextAutoSync = () => S.settings.sync.every && S.lastSync ? S.lastSync + S.settings.sync.every * 60000 : null;
+function autoSyncTick() {
+  const at = nextAutoSync();
+  if (!at || Date.now() < at || jiraBusy || !jiraSess.authenticated || !S.order.length || userBusy()) return;
+  jiraSync(true);
 }
 /* --------------- Changements depuis la lecture précédente --------------- */
 const CHG_FIELDS = [['status', 'Statut'], ['parent', 'Parent'], ['versions', 'Version'], ['sp', 'Estimation'], ['summary', 'Titre']];
@@ -144,22 +185,32 @@ function diffBacklog(before, after) {
   return c;
 }
 const chgCount = c => c && !c.queryChanged ? c.added.length + c.done.length + c.changed.length + c.removed.length : 0;
-function viewChanges() {
+function changesHTML() {
   const c = S.changes;
-  if (!c) return '';
+  if (!c) return '<p class="muted">Pas encore de comparaison : elle commence à la deuxième lecture du backlog.</p>';
   const when = t => t ? new Date(t).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '?';
-  const head = `<section class="panel" id="changes"><h2>Changements depuis la lecture précédente</h2>
-    <p class="sub">Lecture du ${when(c.at)} comparée à celle du ${when(c.since)}. Les sous-tâches ne sont pas suivies.</p>`;
-  if (c.queryChanged) return `${head}<p class="muted">La requête a changé : pas de comparaison possible avec la lecture précédente.</p></section>`;
-  if (!chgCount(c)) return `${head}<p class="muted">Aucun changement dans Jira.</p></section>`;
+  const head = `<p class="muted">Lecture du ${when(c.at)} comparée à celle du ${when(c.since)}. Les sous-tâches ne sont pas suivies.</p>`;
+  if (c.queryChanged) return `${head}<p>La requête a changé : pas de comparaison possible avec la lecture précédente.</p>`;
+  if (!chgCount(c)) return `${head}<p>Aucun changement dans Jira.</p>`;
   const keyBtn = k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`;
-  const row = (k, detail) => { const i = iss(k); return i ? `<tr><td>${typeBadge(i)}</td><td class="key">${keyBtn(k)}</td><td>${esc(i.summary)}</td><td>${detail(i)}</td></tr>` : ''; };
+  const item = (i, key, detail) => `<div class="chg-item"><div>${typeBadge(i)} ${key} ${esc(i.summary)}</div><div class="muted">${detail}</div></div>`;
+  const row = (k, detail) => { const i = iss(k); return i ? item(i, keyBtn(k), detail(i)) : ''; };
   const what = x => x.what.map(w => `${esc(CHG_FIELDS.find(([f]) => f === w.f)[1])} : ${esc(w.from || '—')} → ${esc(w.to || '—')}`).join('<br>');
-  const gone = x => { const u = jiraUrl(x.key); return `<tr><td>${typeBadge(x)}</td><td class="key">${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.key)}</a>` : esc(x.key)}</td><td>${esc(x.summary)}</td><td class="muted">supprimé dans Jira ou hors de la requête</td></tr>`; };
+  const gone = x => { const u = jiraUrl(x.key); return item(x, u ? `<a class="key" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.key)}</a>` : `<span class="key">${esc(x.key)}</span>`, 'supprimé dans Jira ou hors de la requête'); };
   const groups = [['Nouveaux', c.added.map(k => row(k, stBadge))], ['Terminés', c.done.map(k => row(k, stBadge))],
     ['Modifiés', c.changed.map(x => row(x.key, () => what(x)))], ['Sortis du backlog', c.removed.map(gone)]];
-  return `${head}${groups.filter(([, rows]) => rows.length).map(([t, rows]) =>
-    `<details open><summary><b>${t} (${rows.length})</b></summary><table class="grid chg"><colgroup><col style="width:110px"><col style="width:100px"><col><col style="width:34%"></colgroup><tbody>${rows.join('')}</tbody></table></details>`).join('')}</section>`;
+  return head + groups.filter(([, rows]) => rows.length).map(([t, rows]) => `<details open><summary><b>${t} (${rows.length})</b></summary>${rows.join('')}</details>`).join('');
+}
+// Pastille « nouveau » / « modifié » à côté d'une clé, jusqu'à la lecture suivante
+let chgMarksFor = null, chgMarks = new Map();
+function chgMark(k) {
+  if (chgMarksFor !== S.changes) {
+    chgMarksFor = S.changes; chgMarks = new Map();
+    const c = S.changes;
+    if (c && !c.queryChanged) { c.added.forEach(x => chgMarks.set(x, 'nouveau')); c.changed.forEach(x => chgMarks.set(x.key, 'modifié')); }
+  }
+  const m = chgMarks.get(k);
+  return m ? ` <span class="chip ${m === 'nouveau' ? 'chg-new' : 'chg-mod'}" title="Depuis la lecture précédente du backlog">${m}</span>` : '';
 }
 async function jiraFields() {
   try {
@@ -204,11 +255,10 @@ function viewJira() {
         <input type="text" class="f-input" data-j="jql" value="${esc(j.jql)}" placeholder="${esc(`project = "${j.project || 'PAY'}" ORDER BY rank`)}"></div>
     </div>
     <p class="muted">Gardez <b>ORDER BY rank</b> pour conserver l’ordre du backlog Jira. Incluez les tickets terminés pour calculer l’avancement des epics et features.</p>
-    <div class="toolbar"><button class="btn primary" data-act="jira-sync">Lire le backlog Jira</button>${S.lastSync ? `<span class="muted">Dernière lecture : ${new Date(S.lastSync).toLocaleString('fr-FR')}</span>` : ''}</div>
-    <div id="jira-result"></div>
+    <p class="muted">Au quotidien, relisez Jira avec <b>↻ Synchroniser</b> en haut de l’écran, depuis n’importe quel onglet. Lecture automatique : onglet <b>Réglages</b>.</p>
+    <div class="toolbar"><button class="btn" data-act="jira-sync">Enregistrer et lire le backlog</button></div>
     ${tp.length ? `<p class="muted">Hiérarchie détectée : ${tp.map(t => `${esc(t.name)} <span class="muted">(niv. ${t.level})</span>`).join(' · ')}</p>` : ''}
   </section>
-  ${viewChanges()}
   <section class="panel">
     <h2>Champs Jira utilisés</h2>
     <p class="sub">Facultatif. Les noms de champs varient d’une entreprise à l’autre : chargez-les puis vérifiez l’association. Relancez ensuite une lecture du backlog.</p>

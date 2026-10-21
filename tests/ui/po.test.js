@@ -13,6 +13,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   const tab = t => p.locator(`nav.tabs button[data-tab="${t}"]`).click();
   const st = () => p.evaluate(() => S);
+  // Attend la fin d'une lecture du backlog (bandeau du haut ou onglet Jira)
+  const synced = async go => { const t0 = await p.evaluate(() => S.lastSync || 0); await go(); await p.waitForFunction(t => !jiraBusy && (S.lastSync || 0) > t, t0, { timeout: 15000 }); };
+  const syncTop = () => synced(() => p.click('header [data-act="jira-sync"]'));
 
   // 0. Migration d'un état v1
   await p.goto(URL0); await p.waitForSelector('nav.tabs button.on');
@@ -34,17 +37,17 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const F = (await st()).settings.jira.fields;
   ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.js === 'customfield_10053' && F.ws === 'customfield_10060', JSON.stringify(F));
   await p.fill('[data-j="jql"]', 'project = PAY AND type != Epic ORDER BY rank');
-  await p.locator('.panel [data-act="jira-sync"]').click();
-  await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  ok('Onglet Jira réservé au paramétrage', (await p.textContent('.panel [data-act="jira-sync"]')).includes('Enregistrer et lire le backlog') && await p.locator('#jira-result').count() === 0);
+  await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
   s = await st();
-  ok('Parents absents de la JQL récupérés (epics)', !!s.issues['PAY-1'] && s.issues['PAY-1'].level === 2 && s.order.length === 49, (await p.textContent('#jira-result')).trim());
-  ok('Première lecture : pas de comparaison', s.changes === null && await p.locator('#changes').count() === 0);
+  ok('Parents absents de la JQL récupérés (epics)', !!s.issues['PAY-1'] && s.issues['PAY-1'].level === 2 && s.order.length === 49, String(s.order.length));
+  ok('Bandeau : heure de la dernière lecture', /^Lu à \d\d:\d\d$/.test((await p.textContent('#sync-status')).trim()), await p.textContent('#sync-status'));
+  ok('Première lecture : pas de comparaison', s.changes === null && await p.locator('header [data-act="changes"]').count() === 0);
   const stored = await p.evaluate(async () => { await persist(); const m = await DB.get('state', 'main'), j = await DB.get('state', 'jira'); return { mainIssues: 'issues' in m, jira: j && j.order.length }; });
   ok('Backlog Jira enregistré à part des données de l’outil', !stored.mainIssues && stored.jira === 49, JSON.stringify(stored));
-  await p.fill('[data-j="jql"]', ''); await p.locator('.panel [data-act="jira-sync"]').click();
-  await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  await p.fill('[data-j="jql"]', ''); await syncTop();
   s = await st();
-  ok('Requête modifiée : pas de comparaison avec la lecture précédente', s.changes.queryChanged === true && (await p.textContent('#changes')).includes('La requête a changé'));
+  ok('Requête modifiée : pas de comparaison avec la lecture précédente', s.changes.queryChanged === true && (await p.textContent('#sync-status')).includes('nouvelle requête'));
   const i10 = s.issues['PAY-10'];
   ok('Ticket lu : dates, équipe, liens, hiérarchie', i10.start === '2026-09-01' && i10.due === '2026-11-30' && i10.team === 'Alpha' && i10.blocks.includes('PAY-12') && s.issues['PAY-11'].blocks.includes('PAY-13') && s.issues['PAY-100'].parent === 'PAY-10' && s.issues['PAY-100'].sp === 1);
   ok('WSJF pré-rempli depuis Jira sans écraser vos notes', s.local['PAY-100'].bv === 13 && s.local['PAY-101'].bv === 5 && s.local['PAY-101'].js === 5);
@@ -234,29 +237,58 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('.drawer header [data-act="close-drawer"]');
 
   // 7. Re-synchro conserve les données locales
-  await tab('jira'); await p.locator('.panel [data-act="jira-sync"]').click(); await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  await tab('wsjf'); await syncTop();
   s = await st();
   ok('Re-synchronisation : vos données locales sont conservées', s.local['PAY-104'].tc === 20 && s.local['PAY-11'].start === '2026-12-01' && s.milestones.length === 3, JSON.stringify([s.local['PAY-104'], s.local['PAY-11'], s.milestones.length]));
-  ok('Re-synchronisation sans changement dans Jira', (await p.textContent('#changes')).includes('Aucun changement') && (await p.textContent('#jira-result')).includes('Aucun changement depuis la lecture précédente'));
+  ok('Re-synchronisation sans changement dans Jira', (await p.textContent('#sync-status')).includes('aucun changement'));
 
   // 7 bis. Changements depuis la lecture précédente
   const mock = v => fetch(URL0 + '__test/jira', { method: 'POST', body: JSON.stringify({ variant: v }) });
   await mock('modifie');
-  await p.locator('.panel [data-act="jira-sync"]').click(); await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  await syncTop();
   const c = (await st()).changes;
   ok('Changements détectés : nouveaux, terminés, modifiés, sortis', JSON.stringify(c.added) === '["PAY-400"]' && JSON.stringify(c.done) === '["PAY-106"]'
     && c.changed.map(x => x.key).join() === 'PAY-103,PAY-107,PAY-108' && c.removed.map(x => x.key).join() === 'PAY-202', JSON.stringify(c));
   const w107 = (c.changed.find(x => x.key === 'PAY-107') || { what: [] }).what.map(x => `${x.f}:${x.from}>${x.to}`).join();
   ok('Détail d’un changement (statut, estimation)', w107 === 'status:À faire>En cours,sp:3>13', w107);
+  ok('Bandeau : nombre de changements', (await p.textContent('header [data-act="changes"]')).includes('6 changements'));
+  const topH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
+  ok('Bandeau sur une seule ligne (1 500 px)', topH < 70, topH + ' px');
+  await p.locator('header.top').screenshot({ path: SHOT + '/00-bandeau.png' });
+  const rowOf = k => p.locator('tbody tr', { has: p.locator('button.key', { hasText: new RegExp(`^${k}$`) }) });
+  ok('Repères dans la liste WSJF : nouveau, modifié', (await rowOf('PAY-400').textContent()).includes('nouveau') && (await rowOf('PAY-107').textContent()).includes('modifié') && !(await rowOf('PAY-104').textContent()).includes('modifié'));
+  await p.click('header [data-act="changes"]');
   const panel = await p.textContent('#changes');
   ok('Panneau des changements', ['Nouveaux (1)', 'Terminés (1)', 'Modifiés (3)', 'Sortis du backlog (1)', 'Payer en plusieurs fois', 'Story orpheline 3', 'Parent : PAY-11 → PAY-12', 'Version : R2 → R1'].every(t => panel.includes(t)), panel.replace(/\s+/g, ' ').slice(0, 400));
-  ok('Résumé après la lecture', (await p.textContent('#jira-result')).includes('6 changement(s)'));
   await p.screenshot({ path: SHOT + '/10-changements.png', fullPage: true });
   await p.locator('#changes [data-act="open"][data-key="PAY-107"]').click();
-  ok('Un ticket modifié s’ouvre dans le tiroir', (await p.textContent('.drawer')).includes('PAY-107'));
+  ok('Un ticket modifié s’ouvre dans le tiroir, avec retour aux changements', (await p.textContent('.drawer')).includes('PAY-107') && await p.locator('.drawer [data-act="changes"]').count() === 1);
+  await p.click('.drawer [data-act="changes"]');
+  ok('Retour à la liste des changements', await p.locator('#changes').count() === 1);
   await p.click('.drawer header [data-act="close-drawer"]');
-  await mock('base');
-  await p.locator('.panel [data-act="jira-sync"]').click(); await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  await mock('base'); await syncTop();
+
+  // 7 ter. Synchronisation automatique (Réglages) : à l'ouverture et à intervalle régulier
+  await tab('settings'); await p.check('[data-jopt="autoSync"]');
+  await p.selectOption('[data-syncevery]', '15');
+  ok('Fréquence de rafraîchissement enregistrée', (await st()).settings.sync.every === 15 && await p.locator('nav.tabs button.on[data-tab="settings"]').count() === 1);
+  const tAuto = (await st()).lastSync;
+  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  const auto = await p.waitForFunction(t => !jiraBusy && S.lastSync > t, tAuto, { timeout: 15000 }).then(() => true, () => false);
+  ok('Lecture automatique du backlog à l’ouverture', auto);
+  ok('Bandeau : heure de la prochaine lecture automatique', /Prochaine lecture automatique vers \d\d:\d\d/.test(await p.getAttribute('#sync-status', 'title')), await p.getAttribute('#sync-status', 'title'));
+  // Échéance dépassée : relu au prochain contrôle, sauf pendant une saisie
+  const due = () => p.evaluate(() => { S.lastSync = Date.now() - 16 * 60000; return S.lastSync; });
+  let tDue = await due();
+  await tab('wsjf'); await p.focus('[data-filter="q"]'); await p.evaluate(() => autoSyncTick());
+  ok('Pas de lecture automatique pendant une saisie', await p.evaluate(t => !jiraBusy && S.lastSync === t, tDue));
+  await p.evaluate(() => document.activeElement.blur());
+  tDue = await due(); await p.evaluate(() => autoSyncTick());
+  const ran = await p.waitForFunction(t => !jiraBusy && S.lastSync > t, tDue, { timeout: 15000 }).then(() => true, () => false);
+  ok('Lecture automatique à l’échéance', ran);
+  tDue = await p.evaluate(() => S.lastSync); await p.evaluate(() => autoSyncTick());
+  ok('Pas de lecture avant l’échéance', await p.evaluate(t => !jiraBusy && S.lastSync === t, tDue));
+  await tab('settings'); await p.uncheck('[data-jopt="autoSync"]'); await p.selectOption('[data-syncevery]', '0');
 
   // 8. Sauvegarde / restauration / rechargement
   const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);
