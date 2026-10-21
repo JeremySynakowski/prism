@@ -1,0 +1,187 @@
+/* Prism — Navigation, rendu, actions et événements, démarrage (chargé en dernier). */
+'use strict';
+
+/* =====================================================================
+   Navigation et rendu
+   ===================================================================== */
+let tab = 'wsjf';
+let drawerKey = null;
+let tlScroll = null;
+let lastModel = null;
+const filters = { q: '' };
+function go(t) { tab = t; render(); window.scrollTo(0, 0); }
+function render() {
+  invalidateModel();
+  $$('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const si = $('#sync-info');
+  si.textContent = jiraSess.authenticated ? '● Jira' : '○ Jira';
+  si.style.color = jiraSess.authenticated ? 'var(--ok)' : 'var(--muted)';
+  si.title = (jiraSess.authenticated ? `Connecté à Jira (${jiraSess.name})` : 'Non connecté à Jira') + (S.lastSync ? ` · backlog lu le ${new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '');
+  const v = $('#view');
+  v.innerHTML = VIEWS[tab]();
+  if (BIND[tab]) BIND[tab](v);
+}
+function needJira() {
+  return `<div class="empty">Aucun ticket Jira pour l’instant.<br><br>
+    <button class="btn primary" data-act="goto" data-tab="jira">Connecter Jira et lire le backlog</button></div>`;
+}
+
+/* ------------------------------- Actions ------------------------------- */
+const ACT = {
+  'open': a => openDrawer(a.dataset.key),
+  'close-drawer': () => closeDrawer(),
+  'goto': a => go(a.dataset.tab),
+  'wsjf-sort': a => { S.settings.wsjf.sort = a.dataset.v; save(); render(); },
+  'wsjf-csv': () => wsjfCSV(),
+  'rm-set': a => { S.settings.roadmap[a.dataset.k] = a.dataset.v; if (a.dataset.k === 'scale') tlScroll = null; save(); render(); },
+  'rm-export': () => download(new Blob([roadmapExport()], { type: 'text/html' }), `roadmap-${todayS()}.html`),
+  'rm-print': () => printDoc(roadmapExport()),
+  'tl-place': a => { const l = L(a.dataset.key), s = todayS(); l.start = s; l.end = addDays(s, 55); save(); render(); },
+  'ms-new': () => msModal(null),
+  'ms-edit': a => msModal(S.milestones.find(m => m.id === a.dataset.ms)),
+  'ms-versions': () => versionsToMilestones(),
+  'sm-slices': () => slicesModal(),
+  'sm-versions': () => slicesFromVersions(),
+  'sm-auto': () => { S.settings.storymap.act = null; S.settings.storymap.step = null; save(); render(); },
+  'sm-export': () => download(new Blob([storymapExport()], { type: 'text/html' }), `story-map-${todayS()}.html`),
+  'sm-print': () => printDoc(storymapExport()),
+  'dates-reset': () => { const l = L(drawerKey); delete l.start; delete l.end; save(); renderDrawer(); },
+  'dep-add': () => { const v = $('#dep-add').value; if (!v) return; const l = L(drawerKey); l.deps = [...(l.deps || []), v]; save(); renderDrawer(); },
+  'dep-del': a => { const l = L(drawerKey); l.deps = (l.deps || []).filter(x => x !== a.dataset.dep); save(); renderDrawer(); },
+  'attach': () => $('#file-attach').click(),
+  'pick-docs': () => $('#file-docs').click(),
+  'doc-preview': a => previewDoc(S.docs.find(d => d.id === a.dataset.doc)),
+  'doc-download': async a => { const d = S.docs.find(x => x.id === a.dataset.doc); try { download(await docBlob(d), d.name); } catch (e) { toast(e.message, 'err'); } },
+  'doc-unlink': a => { S.docs.find(x => x.id === a.dataset.doc).key = null; save(); renderDrawer(); },
+  'doc-delete': async a => {
+    const d = S.docs.find(x => x.id === a.dataset.doc);
+    if (!await confirmBox(`Supprimer le document « ${d.name} » ?`)) return;
+    await DB.del('files', d.id); S.docs = S.docs.filter(x => x.id !== d.id); save(); render();
+  },
+  'jira-login': async () => { const t = $('#jira-token'), rem = $('#jira-remember'); if (await jiraLogin(t ? t.value.trim() : '', rem && rem.checked)) render(); },
+  'jira-logout': async () => { await api('/api/jira/logout', { forget: false }); await jiraRefresh(); render(); toast('Déconnecté de Jira'); },
+  'jira-forget': async () => { if (!await confirmBox('Se déconnecter et supprimer le token mémorisé sur ce poste ?')) return; await api('/api/jira/logout', { forget: true }); await jiraRefresh(); render(); toast('Token oublié', 'ok'); },
+  'iv-go': () => ivAnalyze(),
+  'iv-reset': async () => { if (IV.cur && !await confirmBox('Réinitialiser l’écran ? La Feature, la sélection de documents et le résultat affiché seront effacés.\nLes analyses enregistrées restent disponibles.')) return; ivReset(); },
+  'iv-aitest': () => ivAiTest(),
+  'iv-story': a => ivStoryOp(a.dataset.op, Number(a.dataset.index), a),
+  'iv-copyall': () => ivCopyAll(),
+  'iv-open': a => ivOpen(a.dataset.k),
+  'iv-del': async a => { if (!await confirmBox('Supprimer cette analyse enregistrée ?')) return; delete S.analyses[a.dataset.k]; if (IV.cur && IV.cur.featureKey === a.dataset.k) IV.cur = null; save(); render(); },
+  'iv-adddoc': () => $('#file-ivdocs').click(),
+  'iv-cut': a => { IV.input = a.dataset.key; IV.picked = {}; if (!IV.running) { const prev = analysesOf(a.dataset.key); IV.cur = prev ? Object.assign({}, prev, { stories: prev.stories.map(upgradeStory) }) : null; IV.msg = null; ivResetUi(); } drawerKey = null; $('#drawer-root').innerHTML = ''; go('invest'); },
+  'jira-fields': () => jiraFields(),
+  'jira-sync': () => jiraSync(),
+  'backup': () => exportBackup(),
+  'restore': () => $('#file-backup').click(),
+  'wipe': async () => {
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.')) return;
+    await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
+  },
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('nav.tabs button');
+  if (t) return go(t.dataset.tab);
+  const a = e.target.closest('[data-act]');
+  if (a && !a.disabled && ACT[a.dataset.act]) { e.preventDefault(); ACT[a.dataset.act](a, e); }
+});
+document.addEventListener('input', e => {
+  const el = e.target, d = el.dataset;
+  if (d.filter === 'q') { filters.q = el.value; const pos = el.selectionStart; render(); const n = $('[data-filter="q"]'); n.focus(); n.setSelectionRange(pos, pos); return; }
+  if (d.lf) { L(drawerKey)[d.lf] = el.value; saveSoon(); return; }
+  if (d.rm === 'title') { S.settings.roadmap.title = el.value; saveSoon(); return; }
+  if (d.j) { J()[d.j] = d.j === 'project' ? el.value.trim().toUpperCase() : el.value.trim(); saveSoon(); return; }
+  if (d.iv === 'input') { IV.input = el.value; return; }
+  if (el.id === 'iv-aikey') { try { localStorage.setItem(AI_KEY_STORE, el.value.trim()); } catch {} return; }
+  if (d.ivai === 'endpoint' || d.ivai === 'model') { S.settings.ai[d.ivai] = el.value; saveSoon(); return; }
+});
+document.addEventListener('change', async e => {
+  const el = e.target, d = el.dataset;
+  if (d.wsjf) {
+    const k = d.key; L(k)[d.wsjf] = num(el.value); save();
+    $$(`[data-score="${CSS.escape(k)}"]`).forEach(c => c.innerHTML = scoreHTML(k));
+    if (tab === 'wsjf' && !drawerKey) render();
+    return;
+  }
+  if (d.ivai === 'provider') {
+    const p = AI_PROVIDERS[el.value] || AI_PROVIDERS.custom, a = S.settings.ai, defaults = Object.values(AI_PROVIDERS).map(x => x.model);
+    a.provider = el.value; a.endpoint = p.endpoint; if (!a.model || defaults.includes(a.model)) a.model = p.model; save(); render(); return;
+  }
+  if (d.ivai === 'enabled') { S.settings.ai.enabled = el.checked; save(); render(); return; }
+  if (el.id === 'iv-aikey') { paintInvest(); return; }
+  if (d.ivai) { save(); return; }
+  if (d.iv === 'input') { paintInvest(); return; }
+  if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
+  if (d.ivdoc) { IV.picked[d.ivdoc] = el.checked; return; }
+  if (el.id === 'file-ivdocs') {
+    const before = new Set(S.docs.map(x => x.id));
+    await addFiles([...el.files].filter(f => { if (f.size > 20 * 1024 * 1024) { toast(`${f.name} dépasse 20 Mo`, 'err'); return false; } return true; }), ivKey() || null);
+    S.docs.filter(x => !before.has(x.id)).forEach(x => { IV.picked[x.id] = true; }); el.value = ''; render(); return;
+  }
+  if (d.wsjfopt) { S.settings.wsjf[d.wsjfopt] = el.checked; save(); render(); return; }
+  if (d.wtype) {
+    let t = wsjfTypes().slice(); if (el.checked) t.push(d.wtype); else t = t.filter(x => x !== d.wtype);
+    S.settings.wsjf.types = t; save(); render(); return;
+  }
+  if (d.rmtype) {
+    let t = rmTypes().slice(); if (el.checked) t.push(d.rmtype); else t = t.filter(x => x !== d.rmtype);
+    S.settings.roadmap.types = t; save(); render(); return;
+  }
+  if (d.rmopt) { S.settings.roadmap[d.rmopt] = el.checked; save(); render(); return; }
+  if (d.rmsel) { S.settings.roadmap[d.rmsel] = el.value; if (d.rmsel !== 'group') tlScroll = null; save(); render(); return; }
+  if (d.smopt) { S.settings.storymap[d.smopt] = el.checked; save(); render(); return; }
+  if (d.smsel) { S.settings.storymap[d.smsel] = el.value; save(); render(); return; }
+  if (d.smtypes) { S.settings.storymap[d.smtypes] = [...el.selectedOptions].map(o => o.value); save(); render(); return; }
+  if (d.ld) {
+    const l = L(drawerKey), i = iss(drawerKey), cur = itemDates(i);
+    if (!isDate(el.value)) return;
+    l.start = d.ld === 'start' ? el.value : (l.start || cur.s || el.value);
+    l.end = d.ld === 'end' ? el.value : (l.end || cur.e || el.value);
+    if (l.end < l.start) { if (d.ld === 'start') l.end = l.start; else l.start = l.end; }
+    save(); renderDrawer(); return;
+  }
+  if (d.lh) { L(drawerKey).horizon = el.value === '' ? null : +el.value; save(); return; }
+  if (d.lslice) { L(drawerKey).slice = el.value || null; save(); return; }
+  if (d.lf || d.rm === 'title') { save(); return; }
+  if (d.doclink) {
+    const doc = S.docs.find(x => x.id === d.doclink), v = el.value.trim().toUpperCase();
+    doc.key = v || null; save(); render();
+    if (v && !iss(v)) toast(`${v} n’est pas dans le backlog synchronisé`, 'err');
+    return;
+  }
+  if (d.j === 'site') { J().site = normSite(el.value); el.value = J().site; save(); return; }
+  if (d.jfield) { J().fields[d.jfield] = el.value; save(); toast('Champ enregistré : relancez une lecture du backlog pour l’appliquer'); return; }
+  if (d.pi) { S.settings.pi[d.pi] = d.pi === 'start' ? el.value : Math.max(d.pi === 'weeks' ? 1 : 0, +el.value || 0); save(); toast('Réglage enregistré', 'ok'); return; }
+  if (d.set === 'columns') {
+    const lines = el.value.split('\n').map(s => s.trim()).filter(Boolean);
+    if (!lines.length) return toast('Il faut au moins une colonne', 'err');
+    S.settings.roadmap.columns = lines; save(); toast('Réglage enregistré', 'ok'); return;
+  }
+  if (el.id === 'file-docs') { await addFiles([...el.files]); el.value = ''; return; }
+  if (el.id === 'file-attach') { await addFiles([...el.files], drawerKey); el.value = ''; return; }
+  if (el.id === 'file-backup') { if (el.files[0]) await restoreBackup(el.files[0]); el.value = ''; return; }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const m = $('#modal-root .modal-back:last-child');
+  if (m) return m._close();
+  if (drawerKey) closeDrawer();
+});
+
+const VIEWS = { wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, docs: bindDocs };
+
+/* ------------------------------ Démarrage ------------------------------ */
+(async () => {
+  try { await DB.open(); loadState(await readState()); }
+  catch (e) { loadState(null); toast('Stockage local indisponible : ' + e.message, 'err'); }
+  if (!S.order.length) tab = 'jira';
+  render();
+  // Reconnexion automatique à Jira si un token est mémorisé sur ce poste
+  await jiraRefresh();
+  if (!jiraSess.authenticated && jiraSess.hasSavedToken) {
+    if (!J().site) { J().site = jiraSess.url; J().email = jiraSess.email; }
+    await jiraLogin('', true, true);
+  }
+  render();
+})();

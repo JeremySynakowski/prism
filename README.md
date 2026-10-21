@@ -1,4 +1,6 @@
-# PO Companion pour Jira
+# Prism
+
+**Prism, le compagnon du Product Owner pour Jira.** Un même backlog, vu sous tous les angles : priorités, roadmap, story map et découpage en User Stories.
 
 Un outil de **Product Owner** qui fonctionne dans le navigateur, sans installation, en compagnon de **Jira Cloud** (lecture seule).
 
@@ -14,8 +16,8 @@ L'outil ne crée ni ne modifie jamais rien dans Jira : toutes ses requêtes vers
 
 ## Démarrage (Windows)
 
-1. Double-cliquez sur `Lancer-outil-PO.cmd`.
-2. L'outil s'ouvre sur <http://localhost:47815>. Laissez la fenêtre du serveur ouverte pendant l'utilisation.
+1. Double-cliquez sur `Lancer-Prism.cmd`.
+2. Prism s'ouvre sur <http://localhost:47815>. Laissez la fenêtre du serveur ouverte pendant l'utilisation.
 3. Onglet **Jira** : adresse `https://votre-entreprise.atlassian.net`, e-mail Atlassian, [token API](https://id.atlassian.com/manage-profile/security/api-tokens) (option : le mémoriser, chiffré par Windows), puis clé du projet et **Lire le backlog Jira**.
 
 Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
@@ -24,18 +26,39 @@ Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
 
 | Fichier | Rôle |
 |---|---|
-| `Lancer-outil-PO.cmd` | Lanceur (double-clic) |
-| `serveur-outil-PO.ps1` | Serveur PowerShell sur `localhost` : sert l'application, tient la session Jira, relaie les appels de **lecture** vers `*.atlassian.net` (contourne le blocage CORS) et expose l'API du découpage INVEST (requêtes longues dans un pool de runspaces) |
-| `moteur-invest.ps1` | Moteur de découpage issu de Jira INVEST Splitter : lecture de la Feature et des pièces jointes, extraction documentaire, appels IA, moteur local, contrôle qualité, template US |
-| `PdfTextExtractor.cs` | Extraction locale du texte des PDF, compilée à la volée par le compilateur C# de Windows |
-| `outil-PO.html` | L'application (HTML / CSS / JavaScript, sans framework) |
+| `Lancer-Prism.cmd` | Lanceur (double-clic) |
+| `serveur-prism.ps1` | Serveur PowerShell sur `localhost` : sert l'application (en mémoire, revalidation ETag), tient la session Jira, relaie les appels de **lecture** vers `*.atlassian.net` (contourne le blocage CORS) et expose l'API du découpage INVEST. Les requêtes longues (relais Jira, IA) s'exécutent dans un pool de runspaces |
+| `moteur/` | Moteur de découpage issu de Jira INVEST Splitter, chargé par `Moteur.ps1` (voir ci-dessous) |
+| `moteur/PdfTextExtractor.cs` | Extraction locale du texte des PDF, compilée à la volée par le compilateur C# de Windows |
+| `prism.html` | Page de l'application (HTML / CSS / JavaScript, sans framework ni étape de build) |
+| `css/prism.css` | Styles (thèmes clair et sombre), repris tels quels dans les exports HTML |
+| `js/` | Code de l'application, en scripts classiques chargés dans l'ordre (voir ci-dessous) |
 | `lib/` | Bibliothèques open source pour l'aperçu des documents |
+
+### Moteur (`moteur/`)
+
+| Module | Rôle |
+|---|---|
+| `Commun.ps1` | Encodages UTF-8, réparation du texte mal décodé, réponses HTTP (JSON, flux NDJSON) |
+| `Jira.ps1` | Lecture seule de Jira Cloud : token mémorisé (DPAPI), lecture de la Feature, texte ADF, pièces jointes |
+| `Documents.ps1` | Extraction du texte : PDF, Word, Excel, PowerPoint, RTF, texte |
+| `Template.ps1` | Template US de l'équipe : formulation, élisions, scénarios Gherkin |
+| `MoteurLocal.ps1` | Découpage sans IA : exigences extraites des documents |
+| `IA.ps1` | Appels OpenAI, OpenRouter, Anthropic Claude : contexte, schéma, consignes |
+| `Qualite.ps1` | Normalisation des stories et contrôle qualité INVEST / Gherkin |
+| `Requetes.ps1` | Traitement des requêtes de l'API (relais Jira, test IA, analyse, régénération) |
+
+### Application (`js/`)
+
+`commun.js` (utilitaires, modales, export) → `stockage.js` (IndexedDB, sauvegardes) → `modele.js` (WSJF, hiérarchie, avancement) → un fichier par onglet (`wsjf.js`, `roadmap.js`, `storymap.js`, `documents.js`, `jira.js`, `invest-template.js` + `invest.js`, `reglages.js`) et `tiroir.js` (détail d'un ticket) → `app.js` (navigation, actions, démarrage), chargé en dernier.
+
+Les tickets Jira sont enregistrés à part de vos données (clé `jira` d'IndexedDB) : une note ou une date ne réécrit pas tout le backlog. Les bibliothèques d'aperçu (`lib/`, 1,6 Mo) ne sont chargées qu'au premier aperçu Word ou Excel.
 
 ## Sécurité et données
 
 - Le serveur n'écoute que sur la machine locale. Une clé de session aléatoire empêche d'autres sites web d'utiliser le relais.
 - Seules les adresses `https://*.atlassian.net` et les chemins `/rest/api/3/` et `/rest/agile/1.0/` sont autorisés, en GET uniquement.
-- Le token API est tenu par le serveur local, jamais par le navigateur ; s'il est mémorisé, il est chiffré par Windows DPAPI (compte Windows courant) dans `%LOCALAPPDATA%\OutilPO`.
+- Le token API est tenu par le serveur local, jamais par le navigateur ; s'il est mémorisé, il est chiffré par Windows DPAPI (compte Windows courant) dans `%LOCALAPPDATA%\OutilPO` (nom de dossier conservé depuis l'ancien nom de l'outil, pour garder les tokens déjà mémorisés).
 - La clé de l'IA reste dans le navigateur (localStorage) et n'est pas incluse dans les sauvegardes. Le contenu de la Feature et des documents est envoyé au fournisseur d'IA choisi.
 - Les données de l'outil (notes WSJF, dates, jalons, tranches, documents) sont stockées localement dans le navigateur (IndexedDB). Des sauvegardes JSON peuvent être exportées et restaurées.
 
@@ -50,4 +73,4 @@ Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts PowerShe
 
 - Moteur INVEST : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\Template.Tests.ps1`
 - Serveur de bout en bout (faux Jira, fausse IA) : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1`
-- Interface (Playwright, Linux / WSL) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh`
+- Interface (Playwright, Linux / WSL) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh` (si Chromium signale des bibliothèques système manquantes : `sudo npx playwright install-deps`)

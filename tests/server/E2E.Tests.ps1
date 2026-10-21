@@ -1,4 +1,4 @@
-﻿# Tests de bout en bout du serveur de l'outil PO : vrai serveur (port 47898,
+﻿# Tests de bout en bout du serveur de Prism : vrai serveur (port 47898,
 # sans navigateur, Jira simulé autorisé) + faux Jira (47897) + faux Claude (17844).
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
@@ -14,7 +14,7 @@ $jiraBase = 'http://127.0.0.1:47897'
 function Quote([string]$Path) { return '"' + $Path + '"' }
 $mockAi = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-ai.ps1')), '-RequestDir', (Quote $requests), '-FixtureDir', (Quote (Join-Path $PSScriptRoot 'fixtures')) -PassThru -WindowStyle Hidden
 $mockJira = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-jira.ps1')) -PassThru -WindowStyle Hidden
-$srv = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $repo 'serveur-outil-PO.ps1')), '-Port', '47898', '-TestJiraSite', $jiraBase, '-CredentialPath', (Quote $creds), '-NoBrowser' -PassThru -WindowStyle Hidden
+$srv = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $repo 'serveur-prism.ps1')), '-Port', '47898', '-TestJiraSite', $jiraBase, '-CredentialPath', (Quote $creds), '-NoBrowser' -PassThru -WindowStyle Hidden
 $base = 'http://localhost:47898'
 Add-Type -AssemblyName System.Net.Http
 $http = New-Object System.Net.Http.HttpClient
@@ -39,7 +39,15 @@ try {
     for ($i = 0; $i -lt 80; $i++) { try { $html = $http.GetStringAsync("$base/").GetAwaiter().GetResult(); break } catch { Start-Sleep -Milliseconds 250 } }
     $script:Key = [regex]::Match($html, "OUTIL_PO_KEY = '([0-9a-f]{32})'").Groups[1].Value
     Assert-True 'page servie avec une clé de session' ($script:Key.Length -eq 32 -and $html.Contains('Découpage INVEST'))
-    Assert-True 'moteur non exposé (fichiers .ps1 / .cs)' ((Call GET '/moteur-invest.ps1' -NoKey).Status -eq 404 -and (Call GET '/PdfTextExtractor.cs' -NoKey).Status -eq 404)
+    Assert-True 'moteur et tests non exposés' ((Call GET '/moteur/Moteur.ps1' -NoKey).Status -eq 404 -and (Call GET '/moteur/PdfTextExtractor.cs' -NoKey).Status -eq 404 -and (Call GET '/tests/ui/po.test.js' -NoKey).Status -eq 404)
+    $lib = $http.GetAsync("$base/lib/xlsx.full.min.js").GetAwaiter().GetResult()
+    $etag = $lib.Headers.ETag
+    $again = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, "$base/lib/xlsx.full.min.js")
+    if ($etag) { [void]$again.Headers.TryAddWithoutValidation('If-None-Match', $etag.Tag) }
+    $cached = $http.SendAsync($again).GetAwaiter().GetResult()
+    Assert-True 'fichiers statiques revalidés (ETag, 304)' ([int]$lib.StatusCode -eq 200 -and $etag -and [int]$cached.StatusCode -eq 304) ("-> $([int]$lib.StatusCode) $etag $([int]$cached.StatusCode)")
+    $old = Call GET '/outil-PO.html' -NoKey
+    Assert-True 'ancienne adresse outil-PO.html : même page' ($old.Status -eq 200 -and $old.Text.Contains('<title>Prism</title>'))
     Assert-True 'API refusée sans clé' ((Call GET '/api/health' -NoKey).Status -eq 403)
     Assert-True 'santé' ((Call GET '/api/health').Data.ok)
 
@@ -59,7 +67,7 @@ try {
 
     # --- Relais en lecture seule
     $r = Call GET '/jira/rest/api/3/myself'
-    Assert-True 'relais GET avec la session serveur' ($r.Status -eq 200 -and $r.Data.displayName -eq 'Jérémy Test')
+    Assert-True 'relais GET avec la session serveur' ($r.Status -eq 200 -and $r.Data.displayName -eq 'Jérémy Test') ("-> $($r.Status) $($r.Text)")
     Assert-True 'relais : écriture refusée (405)' ((Call PUT '/jira/rest/api/3/issue/PAY-10' @{ fields = @{} }).Status -eq 405 -and (Call POST '/jira/rest/api/3/issue' @{}).Status -eq 405)
     Assert-True 'relais : chemin hors API refusé' ((Call GET '/jira/secure/Dashboard.jspa').Status -eq 400)
 

@@ -1,0 +1,72 @@
+/* Prism — Tiroir de détail d’un ticket. */
+'use strict';
+
+/* ------------------------- Tiroir de détail ------------------------- */
+function openDrawer(k) { drawerKey = k; renderDrawer(); }
+function closeDrawer() { drawerKey = null; $('#drawer-root').innerHTML = ''; render(); }
+function renderDrawer() {
+  const i = iss(drawerKey);
+  if (!i) { $('#drawer-root').innerHTML = ''; return; }
+  const l = LV(i.key), d = itemDates(i), p = progress(i.key), par = i.parent && iss(i.parent);
+  const docs = S.docs.filter(x => x.key === i.key);
+  const jEdges = edgesAll().filter(e => e.src === 'jira' && (e.from === i.key || e.to === i.key));
+  const deps = l.deps || [];
+  const kids = (children()[i.key] || []);
+  const cands = roadmapIssues().filter(x => x.key !== i.key && !deps.includes(x.key));
+  const url = jiraUrl(i.key);
+  $('#drawer-root').innerHTML = `
+  <div class="drawer-back" data-act="close-drawer"></div>
+  <aside class="drawer" role="dialog" aria-label="Détail du ticket">
+    <header>${typeBadge(i)}<h3><span class="key">${esc(i.key)}</span> · ${esc(i.summary)}</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
+    <div class="body">
+      <h4>Dans Jira (lecture seule)</h4>
+      <dl class="kv">
+        <dt>Statut</dt><dd>${stBadge(i)}</dd>
+        ${par ? `<dt>Parent</dt><dd><button class="link" data-act="open" data-key="${esc(par.key)}">${esc(par.key)} · ${esc(par.summary)}</button></dd>` : i.parent ? `<dt>Parent</dt><dd>${esc(i.parent)}</dd>` : ''}
+        ${kids.length ? `<dt>Enfants</dt><dd>${kids.length} ticket(s)</dd>` : ''}
+        ${p ? `<dt>Avancement</dt><dd>${p.done}/${p.total} stories terminées (${p.pct} %)<div class="prog" style="margin-top:4px"><i style="width:${p.pct}%"></i></div></dd>` : ''}
+        ${(i.fixVersions || []).length ? `<dt>Versions</dt><dd>${i.fixVersions.map(v => esc(v.name) + (v.date ? ` <span class="muted">(${frDate(v.date)})</span>` : '')).join(', ')}</dd>` : ''}
+        ${i.team ? `<dt>Équipe</dt><dd>${esc(i.team)}</dd>` : ''}
+        ${(i.components || []).length ? `<dt>Composants</dt><dd>${esc(i.components.join(', '))}</dd>` : ''}
+        ${(i.labels || []).length ? `<dt>Labels</dt><dd>${esc(i.labels.join(', '))}</dd>` : ''}
+        ${i.sp !== null && i.sp !== undefined ? `<dt>Story points</dt><dd>${esc(i.sp)}</dd>` : ''}
+        <dt>Dates Jira</dt><dd>${i.start ? 'Début ' + frDate(i.start) : '<span class="muted">pas de début</span>'} · ${i.due ? 'Échéance ' + frDate(i.due) : '<span class="muted">pas d’échéance</span>'}</dd>
+      </dl>
+      ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ↗</a></p>` : ''}
+      ${i.level >= 1 ? (() => { const an = analysesOf(i.key); return `<h4>Découpage INVEST</h4>${an ? `<p class="muted" style="margin:4px 0">Analyse du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s).</p>` : ''}
+        <button class="btn primary small" data-act="iv-cut" data-key="${esc(i.key)}">✂ ${an ? 'Ouvrir le découpage' : 'Découper en User Stories'}</button>`; })() : ''}
+
+      <h4>Priorisation WSJF</h4>
+      <div class="wsjf-box">
+        ${WSJF_FIELDS.map(([f, lb, a, ds]) => `<div title="${esc(lb + ' : ' + ds)}"><small class="muted">${f === 'rr' ? 'Risque / opp.' : lb}</small>${fibSelect(i.key, f)}</div>`).join('')}
+        <div class="res"><small class="muted">WSJF</small><b data-score="${esc(i.key)}">${scoreHTML(i.key)}</b></div>
+      </div>
+
+      <h4>Roadmap</h4>
+      <div class="grid2">
+        <div><label class="f">Début sur la roadmap</label><input type="date" class="f-input" data-ld="start" value="${esc(d.s)}"></div>
+        <div><label class="f">Fin sur la roadmap</label><input type="date" class="f-input" data-ld="end" value="${esc(d.e)}"></div>
+      </div>
+      <p class="muted" style="margin:4px 0">${d.ovr ? 'Dates ajustées dans l’outil. <button class="btn small" data-act="dates-reset">Revenir aux dates Jira</button>' : 'Dates issues de Jira (début, échéance ou date de version).'}</p>
+      <div class="grid2">
+        <div><label class="f">Objectif / thème</label><input type="text" class="f-input" data-lf="objective" value="${esc(l.objective || '')}" placeholder="ex. Réduire le churn"></div>
+        <div><label class="f">Colonne (vue Maintenant / Ensuite)</label><select class="f-input" data-lh="horizon"><option value="">À planifier</option>${S.settings.roadmap.columns.map((c, n) => `<option value="${n}" ${l.horizon === n ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+      </div>
+      ${i.level <= 0 ? `<label class="f">Tranche de la story map</label><select class="f-input" data-lslice="1"><option value="">À découper</option>${S.slices.map(s => `<option value="${s.id}" ${l.slice === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
+
+      <h4>Dépendances</h4>
+      ${jEdges.map(e => `<div class="attach"><span class="chip">Jira</span><span class="n">${e.from === i.key ? 'Bloque' : 'Bloqué par'} <b>${esc(e.from === i.key ? e.to : e.from)}</b> · ${esc((iss(e.from === i.key ? e.to : e.from) || {}).summary || '')}</span></div>`).join('')}
+      ${deps.map(k2 => `<div class="attach"><span class="chip">Outil</span><span class="n">Dépend de <b>${esc(k2)}</b> · ${esc((iss(k2) || {}).summary || '')}</span><button class="btn small" data-act="dep-del" data-dep="${esc(k2)}">Retirer</button></div>`).join('')}
+      ${!jEdges.length && !deps.length ? '<p class="muted">Aucune dépendance.</p>' : ''}
+      ${cands.length ? `<div class="toolbar" style="margin-top:6px"><select id="dep-add" style="flex:1"><option value="">Ajouter : dépend de…</option>${cands.map(c => `<option value="${esc(c.key)}">${esc(c.key + ' · ' + short(c.summary, 60))}</option>`).join('')}</select><button class="btn small" data-act="dep-add">Ajouter</button></div>` : ''}
+
+      <h4>Notes</h4>
+      <textarea rows="4" data-lf="notes" placeholder="Notes personnelles (non envoyées à Jira)">${esc(l.notes || '')}</textarea>
+
+      <h4>Documents</h4>
+      ${docs.map(x => `<div class="attach"><span class="kind">${x.kind}</span><span class="n" title="${esc(x.name)}">${esc(x.name)}</span>
+        <button class="btn small" data-act="doc-preview" data-doc="${x.id}">Voir</button><button class="btn small" data-act="doc-unlink" data-doc="${x.id}">Retirer</button></div>`).join('') || '<p class="muted">Aucun document.</p>'}
+      <button class="btn small" data-act="attach">+ Joindre des fichiers</button>
+    </div>
+  </aside>`;
+}

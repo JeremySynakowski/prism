@@ -1,0 +1,91 @@
+/* Prism — Onglet Documents : bibliothèque, rattachement aux tickets, aperçus. */
+'use strict';
+
+/* ----------------------------- Documents ----------------------------- */
+function kindOf(name) {
+  const e = name.toLowerCase().split('.').pop();
+  if (['csv', 'xlsx', 'xls'].includes(e)) return 'tableur';
+  if (e === 'docx') return 'word';
+  if (e === 'pdf') return 'pdf';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(e)) return 'image';
+  if (e === 'json') return 'json';
+  return 'autre';
+}
+function viewDocs() {
+  const keys = ordered();
+  const rows = S.docs.slice().reverse().map(d => {
+    const i = d.key && iss(d.key);
+    return `<tr>
+      <td><span class="kind">${d.kind}</span></td>
+      <td><button class="link" data-act="doc-preview" data-doc="${d.id}">${esc(d.name)}</button><div class="muted" style="font-size:12px">${fmtSize(d.size)} · ajouté le ${frDate(new Date(d.added).toISOString().slice(0, 10))}</div></td>
+      <td><input list="keys" placeholder="Clé Jira (ex. PAY-12)" data-doclink="${d.id}" value="${esc(d.key || '')}" style="width:150px">
+        ${i ? `<div class="muted" style="font-size:12px">${esc(short(i.summary, 50))}</div>` : d.key ? '<div class="muted" style="font-size:12px">ticket absent de la dernière synchro</div>' : ''}</td>
+      <td style="white-space:nowrap"><button class="btn small" data-act="doc-download" data-doc="${d.id}">Télécharger</button>
+        <button class="btn small danger" data-act="doc-delete" data-doc="${d.id}">Supprimer</button></td>
+    </tr>`;
+  }).join('');
+  return `
+  <section class="panel">
+    <h2>Documents</h2>
+    <p class="sub">Specs, comptes rendus, maquettes… rattachés à un ticket Jira (epic, feature ou story). Ils restent sur votre poste.</p>
+    <div class="drop" id="drop" data-act="pick-docs"><b>Glissez vos fichiers ici</b> ou cliquez pour les choisir<br><small>Word, PDF, images, Excel… (une sauvegarde .json de l’outil est proposée à la restauration)</small></div>
+  </section>
+  <section class="panel">
+    <h3>Bibliothèque <span class="muted">(${S.docs.length})</span></h3>
+    <datalist id="keys">${keys.map(i => `<option value="${esc(i.key)}">${esc(short(i.summary, 60))}</option>`).join('')}</datalist>
+    ${S.docs.length ? `<div class="tablewrap"><table class="grid"><thead><tr><th>Type</th><th>Fichier</th><th>Ticket Jira</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Aucun document pour l’instant.</p>'}
+  </section>`;
+}
+function bindDocs(v) {
+  const drop = $('#drop', v);
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
+}
+async function addFiles(files, key = null) {
+  let n = 0;
+  for (const f of files) {
+    const kind = kindOf(f.name);
+    if (kind === 'json' && !key) { await restoreBackup(f); continue; }
+    const d = { id: uid(), name: f.name, kind, size: f.size, added: Date.now(), key };
+    await DB.put('files', d.id, f);
+    S.docs.push(d); n++;
+  }
+  if (n) { save(); toast(`${n} fichier(s) ajouté(s)`, 'ok'); }
+  if (drawerKey) renderDrawer(); else render();
+}
+// SheetJS et mammoth (1,6 Mo) ne sont chargés qu'au premier aperçu Excel ou Word
+const libs = {};
+function loadLib(src) {
+  return libs[src] = libs[src] || new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res;
+    s.onerror = () => { delete libs[src]; s.remove(); rej(new Error('bibliothèque ' + src + ' introuvable')); };
+    document.head.appendChild(s);
+  });
+}
+async function docBlob(d) { const b = await DB.get('files', d.id); if (!b) throw new Error('Fichier introuvable dans le stockage local'); return b; }
+async function previewDoc(d) {
+  try {
+    const blob = await docBlob(d);
+    if (d.kind === 'image') {
+      const url = URL.createObjectURL(blob);
+      modal(d.name, `<img src="${url}" alt="${esc(d.name)}" style="max-width:100%;border-radius:8px">`, [{ label: 'Fermer' }], () => URL.revokeObjectURL(url));
+    } else if (d.kind === 'pdf') {
+      window.open(URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })), '_blank');
+    } else if (d.kind === 'word') {
+      await loadLib('lib/mammoth.browser.min.js');
+      const r = await mammoth.convertToHtml({ arrayBuffer: await blob.arrayBuffer() });
+      const div = document.createElement('div'); div.innerHTML = r.value;
+      div.querySelectorAll('script,iframe,object,embed').forEach(x => x.remove());
+      div.querySelectorAll('*').forEach(x => [...x.attributes].forEach(a => { if (/^on/i.test(a.name)) x.removeAttribute(a.name); }));
+      modal(d.name, `<div style="max-height:62vh;overflow:auto">${div.innerHTML}</div>`, [{ label: 'Fermer' }]);
+    } else if (d.kind === 'tableur') {
+      await loadLib('lib/xlsx.full.min.js');
+      const wb = XLSX.read(await blob.arrayBuffer(), { type: 'array' });
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false });
+      modal(d.name, `<div class="tablewrap"><table class="grid">${rows.slice(0, 30).map((r, n) => `<tr>${r.map(c => n ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>
+        <p class="muted">${Math.max(0, rows.length - 1)} ligne(s) · aperçu des 30 premières.</p>`, [{ label: 'Fermer' }]);
+    } else download(blob, d.name);
+  } catch (e) { toast('Aperçu impossible : ' + e.message, 'err'); }
+}

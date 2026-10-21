@@ -1,4 +1,5 @@
 # Sauvegardes de l'outil : elles contiennent vos données (notes, tickets, documents)
+prism-sauvegarde-*.json
 outil-PO-sauvegarde-*.json
 # Exports
 roadmap-*.html
@@ -10,3 +11,4 @@ tests/ui/node_modules/
 tests/ui/package-lock.json
 tests/ui/captures/
 tests/ui/mock-log.json
+tests/ui/mock-log.json.tmp

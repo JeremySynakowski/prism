@@ -1,0 +1,112 @@
+/* Prism — Stockage local (IndexedDB), état de l’outil, sauvegarde et restauration. */
+'use strict';
+
+/* =====================================================================
+   Stockage local (IndexedDB)
+   ===================================================================== */
+// « outil-po » : identifiant d'origine de l'outil, conservé pour la base et les sauvegardes
+// (le changer ferait perdre les données saisies et refuser les anciennes sauvegardes).
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('outil-po', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('state'); r.result.createObjectStore('files'); };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  tx(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode);
+      const req = fn(t.objectStore(store));
+      t.oncomplete = () => res(req ? req.result : undefined);
+      t.onerror = () => rej(t.error);
+    });
+  },
+  get(store, k) { return this.tx(store, 'readonly', st => st.get(k)); },
+  put(store, k, v) { return this.tx(store, 'readwrite', st => st.put(v, k)); },
+  putMany(store, entries) { return this.tx(store, 'readwrite', st => { entries.forEach(([k, v]) => st.put(v, k)); }); },
+  del(store, k) { return this.tx(store, 'readwrite', st => st.delete(k)); },
+  clear(store) { return this.tx(store, 'readwrite', st => st.clear()); },
+};
+
+/*  S.issues : copie des tickets Jira (lecture seule, remplacée à chaque synchro)
+    S.order  : clés dans l'ordre du backlog Jira (rank)
+    S.local  : vos données par clé Jira (WSJF, dates, tranche, objectif, dépendances, notes)
+    Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
+    rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
+let S;
+let jiraDirty = true;
+function emptyState() {
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), docs: [], analyses: {}, settings: clone(DEFAULT_SETTINGS), lastSync: null };
+}
+function deepMerge(base, over) {
+  if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
+  const out = Array.isArray(base) ? base.slice() : { ...base };
+  Object.keys(over).forEach(k => { out[k] = (base && typeof base[k] === 'object' && base[k] !== null && !Array.isArray(base[k])) ? deepMerge(base[k], over[k]) : over[k]; });
+  return out;
+}
+function loadState(st) {
+  S = emptyState(); jiraDirty = true;
+  if (!st) return;
+  if (st.version === 2) {
+    Object.assign(S, st);
+    S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
+    return;
+  }
+  // Migration depuis la première version de l'outil
+  (st.items || []).forEach(i => {
+    if (!i.key) return;
+    S.local[i.key] = { bv: i.bv, tc: i.tc, rr: i.rr, js: i.js, objective: i.objective || '', horizon: i.horizon ?? null };
+  });
+  const keyOf = id => ((st.items || []).find(i => i.id === id) || {}).key || null;
+  S.docs = (st.docs || []).map(d => ({ id: d.id, name: d.name, kind: d.kind, size: d.size, added: d.added, key: keyOf(d.itemId) }));
+  const oj = (st.settings && st.settings.jira) || {};
+  S.settings.jira = deepMerge(S.settings.jira, { site: oj.site || '', email: oj.email || '', project: oj.project || '',
+    fields: { bv: (oj.fields || {}).bv || '', tc: (oj.fields || {}).tc || '', rr: (oj.fields || {}).rr || '', js: (oj.fields || {}).js || '' } });
+  if (st.settings && st.settings.roadmap) S.settings.roadmap.columns = st.settings.roadmap.columns || S.settings.roadmap.columns;
+}
+let saveTimer = null;
+async function readState() {
+  const [main, jira] = await Promise.all([DB.get('state', 'main'), DB.get('state', 'jira')]);
+  return main && jira ? Object.assign({}, main, jira) : main;
+}
+function persist() {
+  const { issues, order, ...user } = S, entries = [['main', user]], withJira = jiraDirty;
+  if (withJira) entries.push(['jira', { issues, order }]);
+  jiraDirty = false;
+  return DB.putMany('state', entries).catch(e => { if (withJira) jiraDirty = true; throw e; });
+}
+// Enregistrement immédiat après chaque action ; différé (saveSoon) seulement pendant la frappe
+function save() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (DB.db) persist().catch(e => toast('Erreur de sauvegarde : ' + e.message, 'err'));
+}
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 300);
+}
+function flushSave() { if (saveTimer !== null) save(); }
+// Enregistre immédiatement si l'onglet est fermé ou rechargé juste après une modification
+window.addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+
+/* ----------------------- Sauvegarde / restauration ----------------------- */
+
+async function exportBackup() {
+  const files = {};
+  for (const d of S.docs) { const b = await DB.get('files', d.id); if (b) files[d.id] = await blobToDataURL(b); }
+  download(new Blob([JSON.stringify({ app: 'outil-po', version: 2, exported: new Date().toISOString(), state: S, files })], { type: 'application/json' }), `prism-sauvegarde-${todayS()}.json`);
+  toast('Sauvegarde téléchargée', 'ok');
+}
+async function restoreBackup(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return toast('Fichier de sauvegarde illisible', 'err'); }
+  if (!data || data.app !== 'outil-po' || !data.state) return toast('Ce fichier n’est pas une sauvegarde de Prism', 'err');
+  if (!await confirmBox(`Restaurer la sauvegarde du ${new Date(data.exported).toLocaleDateString('fr-FR')} ?\nVos données actuelles seront remplacées.`)) return;
+  await DB.clear('files');
+  for (const [id, url] of Object.entries(data.files || {})) await DB.put('files', id, await (await fetch(url)).blob());
+  loadState(data.state); await persist();
+  toast('Sauvegarde restaurée', 'ok'); render();
+}

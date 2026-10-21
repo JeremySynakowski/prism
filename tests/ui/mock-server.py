@@ -1,4 +1,4 @@
-# Faux serveur pour les tests d'interface : imite serveur-outil-PO.ps1 (clé de session,
+# Faux serveur pour les tests d'interface : imite serveur-prism.ps1 (clé de session,
 # session Jira, relais en lecture seule, API du découpage INVEST) et un Jira Cloud
 # à 3 niveaux (Epic → Feature → Story). Usage : python3 mock-server.py <dossier outil> <port>
 import http.server, json, os, sys, base64, urllib.parse, re
@@ -37,6 +37,7 @@ for k, s, p, sd, due, team in feats:
 for j in range(3): add(f"PAY-{200+j}", f"Story orpheline {j+1}", "Story")
 add("PAY-300", "Sous-tâche technique", "Sous-tâche", "new", "PAY-100")
 import time, threading
+LOCK = threading.Lock()
 INV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'invest')
 SESSION = {'auth': None, 'saved': None}
 class H(http.server.BaseHTTPRequestHandler):
@@ -47,14 +48,20 @@ class H(http.server.BaseHTTPRequestHandler):
     def body(self):
         n = int(self.headers.get('Content-Length', 0) or 0)
         return json.loads(self.rfile.read(n).decode() or 'null') if n else None
-    def dump(self): json.dump(LOG, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mock-log.json'), 'w'), ensure_ascii=False, indent=1)
+    def dump(self):
+        # Écriture atomique : le test peut lire le journal à tout moment
+        f = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mock-log.json')
+        with LOCK:
+            with open(f + '.tmp', 'w') as out: json.dump(LOG, out, ensure_ascii=False, indent=1)
+            os.replace(f + '.tmp', f)
     def do_GET(self):
         if self.path.startswith('/jira/') or self.path.startswith('/api/'): return self.api('GET')
-        rel = urllib.parse.unquote(urllib.parse.urlparse(self.path).path.lstrip('/')) or 'outil-PO.html'
+        rel = urllib.parse.unquote(urllib.parse.urlparse(self.path).path.lstrip('/')) or 'prism.html'
         f = os.path.join(ROOT, rel)
-        if not os.path.isfile(f) or not rel.endswith(('.html', '.js')): return self.send(404, b'', 'text/plain')
+        if not os.path.isfile(f) or not rel.endswith(('.html', '.js', '.css')): return self.send(404, b'', 'text/plain')
         data = open(f, 'rb').read()
         if f.endswith('.html'): data = data.replace(b'__OUTIL_PO_KEY__', KEY.encode()); ct = 'text/html; charset=utf-8'
+        elif f.endswith('.css'): ct = 'text/css; charset=utf-8'
         else: ct = 'application/javascript'
         self.send(200, data, ct)
     def do_POST(self): self.api('POST')

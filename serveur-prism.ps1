@@ -1,11 +1,11 @@
 ﻿# =====================================================================
-#  Outil PO - serveur local
-#  - Sert l'application (outil-PO.html) sur http://localhost:47815/
+#  Prism - serveur local
+#  - Sert l'application (prism.html) sur http://localhost:47815/
 #  - Session Jira côté serveur : le token reste dans ce processus (et, si
 #    vous le demandez, chiffré par Windows DPAPI pour votre compte Windows).
 #  - Relaie les appels de LECTURE (GET) vers Jira Cloud (*.atlassian.net)
 #    pour contourner le blocage CORS du navigateur.
-#  - Découpage INVEST d'une Feature en User Stories (moteur-invest.ps1) :
+#  - Découpage INVEST d'une Feature en User Stories (dossier moteur\) :
 #    lecture de la Feature Jira, documents, IA ou moteur local, contrôle qualité.
 #  - N'écoute QUE sur la machine locale. Ne modifie jamais Jira.
 # =====================================================================
@@ -23,8 +23,8 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 
 $Root       = Split-Path -Parent $MyInvocation.MyCommand.Path
-$EnginePath = Join-Path $Root 'moteur-invest.ps1'
-. $EnginePath
+$EngineFolder = Join-Path $Root 'moteur'
+. (Join-Path $EngineFolder 'Moteur.ps1')
 
 $prefix = "http://localhost:$Port/"
 # Clé de session aléatoire : seule la page servie par ce serveur la connaît,
@@ -55,27 +55,12 @@ function Remove-StoredJiraCredentials {
     if (Test-Path -LiteralPath $script:JiraCredentialPath) { Remove-Item -LiteralPath $script:JiraCredentialPath -Force -ErrorAction SilentlyContinue }
     $folder = Split-Path -Parent $script:JiraCredentialPath
     if (-not (Test-Path -LiteralPath $folder)) { New-Item -ItemType Directory -Path $folder -Force | Out-Null }
-    [IO.File]::WriteAllText((Join-Path $folder 'ignorer-ancien-splitter'), 'Token de Jira INVEST Splitter ignoré par l''outil PO.', $Utf8NoBom)
+    [IO.File]::WriteAllText((Join-Path $folder 'ignorer-ancien-splitter'), 'Token de Jira INVEST Splitter ignoré par Prism.', $Utf8NoBom)
 }
 
 function Test-JiraSite([string]$Url) {
     if ($Url -match '^https://[A-Za-z0-9-]+\.atlassian\.net$') { return $true }
     return ($TestJiraSite -and $Url -eq $TestJiraSite)
-}
-
-function Send-Bytes($ctx, [int]$code, [byte[]]$bytes, [string]$ctype) {
-    $res = $ctx.Response
-    $res.StatusCode = $code
-    if ($ctype) { $res.ContentType = $ctype }
-    $res.Headers.Add('Cache-Control', 'no-store')
-    $res.Headers.Add('X-Content-Type-Options', 'nosniff')
-    $res.ContentLength64 = $bytes.Length
-    if ($bytes.Length -gt 0) { $res.OutputStream.Write($bytes, 0, $bytes.Length) }
-    $res.OutputStream.Close()
-}
-
-function Send-Text($ctx, [int]$code, [string]$text) {
-    Send-Bytes $ctx $code ([Text.Encoding]::UTF8.GetBytes($text)) 'text/plain; charset=utf-8'
 }
 
 function Get-SessionCopy {
@@ -100,18 +85,19 @@ try {
 $client = New-Object System.Net.Http.HttpClient
 $client.Timeout = [TimeSpan]::FromSeconds(60)
 
-# Les requêtes longues du découpage (appel IA de plusieurs minutes) s'exécutent
-# dans un pool de runspaces : l'outil reste utilisable pendant l'analyse.
+# Les requêtes longues (appel IA de plusieurs minutes, lecture du backlog Jira)
+# s'exécutent dans un pool de runspaces : l'outil reste utilisable pendant ce temps.
 $AnalysisCache = [hashtable]::Synchronized(@{})
 $sessionState = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
-foreach ($function in Get-ChildItem function: | Where-Object { $_.ScriptBlock.File -eq $EnginePath }) {
+$engineFiles = Get-ChildItem -LiteralPath $EngineFolder -Filter '*.ps1' | ForEach-Object { $_.FullName }
+foreach ($function in Get-ChildItem function: | Where-Object { $engineFiles -contains $_.ScriptBlock.File }) {
     $sessionState.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry -ArgumentList $function.Name, $function.Definition))
 }
 foreach ($name in @('Root', 'Utf8NoBom', 'Utf8Strict', 'Cp1252HighBytes', 'MojibakePattern', 'AnalysisCache')) {
     $sessionState.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry -ArgumentList $name, (Get-Variable -Name $name -ValueOnly), ''))
 }
 $sessionState.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry -ArgumentList 'ErrorActionPreference', 'Stop', ''))
-$script:RequestPool = [RunspaceFactory]::CreateRunspacePool(1, 4, $sessionState, $Host)
+$script:RequestPool = [RunspaceFactory]::CreateRunspacePool(1, 6, $sessionState, $Host)
 $script:RequestPool.Open()
 $script:BackgroundRequests = New-Object System.Collections.Generic.List[object]
 
@@ -125,8 +111,26 @@ $types = @{
     '.ico'  = 'image/x-icon'
 }
 
+# Fichiers de l'application gardés en mémoire (relus s'ils changent sur le disque).
+# Hors page HTML, le navigateur les garde en cache et les revalide (réponse 304).
+$StaticCache = @{}
+function Get-StaticFile([string]$File) {
+    $stamp = [IO.File]::GetLastWriteTimeUtc($File).Ticks
+    $entry = $StaticCache[$File]
+    if (-not $entry -or $entry.Stamp -ne $stamp) {
+        if ([IO.Path]::GetExtension($File) -eq '.html') {
+            $bytes = [Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText($File, [Text.Encoding]::UTF8).Replace('__OUTIL_PO_KEY__', $key))
+        } else {
+            $bytes = [IO.File]::ReadAllBytes($File)
+        }
+        $entry = [pscustomobject]@{ Stamp = $stamp; Bytes = $bytes; ETag = '"' + $stamp.ToString('x') + '"' }
+        $StaticCache[$File] = $entry
+    }
+    return $entry
+}
+
 Write-Host ""
-Write-Host "  Outil PO démarré sur $prefix" -ForegroundColor Green
+Write-Host "  Prism démarré sur $prefix" -ForegroundColor Green
 Write-Host "  Laissez cette fenêtre ouverte pendant l'utilisation."
 Write-Host "  Pour arrêter l'outil : fermez cette fenêtre."
 Write-Host ""
@@ -152,22 +156,7 @@ while ($listener.IsListening) {
             if ($req.HttpMethod -ne 'GET') { Send-Text $ctx 405 'Lecture seule : l outil ne modifie jamais Jira.'; continue }
             if ($path.Substring(5) -notmatch '^/rest/(api/3|agile/1\.0)/') { Send-Text $ctx 400 'Chemin Jira non autorisé'; continue }
             if (-not $script:JiraSession) { Send-Json $ctx ([ordered]@{ errorMessages = @('Connectez-vous à Jira (onglet Jira).') }) 401; continue }
-            $target = $script:JiraSession.url + $req.RawUrl.Substring(5)   # retire le préfixe "/jira"
-            $msg = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $target)
-            $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script:JiraSession.email + ':' + $script:JiraSession.token))
-            [void]$msg.Headers.TryAddWithoutValidation('Authorization', 'Basic ' + $basic)
-            [void]$msg.Headers.TryAddWithoutValidation('Accept', 'application/json')
-            try {
-                $resp  = $client.SendAsync($msg).GetAwaiter().GetResult()
-                $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-                $ctype = 'application/json; charset=utf-8'
-                if ($resp.Content.Headers.ContentType) { $ctype = $resp.Content.Headers.ContentType.ToString() }
-                Send-Bytes $ctx ([int]$resp.StatusCode) $bytes $ctype
-                Write-Host ("  Jira GET {0} -> {1}" -f $req.Url.AbsolutePath.Substring(5), [int]$resp.StatusCode)
-            } catch {
-                Send-Text $ctx 502 ("Impossible de joindre Jira : " + $_.Exception.InnerException.Message)
-                Write-Host ("  Jira injoignable : " + $_.Exception.Message) -ForegroundColor Red
-            }
+            Start-BackgroundRequest 'Invoke-JiraRelayRequest' @{ Context = $ctx; Session = (Get-SessionCopy); Client = $client }
             continue
         }
 
@@ -249,21 +238,22 @@ while ($listener.IsListening) {
         # ---------- Fichiers de l'outil ----------
         if ($req.HttpMethod -ne 'GET') { Send-Text $ctx 405 'Méthode non autorisée'; continue }
         $rel = [Uri]::UnescapeDataString($path.TrimStart('/'))
-        if ($rel -eq '') { $rel = 'outil-PO.html' }
+        # Ancienne adresse de la page (avant le nom Prism) : même page
+        if ($rel -eq '' -or $rel -eq 'outil-PO.html') { $rel = 'prism.html' }
+        # Seuls la page et les dossiers de l'application sont servis (pas le moteur ni les tests).
+        if ($rel -notmatch '^(prism\.html|(css|js|lib)/[^/\\]+)$') { Send-Text $ctx 404 'Introuvable'; continue }
         $file = [IO.Path]::GetFullPath((Join-Path $Root $rel))
-        if (-not $file.StartsWith($Root, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        if (-not $file.StartsWith($Root + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $file -PathType Leaf)) {
             Send-Text $ctx 404 'Introuvable'
             continue
         }
         $ext = [IO.Path]::GetExtension($file).ToLower()
         if (-not $types.ContainsKey($ext)) { Send-Text $ctx 404 'Introuvable'; continue }
-        if ($ext -eq '.html') {
-            $html  = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8).Replace('__OUTIL_PO_KEY__', $key)
-            $bytes = [Text.Encoding]::UTF8.GetBytes($html)
-        } else {
-            $bytes = [IO.File]::ReadAllBytes($file)
-        }
-        Send-Bytes $ctx 200 $bytes $types[$ext]
+        $static = Get-StaticFile $file
+        if ($ext -eq '.html') { Send-Bytes $ctx 200 $static.Bytes $types[$ext]; continue }
+        $cacheHeaders = @{ 'Cache-Control' = 'no-cache'; 'ETag' = $static.ETag }
+        if ($req.Headers['If-None-Match'] -eq $static.ETag) { Send-Bytes $ctx 304 ([byte[]]@()) $null $cacheHeaders; continue }
+        Send-Bytes $ctx 200 $static.Bytes $types[$ext] $cacheHeaders
     } catch {
         Write-Host ("  Erreur : " + $_.Exception.Message) -ForegroundColor Red
         try { $ctx.Response.Abort() } catch { }

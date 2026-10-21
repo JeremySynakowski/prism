@@ -1,7 +1,8 @@
-OUTIL PO · MODE D'EMPLOI
+PRISM · MODE D'EMPLOI
+Le compagnon du Product Owner pour Jira
 ==========================================================================
 
-L'outil est un compagnon de Jira, en LECTURE SEULE : il lit votre backlog
+Prism est un compagnon de Jira, en LECTURE SEULE : il lit votre backlog
 Jira pour vous aider à prioriser (WSJF), planifier (roadmap), visualiser
 (story map) et découper vos Features en User Stories INVEST (ex-Jira INVEST
 Splitter, désormais intégré). Il ne crée et ne modifie jamais rien dans
@@ -10,14 +11,14 @@ Jira : le serveur local refuse techniquement toute écriture.
 
 DÉMARRER
 --------
-1. Double-cliquez sur « Lancer-outil-PO.cmd ».
-2. Une fenêtre noire s'ouvre (le serveur local) et l'outil s'affiche dans
+1. Double-cliquez sur « Lancer-Prism.cmd ».
+2. Une fenêtre noire s'ouvre (le serveur local) et Prism s'affiche dans
    votre navigateur à l'adresse http://localhost:47815
 3. Laissez la fenêtre noire ouverte pendant l'utilisation.
    Pour arrêter l'outil : fermez-la.
 
-Important : ouvrez toujours l'outil avec le lanceur. Si vous ouvrez
-directement « outil-PO.html », la connexion Jira est désactivée et vous ne
+Important : ouvrez toujours Prism avec le lanceur. Si vous ouvrez
+directement « prism.html », la connexion Jira est désactivée et vous ne
 retrouverez pas vos données (elles sont liées à l'adresse localhost:47815).
 
 
@@ -145,14 +146,15 @@ EN CAS DE PROBLÈME
 
 CONTENU DU DOSSIER
 ------------------
-Lancer-outil-PO.cmd     lanceur (double-clic)
-serveur-outil-PO.ps1    serveur local : session Jira, relais en lecture
+Lancer-Prism.cmd        lanceur (double-clic)
+serveur-prism.ps1       serveur local : session Jira, relais en lecture
                         seule, API du découpage INVEST
-moteur-invest.ps1       moteur de découpage (IA, moteur local, contrôle
-                        qualité, template US), issu de Jira INVEST Splitter
-PdfTextExtractor.cs     extraction locale du texte des PDF (compilée au
-                        premier PDF par le compilateur C# de Windows)
-outil-PO.html           l'application
+moteur\                 moteur de découpage (IA, moteur local, contrôle
+                        qualité, template US), issu de Jira INVEST Splitter,
+                        et PdfTextExtractor.cs : extraction locale du texte
+                        des PDF (compilée au premier PDF par Windows)
+prism.html              l'application (page principale)
+css\, js\               styles et code de l'application
 tests\                  tests automatisés (développement uniquement)
 lib\                    bibliothèques open source pour l'aperçu des
                         documents : SheetJS (Excel, Apache 2.0),

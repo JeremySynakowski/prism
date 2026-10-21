@@ -1,0 +1,589 @@
+﻿# Requetes — Traitement des requêtes de l'API du découpage (exécutées dans le pool de runspaces du serveur).
+# Partie du moteur de découpage INVEST, chargée par Moteur.ps1.
+
+function Send-RequestError {
+    param([System.Net.HttpListenerContext] $Context, $ErrorRecord)
+
+    try {
+        $diag = $ErrorRecord.Exception.Message
+        try {
+            if ($ErrorRecord.InvocationInfo) {
+                $lineText = ([string]$ErrorRecord.InvocationInfo.Line).Trim()
+                $lineNo = $ErrorRecord.InvocationInfo.ScriptLineNumber
+                if ($ErrorRecord.InvocationInfo.ScriptName -and $lineNo -gt 0) {
+                    $diag = ("{0} [{1} ligne {2} : {3}" -f $diag, [IO.Path]::GetFileName($ErrorRecord.InvocationInfo.ScriptName), $lineNo, $lineText) + "]"
+                } elseif ($lineText) {
+                    # Erreur dans un runspace du pool : pas de numéro de ligne du fichier.
+                    $diag = ("{0} [instruction : {1}" -f $diag, $lineText) + "]"
+                }
+            }
+        } catch {}
+        if ($Context.Response.SendChunked) {
+            # Flux NDJSON déjà ouvert : l'erreur doit passer par un événement du flux.
+            Write-ProgressEvent $Context 0 0 $diag 'error'
+            $Context.Response.Close()
+        } else {
+            Send-Json $Context ([ordered] @{ ok = $false; error = $diag }) 500
+        }
+    } catch {}
+}
+
+function Invoke-JiraRelayRequest {
+    # Relais en lecture seule vers Jira Cloud. Exécuté dans le pool : une lecture
+    # lente du backlog ne bloque ni le service des fichiers, ni les autres appels.
+    param([System.Net.HttpListenerContext] $Context, $Session, [System.Net.Http.HttpClient] $Client)
+
+    $relPath = $Context.Request.RawUrl.Substring(5)   # retire le préfixe "/jira"
+    try {
+        $target = $Session.url + $relPath
+        $msg = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $target)
+        $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Session.email + ':' + $Session.token))
+        [void]$msg.Headers.TryAddWithoutValidation('Authorization', 'Basic ' + $basic)
+        [void]$msg.Headers.TryAddWithoutValidation('Accept', 'application/json')
+        $resp = $Client.SendAsync($msg).GetAwaiter().GetResult()
+        $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+        $ctype = 'application/json; charset=utf-8'
+        if ($resp.Content.Headers.ContentType) { $ctype = $resp.Content.Headers.ContentType.ToString() }
+        Send-Bytes $Context ([int]$resp.StatusCode) $bytes $ctype
+        Write-Host ("  Jira GET {0} -> {1}" -f $Context.Request.Url.AbsolutePath.Substring(5), [int]$resp.StatusCode)
+    } catch {
+        $inner = $_.Exception
+        while ($inner.InnerException) { $inner = $inner.InnerException }
+        try { Send-Text $Context 502 ("Impossible de joindre Jira : " + $inner.Message) } catch {}
+        Write-Host ("  Jira injoignable : " + $inner.Message) -ForegroundColor Red
+    } finally {
+        try { $Context.Response.Close() } catch {}
+    }
+}
+
+function Invoke-AiTestRequest {
+    param([System.Net.HttpListenerContext] $Context)
+
+    try {
+        $body = Read-Body $Context.Request | ConvertFrom-Json
+        try {
+            if ([string]::IsNullOrWhiteSpace([string] $body.ai.apiKey)) {
+                throw 'Clé IA absente.'
+            }
+
+            $provider = ([string]$body.ai.provider).Trim().ToLowerInvariant()
+            if ([string]::IsNullOrWhiteSpace($provider)) { $provider = 'openai' }
+            $endpoint = Resolve-AiEndpoint $provider ([string] $body.ai.endpoint)
+            $model = [string] $body.ai.model
+            if ([string]::IsNullOrWhiteSpace($model)) { $model = Get-DefaultAiModel $provider }
+            if ($provider -eq 'openrouter') {
+                $testPayload = [ordered] @{
+                    model = $model
+                    messages = @([ordered]@{ role = 'user'; content = 'Réponds uniquement par OK.' })
+                    max_tokens = 16
+                } | ConvertTo-Json -Depth 10 -Compress
+            } elseif ($provider -eq 'anthropic') {
+                $testRequest = [ordered] @{
+                    model = $model
+                    max_tokens = 256
+                    messages = @([ordered]@{ role = 'user'; content = 'Réponds uniquement par OK.' })
+                }
+                if (Test-ClaudeSupportsEffort $model) { $testRequest.output_config = [ordered]@{ effort = 'low' } }
+                $testPayload = $testRequest | ConvertTo-Json -Depth 10 -Compress
+            } else {
+                $testPayload = [ordered] @{
+                    model = $model
+                    input = 'Réponds uniquement par OK.'
+                    max_output_tokens = 16
+                } | ConvertTo-Json -Depth 10 -Compress
+            }
+            $testHeaders = Get-AiHeaders $provider ([string]$body.ai.apiKey)
+            try {
+                $testResult = Invoke-RestMethod -Uri $endpoint -Headers $testHeaders -Method Post -Body $Utf8NoBom.GetBytes($testPayload) -TimeoutSec 60
+            } catch {
+                $detail = $_.Exception.Message
+                try {
+                    if ($_.ErrorDetails -and $_.ErrorDetails.Message) {
+                        $detail = $_.ErrorDetails.Message
+                    } elseif ($_.Exception.Response) {
+                        $reader = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
+                        $rawError = $reader.ReadToEnd()
+                        $reader.Close()
+                        if ($rawError) { $detail = $rawError }
+                    }
+                } catch {}
+                throw ("Test API impossible : " + (Format-AiProviderError $provider $detail))
+            }
+            Send-Json $Context ([ordered] @{ ok = $true; message = "Connexion IA réussie avec $model" })
+        } catch {
+            Send-Json $Context ([ordered] @{ ok = $false; error = $_.Exception.Message }) 400
+        }
+    } catch {
+        Send-RequestError $Context $_
+    } finally {
+        try { $Context.Response.Close() } catch {}
+    }
+}
+
+function Invoke-AnalyzeRequest {
+    param([System.Net.HttpListenerContext] $Context, $Session)
+
+    $tempFolder = $null
+    try {
+        $Context.Response.ContentType = 'application/x-ndjson; charset=utf-8'
+        $Context.Response.Headers['Cache-Control'] = 'no-cache'
+        $Context.Response.SendChunked = $true
+        Write-ProgressEvent $Context 3 1 'Lecture de la demande et préparation de la Feature…'
+        $body = Read-Body $Context.Request | ConvertFrom-Json
+        # Les identifiants Jira proviennent de la session serveur, jamais du navigateur.
+        $body | Add-Member -NotePropertyName url -NotePropertyValue $Session.url -Force
+        $body | Add-Member -NotePropertyName email -NotePropertyValue $Session.email -Force
+        $body | Add-Member -NotePropertyName token -NotePropertyValue $Session.token -Force
+        $title = 'Feature saisie libre'
+        $description = ''
+        $mode = 'simulation'
+        $attachments = @()
+        $attachmentTexts = @()
+        $imageParts = @()
+        $fileParts = @()
+        $key = Get-IssueKeyFromInput $body.input
+        $jiraError = ''
+
+        if ($body.documents -and @($body.documents).Count -gt 0 -and $null -eq $tempFolder) {
+            $tempFolder = Join-Path ([IO.Path]::GetTempPath()) ('JIS_' + [Guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $tempFolder -Force | Out-Null
+        }
+
+        if ($key -and $body.email -and $body.token) {
+            Write-ProgressEvent $Context 10 1 'Récupération de la Feature dans Jira…'
+            $base = Normalize-BaseUrl $body.url
+            $headers = Get-JiraHeaders $body.email $body.token
+            $tempFolder = Join-Path ([IO.Path]::GetTempPath()) ('JIS_' + [Guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $tempFolder -Force | Out-Null
+
+            try {
+                # Récupération de la Feature séparée des pièces jointes :
+                # une pièce jointe inaccessible ne doit jamais faire croire que la Feature entière est introuvable.
+                try {
+                    $issue = Get-JiraIssue -BaseUrl $base -Key $key -Headers $headers
+                } catch {
+                    $jiraError = $_.Exception.Message
+                    throw $jiraError
+                }
+
+                if ($null -eq $issue) {
+                    throw "Jira a retourné une réponse vide pour $key."
+                }
+
+                # Certaines passerelles/proxys REST encapsulent parfois l'issue.
+                if ($issue.issue -and $issue.issue.fields) { $issue = $issue.issue }
+
+                if ($null -eq $issue.fields) {
+                    $props = @($issue.PSObject.Properties.Name) -join ', '
+                    throw "Jira a retourné une réponse sans objet 'fields' pour $key. Propriétés reçues : $props"
+                }
+
+                $title = [string] $issue.fields.summary
+                if ([string]::IsNullOrWhiteSpace($title)) { $title = "Feature Jira $key" }
+                Write-ProgressEvent $Context 16 1 'Titre de la Feature récupéré.' 'feature' $null $title
+
+                if ($null -ne $issue.fields.description) {
+                    if ($issue.fields.description.PSObject.Properties.Name -contains 'type') {
+                        $description = Get-AdfText $issue.fields.description
+                    } else {
+                        $description = Strip-Html ([string] $issue.fields.description)
+                    }
+                }
+
+                if ([string]::IsNullOrWhiteSpace($description)) {
+                    $description = 'Aucune description textuelle disponible dans Jira. Le contexte sera complété par les documents accessibles.'
+                }
+
+                # Transmettre immédiatement la Feature au navigateur, sans attendre l'extraction des pièces jointes ni l'IA.
+                $earlyContext = [ordered]@{ title = $title; key = $key; mode = 'jira'; description = $description; attachments = @(); stories = @(); documentsAnalyzed = 0; imageDocuments = 0; fileDocuments = 0; aiUsed = [bool]$body.ai.enabled; qualityRejected = 0 }
+                Write-ProgressEvent $Context 18 1 'Description de la Feature récupérée ; préparation des documents…' 'context' $earlyContext
+
+                foreach ($attachment in @($issue.fields.attachment)) {
+                    try {
+                        $localPath = Download-Attachment $attachment $base $headers $tempFolder
+                        $text = ''
+                        $status = 'non analysé'
+
+                        if ($localPath) {
+                        $text = Extract-AttachmentText $localPath $attachment.mimeType $attachment.filename
+
+                        if ($text) {
+                            $status = 'contenu texte extrait'
+                            $attachmentTexts += ,[pscustomobject] @{ name = $attachment.filename; text = $text }
+                        } else {
+                            $status = 'fichier récupéré · non textuel'
+                            $extension = [IO.Path]::GetExtension($attachment.filename).ToLowerInvariant()
+
+                            if ($extension -in @('.png', '.jpg', '.jpeg', '.webp')) {
+                                $data = Convert-FileToDataUrl $localPath $attachment.mimeType
+                                if ($data) {
+                                    $imageParts += ,$data
+                                    $status = 'image prête pour IA'
+                                }
+                            } elseif ($extension -eq '.pdf') {
+                                $data = Convert-FileToDataUrl $localPath 'application/pdf'
+                                if ($data) {
+                                    $fileParts += ,[pscustomobject] @{ name = $attachment.filename; data = $data }
+                                    $status = 'PDF prêt pour IA'
+                                }
+                            }
+                        }
+                    } else {
+                        $status = 'téléchargement impossible'
+                    }
+
+                        $attachments += ,[pscustomobject] @{
+                            name = $attachment.filename
+                            size = $attachment.size
+                            mimeType = $attachment.mimeType
+                            status = $status
+                            contentUrl = $attachment.content
+                        }
+                    } catch {
+                        $attachments += ,[pscustomobject] @{
+                            name = $attachment.filename
+                            size = $attachment.size
+                            mimeType = $attachment.mimeType
+                            status = "erreur : $($_.Exception.Message)"
+                            contentUrl = $attachment.content
+                        }
+                    }
+                }
+
+                $mode = 'jira'
+            } catch {
+                $mode = 'simulation'
+                if ([string]::IsNullOrWhiteSpace($jiraError)) { $jiraError = $_.Exception.Message }
+                $title = "Feature Jira $key"
+                $description = "Impossible de récupérer la Feature Jira $key. $jiraError Génération locale disponible."
+            }
+        } elseif ($body.input) {
+            $description = [string] $body.input
+        }
+
+        if (-not ($key -and $body.email -and $body.token)) {
+            $displayTitle = $title
+            if ($title -eq 'Feature saisie libre' -and $body.input) { $displayTitle = [string]$body.input }
+            if (-not [string]::IsNullOrWhiteSpace($displayTitle)) {
+                Write-ProgressEvent $Context 20 1 'Titre de la Feature récupéré.' 'feature' $null $displayTitle
+            }
+        }
+
+        if ($mode -ne 'jira') {
+            $earlyTitle = $title
+            if ($earlyTitle -eq 'Feature saisie libre' -and $body.input) { $earlyTitle = [string]$body.input }
+            $earlyContext = [ordered]@{ title = $earlyTitle; key = $key; mode = $mode; description = $description; attachments = @(); stories = @(); documentsAnalyzed = 0; imageDocuments = 0; fileDocuments = 0; aiUsed = [bool]$body.ai.enabled; qualityRejected = 0 }
+            Write-ProgressEvent $Context 22 1 'Description de la Feature prête ; préparation des documents…' 'context' $earlyContext
+        }
+
+        Write-ProgressEvent $Context 25 2 'Feature lue ; préparation des documents et pièces jointes…'
+
+        # Documents ajoutés directement dans l'application. Ils sont traités
+        # comme des sources métier de référence, au même niveau que les pièces
+        # jointes Jira, et sont disponibles aussi lorsque l'analyse est en mode libre.
+        foreach ($document in @($body.documents)) {
+            try {
+                $name = Get-SafeFileName ([string]$document.name)
+                $sizeHint = 0
+                $rawData = [string]$document.data
+                if ($rawData -match '^data:[^;]+;base64,(.*)$') { $rawData = $Matches[1] }
+                if ($rawData) {
+                    try { $sizeHint = [Math]::Floor(([Convert]::FromBase64String($rawData)).Length / 1MB) } catch {}
+                }
+                if ($sizeHint -gt 20) {
+                    throw "fichier supérieur à 20 Mo"
+                }
+
+                if ($null -eq $tempFolder) {
+                    $tempFolder = Join-Path ([IO.Path]::GetTempPath()) ('JIS_' + [Guid]::NewGuid().ToString('N'))
+                    New-Item -ItemType Directory -Path $tempFolder -Force | Out-Null
+                }
+
+                $localPath = Save-UploadedDocument $document $tempFolder
+                if (-not $localPath) { throw 'fichier impossible à décoder' }
+
+                $mime = [string]$document.type
+                $text = Extract-AttachmentText $localPath $mime $name
+                $status = 'document importé'
+                if ($text) {
+                    $attachmentTexts += ,[pscustomobject] @{ name = $name; text = $text }
+                    $status = 'contenu métier extrait'
+                } else {
+                    $extension = [IO.Path]::GetExtension($name).ToLowerInvariant()
+                    if ($extension -in @('.png', '.jpg', '.jpeg', '.webp')) {
+                        $dataUrl = Convert-FileToDataUrl $localPath $(if ($mime) { $mime } else { 'application/octet-stream' })
+                        if ($dataUrl) { $imageParts += ,$dataUrl; $status = 'image prête pour IA' }
+                    } elseif ($extension -eq '.pdf') {
+                        $dataUrl = Convert-FileToDataUrl $localPath 'application/pdf'
+                        if ($dataUrl) {
+                            $fileParts += ,[pscustomobject] @{ name = $name; data = $dataUrl }
+                            $status = 'PDF prêt pour IA'
+                        } else {
+                            $status = 'PDF importé · texte non extrait'
+                        }
+                    } else {
+                        $status = 'fichier importé · texte non extrait'
+                    }
+                }
+
+                $attachments += ,[pscustomobject] @{
+                    name = $name
+                    size = if ($sizeHint) { $sizeHint } else { $null }
+                    mimeType = $mime
+                    status = $status
+                    contentUrl = ''
+                    source = 'document importé'
+                }
+            } catch {
+                $attachments += ,[pscustomobject] @{
+                    name = [string]$document.name
+                    size = $null
+                    mimeType = [string]$document.type
+                    status = "erreur : $($_.Exception.Message)"
+                    contentUrl = ''
+                    source = 'document importé'
+                }
+            }
+        }
+
+        Write-ProgressEvent $Context 45 2 ("Analyse documentaire terminée : {0} source(s) textuelle(s), {1} image(s), {2} fichier(s) candidat(s) IA." -f $attachmentTexts.Count, $imageParts.Count, $fileParts.Count)
+
+        $stories = @()
+        $aiUsed = $false
+        $contextWarning = ''
+        $aiError = ''
+
+        if ($body.ai -and $body.ai.enabled -and $body.ai.apiKey) {
+            try
+            {
+                Write-ProgressEvent $Context 52 3 'Appel du moteur IA : analyse du besoin métier en cours...'
+                $aiProvider = ([string]$body.ai.provider).Trim().ToLowerInvariant()
+                $aiContext = Build-AiContext $title $key $description $attachmentTexts (Get-AiContextLimit $aiProvider)
+                $contextWarning = $aiContext.Warning
+                if ($contextWarning) { Write-ProgressEvent $Context 54 3 $contextWarning }
+                $aiObject = Invoke-Llm $body.ai $aiContext.Text $imageParts $fileParts
+                Write-ProgressEvent $Context 76 4 'Réponse IA reçue ; structuration des User Stories et critères...'
+                $normalizedAi = Normalize-AiStories $aiObject $title 'IA - Feature + documents + pièces jointes'
+                Write-ProgressEvent $Context 84 5 'Contrôle qualité des User Stories et critères d''acceptation...'
+                $qualityGate = Invoke-StoryQualityGate $normalizedAi $title
+                $stories = @($qualityGate.accepted)
+
+                if ($qualityGate.rejected.Count -gt 0)
+                {
+                    $rejectionSummary = Get-QualityRejectionSummary $qualityGate.rejected
+                    $aiError = ('Contrôle qualité IA : {0} story(s) rejetée(s). Causes principales : {1}' -f $qualityGate.rejected.Count, $rejectionSummary)
+                }
+
+                if ($stories.Count -eq 0)
+                {
+                    throw "AI quality gate rejected all generated User Stories."
+                }
+
+                $aiUsed = $true
+            }
+            catch
+            {
+                $aiError = [string]$_.Exception.Message
+                Write-ProgressEvent $Context 78 4 'IA indisponible ou réponse invalide ; génération locale de secours...'
+                $localStories = Build-LocalStories $title $description $attachmentTexts
+                Write-ProgressEvent $Context 88 5 'Contrôle qualité du résultat local...'
+                $localGate = Invoke-StoryQualityGate $localStories $title
+                $stories = @($localGate.accepted)
+
+                if ($localGate.rejected.Count -gt 0)
+                {
+                    $rejectionSummary = Get-QualityRejectionSummary $localGate.rejected
+                    $baseAiError = [string]$aiError
+                    $aiError = ('{0} Contrôle qualité du moteur local : {1} story(s) rejetée(s). Causes principales : {2}' -f $baseAiError, $localGate.rejected.Count, $rejectionSummary)
+                }
+
+                $qualityGate = $localGate
+            }
+        }
+        else
+        {
+            $localStories = Build-LocalStories $title $description $attachmentTexts
+            $qualityGate = Invoke-StoryQualityGate $localStories $title
+            $stories = @($qualityGate.accepted)
+            if ($qualityGate.rejected.Count -gt 0)
+            {
+                $rejectionSummary = Get-QualityRejectionSummary $qualityGate.rejected
+                $aiError = ('Contrôle qualité du moteur local : {0} story(s) rejetée(s). Causes principales : {1}' -f $qualityGate.rejected.Count, $rejectionSummary)
+            }
+            if ($stories.Count -eq 0 -and @($localStories).Count -eq 0)
+            {
+                $aiError = 'Le moteur local n''a trouvé aucune exigence fonctionnelle exploitable dans la description ou les documents. Ajoutez des règles métier ou des comportements attendus plus explicites.'
+            }
+        }
+
+        if ($tempFolder -and (Test-Path $tempFolder)) {
+            Remove-Item $tempFolder -Recurse -Force -ErrorAction SilentlyContinue
+        }
+
+        # Contexte conservé pour régénérer ensuite une story sans relire Jira
+        # ni réextraire les documents.
+        $analysisId = Save-AnalysisContext ([pscustomobject]@{
+            Title = $title; Key = $key; Description = $description
+            AttachmentTexts = @($attachmentTexts); ImageParts = @($imageParts); FileParts = @($fileParts)
+        })
+
+        $result = [ordered] @{
+            ok = $true
+            mode = $mode
+            key = $key
+            title = $title
+            description = $description
+            attachments = $attachments
+            documentsAnalyzed = $attachmentTexts.Count
+            stories = $stories
+            aiUsed = $aiUsed
+            aiError = $aiError
+            contextWarning = $contextWarning
+            qualityRejected = if ($qualityGate) { $qualityGate.rejected.Count } else { 0 }
+            jiraError = $jiraError
+            imageDocuments = $imageParts.Count
+            fileDocuments = $fileParts.Count
+            generated = (Get-Date).ToString('s')
+            analysisId = $analysisId
+        }
+        Write-ProgressEvent $Context 100 5 'Analyse terminée ; résultats prêts.' 'result' $result
+        $Context.Response.Close()
+    } catch {
+        Send-RequestError $Context $_
+    } finally {
+        if ($tempFolder -and (Test-Path -LiteralPath $tempFolder)) {
+            Remove-Item -LiteralPath $tempFolder -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        try { $Context.Response.Close() } catch {}
+    }
+}
+
+function Save-AnalysisContext {
+    param($Entry)
+
+    $id = [Guid]::NewGuid().ToString('N')
+    $limit = (Get-Date).AddHours(-2)
+    [System.Threading.Monitor]::Enter($AnalysisCache.SyncRoot)
+    try {
+        foreach ($oldId in @($AnalysisCache.Keys)) {
+            if ($AnalysisCache[$oldId].Created -lt $limit) { $AnalysisCache.Remove($oldId) }
+        }
+        $Entry | Add-Member -NotePropertyName Created -NotePropertyValue (Get-Date) -Force
+        $AnalysisCache[$id] = $Entry
+    } finally {
+        [System.Threading.Monitor]::Exit($AnalysisCache.SyncRoot)
+    }
+    return $id
+}
+
+function Get-AnalysisContext {
+    param([string] $Id)
+    if ([string]::IsNullOrWhiteSpace($Id)) { return $null }
+    $entry = $AnalysisCache[$Id]
+    if ($entry -and $entry.Created -ge (Get-Date).AddHours(-2)) { return $entry }
+    return $null
+}
+
+function Invoke-RegenerateRequest {
+    param([System.Net.HttpListenerContext] $Context)
+
+    try {
+        $body = Read-Body $Context.Request | ConvertFrom-Json
+        if (-not ($body.ai -and $body.ai.enabled -and $body.ai.apiKey)) {
+            throw 'Activez l''analyse IA et renseignez une clé API pour régénérer une story.'
+        }
+        if (-not $body.story -or ([string]::IsNullOrWhiteSpace([string]$body.story.want) -and [string]::IsNullOrWhiteSpace([string]$body.story.story))) {
+            throw 'Story à régénérer absente.'
+        }
+
+        $splitCount = 0
+        if ($null -ne $body.splitCount -and [string]$body.splitCount -ne '') {
+            $splitCount = [int]$body.splitCount
+            if ($splitCount -lt 2 -or $splitCount -gt 6) { throw 'Le nombre d''US du découpage doit être compris entre 2 et 6.' }
+        }
+
+        $warning = ''
+        $source = Get-AnalysisContext ([string]$body.analysisId)
+        if (-not $source) {
+            # Serveur relancé ou analyse trop ancienne : Feature seule.
+            $warning = 'Le contexte des documents de cette analyse n''est plus disponible (serveur relancé ou analyse de plus de 2 heures) : la régénération s''appuie sur la Feature seule.'
+            $source = [pscustomobject]@{
+                Title = [string]$body.title; Key = [string]$body.key; Description = [string]$body.description
+                AttachmentTexts = @(); ImageParts = @(); FileParts = @()
+            }
+        }
+
+        $provider = ([string]$body.ai.provider).Trim().ToLowerInvariant()
+        $aiContext = Build-AiContext $source.Title $source.Key $source.Description $source.AttachmentTexts (Get-AiContextLimit $provider)
+
+        $current = Format-StoryTemplateText $body.story
+        $instruction = ([string]$body.instruction).Trim()
+        if (-not $instruction) {
+            $instruction = if ($splitCount) { 'aucune consigne particulière : choisis l''axe de découpage le plus pertinent.' } else { 'aucune consigne particulière : propose une meilleure version de cette story.' }
+        }
+        $others = @($body.otherStories | ForEach-Object { [string]$_ } | Where-Object { $_ })
+
+        if ($splitCount) {
+            $request = "`n`n=== DEMANDE DE DÉCOUPAGE D'UNE USER STORY TROP GROSSE ===`n"
+            $request += "L'utilisateur juge la User Story ci-dessous trop grosse. Découpe-la en exactement $splitCount User Stories plus petites, en appliquant sa consigne et toutes les règles précédentes. Chacune doit être une tranche de valeur livrable et testable seule, sans recouvrement entre elles ni avec les autres stories du découpage. Répartis entre elles les critères d'acceptation de la story d'origine et complète-les si nécessaire, sans rien inventer d'absent des sources. Retourne exactement $splitCount stories dans le tableau stories.`n`n"
+        } else {
+            $request = "`n`n=== DEMANDE DE RÉGÉNÉRATION D'UNE SEULE USER STORY ===`n"
+            $request += "Réécris uniquement la User Story ci-dessous en appliquant la consigne de l'utilisateur et toutes les règles précédentes. Retourne exactement une story dans le tableau stories.`n`n"
+        }
+        $request += "STORY ACTUELLE (template US) :`n$current`n`n"
+        $request += "CONSIGNE DE L'UTILISATEUR : $instruction`n`n"
+        if ($others.Count -gt 0) {
+            $request += "AUTRES STORIES DU DÉCOUPAGE (ne reprends pas leur périmètre) :`n- " + ($others -join "`n- ") + "`n"
+        }
+
+        $aiObject = Invoke-Llm $body.ai ($aiContext.Text + $request) $source.ImageParts $source.FileParts
+        $normalized = Normalize-AiStories $aiObject $source.Title $(if ($splitCount) { 'IA - découpage' } else { 'IA - régénération' })
+        $gate = Invoke-StoryQualityGate $normalized $source.Title
+
+        if ($splitCount) {
+            $parts = @($gate.accepted)
+            if ($parts.Count -lt 2) {
+                $reasons = Get-QualityRejectionSummary $gate.rejected
+                throw "Le découpage n'a pas produit au moins 2 User Stories valides ($($parts.Count) acceptée(s) par le contrôle qualité). $reasons"
+            }
+            if ($parts.Count -ne $splitCount) {
+                $countWarning = "L'IA a produit $($parts.Count) US valides au lieu des $splitCount demandées."
+                $warning = (($warning, $countWarning) | Where-Object { $_ }) -join ' '
+            }
+            Send-Json $Context ([ordered]@{ ok = $true; stories = $parts; warning = $warning })
+            return
+        }
+
+        $story = @($gate.accepted) | Select-Object -First 1
+        if (-not $story) {
+            $reasons = Get-QualityRejectionSummary $gate.rejected
+            throw "La story régénérée n'a pas passé le contrôle qualité. $reasons"
+        }
+        $story.id = [string]$body.story.id
+
+        Send-Json $Context ([ordered]@{ ok = $true; story = $story; warning = $warning })
+    } catch {
+        Send-Json $Context ([ordered]@{ ok = $false; error = [string]$_.Exception.Message }) 400
+    } finally {
+        try { $Context.Response.Close() } catch {}
+    }
+}
+
+function Start-BackgroundRequest {
+    param([string] $Command, [hashtable] $Parameters)
+
+    $worker = [PowerShell]::Create()
+    $worker.RunspacePool = $script:RequestPool
+    [void]$worker.AddCommand($Command).AddParameters($Parameters)
+    $script:BackgroundRequests.Add([pscustomobject]@{ Worker = $worker; Handle = $worker.BeginInvoke() })
+}
+
+function Clear-BackgroundRequests {
+    for ($i = $script:BackgroundRequests.Count - 1; $i -ge 0; $i--) {
+        $item = $script:BackgroundRequests[$i]
+        if (-not $item.Handle.IsCompleted) { continue }
+        try { [void]$item.Worker.EndInvoke($item.Handle) } catch {}
+        $item.Worker.Dispose()
+        $script:BackgroundRequests.RemoveAt($i)
+    }
+}

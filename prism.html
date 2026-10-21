@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism</title>
+<meta name="description" content="Prism, le compagnon du Product Owner pour Jira">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%233b5bdb'/%3E%3Cpath d='M12 4 4.5 18.5 12 16z' fill='%23fff'/%3E%3Cpath d='M12 4l7.5 14.5L12 16z' fill='%23fff' opacity='.55'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/prism.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3 3 19l9-3z" fill="#fff"/><path d="M12 3l9 16-9-3z" fill="#fff" opacity=".55"/></svg></span>Prism</div>
+  <nav class="tabs" aria-label="Sections">
+    <button data-tab="wsjf">Priorisation WSJF</button>
+    <button data-tab="roadmap">Roadmap</button>
+    <button data-tab="storymap">Story map</button>
+    <button data-tab="invest">Découpage INVEST</button>
+    <button data-tab="docs">Documents</button>
+    <button data-tab="jira">Jira</button>
+    <button data-tab="settings">Réglages</button>
+  </nav>
+  <div class="spacer"></div>
+  <span class="sync" id="sync-info"></span>
+  <button class="btn" data-act="jira-sync" title="Relire les tickets dans Jira">↻ Synchroniser</button>
+  <button class="btn" data-act="backup" title="Télécharger une sauvegarde complète (JSON)">Sauvegarder</button>
+  <button class="btn" data-act="restore" title="Recharger une sauvegarde">Restaurer</button>
+</header>
+<main id="view"></main>
+<div id="drawer-root"></div>
+<div id="modal-root"></div>
+<div id="toast" aria-live="polite"></div>
+<input type="file" id="file-docs" multiple hidden>
+<input type="file" id="file-backup" hidden accept=".json">
+<input type="file" id="file-attach" multiple hidden>
+<input type="file" id="file-ivdocs" multiple hidden accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.xml,.html,.htm,.log,.yaml,.yml,.sql,.feature,.gherkin,.js,.ts,.css,.rtf,.png,.jpg,.jpeg,.webp">
+
+<script>window.OUTIL_PO_KEY = '__OUTIL_PO_KEY__';</script>
+<script src="js/commun.js"></script>
+<script src="js/stockage.js"></script>
+<script src="js/modele.js"></script>
+<script src="js/wsjf.js"></script>
+<script src="js/roadmap.js"></script>
+<script src="js/storymap.js"></script>
+<script src="js/tiroir.js"></script>
+<script src="js/documents.js"></script>
+<script src="js/jira.js"></script>
+<script src="js/invest-template.js"></script>
+<script src="js/invest.js"></script>
+<script src="js/reglages.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

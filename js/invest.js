@@ -1,0 +1,363 @@
+/* Prism — Onglet Découpage INVEST : IA, progression, revue des User Stories. */
+'use strict';
+
+/* =====================================================================
+   Découpage INVEST d'une Feature en User Stories (ex-Jira INVEST Splitter)
+   ===================================================================== */
+const AI_PROVIDERS = {
+  openrouter: { endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: 'sk-or-v1-…', help: 'OpenRouter permet d’utiliser des modèles gratuits via une API compatible OpenAI. Le mode gratuit est limité en volume ; <b>openrouter/free</b> sélectionne automatiquement un modèle gratuit disponible. Clé API : <b>openrouter.ai › Keys</b>.' },
+  openai: { endpoint: 'https://api.openai.com/v1/responses', model: 'gpt-5.6-luna', key: 'sk-…', help: 'Clé API : <b>platform.openai.com › API keys</b>. Les PDF non lisibles localement sont transmis à l’IA.' },
+  anthropic: { endpoint: 'https://api.anthropic.com/v1/messages', model: 'claude-opus-5-5', key: 'sk-ant-…', help: 'Claude (Anthropic) : créez une clé sur <b>console.anthropic.com › Settings › API Keys</b> (facturation à l’usage : ajoutez des crédits dans <b>Settings › Billing</b>). Modèle par défaut <b>claude-opus-5-5</b> ; les PDF scannés et les images sont lus directement par Claude.' },
+  custom: { endpoint: '', model: '', key: 'Clé API', help: 'Endpoint compatible avec l’API OpenAI Responses.' },
+};
+const AI_KEY_STORE = 'opo-ai-key';
+const aiKey = () => { try { return localStorage.getItem(AI_KEY_STORE) || ''; } catch { return ''; } };
+function aiCfg() { const a = S.settings.ai; return { enabled: !!a.enabled, provider: a.provider, endpoint: (a.endpoint || '').trim(), model: (a.model || '').trim(), apiKey: aiKey().trim() }; }
+const aiReady = () => { const c = aiCfg(); return c.enabled && !!c.apiKey; };
+const RUN_STEPS = [['Lecture de la Feature', 'Récupération et préparation du besoin.'], ['Analyse des documents', 'Extraction des règles et contraintes.'],
+  ['Analyse métier par l’IA', 'Compréhension fonctionnelle et découpage.'], ['Génération des User Stories', 'Création des US et critères testables.'], ['Contrôle qualité', 'Validation INVEST et cohérence Gherkin.']];
+const REVIEW_LABELS = { pending: 'À VALIDER', accepted: '✓ ACCEPTÉE', rejected: '✗ REJETÉE' };
+const MAX_ANALYSES = 30;
+const IV = {
+  input: '', picked: {}, running: false, controller: null, runId: 0, msg: null, aiMsg: null, run: null, timer: null, early: null,
+  cur: null, ui: { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {} },
+};
+function ivResetUi() { IV.ui = { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {} }; }
+
+function featureKeyOf(input, key) { const m = String(key || input || '').match(/\b([A-Z][A-Z0-9]+-\d+)\b/i); if (m) return m[1].toUpperCase(); let h = 0; for (const c of String(input || '')) h = (h * 31 + c.charCodeAt(0)) | 0; return 'libre:' + (h >>> 0).toString(36); }
+function hasReviewWork(s) { return !!(s && Array.isArray(s.stories) && s.stories.some(x => (x.reviewStatus && x.reviewStatus !== 'pending') || x.edited || x.regenerated || x.splitGroup)); }
+const ivStories = () => (IV.cur && IV.cur.stories) || [];
+function renumberStories() { ivStories().forEach((s, k) => { s.id = 'US-' + String(k + 1).padStart(2, '0'); }); }
+function saveAnalysis() {
+  if (!IV.cur) return;
+  IV.cur.savedAt = new Date().toISOString();
+  S.analyses[IV.cur.featureKey] = IV.cur;
+  Object.keys(S.analyses).sort((a, b) => String(S.analyses[b].savedAt).localeCompare(String(S.analyses[a].savedAt))).slice(MAX_ANALYSES).forEach(k => delete S.analyses[k]);
+  save();
+}
+function analysesOf(k) { const a = S.analyses[k]; return a && Array.isArray(a.stories) ? a : null; }
+
+/* ---- Documents envoyés à l'analyse : ceux de la bibliothèque ---- */
+function ivKey() { const m = String(IV.input || '').match(/\b([A-Z][A-Z0-9]+-\d+)\b/i); return m ? m[1].toUpperCase() : ''; }
+function ivDocChecked(d) { if (d.id in IV.picked) return IV.picked[d.id]; const k = ivKey(); return !!k && d.key === k; }
+function ivPickedDocs() { return S.docs.filter(ivDocChecked); }
+
+/* ---- Progression (événements NDJSON du serveur) ---- */
+function avgRun() { try { const n = Number(localStorage.getItem('opo-invest-avg')); return Number.isFinite(n) && n >= 10 ? Math.min(600, Math.max(20, n)) : 60; } catch { return 60; } }
+function fmtDur(sec) { sec = Math.max(0, Math.round(sec)); if (sec < 60) return sec + ' s'; return Math.floor(sec / 60) + ' min ' + String(sec % 60).padStart(2, '0') + ' s'; }
+function runStart(mode) {
+  IV.run = { started: Date.now(), expected: avgRun(), pct: 3, stage: 1, message: mode === 'IA avancée' ? 'Démarrage de l’analyse IA et du contrôle qualité…' : 'Démarrage de l’analyse locale et du contrôle qualité…',
+    hint: 'En attente du premier état envoyé par le serveur.', eta: 'Temps restant estimé : ' + fmtDur(avgRun()), state: 'running', server: false, lastAt: 0, lastPct: 0, lastMsg: '' };
+  clearInterval(IV.timer); IV.timer = setInterval(runTick, 500); paintRun();
+}
+function runServer(ev) {
+  const r = IV.run; if (!r) return;
+  r.server = true; r.pct = Math.max(r.pct, Math.max(1, Math.min(99, Number(ev.percent) || 1))); r.lastAt = Date.now(); r.lastPct = r.pct; r.lastMsg = String(ev.message || '');
+  r.message = ev.message || 'Traitement serveur en cours…'; r.hint = 'Progression transmise par le serveur — les étapes reflètent les opérations réellement atteintes.';
+  r.stage = Math.max(1, Math.min(5, Number(ev.stage) || 1));
+  const el = (Date.now() - r.started) / 1000, rate = r.pct / Math.max(1, el);
+  r.eta = 'Temps restant estimé : ' + fmtDur(Math.max(1, Math.min(600, rate > 0 ? (100 - r.pct) / rate : r.expected)));
+  paintRun();
+}
+function runTick() {
+  const r = IV.run; if (!r || r.state !== 'running') return;
+  const sec = (Date.now() - r.started) / 1000;
+  if (r.server) {
+    const stalled = (Date.now() - r.lastAt) / 1000;
+    if (/analyse du besoin métier en cours|analyse métier par l.?IA|appel du moteur IA/i.test(r.lastMsg)) {
+      // Pendant l'appel IA, la progression est estimée, sans dépasser 99 %.
+      const est = Math.min(99, r.lastPct + Math.floor(stalled / 4)); if (est > r.pct) r.pct = est;
+      r.hint = 'Analyse métier par l’IA — progression estimée pendant l’attente de la réponse.';
+      r.eta = r.pct >= 99 ? 'Temps restant estimé : réponse IA en attente' : 'Temps restant estimé : calcul en cours…';
+    } else if (stalled > 20) { r.hint = 'Le serveur poursuit une opération longue sans nouvelle étape (par exemple, attente de la réponse IA)…'; r.eta = 'Temps restant estimé : recalcul en attente de la prochaine étape'; }
+  } else {
+    r.pct = Math.min(35, Math.round(3 + 32 * Math.min(1, sec / r.expected)));
+    r.eta = 'Temps restant estimé : ' + fmtDur(Math.max(1, r.expected - sec)); r.hint = 'Connexion au serveur et démarrage du traitement…';
+  }
+  paintRun();
+}
+function runEnd(ok) {
+  clearInterval(IV.timer); IV.timer = null;
+  const r = IV.run; if (!r) return;
+  const el = Math.max(1, (Date.now() - r.started) / 1000);
+  if (ok) {
+    try { const old = Number(localStorage.getItem('opo-invest-avg')); localStorage.setItem('opo-invest-avg', String(Math.min(600, Math.max(10, Number.isFinite(old) && old >= 10 ? old * .7 + el * .3 : el)))); } catch {}
+    Object.assign(r, { state: 'done', pct: 100, stage: 6, eta: 'Temps restant estimé : 0 s', message: 'Analyse terminée.', hint: 'Traitement terminé — durée réelle : ' + fmtDur(el) + '.' });
+  } else Object.assign(r, { state: 'error', message: 'Le traitement a rencontré une erreur.', eta: 'Temps restant estimé : indisponible', hint: 'Consultez le message d’erreur affiché sous la Feature.' });
+  paintRun();
+}
+function runHTML() {
+  const r = IV.run; if (!r) return '';
+  const sec = Math.floor(((r.state === 'running' ? Date.now() : r.ended || Date.now()) - r.started) / 1000);
+  const elapsed = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  return `<div class="iv-run ${r.state}">
+    <div class="iv-run-top"><div><div class="iv-run-title">${r.state === 'running' ? '<span class="spinner"></span> Analyse en cours' : r.state === 'done' ? '✓ Analyse terminée' : '⚠ Analyse interrompue'}</div>
+      <div class="muted">${esc(r.message)}</div></div>
+      <div class="iv-clock">Écoulé : <b>${elapsed}</b><small>${esc(r.eta)}</small></div></div>
+    <div class="iv-steps">${RUN_STEPS.map(([t, d], n) => { const k = n + 1, st = r.state === 'done' || k < r.stage ? 'done' : k === r.stage ? (r.state === 'error' ? 'error' : 'active') : ''; return `<div class="iv-step ${st}"><span class="ic">${st === 'done' ? '✓' : st === 'error' ? '!' : k}</span><b>${t}</b><span>${d}</span></div>`; }).join('')}</div>
+    <div class="iv-bar"><i style="width:${r.pct}%"></i></div>
+    <div class="iv-run-foot"><span>${esc(r.hint)}</span><b>${r.pct} %</b></div></div>`;
+}
+function paintRun() { const el = $('#iv-run'); if (el) el.innerHTML = runHTML(); if (IV.run && IV.run.state !== 'running' && !IV.run.ended) IV.run.ended = Date.now(); }
+
+/* ---- Appels serveur ---- */
+async function readNdjson(response, onEvent) {
+  if (!response.ok && !response.body) throw Error('Erreur HTTP ' + response.status);
+  const reader = response.body.getReader(), decoder = new TextDecoder('utf-8'); let buffer = '', result = null;
+  const handle = line => { let ev; try { ev = JSON.parse(line); } catch (_) { return; } if (ev.type === 'result') result = ev.data; else if (ev.type === 'error') throw Error(ev.message || 'Erreur serveur'); else onEvent(ev); };
+  for (;;) {
+    const part = await reader.read(); buffer += decoder.decode(part.value || new Uint8Array(), { stream: !part.done });
+    let nl; while ((nl = buffer.indexOf('\n')) >= 0) { const line = buffer.slice(0, nl).trim(); buffer = buffer.slice(nl + 1); if (line) handle(line); }
+    if (part.done) break;
+  }
+  if (buffer.trim()) handle(buffer.trim());
+  if (!result) throw Error(response.ok ? 'Le serveur a interrompu le flux de progression avant de transmettre les résultats.' : 'Erreur HTTP ' + response.status);
+  return result;
+}
+async function ivAnalyze() {
+  const input = String(IV.input || '').trim(), docsSel = ivPickedDocs();
+  if (!input && !docsSel.length) { IV.msg = { kind: 'err', text: 'Saisissez une clé Jira, une URL, une description ou ajoutez au moins un document.' }; return render(); }
+  const prev = S.analyses[featureKeyOf(input)];
+  if (hasReviewWork(prev) && !await confirmBox('Cette Feature a déjà des User Stories acceptées, rejetées ou modifiées.\nRelancer l’analyse remplacera ce travail. Continuer ?')) return;
+  const c = aiCfg(), mode = c.enabled && c.apiKey ? 'IA avancée' : 'moteur local';
+  if (ivKey() && !jiraSess.authenticated) toast('Non connecté à Jira : la Feature ne sera pas lue (onglet Jira)', 'err');
+  const documents = [];
+  for (const d of docsSel) {
+    if (d.size > 20 * 1024 * 1024) { toast(`${d.name} dépasse 20 Mo : ignoré`, 'err'); continue; }
+    try { const b = await docBlob(d); documents.push({ name: d.name, type: b.type || '', data: await blobToDataURL(b) }); } catch (e) { toast(`${d.name} : ${e.message}`, 'err'); }
+  }
+  IV.running = true; IV.early = null; IV.msg = { kind: 'info', text: `Récupération Jira, documents puis analyse avec ${mode}…` };
+  const runId = ++IV.runId, ctrl = IV.controller = new AbortController();
+  runStart(mode); render();
+  let ok = false;
+  try {
+    const r = await fetch('/api/invest/analyze', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'X-Outil-Key': KEY }, body: JSON.stringify({ input, ai: c, documents }) });
+    const d = await readNdjson(r, ev => {
+      if (runId !== IV.runId) return;
+      if (ev.type === 'progress') runServer(ev);
+      else if (ev.type === 'feature') { IV.early = Object.assign(IV.early || {}, { title: ev.title }); if (tab === 'invest') render(); }
+      else if (ev.type === 'context') { IV.early = ev.data; if (tab === 'invest') render(); }
+    });
+    if (!d.ok) throw Error(d.error || 'Analyse impossible');
+    if (runId !== IV.runId) return;
+    const stories = (Array.isArray(d.stories) ? d.stories : (d.stories ? [d.stories] : [])).map(x => Object.assign({}, upgradeStory(x), { reviewStatus: 'pending' }));
+    const result = Object.assign({}, d); delete result.stories;
+    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories }; ivResetUi(); saveAnalysis();
+    let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` ⚠ ${d.contextWarning}`;
+    IV.msg = { kind: 'ok', text: `Analyse terminée : ${stories.length} US validée(s), ${d.qualityRejected || 0} rejetée(s) par le contrôle qualité, ${d.documentsAnalyzed || 0} document(s) analysé(s), ${d.imageDocuments || 0} image(s), ${d.fileDocuments || 0} fichier(s) transmis à l’IA.${extra}` };
+    ok = true;
+  } catch (e) {
+    if (runId === IV.runId && e.name !== 'AbortError') IV.msg = { kind: 'err', text: 'Erreur : ' + e.message };
+  } finally {
+    if (runId === IV.runId) { runEnd(ok); IV.running = false; IV.controller = null; IV.early = null; if (tab === 'invest') render(); else if (ok) toast('Découpage INVEST terminé', 'ok'); }
+  }
+}
+async function ivAiTest() {
+  const c = aiCfg();
+  if (!c.apiKey) { IV.aiMsg = { kind: 'err', text: 'Saisissez une clé API IA.' }; return render(); }
+  IV.aiMsg = { kind: 'info', text: 'Test de connexion IA…' }; render();
+  try {
+    const r = await api('/api/invest/ai-test', { ai: c });
+    if (!r.data || !r.data.ok) throw Error((r.data && r.data.error) || 'Test IA échoué');
+    IV.aiMsg = { kind: 'ok', text: r.data.message };
+  } catch (e) { IV.aiMsg = { kind: 'err', text: 'IA indisponible : ' + e.message }; }
+  render();
+}
+async function ivRegen(i, split) {
+  const st = ivStories(), x = st[i], c = aiCfg(), r0 = (IV.cur && IV.cur.result) || {};
+  IV.ui.busy = i; delete IV.ui.notes[i]; render();
+  try {
+    const others = st.filter((s, k) => k !== i && (s.reviewStatus || 'pending') !== 'rejected').map(s => s.story);
+    const body = { analysisId: r0.analysisId, title: r0.title, key: r0.key, description: r0.description, story: storyPayload(x), otherStories: split ? others : others, instruction: split ? IV.ui.splitText : IV.ui.regenText, ai: c };
+    if (split) body.splitCount = IV.ui.splitCount;
+    const r = await api('/api/invest/regenerate', body), d = r.data || {};
+    if (!d.ok) throw Error(d.error || (split ? 'Découpage impossible' : 'Régénération impossible'));
+    if (ivStories()[i] !== x) return;
+    if (split) {
+      const original = Object.assign({}, x), group = 'split-' + Date.now().toString(36), parts = d.stories || [];
+      st.splice(i, 1, ...parts.map((s, k) => Object.assign({}, upgradeStory(s), { reviewStatus: 'pending', splitGroup: group, splitPart: k + 1, splitTotal: parts.length, splitFrom: original })));
+      renumberStories(); ivResetUi();
+    } else {
+      const previous = Object.assign({}, x); delete previous.previous;
+      st[i] = Object.assign({}, upgradeStory(d.story), { id: x.id, reviewStatus: 'pending', regenerated: true, edited: false, previous, splitGroup: x.splitGroup, splitPart: x.splitPart, splitTotal: x.splitTotal, splitFrom: x.splitFrom });
+      IV.ui.regen = -1; IV.ui.regenText = '';
+    }
+    if (d.warning) IV.ui.notes[i] = { kind: 'info', text: d.warning };
+  } catch (e) { IV.ui.notes[i] = { kind: 'err', text: (split ? 'Découpage impossible : ' : 'Régénération impossible : ') + e.message }; }
+  finally { IV.ui.busy = -1; saveAnalysis(); render(); }
+}
+function ivUnsplit(i) {
+  const st = ivStories(), group = st[i].splitGroup, original = st[i].splitFrom; if (!group || !original) return;
+  const first = st.findIndex(s => s.splitGroup === group);
+  IV.cur.stories = st.filter(s => s.splitGroup !== group); IV.cur.stories.splice(first, 0, original);
+  renumberStories(); ivResetUi();
+}
+function ivStoryOp(op, i, btn) {
+  const st = ivStories(), x = st[i]; if (!x) return;
+  const u = IV.ui;
+  switch (op) {
+    case 'accept': x.reviewStatus = 'accepted'; break;
+    case 'reject': x.reviewStatus = 'rejected'; if (u.editing === i) u.editing = -1; if (u.regen === i) u.regen = -1; if (u.split === i) u.split = -1; break;
+    case 'restore': x.reviewStatus = 'pending'; break;
+    case 'edit': u.editing = i; u.regen = u.split = -1; break;
+    case 'cancel': u.editing = -1; break;
+    case 'save': {
+      const val = k => document.getElementById('edit-' + k + '-' + i).value;
+      const lines = k => val(k).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const fail = text => { const el = document.getElementById('edit-error-' + i); el.textContent = text; el.className = 'errbox'; };
+      const want = val('want').trim();
+      if (!want) return fail('Le champ « Je veux » est obligatoire.');
+      const parsed = parseScenarioText(val('scenarios'));
+      if (parsed.error) return fail(parsed.error);
+      const role = val('role').trim() || 'utilisateur', benefit = val('benefit').trim();
+      const updated = { title: val('title').trim() || shortTitle(want), context: val('context').trim(), role, want, benefit, businessValue: val('businessValue').trim(), scenarios: parsed.scenarios };
+      LIST_FIELDS.forEach(k => { updated[k] = lines(k); });
+      const keys = Object.keys(updated), before = JSON.stringify(keys.map(k => x[k]));
+      Object.assign(x, updated); x.story = formatUserStory(role, want, benefit);
+      if (JSON.stringify(keys.map(k => x[k])) !== before) x.edited = true;
+      u.editing = -1; break;
+    }
+    case 'regen-open': u.regen = i; u.editing = u.split = -1; u.regenText = ''; delete u.notes[i]; break;
+    case 'regen-cancel': u.regen = -1; break;
+    case 'regen-run': u.regenText = document.getElementById('regen-' + i).value.trim(); return ivRegen(i, false);
+    case 'split-open': u.split = i; u.editing = u.regen = -1; u.splitText = ''; u.splitCount = 2; delete u.notes[i]; break;
+    case 'split-cancel': u.split = -1; break;
+    case 'split-run': u.splitCount = Number(document.getElementById('split-count-' + i).value) || 2; u.splitText = document.getElementById('split-' + i).value.trim(); return ivRegen(i, true);
+    case 'unsplit': ivUnsplit(i); break;
+    case 'undo': if (x.previous) st[i] = Object.assign({}, x.previous, { id: x.id, reviewStatus: 'pending' }); delete u.notes[i]; break;
+    case 'copy-title': navigator.clipboard.writeText(x.title || '').then(() => toast('Titre copié', 'ok')).catch(() => toast('Copie impossible', 'err')); return;
+    case 'copy-desc': copyRich(descriptionHtml(x), descriptionText(x)).then(() => toast('Description copiée : collez-la dans Jira', 'ok')).catch(() => toast('Copie impossible', 'err')); return;
+    default: return;
+  }
+  saveAnalysis(); render();
+}
+function ivCopyAll() {
+  const kept = ivStories().filter(x => x.reviewStatus !== 'rejected');
+  copyRich(kept.map(x => `<h3>${esc(x.id)} — ${esc(x.title || '')}</h3>${descriptionHtml(x)}`).join('<hr>'), kept.map(x => `${x.id} — ${x.title || ''}\n\n${descriptionText(x)}`).join('\n\n════════════════\n\n'))
+    .then(() => toast(`${kept.length} US copiée(s)`, 'ok')).catch(() => toast('Copie impossible', 'err'));
+}
+function ivOpen(k) { const a = analysesOf(k); if (!a) return; IV.cur = Object.assign({}, a, { stories: a.stories.map(upgradeStory) }); IV.input = a.input || ''; ivResetUi(); IV.msg = { kind: 'info', text: `Reprise de l’analyse « ${(a.result && a.result.title) || a.featureKey} » du ${new Date(a.savedAt).toLocaleString('fr-FR')}, avec vos validations et modifications.` }; go('invest'); }
+function ivReset() {
+  IV.runId++; if (IV.controller) IV.controller.abort();
+  clearInterval(IV.timer); IV.timer = null;
+  Object.assign(IV, { input: '', picked: {}, running: false, controller: null, msg: null, run: null, early: null, cur: null }); ivResetUi(); render();
+}
+
+/* ---- Rendu de l'onglet ---- */
+function editFormHtml(x, i) {
+  const field = (k, label, value, kind) => `<label class="f" for="edit-${k}-${i}">${esc(label)}</label>${kind ? `<textarea class="f-input${kind === 'scenarios' ? ' iv-sc' : ''}" rows="${kind === 'scenarios' ? 10 : 3}" id="edit-${k}-${i}">${esc(value)}</textarea>` : `<input type="text" class="f-input" id="edit-${k}-${i}" value="${esc(value)}">`}`;
+  const list = k => (x[k] || []).join('\n');
+  return `<div class="iv-body">${field('title', 'Titre', x.title || '')}${field('context', 'Pourquoi faisons-nous cette US ? / Quel contexte ? / Faits générateurs', x.context || '', 'text')}
+    <div class="grid3">${['role', 'want', 'benefit'].map((k, n) => `<div>${field(k, ['En tant que', 'Je veux', 'Afin de'][n], x[k] || '')}</div>`).join('')}</div>
+    ${field('businessValue', 'Enjeux métier / Valeur Métier', x.businessValue || '', 'text')}
+    <div class="grid2"><div>${field('dependencies', 'Dépendances (une par ligne)', list('dependencies'), 'text')}</div><div>${field('risks', 'Risques (un par ligne)', list('risks'), 'text')}</div></div>
+    ${field('scenarios', "Critères d'acceptation (point de vue utilisateur)", scenarioText(x.scenarios), 'scenarios')}
+    <p class="muted">Une ligne « Scénario n : titre » par scénario, puis « Étant donné que », « Et que », « Lorsque », « Alors » ; « - » détaille le résultat.</p>
+    <div class="grid2"><div>${field('technicalInfo', 'Infos techniques (une par ligne)', list('technicalInfo'), 'text')}</div><div>${field('businessRules', 'Règles métier (une par ligne)', list('businessRules'), 'text')}</div>
+    <div>${field('docLinks', 'Liens vers la doc (un par ligne)', list('docLinks'), 'text')}</div><div>${field('dashboardLinks', 'Liens vers tableau de bord (un par ligne)', list('dashboardLinks'), 'text')}</div></div>
+    <div id="edit-error-${i}"></div>
+    <div class="toolbar" style="margin-top:10px"><button class="btn primary" data-act="iv-story" data-op="save" data-index="${i}">Enregistrer</button><button class="btn" data-act="iv-story" data-op="cancel" data-index="${i}">Annuler</button></div></div>`;
+}
+function storyCardHTML(x, i) {
+  const u = IV.ui, st = x.reviewStatus || 'pending', isAi = Boolean(x.quality && String(x.quality).includes('IA')), ready = aiReady(), busy = u.busy === i;
+  const head = `<div class="iv-head"><span class="iv-id">${esc(x.id || 'US')}</span><span class="iv-title">${esc(x.title || '')}</span>
+    <span class="iv-tag ${isAi ? 'ai' : ''}">${isAi ? '✦ IA' : 'LOCAL'}</span><span class="iv-tag rv-${st}">${REVIEW_LABELS[st]}</span>
+    ${x.edited ? '<span class="iv-tag ed">MODIFIÉE</span>' : ''}${x.regenerated ? '<span class="iv-tag ed">RÉGÉNÉRÉE</span>' : ''}
+    ${x.splitGroup ? `<span class="iv-tag ai" title="Issue du découpage de : ${esc(x.splitFrom && (x.splitFrom.title || x.splitFrom.story) || '')}">✂ DÉCOUPAGE ${x.splitPart}/${x.splitTotal}</span>` : ''}</div>`;
+  if (st === 'rejected') return `<div class="iv-story rejected">${head}<div class="toolbar" style="padding:8px 14px;margin:0"><span class="muted" style="flex:1">${esc(x.story || '')}</span><button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}">Rétablir</button></div></div>`;
+  if (u.editing === i) return `<div class="iv-story ${st}">${head}${editFormHtml(x, i)}</div>`;
+  const note = u.notes[i];
+  const regen = u.regen === i ? `<div class="iv-panel"><label class="f" for="regen-${i}">Consigne pour l’IA (facultatif)</label><input type="text" class="f-input" id="regen-${i}" value="${esc(u.regenText)}" placeholder="Ex. : découper plus finement, ajouter les cas d’erreur, rôle = gestionnaire…" ${busy ? 'disabled' : ''}>
+    <div class="toolbar" style="margin:8px 0 0"><button class="btn primary small" data-act="iv-story" data-op="regen-run" data-index="${i}" ${busy ? 'disabled' : ''}>${busy ? 'Régénération en cours…' : 'Lancer la régénération'}</button><button class="btn small" data-act="iv-story" data-op="regen-cancel" data-index="${i}" ${busy ? 'disabled' : ''}>Annuler</button></div></div>` : '';
+  const split = u.split === i ? `<div class="iv-panel"><label class="chk">Nombre d’US <select id="split-count-${i}" ${busy ? 'disabled' : ''}>${[2, 3, 4, 5, 6].map(n => `<option value="${n}" ${n === u.splitCount ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="f" for="split-${i}">Consigne pour l’IA (facultatif)</label><input type="text" class="f-input" id="split-${i}" value="${esc(u.splitText)}" placeholder="Ex. : par type de client, séparer le cas nominal des cas d’erreur…" ${busy ? 'disabled' : ''}>
+    <div class="toolbar" style="margin:8px 0 0"><button class="btn primary small" data-act="iv-story" data-op="split-run" data-index="${i}" ${busy ? 'disabled' : ''}>${busy ? 'Découpage en cours…' : 'Lancer le découpage'}</button><button class="btn small" data-act="iv-story" data-op="split-cancel" data-index="${i}" ${busy ? 'disabled' : ''}>Annuler</button></div></div>` : '';
+  const b = (op, label, extra = '', cls = '') => `<button class="btn small ${cls}" data-act="iv-story" data-op="${op}" data-index="${i}" ${extra}>${label}</button>`;
+  const aiAttr = ready && !busy ? '' : `disabled title="Activez l’analyse IA et renseignez une clé API"`;
+  const actions = `<div class="toolbar" style="margin:12px 0 0">${st !== 'accepted' ? b('accept', '✓ Accepter', '', 'ok') : ''}${b('reject', '✗ Rejeter')}${b('edit', '✎ Modifier')}
+    ${b('regen-open', '↻ Régénérer', aiAttr)}${b('split-open', '✂ Découper', aiAttr)}${x.previous ? b('undo', '↶ Version précédente') : ''}${x.splitGroup ? b('unsplit', '↶ Annuler le découpage') : ''}
+    <span class="grow"></span>${b('copy-title', 'Copier le titre')}${b('copy-desc', 'Copier la description', '', 'primary')}</div>`;
+  const src = (x.sourceEvidence || []).filter(Boolean).join(' | ') || x.requirement || x.source || '';
+  const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? '✓' : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">💡 ${esc(x.notes)}</div>` : ''}</details>`;
+  return `<div class="iv-story ${st}">${head}<div class="iv-body"><div class="tpl">${TEMPLATE_SECTIONS.map(sec => { const c = sectionContentHtml(sec, x); return `<div class="tpl-sec tone-${sec.tone}"><div class="tpl-label">${sec.icon} ${esc(sec.label)}</div>${c || '<div class="muted">—</div>'}</div>`; }).join('')}</div>
+    ${invest}${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin-top:10px">${esc(note.text)}</div>` : ''}${regen}${split}${actions}</div></div>`;
+}
+function contextHTML(d) {
+  if (!d) return '';
+  const at = d.attachments || [];
+  return `<details class="iv-context" ${IV.running ? 'open' : ''}><summary><b>📄 Contexte de l’analyse</b> · ${esc(d.key || 'Description libre')} · ${d.mode === 'jira' ? 'Feature lue dans Jira' : 'sans Jira'} · ${d.aiUsed ? 'IA' : 'moteur local'}</summary>
+    <div class="iv-ctx-text">${esc(d.description || 'Aucune description')}</div>
+    ${at.length ? `<div style="margin-top:8px"><b style="font-size:12px">📎 Sources Jira et documents</b>${at.map(a => `<div class="attach"><span class="n">${esc(a.name)} <span class="muted">${esc(a.mimeType || 'fichier')}</span></span><span class="iv-tag ${/prêt|extrait/.test(String(a.status || '')) ? 'rv-accepted' : /IA/.test(String(a.status || '')) ? 'ai' : 'rv-pending'}">${esc(a.status || '')}</span></div>`).join('')}</div>` : ''}</details>`;
+}
+function ivFeatInfoHTML() { const kf = ivKey() && iss(ivKey()); return kf ? `<p class="muted" style="margin:6px 0 0">${typeBadge(kf)} ${esc(kf.summary)} · ${stBadge(kf)}</p>` : ''; }
+function ivDocsHTML() {
+  const key = ivKey();
+  const linked = S.docs.filter(d => key && d.key === key), others = S.docs.filter(d => !(key && d.key === key));
+  const docRow = d => `<label class="attach" style="cursor:pointer"><input type="checkbox" data-ivdoc="${d.id}" ${ivDocChecked(d) ? 'checked' : ''} ${IV.running ? 'disabled' : ''}><span class="kind">${d.kind}</span><span class="n">${esc(d.name)}</span><span class="muted">${d.key ? esc(d.key) : ''}</span></label>`;
+  return (linked.length ? linked.map(docRow).join('') : `<p class="muted">${key ? 'Aucun document rattaché à ' + esc(key) + '.' : 'Aucun document rattaché.'}</p>`) +
+    (others.length ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">Autres documents de la bibliothèque (${others.length})</summary>${others.map(docRow).join('')}</details>` : '');
+}
+function ivResultsHTML() {
+  const st = ivStories(), c = { pending: 0, accepted: 0, rejected: 0 }; st.forEach(x => c[x.reviewStatus || 'pending']++);
+  const res = IV.cur && IV.cur.result, view = IV.early && IV.running ? IV.early : res;
+  if (!view) return '';
+  return `<section class="panel">
+    <div class="stats">
+      <div class="stat"><b class="sc-high">${res && !IV.running ? st.length : 0}</b><span>US validées</span></div>
+      <div class="stat"><b>${res && !IV.running ? c.accepted : 0}</b><span>acceptées</span></div>
+      <div class="stat"><b>${res && !IV.running ? c.pending : 0}</b><span>à valider</span></div>
+      <div class="stat"><b style="color:var(--danger)">${(view && view.qualityRejected) || 0}</b><span>rejetées par le contrôle qualité</span></div>
+      <div class="stat"><b>${(view && view.documentsAnalyzed) || 0}</b><span>documents analysés</span></div>
+    </div>
+    <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">User Stories générées</h2><div class="muted">${esc((view && view.title) || '')}${res && !IV.running ? ` · ${st.length} US · ${res.aiUsed ? 'IA' : 'moteur local'} · ${c.accepted} acceptée(s), ${c.rejected} rejetée(s), ${c.pending} à valider` : ''}</div></div>
+      <button class="btn" data-act="iv-copyall" ${res && !IV.running && st.length ? '' : 'disabled'}>Copier tout</button></div>
+    ${contextHTML(view)}
+    ${IV.running ? '<div class="empty">Feature récupérée. Analyse des documents et génération des User Stories en cours…</div>' : st.length ? st.map(storyCardHTML).join('') : '<div class="empty">Aucune User Story validée n’a été générée.</div>'}
+  </section>`;
+}
+function paintInvest() { [['#iv-featinfo', ivFeatInfoHTML], ['#iv-docs', ivDocsHTML], ['#iv-results', ivResultsHTML]].forEach(([id, f]) => { const el = $(id); if (el) el.innerHTML = f(); }); }
+function viewInvest() {
+  const a = S.settings.ai, prov = AI_PROVIDERS[a.provider] || AI_PROVIDERS.custom, key = ivKey();
+  const feats = ordered().filter(i => i.level >= 1 && !i.subtask);
+  const view = IV.early && IV.running ? IV.early : IV.cur && IV.cur.result;
+  const hist = Object.values(S.analyses).filter(x => x && Array.isArray(x.stories)).sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt)));
+  return `
+  <section class="panel">
+    <div class="toolbar" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Découpage INVEST d’une Feature</h2>
+      <label class="chk iv-switch"><input type="checkbox" data-ivai="enabled" ${a.enabled ? 'checked' : ''} ${IV.running ? 'disabled' : ''}> Activer l’analyse IA avancée</label></div>
+    <p class="sub">Transforme une Feature Jira (ou une description) en User Stories au format du template de l’équipe, à copier-coller dans Jira. Sans IA, un moteur local fait un premier découpage.</p>
+    <div class="iv-ai">
+      <div><label class="f">Fournisseur</label><select class="f-input" data-ivai="provider" ${IV.running ? 'disabled' : ''}>${[['openrouter', 'OpenRouter · gratuit'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['custom', 'Endpoint compatible']].map(([v, l]) => `<option value="${v}" ${a.provider === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div><label class="f">Endpoint API</label><input type="text" class="f-input" data-ivai="endpoint" value="${esc(a.endpoint)}" placeholder="${esc(prov.endpoint || 'https://…')}" ${IV.running ? 'disabled' : ''}></div>
+      <div><label class="f">Modèle</label><input type="text" class="f-input" data-ivai="model" value="${esc(a.model)}" placeholder="${esc(prov.model || 'modèle')}" ${IV.running ? 'disabled' : ''}></div>
+      <div><label class="f">Clé API</label><input type="password" class="f-input" id="iv-aikey" value="${esc(aiKey())}" placeholder="${esc(prov.key)}" autocomplete="off" ${IV.running ? 'disabled' : ''}></div>
+      <div style="align-self:end"><button class="btn" data-act="iv-aitest" ${IV.running ? 'disabled' : ''}>Tester l’IA</button></div>
+    </div>
+    ${IV.aiMsg ? `<div class="${IV.aiMsg.kind === 'err' ? 'errbox' : IV.aiMsg.kind === 'ok' ? 'okbox' : 'hint'}" style="margin-top:10px">${esc(IV.aiMsg.text)}</div>` : ''}
+    <p class="muted" style="margin:8px 0 0">${prov.help} · La clé IA reste dans ce navigateur (hors sauvegardes). Le contenu de la Feature et des documents est envoyé au fournisseur d’IA choisi : respectez les règles de votre entreprise.</p>
+  </section>
+  <div class="iv-grid">
+    <section class="panel">
+      <h3>🧩 Feature à découper</h3>
+      ${feats.length ? `<select class="f-input" data-ivpick="1" ${IV.running ? 'disabled' : ''} style="margin-bottom:8px"><option value="">Choisir une feature du backlog Jira…</option>${feats.map(i => `<option value="${esc(i.key)}" ${key === i.key ? 'selected' : ''}>${esc(i.key + ' · ' + short(i.summary, 70))}</option>`).join('')}</select>` : ''}
+      <textarea class="f-input" rows="7" data-iv="input" ${IV.running ? 'disabled' : ''} placeholder="Clé ou URL Jira (ex. PAY-12)&#10;&#10;ou décrivez votre feature ici…">${esc(IV.running && view && view.title ? view.title + '\n\nTraitement en cours…' : IV.input)}</textarea>
+      <div id="iv-featinfo">${ivFeatInfoHTML()}</div>
+      <div class="toolbar" style="margin:10px 0 0"><button class="btn primary" data-act="iv-go" ${IV.running ? 'disabled' : ''}>✦ Générer les User Stories</button>
+        <button class="btn" data-act="iv-reset" title="Effacer la Feature, la sélection de documents, la progression et le résultat affiché">↺ Tout réinitialiser</button></div>
+      ${IV.msg ? `<div class="${IV.msg.kind === 'err' ? 'errbox' : IV.msg.kind === 'ok' ? 'okbox' : 'hint'}" style="margin-top:10px">${esc(IV.msg.text)}</div>` : ''}
+    </section>
+    <section class="panel">
+      <h3>📚 Documents métier</h3>
+      <p class="muted" style="margin-top:0">Les pièces jointes de la Feature Jira sont lues automatiquement. Ajoutez vos specs, comptes rendus ou maquettes : ils sont rangés dans la bibliothèque, rattachés à la Feature.</p>
+      <div id="iv-docs">${ivDocsHTML()}</div>
+      <button class="btn small" data-act="iv-adddoc" ${IV.running ? 'disabled' : ''} style="margin-top:8px">+ Ajouter des documents</button>
+      <p class="muted">PDF, Word, Excel, PowerPoint, TXT, CSV, Markdown, JSON, XML, RTF et images · 20 Mo max. par fichier.</p>
+    </section>
+  </div>
+  <div id="iv-run">${runHTML()}</div>
+  <div id="iv-results">${ivResultsHTML()}</div>
+  ${hist.length ? `<section class="panel"><h3>Analyses enregistrées <span class="muted">(${hist.length})</span></h3><div class="tablewrap"><table class="grid"><tbody>
+    ${hist.map(h => { const cc = { accepted: 0, rejected: 0 }; h.stories.forEach(x => { if (cc[x.reviewStatus] !== undefined) cc[x.reviewStatus]++; }); return `<tr><td class="key">${esc(h.featureKey.startsWith('libre:') ? 'libre' : h.featureKey)}</td><td>${esc((h.result && h.result.title) || '')}</td><td class="muted">${h.stories.length} US · ${cc.accepted} acceptée(s) · ${cc.rejected} rejetée(s)</td><td class="muted">${new Date(h.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="iv-open" data-k="${esc(h.featureKey)}">Ouvrir</button> <button class="btn small danger" data-act="iv-del" data-k="${esc(h.featureKey)}">Supprimer</button></td></tr>`; }).join('')}
+  </tbody></table></div></section>` : ''}`;
+}

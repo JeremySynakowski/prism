@@ -1,0 +1,112 @@
+/* Prism — Constantes, utilitaires (échappement, dates), notifications, modales, export HTML. */
+'use strict';
+
+/* =====================================================================
+   Constantes et utilitaires
+   ===================================================================== */
+const KEY = window.OUTIL_PO_KEY;
+const HAS_PROXY = typeof KEY === 'string' && !KEY.startsWith('__');
+const FIB = [1, 2, 3, 5, 8, 13, 20];
+const WSJF_FIELDS = [
+  ['bv', 'Valeur métier', 'VM', 'Valeur pour l’utilisateur ou le métier'],
+  ['tc', 'Urgence', 'Urg.', 'Criticité temporelle : la valeur baisse-t-elle si on attend ?'],
+  ['rr', 'Réduction de risque / opportunité', 'RR|OE', 'Réduit un risque ou ouvre une opportunité'],
+  ['js', 'Taille', 'Taille', 'Taille du travail (durée)'],
+];
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const GROUPS = [['none', 'Aucun regroupement'], ['parent', 'Parent (epic)'], ['team', 'Équipe'], ['component', 'Composant'], ['label', 'Label'], ['objective', 'Objectif (outil)'], ['type', 'Type de ticket']];
+const MS_KINDS = ['Release', 'Démo', 'Échéance', 'PI Planning', 'Autre'];
+const DEFAULT_SETTINGS = {
+  jira: { site: '', email: '', project: '', jql: '', fields: { start: '', team: '', sp: '', bv: '', tc: '', rr: '', js: '' }, allFields: [] },
+  wsjf: { types: null, showDone: false, sort: 'jira' },
+  roadmap: { title: 'Roadmap produit', view: 'timeline', scale: 'month', group: 'parent', types: null, showDone: true, simple: false, deps: true,
+             from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'] },
+  pi: { start: '', weeks: 10, first: 1 },
+  storymap: { act: null, step: null, filter: '', showDone: true, simple: false },
+  ai: { enabled: false, provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free' },
+};
+const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP' }, { id: uid(), name: 'Release 2' }, { id: uid(), name: 'Release 3' }];
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
+const clone = o => JSON.parse(JSON.stringify(o));
+const num = v => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
+const fmtSize = b => b < 1024 ? b + ' o' : b < 1048576 ? (b / 1024).toFixed(0) + ' Ko' : (b / 1048576).toFixed(1) + ' Mo';
+const short = (s, n = 70) => (s = String(s || '')).length > n ? s.slice(0, n - 1).trim() + '…' : s;
+const fr1 = v => v.toFixed(1).replace('.', ',');
+
+/* Dates : chaînes AAAA-MM-JJ, calculs en jours entiers (UTC) */
+const DAY = 86400000;
+const d2n = s => Math.floor(Date.parse(s + 'T00:00:00Z') / DAY);
+const n2d = n => new Date(n * DAY).toISOString().slice(0, 10);
+const addDays = (s, k) => n2d(d2n(s) + k);
+const todayS = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const frDate = s => s ? new Date(String(s).length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('fr-FR') : '';
+const monthStart = s => s.slice(0, 8) + '01';
+const addMonths = (s, k) => { let [y, m] = s.split('-').map(Number); m += k; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12 + 12) % 12 + 1; return `${y}-${String(m).padStart(2, '0')}-01`; };
+const monthEnd = s => addDays(addMonths(monthStart(s), 1), -1);
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+
+function toast(msg, cls = '') {
+  const d = document.createElement('div');
+  d.textContent = msg; if (cls) d.className = cls;
+  $('#toast').appendChild(d);
+  setTimeout(() => d.remove(), cls === 'err' ? 6000 : 3000);
+}
+// Ouvre un export HTML dans un nouvel onglet, qui lance l'impression
+function printDoc(html) {
+  const w = window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })) + '#print', '_blank');
+  if (!w) toast('Autorisez les fenêtres pop-up pour imprimer', 'err');
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const blobToDataURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+
+function exportDoc(title, inner, extraCSS = '') {
+  const sheet = [...document.styleSheets].find(s => /prism\.css$/.test(s.href || '')) || document.styleSheets[0];
+  const css = [...sheet.cssRules].map(r => r.cssText).join('\n');
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)}</title><style>${css}
+body{padding:24px;background:var(--panel)} .xhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.xhead h1{margin:0;font-size:22px} ${extraCSS}
+@media print{body{padding:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.tl-scroll,.sm-scroll,.board{overflow:visible}@page{size:landscape;margin:10mm}.fit{zoom:var(--fit,1)}}
+</style></head><body><div class="xhead"><h1>${esc(title)}</h1><span class="muted">Mise à jour du ${frDate(todayS())}</span></div>
+<div class="fit">${inner}</div>
+<script>(function(){var f=document.querySelector('.fit');function fit(){var w=f.scrollWidth||1;document.documentElement.style.setProperty('--fit',Math.min(1,1040/w));}
+window.addEventListener('beforeprint',fit);if(location.hash==='#print'){window.addEventListener('load',function(){fit();setTimeout(function(){window.print()},300)})}})();<\/script>
+</body></html>`;
+}
+
+/* ------------------------------- Modales ------------------------------- */
+function modal(title, html, buttons = [{ label: 'Fermer' }], onClose) {
+  const root = document.createElement('div');
+  root.className = 'modal-back';
+  root.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><header>${esc(title)}</header><div class="body">${html}</div><footer></footer></div>`;
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; root.remove(); if (onClose) onClose(); };
+  buttons.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'btn ' + (b.cls || ''); el.textContent = b.label;
+    el.onclick = async () => { if (b.act) { const r = await b.act(); if (r === false) return; } close(); };
+    $('footer', root).appendChild(el);
+  });
+  root.addEventListener('mousedown', e => { if (e.target === root) close(); });
+  root._close = close;
+  $('#modal-root').appendChild(root);
+  return root;
+}
+function confirmBox(msg) {
+  return new Promise(res => {
+    modal('Confirmation', `<p style="white-space:pre-wrap">${esc(msg)}</p>`, [
+      { label: 'Annuler', act: () => res(false) },
+      { label: 'Confirmer', cls: 'primary', act: () => res(true) },
+    ], () => res(false));
+  });
+}

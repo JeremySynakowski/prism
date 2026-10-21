@@ -38,6 +38,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
   s = await st();
   ok('Parents absents de la JQL récupérés (epics)', !!s.issues['PAY-1'] && s.issues['PAY-1'].level === 2 && s.order.length === 49, (await p.textContent('#jira-result')).trim());
+  const stored = await p.evaluate(async () => { await persist(); const m = await DB.get('state', 'main'), j = await DB.get('state', 'jira'); return { mainIssues: 'issues' in m, jira: j && j.order.length }; });
+  ok('Backlog Jira enregistré à part des données de l’outil', !stored.mainIssues && stored.jira === 49, JSON.stringify(stored));
   await p.fill('[data-j="jql"]', ''); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
   s = await st();
@@ -189,8 +191,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('tr', { hasText: 'specs.docx' }).locator('[data-doclink]').fill('pay-10');
   await p.locator('tr', { hasText: 'specs.docx' }).locator('[data-doclink]').dispatchEvent('change');
   ok('Document rattaché à un ticket Jira', (await st()).docs.find(d => d.name === 'specs.docx').key === 'PAY-10');
+  const libsBefore = await p.evaluate(() => typeof mammoth === 'undefined' && typeof XLSX === 'undefined');
   await p.locator('[data-act="doc-preview"]', { hasText: 'specs.docx' }).click();
   await p.waitForSelector('.modal p');
+  ok('Bibliothèques d’aperçu chargées à la demande', libsBefore && await p.evaluate(() => typeof mammoth === 'object' && typeof XLSX === 'undefined'));
   ok('Aperçu Word', (await p.textContent('.modal')).includes('En tant que client connecté'));
   await p.locator('.modal footer button').click();
   await tab('roadmap'); await p.locator('.tl-left button', { hasText: 'Paiement QR code' }).click();
@@ -212,6 +216,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.reload(); await p.waitForSelector('nav.tabs');
   s = await st();
   ok('Sauvegarde / restauration / rechargement', s.order.length === 49 && s.docs.length === 2 && s.local['PAY-13'].deps.includes('PAY-12'));
+  await p.evaluate(async () => { await DB.del('state', 'jira'); await DB.put('state', 'main', S); });
+  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  ok('Ancien format d’enregistrement (tickets dans « main ») relu', (await st()).order.length === 49);
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
