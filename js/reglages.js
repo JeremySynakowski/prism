@@ -25,6 +25,13 @@ function viewSettings() {
     <label class="chk" style="margin-top:10px"><input type="checkbox" data-jopt="autoSync" ${s.jira.autoSync ? 'checked' : ''}> Lire le backlog à l’ouverture de Prism (token mémorisé sur ce poste)</label>
   </section>
   <section class="panel">
+    <h2>Santé du backlog</h2>
+    <p class="sub">Règles appliquées aux tickets lus dans Jira : la pastille ⚕︎ du bandeau compte les tickets à corriger, détaillés en cliquant dessus. Décochez les règles qui ne vous concernent pas.</p>
+    <div class="grid3">${HEALTH_RULES.map(r => `<label class="chk" title="${esc(r.hint)}"><input type="checkbox" data-hrule="${r.id}" ${healthOff().includes(r.id) ? '' : 'checked'}> ${esc(r.label)}</label>`).join('')}</div>
+    <div class="grid3"><div><label class="f">Ticket ancien : ouvert depuis plus de (jours)</label>
+      <input type="number" min="1" class="f-input" data-hdays="1" value="${esc(s.health.oldDays)}"></div></div>
+  </section>
+  <section class="panel">
     <h2>Données</h2>
     <p class="sub">Vos notes WSJF, dates, jalons, tranches et documents sont enregistrés dans le navigateur de ce poste (http://localhost:47815). Les tickets sont relus depuis Jira à chaque synchronisation.</p>
     <div class="toolbar">

@@ -17,7 +17,7 @@ function render() {
   si.textContent = jiraSess.authenticated ? '● Jira' : '○ Jira';
   si.style.color = jiraSess.authenticated ? 'var(--ok)' : 'var(--muted)';
   si.title = (jiraSess.authenticated ? `Connecté à Jira (${jiraSess.name})` : 'Non connecté à Jira') + (S.lastSync ? ` · backlog lu le ${new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '');
-  paintSync();
+  paintSync(); paintHealth();
   const v = $('#view');
   v.innerHTML = VIEWS[tab]();
   if (BIND[tab]) BIND[tab](v);
@@ -32,6 +32,8 @@ const ACT = {
   'open': a => openDrawer(a.dataset.key),
   'changes': () => openChanges(),
   'chg-scope': a => { S.settings.changes.scope = a.dataset.v; save(); renderDrawer(); },
+  'health': () => openHealth(),
+  'health-settings': () => { closeDrawer(); go('settings'); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
   'wsjf-sort': a => { S.settings.wsjf.sort = a.dataset.v; save(); render(); },
@@ -104,7 +106,7 @@ document.addEventListener('change', async e => {
   if (d.wsjf) {
     const k = d.key; L(k)[d.wsjf] = num(el.value); save();
     $$(`[data-score="${CSS.escape(k)}"]`).forEach(c => c.innerHTML = scoreHTML(k));
-    if (tab === 'wsjf' && !drawerKey) render();
+    if (tab === 'wsjf' && !drawerKey) render(); else paintHealth();
     return;
   }
   if (d.ivai === 'provider') {
@@ -123,6 +125,11 @@ document.addEventListener('change', async e => {
     S.docs.filter(x => !before.has(x.id)).forEach(x => { IV.picked[x.id] = true; }); el.value = ''; render(); return;
   }
   if (d.jopt) { J()[d.jopt] = el.checked; save(); return; }
+  if (d.hrule) {
+    const off = healthOff().filter(x => x !== d.hrule); if (!el.checked) off.push(d.hrule);
+    S.settings.health.off = off; save(); render(); return;
+  }
+  if (d.hdays) { S.settings.health.oldDays = Math.max(1, Math.round(+el.value) || 90); save(); render(); return; }
   if (d.syncevery) { S.settings.sync.every = +el.value; save(); paintSync(); toast('Réglage enregistré', 'ok'); return; }
   if (d.wsjfopt) { S.settings.wsjf[d.wsjfopt] = el.checked; save(); render(); return; }
   if (d.wtype) {

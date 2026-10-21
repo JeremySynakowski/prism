@@ -63,6 +63,20 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    du sprint en cours de ceux du reste du backlog (sprints clos ou futurs
    compris). Votre choix est mémorisé. L'entrée ou la sortie d'un ticket
    du sprint actif compte comme un changement (« Sprint : — → Sprint 12 »).
+7. Juste après, la pastille « ⚕ 12 » donne la santé du backlog : le
+   nombre de tickets à corriger (99+ au-delà de 99 ; le nombre exact est
+   dans l'infobulle). Cliquez dessus : un panneau les regroupe par règle :
+   sans parent, sans estimation (story points, si le champ est associé),
+   WSJF non noté, bloqués par un ticket encore ouvert, parent terminé
+   avec des enfants ouverts, enfants tous terminés mais parent ouvert,
+   fin d'une feature après celle de son epic, version dont la date est
+   passée, tickets anciens (ouverts depuis plus de 90 jours). Les
+   sous-tâches ne sont pas contrôlées, ni les tickets terminés quand la
+   règle ne les concerne pas. Cliquez sur une clé pour ouvrir le ticket,
+   puis « ← Santé » pour revenir à la liste. Corrigez dans Jira, puis
+   relisez le backlog : Prism ne modifie rien. Onglet Réglages, section
+   « Santé du backlog » : activez ou désactivez chaque règle et choisissez
+   l'ancienneté d'un ticket ancien.
 
 Le token est confié au serveur local (la fenêtre noire), jamais au
 navigateur. S'il est mémorisé, il est chiffré par Windows (DPAPI) pour votre
