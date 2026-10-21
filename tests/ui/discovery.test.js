@@ -20,6 +20,7 @@ const log = readLog;
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const fiche = async () => (await st()).discovery[0];
+  const pathOn = async () => (await p.locator('.disc-path li.on').count()) === 1 ? (await p.textContent('.disc-path li.on')).trim() : '';
   const clip = async () => { await p.waitForTimeout(300); return p.evaluate(() => navigator.clipboard.readText()); };
 
   // 0. Connexion Jira et lecture du backlog (pour relier une fiche à une Feature)
@@ -37,10 +38,17 @@ const log = readLog;
   const topH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
   ok('Bandeau sur une seule ligne (1 500 px) avec l’onglet Discovery', topH < 70, topH + ' px');
   await tab('discovery');
+  const pathTxt = await p.locator('.disc-path li').allTextContents();
+  ok('Parcours en 4 étapes et explication de l’onglet', (await p.locator('.disc-path li').count()) === 4
+    && ['Cadrer', 'Valider', 'Créer dans Jira', 'Découper en User Stories'].every((t, i) => pathTxt[i].includes(t))
+    && (await p.textContent('#view')).includes('sa sortie est une Feature dans Jira'), pathTxt.join(' | '));
+  ok('Aucune fiche : aucune étape en évidence', await p.locator('.disc-path li.on').count() === 0);
   ok('Aucune fiche : message et bouton de création', (await p.textContent('#view')).includes('Aucune fiche de cadrage') && await p.locator('[data-act="disc-new"]').count() >= 1);
   await p.locator('[data-act="disc-new"]').first().click();
   let s = await st();
   ok('Nouvelle fiche créée, statut « À explorer »', s.discovery.length === 1 && s.discovery[0].status === 'explore' && await p.locator('[data-disc="title"]').count() === 1);
+  ok('Nouvelle fiche : étape ① Cadrer en évidence', (await pathOn()).includes('Cadrer'), await pathOn());
+  ok('Passage à la Delivery : la fiche deviendra une Feature', (await p.textContent('.disc-edit')).includes('Cette fiche deviendra une Feature dans Jira'));
 
   // 2. Saisie de la fiche
   await p.fill('[data-disc="title"]', 'Paiement fractionné');
@@ -59,6 +67,8 @@ const log = readLog;
   s = await st();
   ok('Champs enregistrés dans S.discovery', s.discovery[0].title === 'Paiement fractionné' && s.discovery[0].job.want === 'étaler le paiement' && s.discovery[0].status === 'test' && s.discovery[0].success.includes('5 %'));
   ok('Statut affiché dans la liste', (await p.textContent('.disc-list')).includes('En test'));
+  ok('Fiche non validée : avertissement non bloquant', (await p.textContent('#disc-warn')).includes('pas encore « Validée »') && await p.locator('[data-act="disc-copy"]').isEnabled() && await p.locator('[data-act="disc-cut"]').isEnabled());
+  ok('En test : toujours à l’étape ① Cadrer', (await pathOn()).includes('Cadrer'));
   await p.fill('[data-disc="persona"]', 'Client particulier, achat ponctuel en ligne');
   await p.waitForTimeout(600);   // enregistrement différé pendant la frappe (saveSoon)
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
@@ -71,6 +81,13 @@ const log = readLog;
   await p.click('[data-act="disc-copy"]');
   const c1 = await clip();
   ok('Copier pour Jira : description de Feature mise en forme', ['Problème', 'Les clients abandonnent', 'Persona', 'Job à accomplir', 'Quand mon panier dépasse', 'Résultat visé', 'Solution retenue', 'Hors périmètre', '- Paiement en dix fois', 'Critères de succès', '- Taux d’abandon < 20 %'].every(t => c1.includes(t)), c1.slice(0, 200));
+  ok('Copier pour Jira : titre de la fiche en première ligne', c1.startsWith('Paiement fractionné\n\nProblème\n'), c1.slice(0, 60));
+  const h1 = await p.evaluate(() => [discCopyHtml(discCur()), discHtml(discCur())]);
+  ok('Copie mise en forme : titre en tête', h1[0] === '<h2>Paiement fractionné</h2>' + h1[1], h1[0].slice(0, 60));
+  await p.selectOption('[data-disc="status"]', 'valid');
+  ok('Validée : étape ② en évidence, plus d’avertissement', (await pathOn()).includes('Valider') && await p.locator('#disc-warn').count() === 0
+    && await p.locator('.disc-path li.done').count() === 1, await pathOn());
+  await p.screenshot({ path: SHOT + '/00-parcours.png', fullPage: true });
 
   // 4. Découper en User Stories
   await p.click('[data-act="disc-cut"]');
@@ -85,6 +102,7 @@ const log = readLog;
   ok('Requête d’analyse : texte de la fiche', (await log()).filter(l => l.p === '/api/invest/analyze').pop().body.input === input);
   await tab('discovery');
   ok('La fiche indique son découpage', (await p.textContent('#view')).includes('2 US'));
+  ok('Découpage rattaché : étape ④ en évidence', (await pathOn()).includes('Découper'), await pathOn());
   // Fiche modifiée : le découpage précédent est retrouvé
   await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 250 €.');
   await p.click('[data-act="disc-cut"]');
@@ -114,6 +132,9 @@ const log = readLog;
   // 6. Deuxième fiche, échappement, sélection
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', '<img src=x onerror="window.__xss=1">Idée');
+  ok('Fiche vide : étape ①', (await pathOn()).includes('Cadrer'));
+  await p.fill('[data-disc="jiraKey"]', 'PAY-11'); await p.locator('[data-disc="jiraKey"]').blur();
+  ok('Clé Jira saisie : étape ③ en évidence sans recharger', (await pathOn()).includes('Créer dans Jira') && await p.locator('.disc-path li.done').count() === 2, await pathOn());
   await p.selectOption('[data-disc="status"]', 'drop');
   await tab('wsjf'); await tab('discovery');
   ok('Texte échappé dans la liste', await p.locator('.disc-list img').count() === 0 && !(await p.evaluate(() => window.__xss)) && (await p.textContent('.disc-list')).includes('<img'));
@@ -122,11 +143,19 @@ const log = readLog;
   ok('Sélection d’une fiche dans la liste', (await p.inputValue('[data-disc="title"]')) === 'Paiement fractionné');
   await p.screenshot({ path: SHOT + '/03-liste.png', fullPage: true });
 
+  // Fiche ancienne, sans job, statut ni clé : s'affiche sans erreur
+  await p.evaluate(() => { S.discovery.push({ id: 'ancienne', title: 'Ancienne fiche', problem: 'Un problème' }); render(); });
+  await p.locator('.disc-item', { hasText: 'Ancienne fiche' }).click();
+  ok('Fiche ancienne affichée (étape ①, avertissement)', (await pathOn()).includes('Cadrer') && await p.locator('#disc-warn').count() === 1);
+  await p.click('[data-act="disc-copy"]');
+  ok('Fiche ancienne : copie avec son titre', (await clip()).startsWith('Ancienne fiche\n\nProblème'));
+  await p.evaluate(() => { S.discovery = S.discovery.filter(f => f.id !== 'ancienne'); DISC.sel = null; save(); render(); });
+
   // 7. Sauvegarde, suppression
   const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);
   const bkTxt = fs.readFileSync(await bk.path(), 'utf8');
   ok('Sauvegarde : fiches Discovery incluses', JSON.parse(bkTxt).state.discovery.length === 2 && bkTxt.includes('Paiement fractionné'));
-  await p.locator('.disc-item', { hasText: 'Idée' }).click();
+  await p.locator('.disc-item', { hasText: 'onerror' }).click();
   await p.click('[data-act="disc-del"]'); await confirm();
   s = await st();
   ok('Supprimer une fiche', s.discovery.length === 1 && s.discovery[0].title === 'Paiement fractionné');

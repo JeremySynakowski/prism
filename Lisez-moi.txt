@@ -156,8 +156,15 @@ DISCOVERY
   succès (un par ligne) et statut (à explorer, en test, validée,
   abandonnée). « + Nouvelle fiche » ; la saisie est enregistrée au fil de
   la frappe.
-- « Copier pour Jira » : copie une description de Feature mise en forme, à
-  coller dans Jira. Prism ne crée pas la Feature : créez-la vous-même.
+- La sortie d'une fiche est une Feature dans Jira. Un parcours en haut de
+  l'onglet montre où en est la fiche sélectionnée : 1 Cadrer, 2 Valider
+  (statut « Validée »), 3 Créer dans Jira (clé de la Feature saisie),
+  4 Découper en User Stories (découpage rattaché).
+- « Copier pour Jira » : copie le titre de la fiche (première ligne, pour
+  le résumé de la Feature) puis une description de Feature mise en forme,
+  à coller dans Jira. Prism ne crée pas la Feature : créez-la vous-même.
+  Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
+  sans empêcher la copie ni le découpage.
 - « Découper en User Stories » : ouvre le découpage INVEST avec le texte
   de la fiche. Le découpage obtenu reste attaché à la fiche : si vous la
   modifiez, le bouton le retrouve, avec le texte à jour pour le relancer.
