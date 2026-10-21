@@ -222,4 +222,5 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
 })().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 600)); process.exit(1); });

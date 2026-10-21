@@ -1,0 +1,43 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  serveur:
+    name: Moteur et serveur (Windows PowerShell 5.1)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Moteur INVEST
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\server\Template.Tests.ps1
+      - name: Serveur de bout en bout (faux Jira, fausse IA)
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1
+
+  interface:
+    name: Interface (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Europe/Paris
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer Playwright et Chromium
+        working-directory: tests/ui
+        run: npm install && npx playwright install --with-deps chromium
+      - name: Tests d'interface
+        run: bash tests/run-all.sh ui
+      - name: Captures d'écran
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: tests/ui/captures/
+          if-no-files-found: ignore

@@ -12,3 +12,4 @@ tests/ui/package-lock.json
 tests/ui/captures/
 tests/ui/mock-log.json
 tests/ui/mock-log.json.tmp
+tests/ui/.deps/

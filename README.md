@@ -71,6 +71,12 @@ Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts PowerShe
 
 ## Tests (développement)
 
+[![Tests](https://github.com/JeremySynakowski/prism/actions/workflows/tests.yml/badge.svg)](https://github.com/JeremySynakowski/prism/actions/workflows/tests.yml)
+
+Tout lancer depuis WSL (ou Linux pour l'interface seule) : `tests/run-all.sh`, ou `tests/run-all.sh serveur` / `tests/run-all.sh ui`. Le script installe Playwright au besoin et affiche un résumé ; il sort en erreur si un test échoue.
+
 - Moteur INVEST : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\Template.Tests.ps1`
-- Serveur de bout en bout (faux Jira, fausse IA) : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1`
-- Interface (Playwright, Linux / WSL) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh` (si Chromium signale des bibliothèques système manquantes : `sudo npx playwright install-deps`)
+- Serveur de bout en bout (faux Jira, fausse IA, Windows) : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1`
+- Interface (Playwright, Linux / WSL) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh`. Si Chromium signale des bibliothèques système manquantes : `sudo npx playwright install-deps` (le script `run-all.sh` sait s'en passer).
+
+La CI GitHub (`.github/workflows/tests.yml`) lance ces suites à chaque push sur `main` et à chaque pull request : moteur et serveur sous Windows PowerShell 5.1, interface sous Ubuntu.

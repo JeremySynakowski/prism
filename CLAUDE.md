@@ -1,0 +1,32 @@
+# Prism — consignes pour Claude Code
+
+Prism est le compagnon du Product Owner pour **Jira Cloud, en lecture seule** : priorisation WSJF, roadmap, story map, découpage INVEST de Features en User Stories (IA ou moteur local), documents. Utilisateurs francophones, sous Windows, sans installation : un serveur PowerShell local sert une page HTML.
+
+## Règles à ne jamais enfreindre
+- **Aucune écriture vers Jira.** Le relais `/jira/` n'accepte que GET sur `/rest/api/3/` et `/rest/agile/1.0/`, vers `https://*.atlassian.net`. Ne jamais ajouter de POST/PUT/DELETE vers Jira, ni élargir ces listes.
+- **Le token Jira reste dans le serveur** (`$script:JiraSession`, chiffré DPAPI s'il est mémorisé) : jamais renvoyé au navigateur, jamais dans `S`, les sauvegardes ou le localStorage. La clé IA reste dans le localStorage (`opo-ai-key`), hors sauvegardes.
+- **Clé de session** : toute route `/api/` et `/jira/` exige l'en-tête `X-Outil-Key` (valeur injectée dans la page à la place de `__OUTIL_PO_KEY__`).
+- **Échapper tout texte inséré dans le HTML** avec `esc()` (contenu Jira, documents, réponses IA).
+- **Identifiants internes conservés** depuis l'ancien nom « Outil PO », ne pas les renommer : base IndexedDB et marque des sauvegardes `outil-po`, clés localStorage `opo-*`, dossier `%LOCALAPPDATA%\OutilPO`, en-tête `X-Outil-Key`, `__OUTIL_PO_KEY__`. Les changer fait perdre les données ou les tokens des utilisateurs.
+
+## Architecture
+- `Lancer-Prism.cmd` → `serveur-prism.ps1` (HttpListener sur `localhost:47815`). Ne sert que `prism.html`, `css/`, `js/`, `lib/` (`outil-PO.html` = ancienne adresse, même page). Fichiers statiques en mémoire avec ETag. Les requêtes longues (relais Jira, IA) passent par un pool de runspaces : `Start-BackgroundRequest`.
+- `moteur/` : moteur INVEST, chargé par `Moteur.ps1` (l'ordre des modules y est déclaré). Toute fonction d'un fichier de `moteur/` est automatiquement exportée vers les runspaces ; les variables partagées sont listées dans le serveur (`Root`, `Utf8NoBom`, `AnalysisCache`…). Une nouvelle variable globale utilisée par le moteur doit y être ajoutée.
+  - `Commun` (encodages, réponses HTTP), `Jira`, `Documents` (+ `PdfTextExtractor.cs`), `Template`, `MoteurLocal`, `IA`, `Qualite`, `Requetes` (gestionnaires des routes `/api/invest/*` et du relais).
+- `prism.html` + `css/prism.css` + `js/` : **scripts classiques** (pas de modules ES, pas de build), qui partagent la portée globale et se chargent dans l'ordre de `prism.html` : `commun` → `stockage` → `modele` → un fichier par onglet (`wsjf`, `roadmap`, `storymap`, `tiroir`, `documents`, `jira`, `invest-template`, `invest`, `reglages`) → `app.js` en dernier (actions `ACT`, événements, `VIEWS`, démarrage).
+- État : `S` (voir `stockage.js`). Après une modification : `save()` puis `render()` (ou `renderDrawer()` pour le tiroir) ; `saveSoon()` pendant la frappe. Les tickets Jira sont enregistrés sous la clé IndexedDB `jira`, le reste sous `main` : après avoir modifié `S.issues` ou `S.order`, mettre `jiraDirty = true`.
+- `children()` et `progress()` sont mis en cache jusqu'au prochain `render()` (`invalidateModel()`).
+- `lib/` : SheetJS et mammoth, chargés à la demande par `loadLib()` (`documents.js`). Ne pas les remettre dans `prism.html`.
+
+## Conventions
+- Tout en **français** : interface, messages, commentaires, commits. Typographie française dans l'interface (« », ’, espaces avant ; : ! ?).
+- Fichiers `.ps1` : **UTF-8 avec BOM** (sinon Windows PowerShell 5.1 abîme les accents), compatibles PowerShell 5.1. Attention dans `New-Object Type(a, b + c)` : la virgule prime sur `+`, calculer l'argument avant.
+- JavaScript sans dépendance, dans le style existant : fonctions courtes, gabarits HTML en template strings, `$`/`$$` pour le DOM, délégation d'événements via `data-act` et l'objet `ACT`.
+- Mettre à jour `README.md` et `Lisez-moi.txt` (mode d'emploi utilisateur) quand un comportement visible ou un fichier change.
+
+## Tests
+- Tout lancer : `tests/run-all.sh` (ou `tests/run-all.sh serveur` / `tests/run-all.sh ui`). Sous WSL, les suites PowerShell passent par `powershell.exe` ; les bibliothèques manquantes de Chromium sont téléchargées dans `tests/ui/.deps` si besoin.
+- `tests/server/Template.Tests.ps1` : fonctions du moteur. `tests/server/E2E.Tests.ps1` : vrai serveur + faux Jira + fausse IA (Windows uniquement).
+- `tests/ui/*.test.js` : Playwright contre `tests/ui/mock-server.py`, faux serveur qui imite `serveur-prism.ps1`. **Toute route ou tout type de fichier ajouté au serveur doit aussi l'être dans le faux serveur.**
+- Ajouter un test pour chaque comportement nouveau. Lancer `tests/run-all.sh` avant de déclarer une tâche terminée.
+- La CI (`.github/workflows/tests.yml`) lance les mêmes suites à chaque push sur `main` et à chaque pull request.
