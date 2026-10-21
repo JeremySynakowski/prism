@@ -107,12 +107,12 @@ function viewWsjf() {
       </div>
       <input type="search" placeholder="Rechercher (clé, résumé, objectif)…" data-filter="q" value="${esc(filters.q)}" style="min-width:240px">
       <label class="chk"><input type="checkbox" data-wsjfopt="showDone" ${w.showDone ? 'checked' : ''}> Inclure les tickets terminés</label>
-      <span class="grow"></span>
-      <button class="btn" data-act="wsjf-csv">Exporter le classement (CSV)</button>
-      <button class="btn" data-act="wsjf-push" title="Écrit vos notes et le score WSJF dans les champs Jira associés, après aperçu">Envoyer vers Jira</button>
     </div>
     <div class="toolbar chips"><span class="muted">Types :</span>
       ${famTypes.map(t => `<label class="chk"><input type="checkbox" data-wtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('') || '<span class="muted">aucun type dans cette famille (réglage : onglet Jira)</span>'}
+      <span class="grow"></span>
+      <button class="btn" data-act="wsjf-csv">Exporter le classement (CSV)</button>
+      <button class="btn" data-act="wsjf-push" title="Écrit vos notes et le score WSJF dans les champs Jira associés, après aperçu">Envoyer vers Jira</button>
     </div>
     <div class="tablewrap"><table class="grid">
       <thead><tr><th title="${fam === 'big' ? 'Rang dans le backlog Jira' : 'Rang dans le backlog Jira, au sein du parent'}">Rang Jira</th><th>Type</th><th>Clé</th><th>Résumé</th><th>Statut</th>

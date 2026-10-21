@@ -65,6 +65,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 2. WSJF
   await tab('wsjf');
+  const barH = await p.evaluate(() => $$('#view .toolbar').map(t => Math.round(t.getBoundingClientRect().height)));
+  ok('Barres d’outils WSJF sur une seule ligne (1 500 px)', barH.every(h => h < 50), barH.join(' / ') + ' px');
   const famBtn = v => p.locator(`[data-act="wsjf-family"][data-v="${v}"]`);
   const rowsOf = () => p.locator('tbody tr:not(.grp)');
   ok('Deux familles : Epics / Features par défaut', await famBtn('big').evaluate(b => b.classList.contains('on')) && (await p.textContent('thead')).includes('Taille (j)'));
