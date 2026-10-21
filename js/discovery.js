@@ -43,12 +43,16 @@ function discSections(f) {
 }
 const discText = f => discSections(f).map(([t, v]) => `${t}\n${Array.isArray(v) ? v.map(x => '- ' + x).join('\n') : String(v).trim()}`).join('\n\n');
 const discHtml = f => discSections(f).map(([t, v]) => `<h3>${esc(t)}</h3>${Array.isArray(v) ? `<ul>${v.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(String(v).trim()).replace(/\n/g, '<br>')}</p>`}`).join('');
+// Copie pour Jira : le titre de la fiche (résumé de la Feature) en première ligne, puis la description
+const discTitle = f => String(f.title || '').trim();
+const discCopyText = f => (discTitle(f) ? discTitle(f) + '\n\n' : '') + discText(f);
+const discCopyHtml = f => (discTitle(f) ? `<h2>${esc(discTitle(f))}</h2>` : '') + discHtml(f);
 const discHead = f => 'Feature : ' + (String(f.title || '').trim() || 'Sans titre');
 
 function discCopy() {
   const f = discCur(); if (!f) return;
   if (!discSections(f).length) return toast('La fiche est vide : rien à copier', 'err');
-  copyRich(discHtml(f), discText(f)).then(() => toast('Description de Feature copiée : collez-la dans Jira', 'ok')).catch(() => toast('Copie impossible', 'err'));
+  copyRich(discCopyHtml(f), discCopyText(f)).then(() => toast('Titre et description de Feature copiés : collez-les dans Jira', 'ok')).catch(() => toast('Copie impossible', 'err'));
 }
 // Envoie le texte de la fiche au découpage INVEST (description libre) ; retrouve le découpage déjà fait
 function discCut() {
@@ -87,7 +91,12 @@ function discInput(el) {
 }
 function discChange(el) {
   const f = discCur(), k = el.dataset.disc; if (!f) return;
-  if (k === 'jiraKey') { f.jiraKey = el.value.trim().toUpperCase(); el.value = f.jiraKey; save(); const j = $('#disc-jira'); if (j) j.innerHTML = discJiraHTML(f); return; }
+  if (k === 'jiraKey') {
+    f.jiraKey = el.value.trim().toUpperCase(); el.value = f.jiraKey; save();
+    const j = $('#disc-jira'); if (j) j.innerHTML = discJiraHTML(f);
+    const pth = $('.disc-path'); if (pth) pth.outerHTML = discPathHTML(f);
+    return;
+  }
   if (k === 'status') { f.status = el.value; save(); render(); return; }
   save();
 }
@@ -98,10 +107,25 @@ function discJiraHTML(f) {
     : `<span class="muted">${esc(f.jiraKey)} n’est pas dans le backlog synchronisé.</span>`;
 }
 
+/* ---- Parcours de la fiche : ① Cadrer → ② Valider → ③ Créer dans Jira → ④ Découper ---- */
+const DISC_STEPS = [['Cadrer', 'Problème, persona, résultat visé'], ['Valider', 'Statut « Validée »'],
+  ['Créer dans Jira', 'Copier-coller, puis saisir la clé'], ['Découper en User Stories', 'Découpage INVEST rattaché']];
+// Étape atteinte par la fiche (1 à 4), 0 sans fiche : la plus avancée l'emporte
+function discStep(f) {
+  if (!f) return 0;
+  if (f.analysisKey && analysesOf(f.analysisKey)) return 4;
+  if (f.jiraKey) return 3;
+  return f.status === 'valid' ? 2 : 1;
+}
+function discPathHTML(f) {
+  const n = discStep(f);
+  return `<ol class="disc-path">${DISC_STEPS.map(([t, d], i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"><b>${'①②③④'[i]}</b> ${esc(t)}<small>${esc(d)}</small></li>`).join('')}</ol>`;
+}
+
 /* ---- Rendu de l'onglet ---- */
 function viewDiscovery() {
   const f = discCur(); if (f) DISC.sel = f.id;
-  const intro = `<p class="sub">Cadrez une opportunité avant qu’elle n’existe dans Jira : problème, persona, job à accomplir, résultat visé et critères de succès. Les fiches restent dans ce navigateur (et dans les sauvegardes) ; rien n’est envoyé à Jira.</p>`;
+  const intro = `<p class="sub">Une fiche cadre une opportunité avant d’en faire un ticket : problème, persona, job à accomplir, résultat visé et critères de succès. Une fois l’opportunité validée, sa sortie est une Feature dans Jira, que vous créez vous-même par copier-coller, puis son découpage en User Stories. Les fiches restent dans ce navigateur (et dans les sauvegardes) ; rien n’est envoyé à Jira.</p>${discPathHTML(f)}`;
   if (!f) return `<section class="panel"><h2>Discovery</h2>${intro}<div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button></div></section>`;
   const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {};
   const txt = (k, label, ph) => `<label class="f" for="disc-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="disc-${k}" data-disc="${k}" placeholder="${esc(ph)}">${esc(f[k] || '')}</textarea>`;
@@ -123,6 +147,8 @@ function viewDiscovery() {
       ${txt(...DISC_TEXT[2])}${txt(...DISC_TEXT[3])}
       <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
       <h4>Passage à la Delivery</h4>
+      <p class="muted" style="margin:0 0 8px">Cette fiche deviendra une Feature dans Jira : « Copier pour Jira » copie son titre et sa description, à coller dans une nouvelle Feature (Prism ne la crée pas), puis saisissez ci-dessous la clé de cette Feature.</p>
+      ${f.status !== 'valid' ? `<div class="warnbox" id="disc-warn">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}). Vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</div>` : ''}
       <div class="toolbar"><button class="btn primary" data-act="disc-copy" title="Copier une description de Feature à coller dans Jira">Copier pour Jira</button>
         <button class="btn" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">✂ Découper en User Stories</button>
         ${an ? `<span class="muted">Découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s)</span>` : ''}
