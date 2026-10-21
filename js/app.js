@@ -42,6 +42,7 @@ const ACT = {
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
   'wsjf-sort': a => { S.settings.wsjf.sort = a.dataset.v; save(); render(); },
+  'wsjf-family': a => { S.settings.wsjf.family = a.dataset.v; save(); render(); },
   'wsjf-csv': () => wsjfCSV(),
   'wsjf-push': () => wsjfPush(),
   'rm-set': a => { S.settings.roadmap[a.dataset.k] = a.dataset.v; if (a.dataset.k === 'scale') tlScroll = null; save(); render(); },
@@ -120,8 +121,15 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const el = e.target, d = el.dataset;
-  if (d.wsjf) {
-    const k = d.key; L(k)[d.wsjf] = num(el.value); save();
+  if (d.wsjf || d.wsjfd) {
+    const k = d.key;
+    if (d.wsjfd) {
+      // Taille en jours : nombre positif (demi-journées acceptées) ; sinon la saisie est refusée
+      const r = parseDays(el.value);
+      if (r.err) { el.value = fmtDays(num(LV(k).jd)); return toast('Taille en jours : indiquez un nombre positif (demi-journées acceptées, ex. 4,5)', 'err'); }
+      L(k).jd = r.v; el.value = fmtDays(r.v);
+    } else L(k)[d.wsjf] = num(el.value);
+    save(); invalidateModel();   // les couleurs des scores sont relatives à la famille
     $$(`[data-score="${CSS.escape(k)}"]`).forEach(c => c.innerHTML = scoreHTML(k));
     if (tab === 'wsjf' && !drawerKey) render(); else paintHealth();
     if (tab === 'roadmap') paintRank();
@@ -151,6 +159,11 @@ document.addEventListener('change', async e => {
   if (d.hdays) { S.settings.health.oldDays = Math.max(1, Math.round(+el.value) || 90); save(); render(); return; }
   if (d.syncevery) { S.settings.sync.every = +el.value; save(); paintSync(); toast('Réglage enregistré', 'ok'); return; }
   if (d.wsjfopt) { S.settings.wsjf[d.wsjfopt] = el.checked; save(); render(); return; }
+  if (d.famtype) {
+    const ft = S.settings.wsjf.famTypes = S.settings.wsjf.famTypes || {};
+    if (el.value) ft[d.famtype] = el.value; else delete ft[d.famtype];
+    save(); render(); toast(`${d.famtype} : famille ${FAMS[famOfType(d.famtype, (typesPresent().find(t => t.name === d.famtype) || {}).level)]}`, 'ok'); return;
+  }
   if (d.wtype) {
     let t = wsjfTypes().slice(); if (el.checked) t.push(d.wtype); else t = t.filter(x => x !== d.wtype);
     S.settings.wsjf.types = t; save(); render(); return;

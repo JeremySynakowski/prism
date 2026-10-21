@@ -52,9 +52,9 @@ function renderDrawer() {
         <button class="btn primary small" data-act="iv-cut" data-key="${esc(i.key)}">✂ ${an ? 'Ouvrir le découpage' : 'Découper en User Stories'}</button>`; })() : ''}
       ${discOf(i.key).length ? `<h4>Discovery</h4>${discOf(i.key).map(f => `<p style="margin:4px 0"><button class="link" data-act="disc-open" data-id="${esc(f.id)}">Cadrage Discovery : ${esc(f.title || 'Sans titre')}</button> <span class="disc-st ${esc(f.status)}">${esc(discStatus(f.status))}</span></p>`).join('')}` : ''}
 
-      <h4>Priorisation WSJF</h4>
+      <h4>Priorisation WSJF <span class="muted" style="font-weight:400">· ${esc(FAMS[famOf(i)])}</span></h4>
       <div class="wsjf-box">
-        ${WSJF_FIELDS.map(([f, lb, a, ds]) => `<div title="${esc(lb + ' : ' + ds)}"><small class="muted">${f === 'rr' ? 'Risque / opp.' : lb}</small>${fibSelect(i.key, f)}</div>`).join('')}
+        ${wsjfFieldsOf(i).map(([f, lb, a, ds]) => `<div title="${esc(lb + ' : ' + ds)}"><small class="muted">${f === 'rr' ? 'Risque / opp.' : lb}</small>${wsjfInput(i.key, f)}</div>`).join('')}
         <div class="res"><small class="muted">WSJF</small><b data-score="${esc(i.key)}">${scoreHTML(i.key)}</b></div>
       </div>
 

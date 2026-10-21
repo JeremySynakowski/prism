@@ -13,15 +13,19 @@ const WSJF_FIELDS = [
   ['rr', 'Réduction de risque / opportunité', 'RR|OE', 'Réduit un risque ou ouvre une opportunité'],
   ['js', 'Taille', 'Taille', 'Taille du travail (durée)'],
 ];
+// Deux familles de tickets pour le WSJF : les gros éléments, dont la taille est en jours (clé « jd »),
+// et les éléments de travail, en Fibonacci (clé « js »). Les deux unités ne sont jamais mélangées.
+const FAMS = { big: 'Epics / Features', work: 'Stories / Tâches' };
+const WSJF_JD = ['jd', 'Taille (jours)', 'Taille (j)', 'Taille de l’epic ou de la feature, en jours (demi-journées acceptées)'];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const GROUPS = [['none', 'Aucun regroupement'], ['parent', 'Parent (epic)'], ['team', 'Équipe'], ['component', 'Composant'], ['label', 'Label'], ['objective', 'Objectif (outil)'], ['type', 'Type de ticket']];
 const MS_KINDS = ['Release', 'Démo', 'Échéance', 'PI Planning', 'Autre'];
 const DEFAULT_SETTINGS = {
-  jira: { site: '', email: '', project: '', jql: '', autoSync: false, fields: { start: '', team: '', sp: '', sprint: '', bv: '', tc: '', rr: '', js: '', ws: '' }, allFields: [] },
+  jira: { site: '', email: '', project: '', jql: '', autoSync: false, fields: { start: '', team: '', sp: '', sprint: '', bv: '', tc: '', rr: '', js: '', jd: '', ws: '' }, allFields: [] },
   sync: { every: 0 },
   changes: { scope: 'all' },   // panneau des changements : all, sprint (sprint actif) ou backlog   // rafraîchissement automatique, en minutes (0 : désactivé)
   health: { off: [], oldDays: 90 },   // santé du backlog : règles désactivées, ancienneté (jours) d'un ticket « ancien »
-  wsjf: { types: null, showDone: false, sort: 'jira' },
+  wsjf: { types: null, showDone: false, sort: 'jira', family: 'big', famTypes: {} },   // famTypes : famille choisie par type (sinon selon le niveau)
   roadmap: { title: 'Roadmap produit', view: 'timeline', scale: 'month', group: 'parent', types: null, showDone: true, simple: false, deps: true,
              from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'],
              rank: { show: false, level: null, sort: 'jira', showDone: false } },   // classement à côté de la roadmap (level : niveau de hiérarchie, null = le plus haut)

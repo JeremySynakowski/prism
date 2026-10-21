@@ -23,7 +23,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 0. Migration d'un état v1
   await p.goto(URL0); await p.waitForSelector('nav.tabs button.on');
   await p.evaluate(async () => {
-    const v1 = { version: 1, items: [{ id: 'a', key: 'PAY-100', bv: 13, tc: 8, rr: 1, js: 2, objective: 'Conversion', horizon: 0 }, { id: 'b', key: '', title: 'local' }],
+    const v1 = { version: 1, items: [{ id: 'a', key: 'PAY-100', bv: 13, tc: 8, rr: 1, js: 2, objective: 'Conversion', horizon: 0 }, { id: 'b', key: '', title: 'local' },
+      { id: 'c', key: 'PAY-2', bv: 8, tc: 5, rr: 3, js: 5 }],   // epic notée en Fibonacci avant les deux familles
       docs: [], settings: { jira: { site: 'https://monentreprise.atlassian.net', email: 'po@entreprise.com', project: 'PAY', fields: { bv: 'customfield_10050' } } } };
     await DB.put('state', 'main', v1);
   });
@@ -38,7 +39,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Connexion Jira (session serveur)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
   await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
   const F = (await st()).settings.jira.fields;
-  ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.js === 'customfield_10053' && F.ws === 'customfield_10060' && F.sprint === 'customfield_10020', JSON.stringify(F));
+  ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.ws === 'customfield_10060' && F.sprint === 'customfield_10020', JSON.stringify(F));
+  ok('Tailles reconnues : « Story point estimate » (stories / tâches), « Effort » (epics / features)', F.js === 'customfield_10016' && F.jd === 'customfield_10070', JSON.stringify(F));
   await p.fill('[data-j="jql"]', 'project = PAY AND type != Epic ORDER BY rank');
   ok('Onglet Jira réservé au paramétrage', (await p.textContent('.panel [data-act="jira-sync"]')).includes('Enregistrer et lire le backlog') && await p.locator('#jira-result').count() === 0);
   await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
@@ -53,27 +55,55 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Requête modifiée : pas de comparaison avec la lecture précédente', s.changes.queryChanged === true && (await p.textContent('#sync-status')).includes('nouvelle requête'));
   const i10 = s.issues['PAY-10'];
   ok('Ticket lu : dates, équipe, liens, hiérarchie', i10.start === '2026-09-01' && i10.due === '2026-11-30' && i10.team === 'Alpha' && i10.blocks.includes('PAY-12') && s.issues['PAY-11'].blocks.includes('PAY-13') && s.issues['PAY-100'].parent === 'PAY-10' && s.issues['PAY-100'].sp === 1);
-  ok('WSJF pré-rempli depuis Jira sans écraser vos notes', s.local['PAY-100'].bv === 13 && s.local['PAY-101'].bv === 5 && s.local['PAY-101'].js === 5);
+  ok('WSJF pré-rempli depuis Jira sans écraser vos notes', s.local['PAY-100'].bv === 13 && s.local['PAY-100'].js === 2 && s.local['PAY-101'].bv === 5 && s.local['PAY-101'].js === 2);
+  ok('Taille en jours reprise d’« Effort » pour les epics / features, sans taille Fibonacci', s.local['PAY-10'].jd === 45 && s.local['PAY-12'].jd === 12.5 && s.local['PAY-1'].jd === 120 && s.local['PAY-10'].js === undefined && s.local['PAY-1'].js === undefined, JSON.stringify([s.local['PAY-10'], s.local['PAY-1']]));
+  const old2 = await p.evaluate(() => ({ l: S.local['PAY-2'], s: wsjf('PAY-2'), h: (healthReport().groups.find(g => g.r.id === 'wsjf') || { items: [] }).items.find(x => x.i.key === 'PAY-2') }));
+  ok('Ancienne taille Fibonacci d’une epic non convertie : epic à noter', old2.l.js === 5 && old2.l.jd === undefined && old2.s === null && old2.h && old2.h.detail === 'à noter : Taille (j)', JSON.stringify(old2));
   const log = (await readLog()).filter(l => l.p.startsWith('/jira/'));
   ok('Aucun appel en écriture vers Jira, ni token envoyé par le navigateur', log.length > 0 && log.every(l => l.m === 'GET' && !l.auth));
   await p.screenshot({ path: SHOT + '/01-jira.png', fullPage: true });
 
   // 2. WSJF
   await tab('wsjf');
-  const nRows = await p.locator('tbody tr').count();
-  ok('Backlog WSJF : tickets non terminés, sans sous-tâches', nRows === 32, nRows + ' lignes');
+  const famBtn = v => p.locator(`[data-act="wsjf-family"][data-v="${v}"]`);
+  const rowsOf = () => p.locator('tbody tr:not(.grp)');
+  ok('Deux familles : Epics / Features par défaut', await famBtn('big').evaluate(b => b.classList.contains('on')) && (await p.textContent('thead')).includes('Taille (j)'));
+  const bigKeys = (await p.locator('tbody button.key').allTextContents()).map(x => x.trim());
+  ok('Epics / Features : epics et features non terminés, sans groupes', JSON.stringify(bigKeys) === '["PAY-1","PAY-2","PAY-10","PAY-11","PAY-12","PAY-13","PAY-14"]' && await p.locator('tbody tr.grp').count() === 0, JSON.stringify(bigKeys));
+  const days = k => p.locator(`[data-wsjfd][data-key="${k}"]`);
+  ok('Taille en jours affichée « 45 j »', await days('PAY-10').inputValue() === '45' && (await p.locator('tr', { has: days('PAY-10') }).locator('.days').textContent()).includes('j') && await days('PAY-12').inputValue() === '12,5', await days('PAY-12').inputValue());
+  ok('Valeur, urgence, risque restent en Fibonacci', await p.locator('tr', { has: days('PAY-10') }).locator('select[data-wsjf="bv"]').count() === 1 && await p.locator('tr', { has: days('PAY-10') }).locator('select[data-wsjf="js"]').count() === 0);
+  ok('Epic notée en Fibonacci : à noter', (await p.locator('[data-score="PAY-2"]').textContent()).trim() === '–' && await days('PAY-2').inputValue() === '');
+  await days('PAY-2').fill('45'); await days('PAY-2').press('Enter');
+  ok('Taille en jours saisie : score de l’epic', (await st()).local['PAY-2'].jd === 45 && (await p.locator('[data-score="PAY-2"]').textContent()).trim() === '0,36', (await p.locator('[data-score="PAY-2"]').textContent()).trim());
+  await days('PAY-11').fill('7,5'); await days('PAY-11').press('Enter');
+  ok('Demi-journées acceptées (virgule)', (await st()).local['PAY-11'].jd === 7.5 && await days('PAY-11').inputValue() === '7,5');
+  await days('PAY-11').fill('-3'); await days('PAY-11').press('Enter');
+  ok('Taille en jours négative refusée', (await st()).local['PAY-11'].jd === 7.5 && await days('PAY-11').inputValue() === '7,5' && (await p.textContent('#toast')).includes('nombre positif'));
+  await p.locator('tr', { has: days('PAY-13') }).locator('select[data-wsjf="bv"]').selectOption('20');
+  await days('PAY-13').fill('1'); await days('PAY-13').press('Enter');
+  ok('Couleurs relatives à la famille (0,36 n’est pas « faible » parmi les epics)', await p.locator('[data-score="PAY-13"] .sc-high').count() === 1 && await p.locator('[data-score="PAY-2"] .sc-mid').count() === 1);
+  await p.screenshot({ path: SHOT + '/02-wsjf-epics.png' });
+  await famBtn('work').click();
+  const nRows = await rowsOf().count();
+  ok('Stories / Tâches : tickets non terminés, sans sous-tâches', nRows === 25 && (await st()).settings.wsjf.family === 'work', nRows + ' lignes');
+  const grps = await p.locator('tbody tr.grp').evaluateAll(l => l.map(x => x.dataset.grp));
+  ok('Stories groupées par parent, dans l’ordre Jira des parents, « Sans parent » en dernier', JSON.stringify(grps) === '["PAY-10","PAY-11","PAY-12","PAY-13","PAY-14",""]' && (await p.locator('tbody tr.grp').last().textContent()).includes('Sans parent'), JSON.stringify(grps));
   await p.locator('tr', { has: p.locator('button.key', { hasText: /^PAY-104$/ }) }).locator('select[data-wsjf="tc"]').selectOption('20');
   await p.locator('tr', { has: p.locator('button.key', { hasText: /^PAY-104$/ }) }).locator('select[data-wsjf="rr"]').selectOption('8');
+  // Story point estimate de Jira : 8 ; ramené à 1 dans Prism
+  await p.locator('tr', { has: p.locator('button.key', { hasText: /^PAY-104$/ }) }).locator('select[data-wsjf="js"]').selectOption('1');
   const sc104 = (await p.locator('[data-score="PAY-104"]').first().textContent()).trim();
   ok('Score calculé (13+20+8)/1 = 41', sc104 === '41,0', sc104);
   const wr = (await p.locator('[data-wrank="PAY-104"]').textContent()).trim();
-  ok('Rang WSJF et écart avec Jira', wr.startsWith('1') && wr.includes('▲'), wr);
+  ok('Rang WSJF et écart avec Jira, dans le groupe du parent', wr.startsWith('1') && wr.includes('▲1') && (await p.locator('tr', { has: p.locator('[data-wrank="PAY-104"]') }).locator('td').first().textContent()).trim() === '2', wr);
   await p.click('[data-act="wsjf-sort"][data-v="wsjf"]');
-  ok('Ordre WSJF', (await p.locator('tbody tr').first().locator('button.key').textContent()).trim() === 'PAY-104');
+  const grpW = await p.locator('tbody tr.grp').evaluateAll(l => l.map(x => x.dataset.grp));
+  ok('Ordre WSJF : groupes selon le WSJF du parent, puis dans le groupe', grpW[0] === 'PAY-13' && grpW[grpW.length - 1] === '' && (await p.locator('tbody tr[data-grp="PAY-10"]:not(.grp)').first().locator('button.key').textContent()).trim() === 'PAY-104', JSON.stringify(grpW));
   await p.screenshot({ path: SHOT + '/02-wsjf.png' });
   const [csv] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="wsjf-csv"]')]);
   const csvTxt = fs.readFileSync(await csv.path(), 'utf8');
-  ok('Export CSV (BOM, ;, rang WSJF)', csvTxt.charCodeAt(0) === 0xfeff && csvTxt.split('\r\n')[1].startsWith('1;') && csvTxt.includes('PAY-104;Bug') && csvTxt.includes('41,0'), csvTxt.split('\r\n')[1]);
+  ok('Export CSV (BOM, ;, rang WSJF, parent)', csvTxt.charCodeAt(0) === 0xfeff && csvTxt.split('\r\n')[0].endsWith(';Parent') && csvTxt.split('\r\n')[1].startsWith('1;') && csvTxt.includes('PAY-104;Bug') && csvTxt.includes('41,0'), csvTxt.split('\r\n')[1]);
   await p.uncheck('[data-wtype="Bug"]');
   ok('Filtre par type', !(await p.locator('tbody').textContent()).includes('PAY-104'));
   await p.check('[data-wtype="Bug"]');
@@ -93,13 +123,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('[data-act="wsjf-push"]');
   const preview = await p.locator('.modal').last().textContent();
   const nPreview = await p.locator('.modal').last().locator('tbody tr').count();
-  ok('Aperçu avant envoi : seulement ce qui diffère de Jira', preview.includes('Score WSJF : — → 41') && preview.includes('Valeur métier : 8 → 13') && preview.includes('Taille : 3 → 2') && preview.includes('l’ordre du backlog n’est pas modifié'), preview.slice(0, 300));
+  ok('Aperçu avant envoi : seulement ce qui diffère de Jira', preview.includes('Score WSJF : — → 41') && preview.includes('Valeur métier : 8 → 13') && preview.includes('l’ordre du backlog n’est pas modifié'), preview.slice(0, 300));
+  ok('Aperçu : chaque taille nommée par son champ Jira', preview.includes('Story point estimate : 1 → 2') && preview.includes('Story point estimate : 8 → 1') && preview.includes('Effort : — → 45') && preview.includes('Effort : — → 7,5') && preview.includes('estimation de l’équipe') && !preview.includes('Taille :'), preview.slice(0, 400));
   ok('Rien n’est écrit avant confirmation', (await wsjfLog()).length === 0);
   await p.locator('.modal-back button', { hasText: 'Écrire dans Jira' }).click();
   await p.waitForSelector('.modal header:has-text("Envoi vers Jira terminé")', { timeout: 15000 });
   const sent = (await wsjfLog()).flatMap(l => l.body.updates), u104 = sent.find(u => u.key === 'PAY-104'), u100 = sent.find(u => u.key === 'PAY-100');
   ok('Envoi par lots : un ticket par ligne de l’aperçu', (await wsjfLog()).length === Math.ceil(nPreview / 10) && sent.length === nPreview, `${(await wsjfLog()).length} lot(s), ${sent.length}/${nPreview}`);
-  ok('Valeurs envoyées : champs associés et score calculé', JSON.stringify(u104 && u104.fields) === '{"customfield_10060":41}' && JSON.stringify(u100 && u100.fields) === '{"customfield_10050":13,"customfield_10053":2,"customfield_10060":11}', JSON.stringify([u104, u100]));
+  const u2 = sent.find(u => u.key === 'PAY-2');
+  ok('Valeurs envoyées : champs associés et score calculé', JSON.stringify(u104 && u104.fields) === '{"customfield_10016":1,"customfield_10060":41}' && JSON.stringify(u100 && u100.fields) === '{"customfield_10050":13,"customfield_10016":2,"customfield_10060":11}', JSON.stringify([u104, u100]));
+  ok('Epic : taille dans « Effort », jamais dans les story points', JSON.stringify(u2 && u2.fields) === '{"customfield_10050":8,"customfield_10070":45,"customfield_10060":0.36}', JSON.stringify(u2));
   const bilan = await p.locator('.modal').last().textContent();
   ok('Bilan : tickets mis à jour et refus de Jira expliqué', bilan.includes(`${nPreview - 1} ticket(s) mis à jour`) && bilan.includes('PAY-101') && bilan.includes('écran approprié'), bilan);
   await p.locator('.modal-back button', { hasText: 'Fermer' }).click();
@@ -107,6 +140,21 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const again = p.locator('.modal').last().locator('tbody tr');
   ok('Après l’envoi, seul le ticket refusé reste à envoyer', await again.count() === 1 && (await again.textContent()).includes('PAY-101'));
   await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
+
+  // 2 ter. Famille d'un type de ticket réglable dans l'onglet Jira (par défaut : selon le niveau)
+  await tab('jira');
+  const famSel = p.locator('select[data-famtype="Bug"]');
+  ok('Famille par type : défaut selon le niveau', await famSel.inputValue() === '' && (await famSel.locator('option[value=""]').textContent()).includes('Stories / Tâches'));
+  await famSel.selectOption('big');
+  ok('Type déplacé vers Epics / Features', (await st()).settings.wsjf.famTypes.Bug === 'big');
+  await p.locator('.panel', { has: p.locator('h2', { hasText: 'Backlog à lire' }) }).screenshot({ path: SHOT + '/02-familles.png' });
+  await tab('wsjf');
+  ok('Les bugs passent dans la famille Epics / Features', await rowsOf().filter({ has: p.locator('button.key', { hasText: /^PAY-104$/ }) }).count() === 0);
+  await famBtn('big').click();
+  ok('Bug noté en jours parmi les epics / features', await days('PAY-104').count() === 1 && (await p.locator('[data-score="PAY-104"]').textContent()).trim() === '–');
+  await tab('jira'); await p.locator('select[data-famtype="Bug"]').selectOption('');
+  ok('Retour à la famille par défaut', !(await st()).settings.wsjf.famTypes.Bug);
+  await tab('wsjf'); await famBtn('work').click();
 
   // 3. Roadmap chronologique
   await tab('roadmap');
@@ -139,6 +187,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.bar[data-bar="PAY-15"]').click({ force: true });
   await p.waitForSelector('.drawer');
   ok('Clic sur une barre ouvre le détail', (await p.textContent('.drawer header')).includes('PAY-15'));
+  ok('Détail d’une feature : taille en jours', await p.locator('.drawer [data-wsjfd]').count() === 1 && await p.locator('.drawer select[data-wsjf="js"]').count() === 0 && await p.locator('.drawer select[data-wsjf="bv"]').count() === 1);
   await p.click('.drawer header [data-act="close-drawer"]');
   // placer les non datés
   await p.locator('[data-act="tl-place"]').first().click();
@@ -197,22 +246,23 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Inclure les tickets terminés', JSON.stringify(await rankKeys()) === '["PAY-1","PAY-2","PAY-3"]', JSON.stringify(await rankKeys()));
   await p.uncheck(`${rank} [data-rmrank="showDone"]`);
   await p.click(`${rank} [data-act="rm-rank-set"][data-k="level"][data-v="0"]`);
-  ok('Niveau Stories : stories et bugs non terminés', await rankRows().count() === 25, await rankRows().count() + ' lignes');
+  ok('Niveau Stories : stories et bugs non terminés, groupés par parent', await p.locator(`${rank} tbody tr:not(.grp)`).count() === 25 && await p.locator(`${rank} tbody tr.grp`).count() === 6, await rankRows().count() + ' lignes');
   await p.click(`${rank} [data-act="rm-rank-set"][data-k="sort"][data-v="wsjf"]`);
-  const first = (await rankRows().first().textContent()).replace(/\s+/g, ' ');
-  ok('Ordre WSJF : même classement que l’onglet WSJF (score et écart avec Jira)', (await rankKeys())[0] === 'PAY-104' && first.includes('41,0') && first.includes('▲'), first);
+  const grpKeys = async g => (await p.locator(`${rank} tbody tr[data-grp="${g}"]:not(.grp) button.key`).allTextContents()).map(x => x.trim());
+  const first = (await p.locator(`${rank} tbody tr[data-grp="PAY-10"]:not(.grp)`).first().textContent()).replace(/\s+/g, ' ');
+  ok('Ordre WSJF : même classement que l’onglet WSJF (groupe du parent, score et écart avec Jira)', (await grpKeys('PAY-10'))[0] === 'PAY-104' && first.includes('41,0') && first.includes('▲') && await p.locator(`${rank} tbody tr.grp`).first().getAttribute('data-grp') === 'PAY-13', first);
   await p.locator(`${rank} button.key`, { hasText: /^PAY-200$/ }).click();
   await p.waitForSelector('.drawer');
   ok('Clic sur une clé du classement : détail du ticket', (await p.textContent('.drawer header')).includes('PAY-200'));
   await p.selectOption('.drawer select[data-wsjf="bv"]', '20'); await p.selectOption('.drawer select[data-wsjf="js"]', '1');
-  ok('Note WSJF modifiée dans le détail : classement mis à jour', (await rankKeys())[1] === 'PAY-200' && (await p.locator(`${rank} [data-score="PAY-200"]`).textContent()).trim() === '20,0', JSON.stringify((await rankKeys()).slice(0, 3)));
+  ok('Note WSJF modifiée dans le détail : classement mis à jour', (await grpKeys(''))[0] === 'PAY-200' && (await p.locator(`${rank} [data-score="PAY-200"]`).textContent()).trim() === '20,0', JSON.stringify(await grpKeys('')));
   await p.selectOption('.drawer select[data-wsjf="bv"]', ''); await p.selectOption('.drawer select[data-wsjf="js"]', '');
   await p.click('.drawer header [data-act="close-drawer"]');
   ok('Ordre du backlog Jira inchangé', JSON.stringify((await st()).order) === order0);
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + '/03b-roadmap-classement.png' });
   await p.reload(); await p.waitForSelector('nav.tabs button.on'); await p.evaluate(() => go('roadmap')); await p.waitForSelector(rank);
   const rk = (await st()).settings.roadmap.rank;
-  ok('Panneau et choix mémorisés', rk.show === true && rk.level === 0 && rk.sort === 'wsjf' && (await rankKeys())[0] === 'PAY-104', JSON.stringify(rk));
+  ok('Panneau et choix mémorisés', rk.show === true && rk.level === 0 && rk.sort === 'wsjf' && (await grpKeys('PAY-10'))[0] === 'PAY-104', JSON.stringify(rk));
   const [ex2] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="rm-export"]')]);
   const html2 = fs.readFileSync(await ex2.path(), 'utf8');
   ok('Export HTML de la roadmap sans le classement', html2.includes('class="bar') && !html2.includes('id="rm-rank"') && !html2.includes('data-act="rm-rank'));

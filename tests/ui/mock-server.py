@@ -21,7 +21,8 @@ def add(key, summary, t, cat="new", parent=None, **f):
               "fixVersions": f.pop("fixVersions", []), "issuelinks": f.pop("links", []), "duedate": f.pop("due", None), "created": f.pop("created", ago(10))}
     if parent: fields["parent"] = {"key": parent}
     fields.update(f); I.append({"key": key, "fields": fields})
-add("PAY-1", "Payer avec son mobile", "Epic", "indeterminate")
+# Taille des Epics / Features en jours : champ « Effort » (customfield_10070), renseigné sur quelques tickets
+add("PAY-1", "Payer avec son mobile", "Epic", "indeterminate", customfield_10070=120)
 add("PAY-2", "Gérer ses litiges", "Epic")
 add("PAY-3", "Piloter l'activité", "Epic", "done")
 feats = [("PAY-10", "Paiement QR code", "PAY-1", "2026-09-01", "2026-11-30", "Alpha"), ("PAY-11", "Paiement sans contact", "PAY-1", "2026-11-01", "2027-01-31", "Alpha"),
@@ -33,7 +34,8 @@ for k, s, p, sd, due, team in feats:
     if k == "PAY-10": links.append({"type": {"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, "outwardIssue": {"key": "PAY-12"}})
     if k == "PAY-13": links.append({"type": {"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, "inwardIssue": {"key": "PAY-11"}})
     add(k, s, "Feature", "done" if p == "PAY-3" else "indeterminate" if k in ("PAY-10", "PAY-12") else "new", p, customfield_10015=sd, due=due,
-        customfield_10001={"id": "t", "name": team}, links=links, components=["Mobile" if p == "PAY-1" else "Back-office"])
+        customfield_10001={"id": "t", "name": team}, links=links, components=["Mobile" if p == "PAY-1" else "Back-office"],
+        customfield_10070={"PAY-10": 45, "PAY-12": 12.5}.get(k))
 n = 100
 for k, s, p, sd, due, team in feats:
     for j in range(5):
@@ -46,10 +48,13 @@ for j in range(3): add(f"PAY-{200+j}", f"Story orpheline {j+1}", "Story")
 add("PAY-300", "Sous-tâche technique", "Sous-tâche", "new", "PAY-100")
 import copy, time, threading
 BASE = copy.deepcopy(I)
+# Valeurs écrites par « Envoyer vers Jira » : gardées quand une variante simule des changements faits par d'autres
+WRITES = {}
 def variant(name):
     # Route de test seulement (POST /__test/jira) : simule des changements dans Jira entre deux lectures
     I[:] = copy.deepcopy(BASE)
     get = lambda k: next(x for x in I if x['key'] == k)
+    for k, f in WRITES.items(): get(k)['fields'].update(f)
     if name == 'sante':
         # Santé du backlog : epic qui finit avant une de ses features, statuts parent / enfants incohérents,
         # version dont la date est passée, ticket ancien
@@ -130,7 +135,7 @@ class H(http.server.BaseHTTPRequestHandler):
             for u in ups:
                 x = next((x for x in I if x['key'] == u['key']), None)
                 if u['key'] == 'PAY-101' or x is None: res.append({"key": u['key'], "ok": False, "error": "Le champ « WSJF » ne peut pas être défini. Il n'est pas sur l'écran approprié, ou inconnu."}); continue
-                x['fields'].update(u['fields']); res.append({"key": u['key'], "ok": True})
+                x['fields'].update(u['fields']); WRITES.setdefault(u['key'], {}).update(u['fields']); res.append({"key": u['key'], "ok": True})
             return self.send(200, {"ok": True, "results": res})
         if p == '/api/invest/ai-test':
             return self.send(200, {"ok": True, "message": "Connexion IA réussie avec claude-opus-5-5"} if (b.get('ai') or {}).get('apiKey') else {"ok": False, "error": "Clé IA absente."})
@@ -155,6 +160,7 @@ class H(http.server.BaseHTTPRequestHandler):
             {"id": "customfield_10050", "name": "Business Value", "custom": True, "schema": {"type": "number"}},
             {"id": "customfield_10053", "name": "Job Size", "custom": True, "schema": {"type": "number"}},
             {"id": "customfield_10060", "name": "WSJF", "custom": True, "schema": {"type": "number"}},
+            {"id": "customfield_10070", "name": "Effort", "custom": True, "schema": {"type": "number"}},
             {"id": "customfield_10020", "name": "Sprint", "custom": True, "schema": {"type": "array", "items": "json", "custom": "com.pyxis.greenhopper.jira:gh-sprint"}}])
         if p == '/rest/api/3/search/jql':
             jql = q['jql'][0]; fields = q.get('fields', [''])[0].split(',')

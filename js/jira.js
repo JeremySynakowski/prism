@@ -71,7 +71,7 @@ function parseIssue(x) {
     labels: f.labels || [], components: (f.components || []).map(c => c.name),
     due: d(f.duedate), created: d(f.created), start: F.start ? d(f[F.start]) : '', team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
     sprint: F.sprint ? activeSprints(f[F.sprint]) : undefined,   // inconnu tant que le champ n'est pas associé
-    jw: Object.fromEntries(['bv', 'tc', 'rr', 'js', 'ws'].map(k => [k, F[k] ? num(f[F[k]]) : null])),   // valeurs WSJF de Jira
+    jw: Object.fromEntries(['bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => [k, F[k] ? num(f[F[k]]) : null])),   // valeurs WSJF de Jira
     _links: blocks,
   };
 }
@@ -96,7 +96,7 @@ async function jiraSync(auto = false) {
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
   const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'created', 'issuelinks',
-    ...['start', 'team', 'sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'ws'].map(k => F[k]).filter(Boolean)].join(',');
+    ...new Set(['start', 'team', 'sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => F[k]).filter(Boolean))].join(',');
   jiraBusy = { n: 0 }; paintSync();
   try {
     const raw = await searchAll(jql, fields, n => { jiraBusy.n = n; paintSync(); });
@@ -118,8 +118,9 @@ async function jiraSync(auto = false) {
       i.blocks = [];
       S.issues[i.key] = i; S.order.push(i.key);
       // Pré-remplit le WSJF depuis Jira si vous ne l'avez pas encore noté dans l'outil
+      // (taille : seulement celle de la famille du ticket, en jours ou en Fibonacci)
       const l = LV(i.key);
-      ['bv', 'tc', 'rr', 'js'].forEach(k => { if (i.jw[k] !== null && (l[k] === undefined || l[k] === null)) L(i.key)[k] = i.jw[k]; });
+      ['bv', 'tc', 'rr', sizeKey(i)].forEach(k => { if (i.jw[k] !== null && (l[k] === undefined || l[k] === null)) L(i.key)[k] = i.jw[k]; });
     });
     list.forEach(i => (i._links || []).forEach(({ a, b }) => { if (S.issues[a] && !S.issues[a].blocks.includes(b)) S.issues[a].blocks.push(b); }));
     list.forEach(i => { delete i._links; });
@@ -242,8 +243,13 @@ async function jiraFields() {
     const j = J();
     j.allFields = all.filter(f => f.custom || f.id === 'duedate').map(f => ({ id: f.id, name: f.name, type: (f.schema && f.schema.type) || '', custom: (f.schema && f.schema.custom) || '' })).sort((a, b) => a.name.localeCompare(b.name));
     const guess = { start: [/^(start date|date de début|début)$/i, 'date'], team: [/^(team|équipe|equipe)$/i, null], sp: [/story point/i, 'number'],
-      bv: [/(business value|valeur m)/i, 'number'], tc: [/(time crit|urgence|criticit)/i, 'number'], rr: [/(risk reduction|réduction|opportunit)/i, 'number'], js: [/(job size|taille)/i, 'number'], ws: [/^(score )?wsjf( score)?$/i, 'number'] };
-    Object.entries(guess).forEach(([k, [re, type]]) => { if (!j.fields[k]) { const m = j.allFields.find(f => re.test(f.name) && (!type || f.type === type)); if (m) j.fields[k] = m.id; } });
+      bv: [/(business value|valeur m)/i, 'number'], tc: [/(time crit|urgence|criticit)/i, 'number'], rr: [/(risk reduction|réduction|opportunit)/i, 'number'],
+      js: [[/^story point estimate$/i, /story points?/i, /(job size|taille)/i], 'number'], jd: [/^effort$/i, 'number'], ws: [/^(score )?wsjf( score)?$/i, 'number'] };
+    // Plusieurs noms possibles : le premier reconnu l'emporte
+    Object.entries(guess).forEach(([k, [res, type]]) => {
+      if (j.fields[k]) return;
+      for (const re of [].concat(res)) { const m = j.allFields.find(f => re.test(f.name) && (!type || f.type === type)); if (m) { j.fields[k] = m.id; break; } }
+    });
     if (!j.fields.sprint) { const m = j.allFields.find(f => /gh-sprint$/.test(f.custom) || /^sprint$/i.test(f.name)); if (m) j.fields.sprint = m.id; }
     save(); render(); toast(`${j.allFields.length} champ(s) personnalisé(s) trouvé(s)`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
@@ -282,7 +288,11 @@ function viewJira() {
     <p class="muted">Gardez <b>ORDER BY rank</b> pour conserver l’ordre du backlog Jira. Incluez les tickets terminés pour calculer l’avancement des epics et features.</p>
     <p class="muted">Au quotidien, relisez Jira avec <b>↻ Synchroniser</b> en haut de l’écran, depuis n’importe quel onglet. Lecture automatique : onglet <b>Réglages</b>.</p>
     <div class="toolbar"><button class="btn" data-act="jira-sync">Enregistrer et lire le backlog</button></div>
-    ${tp.length ? `<p class="muted">Hiérarchie détectée : ${tp.map(t => `${esc(t.name)} <span class="muted">(niv. ${t.level})</span>`).join(' · ')}</p>` : ''}
+    ${tp.length ? `<p class="muted">Hiérarchie détectée : ${tp.map(t => `${esc(t.name)} <span class="muted">(niv. ${t.level})</span>`).join(' · ')}</p>
+    <p class="muted" style="margin-bottom:4px">Familles WSJF : les Epics / Features (niveau Feature ou au-dessus) sont dimensionnées en jours, les Stories / Tâches en Fibonacci, et chaque famille a son propre classement. Déplacez un type si besoin :</p>
+    <div class="toolbar chips">${tp.map(t => { const def = t.level >= 1 ? 'big' : 'work', cur = (S.settings.wsjf.famTypes || {})[t.name] || '';
+      return `<label class="chk">${typeBadge({ type: t.name, level: t.level })} <select data-famtype="${esc(t.name)}" aria-label="${esc('Famille WSJF : ' + t.name)}">
+        <option value="">${esc(FAMS[def])} (par défaut)</option>${['big', 'work'].filter(f => f !== def).map(f => `<option value="${f}" ${cur === f ? 'selected' : ''}>${esc(FAMS[f])}</option>`).join('')}</select></label>`; }).join('')}</div>` : ''}
   </section>
   <section class="panel">
     <h2>Champs Jira utilisés</h2>
@@ -295,7 +305,11 @@ function viewJira() {
       <div><label class="f">Sprint (changements : sprint actif / backlog)</label>${sel('sprint', ['array'])}</div>
     </div>
     <p class="muted" style="margin-top:12px">Champs WSJF de Jira : leurs valeurs servent de point de départ à vos notes, et « Envoyer vers Jira » (onglet WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
-    <div class="grid4">${WSJF_FIELDS.map(([k, l]) => `<div><label class="f">${l}</label>${sel(k, ['number'])}</div>`).join('')}</div>
-    <div class="grid4" style="margin-top:8px"><div><label class="f">Score WSJF</label>${sel('ws', ['number'])}</div></div>
+    <div class="grid4">${WSJF_FIELDS.filter(([k]) => k !== 'js').map(([k, l]) => `<div><label class="f">${l}</label>${sel(k, ['number'])}</div>`).join('')}
+      <div><label class="f">Score WSJF (les deux familles)</label>${sel('ws', ['number'])}</div></div>
+    <div class="grid4" style="margin-top:8px">
+      <div><label class="f">Taille stories / tâches (Fibonacci)</label>${sel('js', ['number'])}</div>
+      <div><label class="f">Taille epics / features (jours)</label>${sel('jd', ['number'])}</div></div>
+    <p class="muted">La taille des stories / tâches est souvent le champ « Story point estimate », celui des story points : c’est voulu, mais « Envoyer vers Jira » modifie alors l’estimation de l’équipe (l’aperçu le signale).</p>
   </section>`;
 }

@@ -33,8 +33,15 @@ PREMIÈRE CONNEXION À JIRA CLOUD
 3. Indiquez la clé du projet (ex. PAY). La requête JQL est facultative ;
    gardez « ORDER BY rank » pour respecter l'ordre du backlog Jira.
 4. « Charger les champs Jira » : l'outil propose les champs Date de début,
-   Équipe, Story points, Sprint (et vos champs WSJF s'ils existent).
+   Équipe, Story points, Sprint (et vos champs WSJF s'ils existent :
+   « Taille stories / tâches (Fibonacci) » reconnaît « Story point
+   estimate », « Taille epics / features (jours) » reconnaît « Effort »).
    Vérifiez.
+   Sous « Hiérarchie détectée », « Familles WSJF » range chaque type de
+   ticket dans une des deux familles du WSJF : Epics / Features (niveau
+   Feature ou au-dessus) ou Stories / Tâches (en dessous, Enablers
+   compris). Changez la famille d'un type si besoin ; « (par défaut) »
+   la remet selon son niveau.
 5. « Enregistrer et lire le backlog » vérifie le paramétrage. L'onglet
    Jira ne sert ensuite qu'au paramétrage : au quotidien, le bouton
    « ↻ Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
@@ -97,17 +104,35 @@ le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
 
 WSJF (PRIORISATION)
-- Les tickets du backlog Jira, dans l'ordre Jira (rang).
-- Notez Valeur métier, Urgence, Réduction de risque / opportunité et
-  Taille (Fibonacci) : le WSJF se calcule tout seul.
+- Deux familles, deux classements : basculez entre « Epics / Features »
+  et « Stories / Tâches » (choix mémorisé). Les scores ne se comparent
+  qu'au sein d'une famille ; leurs couleurs aussi (vert : tiers
+  supérieur de la famille, bleu : tiers médian, gris : tiers inférieur).
+- Notez Valeur métier, Urgence, Réduction de risque / opportunité (en
+  Fibonacci) et la Taille : le WSJF se calcule tout seul.
+  - Epics / Features : taille en jours (ex. 45, ou 4,5 : demi-journées
+    acceptées), affichée « 45 j ». Une ancienne taille Fibonacci notée
+    sur une epic n'est pas convertie : l'epic redevient « à noter ».
+  - Stories / Tâches : taille en Fibonacci, comme avant.
+- Epics / Features : un seul classement, dans l'ordre Jira (rang).
+  Stories / Tâches : classées à l'intérieur de leur parent (feature, ou
+  epic à défaut), un groupe par parent, plus un groupe « Sans parent » ;
+  les groupes suivent l'ordre du parent (Jira, ou WSJF parmi les epics /
+  features). Pratique pour prioriser le travail au sein d'une feature.
 - « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
-  l'écart avec le rang Jira (▲ à remonter, ▼ à descendre).
+  l'écart avec le rang Jira (▲ à remonter, ▼ à descendre), dans la
+  famille (ou dans le groupe du parent pour les stories).
 - « Exporter le classement (CSV) » : fichier lisible dans Excel, pratique
-  pour un atelier de priorisation ou pour réordonner ensuite dans Jira.
+  pour un atelier de priorisation ou pour réordonner ensuite dans Jira
+  (famille affichée ; avec le parent pour les stories / tâches).
 - « Envoyer vers Jira » : écrit vos notes et le score WSJF dans les champs
   Jira associés (onglet Jira, « Champs Jira utilisés », dont « Score
-  WSJF »). Un aperçu liste d'abord, ticket par ticket, les valeurs qui
-  diffèrent de Jira ; rien n'est écrit avant « Écrire dans Jira ». Un
+  WSJF », commun aux deux familles). Chaque taille va dans le champ de
+  sa famille, nommé dans l'aperçu (« Story point estimate : 3 → 5 »,
+  « Effort : — → 45 ») : modifier les story points touche l'estimation
+  de l'équipe, l'aperçu le rappelle. Un aperçu liste d'abord, ticket par
+  ticket, les valeurs qui diffèrent de Jira ; rien n'est écrit avant
+  « Écrire dans Jira ». Un
   bilan indique ensuite les tickets mis à jour et, pour les autres, la
   raison donnée par Jira (droits, champ absent de l'écran du ticket…).
   Une note vidée dans Prism n'efface pas la valeur de Jira, et l'ordre du
@@ -132,7 +157,8 @@ ROADMAP
 - Bouton « Classement » : tableau à côté de la frise (ou des colonnes),
   sans changer d'onglet ; cliquez de nouveau pour le masquer. Choisissez
   le niveau (epics, features ou stories) et l'ordre (Jira ou WSJF, comme
-  dans l'onglet WSJF), et au besoin « Inclure les tickets terminés ».
+  dans l'onglet WSJF : les stories sont classées dans leur parent), et au
+  besoin « Inclure les tickets terminés ».
   Cliquez sur une clé pour modifier ses notes WSJF ou ses dates : le
   classement suit. Ces choix sont mémorisés ; le classement ne figure ni
   dans l'export ni à l'impression, et l'ordre du backlog Jira n'est

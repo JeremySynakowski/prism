@@ -8,15 +8,44 @@ const iss = k => S.issues[k];
 const L = k => (S.local[k] = S.local[k] || {});
 const LV = k => S.local[k] || {};
 const ordered = () => S.order.map(iss).filter(Boolean);
+/* Familles WSJF : « big » (Epics / Features, niveau Feature ou au-dessus, taille en jours « jd ») et
+   « work » (Stories / Tâches, taille Fibonacci « js »). Un type peut changer de famille (onglet Jira). */
+function famOfType(type, level) { const f = (S.settings.wsjf.famTypes || {})[type]; return f === 'big' || f === 'work' ? f : level >= 1 ? 'big' : 'work'; }
+const famOf = i => famOfType(i.type, i.level);
+const sizeKey = i => famOf(i) === 'big' ? 'jd' : 'js';
+// Les quatre notes d'un ticket : la taille dépend de sa famille
+const famFields = fam => WSJF_FIELDS.map(x => x[0] === 'js' && fam === 'big' ? WSJF_JD : x);
+const wsjfFieldsOf = i => famFields(famOf(i));
 function wsjf(k) {
-  const l = LV(k), js = num(l.js), parts = [l.bv, l.tc, l.rr].map(num);
-  if (!js || parts.every(p => p === null)) return null;
+  const i = iss(k), l = LV(k), js = num(l[i ? sizeKey(i) : 'js']), parts = [l.bv, l.tc, l.rr].map(num);
+  if (!js || js <= 0 || parts.every(p => p === null)) return null;
   return parts.reduce((a, p) => a + (p || 0), 0) / js;
+}
+// Score arrondi : 2 décimales pour les gros éléments (taille en jours, scores petits), 1 sinon
+const scoreDec = k => iss(k) && famOf(iss(k)) === 'big' ? 2 : 1;
+const scoreRound = k => { const s = wsjf(k), m = 10 ** scoreDec(k); return s === null ? null : Math.round(s * m) / m; };
+const scoreText = k => { const s = wsjf(k); return s === null ? '' : s.toFixed(scoreDec(k)).replace('.', ','); };
+// Couleurs relatives à la famille : tiers supérieur, médian, inférieur des scores des tickets ouverts
+let scaleCache = null;
+function famScale(fam) {
+  if (!scaleCache) {
+    scaleCache = {};
+    ['big', 'work'].forEach(f => {
+      const all = Object.values(S.issues).filter(i => !i.subtask && famOf(i) === f), open = all.filter(i => i.cat !== 'done');
+      let v = open.map(i => wsjf(i.key)).filter(x => x !== null);
+      if (!v.length) v = all.map(i => wsjf(i.key)).filter(x => x !== null);
+      v.sort((a, b) => a - b);
+      scaleCache[f] = v.length ? [v[Math.floor(v.length / 3)], v[Math.floor(v.length * 2 / 3)]] : [Infinity, Infinity];
+    });
+  }
+  return scaleCache[fam];
 }
 function scoreHTML(k) {
   const s = wsjf(k);
   if (s === null) return '<span class="muted">–</span>';
-  return `<span class="${s >= 5 ? 'sc-high' : s >= 2 ? 'sc-mid' : 'sc-low'}">${fr1(s)}</span>`;
+  const fam = iss(k) ? famOf(iss(k)) : 'work', [lo, hi] = famScale(fam);
+  const [cls, t] = s >= hi ? ['sc-high', 'supérieur'] : s >= lo ? ['sc-mid', 'médian'] : ['sc-low', 'inférieur'];
+  return `<span class="${cls}" title="Tiers ${t} des scores ${esc(FAMS[fam])}">${scoreText(k)}</span>`;
 }
 function typesPresent() {
   const m = new Map();
@@ -28,7 +57,7 @@ const typeBadge = i => `<span class="type ${lvlClass(i)}">${esc(i.type)}</span>`
 const stBadge = i => `<span class="st ${esc(i.cat)}">${esc(i.status)}</span>`;
 // Hiérarchie et avancement recalculés une fois par rendu (invalidateModel)
 let childrenCache = null, progressCache = new Map();
-function invalidateModel() { childrenCache = null; progressCache = new Map(); }
+function invalidateModel() { childrenCache = null; progressCache = new Map(); scaleCache = null; }
 function children() {
   if (childrenCache) return childrenCache;
   const m = {};
