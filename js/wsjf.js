@@ -7,11 +7,20 @@ function wsjfList() {
   const w = S.settings.wsjf, types = wsjfTypes(), q = filters.q.toLowerCase();
   const list = ordered().filter(i => !i.subtask && types.includes(i.type) && (w.showDone || i.cat !== 'done') &&
     (!q || (i.key + ' ' + i.summary + ' ' + (LV(i.key).objective || '')).toLowerCase().includes(q)));
+  return rankList(list, w.sort);
+}
+// Rangs Jira et WSJF d'une liste dans l'ordre du backlog (onglet WSJF, classement de la roadmap)
+function rankList(list, sort) {
   const jiraRank = new Map(list.map((i, n) => [i.key, n + 1]));
   const score = new Map(list.map(i => [i.key, wsjf(i.key)]));   // calculé une fois, pas à chaque comparaison du tri
   const byScore = list.slice().sort((a, b) => (score.get(b.key) ?? -1) - (score.get(a.key) ?? -1) || jiraRank.get(a.key) - jiraRank.get(b.key));
   const wRank = new Map(byScore.filter(i => score.get(i.key) !== null).map((i, n) => [i.key, n + 1]));
-  return { list: w.sort === 'wsjf' ? byScore : list, jiraRank, wRank, score };
+  return { list: sort === 'wsjf' ? byScore : list, jiraRank, wRank, score };
+}
+// Rang WSJF et écart avec le rang Jira (▲ plus haut, ▼ plus bas)
+function wRankHTML(jr, wr) {
+  const d = wr ? jr - wr : 0;
+  return wr ? `<b>${wr}</b> ${d > 0 ? `<span class="delta up" title="${d} place(s) plus haut que dans Jira">▲${d}</span>` : d < 0 ? `<span class="delta down" title="${-d} place(s) plus bas que dans Jira">▼${-d}</span>` : ''}` : '<span class="muted">–</span>';
 }
 function fibSelect(k, f) {
   const v = num(LV(k)[f]);
@@ -26,7 +35,6 @@ function viewWsjf() {
   const scored = list.filter(i => score.get(i.key) !== null).length;
   const rows = list.map(i => {
     const jr = jiraRank.get(i.key), wr = wRank.get(i.key);
-    const d = wr ? jr - wr : 0;
     return `<tr>
       <td class="muted">${jr}</td>
       <td>${typeBadge(i)}</td>
@@ -35,7 +43,7 @@ function viewWsjf() {
       <td>${stBadge(i)}</td>
       ${WSJF_FIELDS.map(([f]) => `<td>${fibSelect(i.key, f)}</td>`).join('')}
       <td class="score" data-score="${esc(i.key)}">${scoreHTML(i.key)}</td>
-      <td data-wrank="${esc(i.key)}">${wr ? `<b>${wr}</b> ${d > 0 ? `<span class="delta up" title="${d} place(s) plus haut que dans Jira">▲${d}</span>` : d < 0 ? `<span class="delta down" title="${-d} place(s) plus bas que dans Jira">▼${-d}</span>` : ''}` : '<span class="muted">–</span>'}</td>
+      <td data-wrank="${esc(i.key)}">${wRankHTML(jr, wr)}</td>
     </tr>`;
   }).join('');
   return `

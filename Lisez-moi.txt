@@ -123,6 +123,14 @@ ROADMAP
 - « Regrouper par » : epic parent, équipe, composant, label, objectif…
 - « Vue parties prenantes » : masque clés, avancement et scores.
 - Vue « Maintenant / Ensuite / Plus tard » : colonnes à glisser-déposer.
+- Bouton « Classement » : tableau à côté de la frise (ou des colonnes),
+  sans changer d'onglet ; cliquez de nouveau pour le masquer. Choisissez
+  le niveau (epics, features ou stories) et l'ordre (Jira ou WSJF, comme
+  dans l'onglet WSJF), et au besoin « Inclure les tickets terminés ».
+  Cliquez sur une clé pour modifier ses notes WSJF ou ses dates : le
+  classement suit. Ces choix sont mémorisés ; le classement ne figure ni
+  dans l'export ni à l'impression, et l'ordre du backlog Jira n'est
+  jamais modifié.
 - « Exporter en HTML » : fichier autonome à partager ; « Imprimer / PDF ».
 
 STORY MAP
