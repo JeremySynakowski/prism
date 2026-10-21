@@ -1,4 +1,4 @@
-/* Prism — Onglet Jira : session serveur, lecture du backlog (lecture seule), champs. */
+/* Prism — Onglet Jira : session serveur, lecture du backlog, champs (seule écriture : WSJF, voir wsjf.js). */
 'use strict';
 
 /* ------------------------------- Jira ------------------------------- */
@@ -64,7 +64,7 @@ function parseIssue(x) {
     fixVersions: (f.fixVersions || []).map(v => ({ name: v.name, date: v.releaseDate || '' })),
     labels: f.labels || [], components: (f.components || []).map(c => c.name),
     due: d(f.duedate), start: F.start ? d(f[F.start]) : '', team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
-    jw: Object.fromEntries(['bv', 'tc', 'rr', 'js'].map(k => [k, F[k] ? num(f[F[k]]) : null])),
+    jw: Object.fromEntries(['bv', 'tc', 'rr', 'js', 'ws'].map(k => [k, F[k] ? num(f[F[k]]) : null])),   // valeurs WSJF de Jira
     _links: blocks,
   };
 }
@@ -86,7 +86,7 @@ async function jiraSync() {
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
   const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'issuelinks',
-    ...['start', 'team', 'sp', 'bv', 'tc', 'rr', 'js'].map(k => F[k]).filter(Boolean)].join(',');
+    ...['start', 'team', 'sp', 'bv', 'tc', 'rr', 'js', 'ws'].map(k => F[k]).filter(Boolean)].join(',');
   const say = h => { const out = $('#jira-result'); if (out) out.innerHTML = h; };
   say('<p class="muted">Lecture du backlog Jira…</p>'); toast('Synchronisation avec Jira…');
   try {
@@ -113,7 +113,7 @@ async function jiraSync() {
       ['bv', 'tc', 'rr', 'js'].forEach(k => { if (i.jw[k] !== null && (l[k] === undefined || l[k] === null)) L(i.key)[k] = i.jw[k]; });
     });
     list.forEach(i => (i._links || []).forEach(({ a, b }) => { if (S.issues[a] && !S.issues[a].blocks.includes(b)) S.issues[a].blocks.push(b); }));
-    list.forEach(i => { delete i._links; delete i.jw; });
+    list.forEach(i => { delete i._links; });
     // Comparaison avec la lecture précédente, seulement si la requête n'a pas changé
     S.changes = !hadSync ? null : { at: Date.now(), since: S.lastSync, ...(S.lastJql && S.lastJql !== jql ? { queryChanged: true } : diffBacklog(prev, S.issues)) };
     S.lastJql = jql; S.lastSync = Date.now();
@@ -167,7 +167,7 @@ async function jiraFields() {
     const j = J();
     j.allFields = all.filter(f => f.custom || f.id === 'duedate').map(f => ({ id: f.id, name: f.name, type: (f.schema && f.schema.type) || '' })).sort((a, b) => a.name.localeCompare(b.name));
     const guess = { start: [/^(start date|date de début|début)$/i, 'date'], team: [/^(team|équipe|equipe)$/i, null], sp: [/story point/i, 'number'],
-      bv: [/(business value|valeur m)/i, 'number'], tc: [/(time crit|urgence|criticit)/i, 'number'], rr: [/(risk reduction|réduction|opportunit)/i, 'number'], js: [/(job size|taille)/i, 'number'] };
+      bv: [/(business value|valeur m)/i, 'number'], tc: [/(time crit|urgence|criticit)/i, 'number'], rr: [/(risk reduction|réduction|opportunit)/i, 'number'], js: [/(job size|taille)/i, 'number'], ws: [/^(score )?wsjf( score)?$/i, 'number'] };
     Object.entries(guess).forEach(([k, [re, type]]) => { if (!j.fields[k]) { const m = j.allFields.find(f => re.test(f.name) && (!type || f.type === type)); if (m) j.fields[k] = m.id; } });
     save(); render(); toast(`${j.allFields.length} champ(s) personnalisé(s) trouvé(s)`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
@@ -185,7 +185,7 @@ function viewJira() {
   ${HAS_PROXY ? '' : `<div class="warnbox"><b>Connexion Jira indisponible.</b> Prism a été ouvert directement. Fermez cet onglet et lancez <b>Lancer-Prism.cmd</b>.</div>`}
   <section class="panel">
     <h2>Connexion à Jira Cloud</h2>
-    <p class="sub">Accès en <b>lecture seule</b> : le serveur local refuse toute modification de Jira. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
+    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande : « Envoyer vers Jira » (onglet WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
     ${jiraSess.authenticated ? `<div class="okbox">Connecté à <b>${esc(jiraSess.url)}</b> en tant que <b>${esc(jiraSess.name)}</b> (${esc(jiraSess.email)})${jiraSess.hasSavedToken ? ' · token mémorisé sur ce poste (chiffré par Windows)' : ''}.</div>
       <div class="toolbar"><button class="btn" data-act="jira-logout">Se déconnecter</button>${jiraSess.hasSavedToken ? '<button class="btn danger" data-act="jira-forget">Se déconnecter et oublier le token</button>' : ''}</div>` : `
     <div class="grid3">
@@ -218,7 +218,8 @@ function viewJira() {
       <div><label class="f">Équipe (regroupement)</label>${sel('team', null)}</div>
       <div><label class="f">Story points</label>${sel('sp', ['number'])}</div>
     </div>
-    <p class="muted" style="margin-top:12px">Si vos scores WSJF existent déjà dans Jira, l’outil peut les reprendre comme point de départ (sans jamais les modifier) :</p>
+    <p class="muted" style="margin-top:12px">Champs WSJF de Jira : leurs valeurs servent de point de départ à vos notes, et « Envoyer vers Jira » (onglet WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
     <div class="grid4">${WSJF_FIELDS.map(([k, l]) => `<div><label class="f">${l}</label>${sel(k, ['number'])}</div>`).join('')}</div>
+    <div class="grid4" style="margin-top:8px"><div><label class="f">Score WSJF</label>${sel('ws', ['number'])}</div></div>
   </section>`;
 }

@@ -32,7 +32,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Connexion Jira (session serveur)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
   await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
   const F = (await st()).settings.jira.fields;
-  ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.js === 'customfield_10053', JSON.stringify(F));
+  ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.js === 'customfield_10053' && F.ws === 'customfield_10060', JSON.stringify(F));
   await p.fill('[data-j="jql"]', 'project = PAY AND type != Epic ORDER BY rank');
   await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
@@ -71,6 +71,36 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.uncheck('[data-wtype="Bug"]');
   ok('Filtre par type', !(await p.locator('tbody').textContent()).includes('PAY-104'));
   await p.check('[data-wtype="Bug"]');
+
+  // 2 bis. Envoi des notes WSJF vers Jira : aperçu, confirmation, bilan (l'ordre du backlog n'est jamais touché)
+  const wsjfLog = () => JSON.parse(fs.readFileSync(S + '/mock-log.json')).filter(l => l.p === '/api/jira/wsjf');
+  // Serveur lancé avant la mise à jour : la route n'existe pas encore (404 « Route inconnue »)
+  let calls404 = 0;
+  await p.route('**/api/jira/wsjf', r => { calls404++; return r.fulfill({ status: 404, contentType: 'application/json', body: '{"ok":false,"error":"Route inconnue"}' }); });
+  await p.click('[data-act="wsjf-push"]');
+  await p.locator('.modal-back button', { hasText: 'Écrire dans Jira' }).click();
+  await p.waitForSelector('.modal header:has-text("Envoi vers Jira terminé")', { timeout: 15000 });
+  const bilan404 = await p.locator('.modal').last().textContent();
+  ok('Serveur à redémarrer : un seul essai et consigne claire', calls404 === 1 && bilan404.includes('relancez « Lancer-Prism.cmd »') && !bilan404.includes('Route inconnue'), `${calls404} appel(s) — ${bilan404}`);
+  await p.locator('.modal-back button', { hasText: 'Fermer' }).click();
+  await p.unroute('**/api/jira/wsjf');
+  await p.click('[data-act="wsjf-push"]');
+  const preview = await p.locator('.modal').last().textContent();
+  const nPreview = await p.locator('.modal').last().locator('tbody tr').count();
+  ok('Aperçu avant envoi : seulement ce qui diffère de Jira', preview.includes('Score WSJF : — → 41') && preview.includes('Valeur métier : 8 → 13') && preview.includes('Taille : 3 → 2') && preview.includes('l’ordre du backlog n’est pas modifié'), preview.slice(0, 300));
+  ok('Rien n’est écrit avant confirmation', wsjfLog().length === 0);
+  await p.locator('.modal-back button', { hasText: 'Écrire dans Jira' }).click();
+  await p.waitForSelector('.modal header:has-text("Envoi vers Jira terminé")', { timeout: 15000 });
+  const sent = wsjfLog().flatMap(l => l.body.updates), u104 = sent.find(u => u.key === 'PAY-104'), u100 = sent.find(u => u.key === 'PAY-100');
+  ok('Envoi par lots : un ticket par ligne de l’aperçu', wsjfLog().length === Math.ceil(nPreview / 10) && sent.length === nPreview, `${wsjfLog().length} lot(s), ${sent.length}/${nPreview}`);
+  ok('Valeurs envoyées : champs associés et score calculé', JSON.stringify(u104 && u104.fields) === '{"customfield_10060":41}' && JSON.stringify(u100 && u100.fields) === '{"customfield_10050":13,"customfield_10053":2,"customfield_10060":11}', JSON.stringify([u104, u100]));
+  const bilan = await p.locator('.modal').last().textContent();
+  ok('Bilan : tickets mis à jour et refus de Jira expliqué', bilan.includes(`${nPreview - 1} ticket(s) mis à jour`) && bilan.includes('PAY-101') && bilan.includes('écran approprié'), bilan);
+  await p.locator('.modal-back button', { hasText: 'Fermer' }).click();
+  await p.click('[data-act="wsjf-push"]');
+  const again = p.locator('.modal').last().locator('tbody tr');
+  ok('Après l’envoi, seul le ticket refusé reste à envoyer', await again.count() === 1 && (await again.textContent()).includes('PAY-101'));
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
 
   // 3. Roadmap chronologique
   await tab('roadmap');

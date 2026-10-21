@@ -5,8 +5,9 @@ Le compagnon du Product Owner pour Jira
 Prism est un compagnon de Jira, en LECTURE SEULE : il lit votre backlog
 Jira pour vous aider à prioriser (WSJF), planifier (roadmap), visualiser
 (story map) et découper vos Features en User Stories INVEST (ex-Jira INVEST
-Splitter, désormais intégré). Il ne crée et ne modifie jamais rien dans
-Jira : le serveur local refuse techniquement toute écriture.
+Splitter, désormais intégré). Il ne crée rien dans Jira et n'y modifie
+qu'une chose, à votre demande : vos notes et votre score WSJF (bouton
+« Envoyer vers Jira »). L'ordre du backlog Jira n'est jamais modifié.
 
 
 DÉMARRER
@@ -63,6 +64,15 @@ PRIORISATION WSJF
   l'écart avec le rang Jira (▲ à remonter, ▼ à descendre).
 - « Exporter le classement (CSV) » : fichier lisible dans Excel, pratique
   pour un atelier de priorisation ou pour réordonner ensuite dans Jira.
+- « Envoyer vers Jira » : écrit vos notes et le score WSJF dans les champs
+  Jira associés (onglet Jira, « Champs Jira utilisés », dont « Score
+  WSJF »). Un aperçu liste d'abord, ticket par ticket, les valeurs qui
+  diffèrent de Jira ; rien n'est écrit avant « Écrire dans Jira ». Un
+  bilan indique ensuite les tickets mis à jour et, pour les autres, la
+  raison donnée par Jira (droits, champ absent de l'écran du ticket…).
+  Une note vidée dans Prism n'efface pas la valeur de Jira, et l'ordre du
+  backlog n'est jamais modifié : réordonnez-le vous-même dans Jira.
+  Jira prévient les observateurs des tickets modifiés, comme d'habitude.
 
 ROADMAP
 - Vue « Chronologie » : frise par mois, trimestres ou PI (cadence des PI

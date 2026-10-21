@@ -33,6 +33,7 @@ const ACT = {
   'goto': a => go(a.dataset.tab),
   'wsjf-sort': a => { S.settings.wsjf.sort = a.dataset.v; save(); render(); },
   'wsjf-csv': () => wsjfCSV(),
+  'wsjf-push': () => wsjfPush(),
   'rm-set': a => { S.settings.roadmap[a.dataset.k] = a.dataset.v; if (a.dataset.k === 'scale') tlScroll = null; save(); render(); },
   'rm-export': () => download(new Blob([roadmapExport()], { type: 'text/html' }), `roadmap-${todayS()}.html`),
   'rm-print': () => printDoc(roadmapExport()),

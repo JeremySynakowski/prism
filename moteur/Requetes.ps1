@@ -56,6 +56,77 @@ function Invoke-JiraRelayRequest {
     }
 }
 
+function Test-WsjfUpdates {
+    # Renvoie la raison du refus, ou une chaîne vide si toute la demande est conforme
+    param($Updates)
+    if ($Updates.Count -lt 1 -or $Updates.Count -gt 50) { return 'Entre 1 et 50 tickets par envoi.' }
+    foreach ($u in $Updates) {
+        if ($null -eq $u -or [string]$u.key -cnotmatch '^[A-Z][A-Z0-9_]*-\d+$') { return "Clé de ticket non conforme : $($u.key)" }
+        $props = @(if ($u.fields) { $u.fields.PSObject.Properties })
+        if ($props.Count -lt 1 -or $props.Count -gt 5) { return "Ticket $($u.key) : de 1 à 5 champs attendus." }
+        foreach ($p in $props) {
+            if ($p.Name -cnotmatch '^customfield_\d+$') { return "Ticket $($u.key) : seuls les champs personnalisés WSJF peuvent être écrits ($($p.Name))." }
+            $isNumber = $p.Value -is [int] -or $p.Value -is [long] -or $p.Value -is [double] -or $p.Value -is [decimal]
+            if (-not $isNumber -or [double]::IsNaN([double]$p.Value) -or [double]::IsInfinity([double]$p.Value)) { return "Ticket $($u.key) : valeur non numérique pour $($p.Name)." }
+        }
+    }
+    return ''
+}
+
+function Get-JiraErrorText {
+    param([string] $Text, [int] $Status)
+    try {
+        $data = $Text | ConvertFrom-Json
+        $parts = @($data.errorMessages) + @(if ($data.errors) { $data.errors.PSObject.Properties | ForEach-Object { $_.Value } }) | Where-Object { $_ }
+        if ($parts.Count) { return ($parts -join ' ; ') }
+    } catch {}
+    if ($Status -eq 403) { return 'Droits insuffisants pour modifier ce ticket.' }
+    if ($Status -eq 404) { return 'Ticket introuvable ou inaccessible.' }
+    return "Jira a répondu $Status."
+}
+
+function Invoke-JiraWsjfRequest {
+    # Seule écriture autorisée vers Jira : des nombres dans des champs personnalisés (notes et
+    # score WSJF), ticket par ticket, après « Envoyer vers Jira ». La demande entière est vérifiée
+    # avant la première écriture ; l'ordre du backlog n'est jamais modifié.
+    param([System.Net.HttpListenerContext] $Context, $Session, [System.Net.Http.HttpClient] $Client)
+    try {
+        $updates = @()
+        try { $updates = @((Read-Body $Context.Request | ConvertFrom-Json).updates) } catch {}
+        $problem = Test-WsjfUpdates $updates
+        if ($problem) { Send-Json $Context ([ordered]@{ ok = $false; error = $problem }) 400; return }
+        $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Session.email + ':' + $Session.token))
+        $results = foreach ($u in $updates) {
+            $fields = [ordered]@{}
+            foreach ($p in $u.fields.PSObject.Properties) { $fields[$p.Name] = [double]$p.Value }
+            $json = [ordered]@{ fields = $fields } | ConvertTo-Json -Depth 4 -Compress
+            $target = $Session.url + '/rest/api/3/issue/' + $u.key
+            $msg = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Put, $target)
+            [void]$msg.Headers.TryAddWithoutValidation('Authorization', 'Basic ' + $basic)
+            [void]$msg.Headers.TryAddWithoutValidation('Accept', 'application/json')
+            $msg.Content = New-Object System.Net.Http.StringContent($json, $Utf8NoBom, 'application/json')
+            try {
+                $resp = $Client.SendAsync($msg).GetAwaiter().GetResult()
+                if ($resp.IsSuccessStatusCode) { [ordered]@{ key = $u.key; ok = $true } }
+                else {
+                    $text = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+                    [ordered]@{ key = $u.key; ok = $false; error = (Get-JiraErrorText $text ([int]$resp.StatusCode)) }
+                }
+                Write-Host ("  Jira PUT /rest/api/3/issue/{0} (WSJF) -> {1}" -f $u.key, [int]$resp.StatusCode)
+            } catch {
+                $inner = $_.Exception
+                while ($inner.InnerException) { $inner = $inner.InnerException }
+                [ordered]@{ key = $u.key; ok = $false; error = ('Impossible de joindre Jira : ' + $inner.Message) }
+            }
+        }
+        Send-Json $Context ([ordered]@{ ok = $true; results = @($results) })
+    } catch {
+        try { Send-Json $Context ([ordered]@{ ok = $false; error = $_.Exception.Message }) 500 } catch {}
+    } finally {
+        try { $Context.Response.Close() } catch {}
+    }
+}
+
 function Invoke-AiTestRequest {
     param([System.Net.HttpListenerContext] $Context)
 

@@ -104,6 +104,20 @@ class H(http.server.BaseHTTPRequestHandler):
             SESSION['auth'] = None
             if b and b.get('forget'): SESSION['saved'] = None
             return self.send(200, {"ok": True})
+        if p == '/api/jira/wsjf':
+            # Seule écriture vers Jira : nombres dans des champs personnalisés ; PAY-101 simule un refus de Jira
+            if not SESSION['auth']: return self.send(401, {"ok": False, "error": "Connectez-vous à Jira (onglet Jira)."})
+            ups = (b or {}).get('updates') or []
+            num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+            if not (1 <= len(ups) <= 50 and all(re.match(r'^[A-Z][A-Z0-9_]*-\d+$', str(u.get('key', ''))) and 1 <= len(u.get('fields') or {}) <= 5
+                    and all(re.match(r'^customfield_\d+$', k) and num(v) for k, v in u['fields'].items()) for u in ups)):
+                return self.send(400, {"ok": False, "error": "Demande non conforme"})
+            res = []
+            for u in ups:
+                x = next((x for x in I if x['key'] == u['key']), None)
+                if u['key'] == 'PAY-101' or x is None: res.append({"key": u['key'], "ok": False, "error": "Le champ « WSJF » ne peut pas être défini. Il n'est pas sur l'écran approprié, ou inconnu."}); continue
+                x['fields'].update(u['fields']); res.append({"key": u['key'], "ok": True})
+            return self.send(200, {"ok": True, "results": res})
         if p == '/api/invest/ai-test':
             return self.send(200, {"ok": True, "message": "Connexion IA réussie avec claude-opus-5-5"} if (b.get('ai') or {}).get('apiKey') else {"ok": False, "error": "Clé IA absente."})
         if p == '/api/invest/regenerate':
@@ -125,7 +139,8 @@ class H(http.server.BaseHTTPRequestHandler):
             {"id": "customfield_10001", "name": "Team", "custom": True, "schema": {"type": "team"}},
             {"id": "customfield_10016", "name": "Story point estimate", "custom": True, "schema": {"type": "number"}},
             {"id": "customfield_10050", "name": "Business Value", "custom": True, "schema": {"type": "number"}},
-            {"id": "customfield_10053", "name": "Job Size", "custom": True, "schema": {"type": "number"}}])
+            {"id": "customfield_10053", "name": "Job Size", "custom": True, "schema": {"type": "number"}},
+            {"id": "customfield_10060", "name": "WSJF", "custom": True, "schema": {"type": "number"}}])
         if p == '/rest/api/3/search/jql':
             jql = q['jql'][0]; fields = q.get('fields', [''])[0].split(',')
             m = re.match(r'key in \((.*)\)', jql)

@@ -9,14 +9,27 @@ function Reply($ctx, [int]$code, [string]$text, [string]$type = 'application/jso
     $ctx.Response.StatusCode = $code; $ctx.Response.ContentType = "$type; charset=utf-8"
     $ctx.Response.ContentLength64 = $bytes.Length; $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.Close()
 }
+$written = [ordered]@{}   # écritures reçues (PUT d'un ticket), consultables par GET /__written
 while ($true) {
     $ctx = $listener.GetContext()
     $path = $ctx.Request.Url.AbsolutePath
+    $method = $ctx.Request.HttpMethod
+    if ($path -eq '/__written') { Reply $ctx 200 ('{' + (($written.Keys | ForEach-Object { '"' + $_ + '":' + $written[$_] }) -join ',') + '}'); continue }
     $auth = [string]$ctx.Request.Headers['Authorization']
     $user = ''
     if ($auth.StartsWith('Basic ')) { $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($auth.Substring(6))) }
-    if ($ctx.Request.HttpMethod -ne 'GET') { Reply $ctx 405 '{"errorMessages":["écriture interdite pendant les tests"]}'; continue }
+    $isIssuePut = $method -eq 'PUT' -and $path -match '^/rest/api/3/issue/([A-Z]+-\d+)$'
+    if ($method -ne 'GET' -and -not $isIssuePut) { Reply $ctx 405 '{"errorMessages":["écriture interdite pendant les tests"]}'; continue }
     if (-not $user.EndsWith(':bon-token')) { Reply $ctx 401 '{"errorMessages":["Client must be authenticated"]}'; continue }
+    if ($isIssuePut) {
+        $issueKey = $Matches[1]
+        $reader = New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)
+        $text = $reader.ReadToEnd()
+        if ($issueKey -eq 'PAY-99') { Reply $ctx 400 '{"errorMessages":[],"errors":{"customfield_10050":"Le champ « Business Value » ne peut pas être défini. Il n''est pas sur l''écran approprié, ou inconnu."}}'; continue }
+        $written[$issueKey] = $text
+        Reply $ctx 204 ''
+        continue
+    }
     switch -Regex ($path) {
         '^/rest/api/3/myself$' { Reply $ctx 200 '{"displayName":"Jérémy Test","accountId":"acc-1"}' }
         '^/rest/api/[23]/serverInfo$' { Reply $ctx 200 ('{"baseUrl":"' + $base + '","version":"1001.0.0"}') }

@@ -219,6 +219,12 @@ while ($listener.IsListening) {
             continue
         }
 
+        # Seule écriture vers Jira : notes et score WSJF (champs personnalisés numériques)
+        if ($path -eq '/api/jira/wsjf' -and $req.HttpMethod -eq 'POST') {
+            if (-not $script:JiraSession) { Send-Json $ctx ([ordered]@{ ok = $false; error = 'Connectez-vous à Jira (onglet Jira).' }) 401; continue }
+            Start-BackgroundRequest 'Invoke-JiraWsjfRequest' @{ Context = $ctx; Session = (Get-SessionCopy); Client = $client }
+            continue
+        }
         if ($path -eq '/api/invest/ai-test' -and $req.HttpMethod -eq 'POST') {
             Start-BackgroundRequest 'Invoke-AiTestRequest' @{ Context = $ctx }
             continue

@@ -55,6 +55,7 @@ try {
     $s = (Call GET '/api/jira/session').Data
     Assert-True 'pas de session au démarrage' (-not $s.authenticated -and -not $s.hasSavedToken)
     Assert-True 'relais refusé sans session (401)' ((Call GET '/jira/rest/api/3/myself').Status -eq 401)
+    Assert-True 'écriture WSJF refusée sans session (401)' ((Call POST '/api/jira/wsjf' @{ updates = @(@{ key = 'PAY-11'; fields = @{ customfield_10050 = 8 } }) }).Status -eq 401)
     $r = Call POST '/api/jira/login' @{ url = 'https://evil.example.com'; email = 'po@x.fr'; token = 'bon-token'; remember = $true }
     Assert-True 'adresse non Atlassian refusée' ($r.Status -eq 401 -and $r.Data.error -match 'atlassian')
     $r = Call POST '/api/jira/login' @{ url = $jiraBase; email = 'po@x.fr'; token = 'mauvais'; remember = $true }
@@ -70,6 +71,18 @@ try {
     Assert-True 'relais GET avec la session serveur' ($r.Status -eq 200 -and $r.Data.displayName -eq 'Jérémy Test') ("-> $($r.Status) $($r.Text)")
     Assert-True 'relais : écriture refusée (405)' ((Call PUT '/jira/rest/api/3/issue/PAY-10' @{ fields = @{} }).Status -eq 405 -and (Call POST '/jira/rest/api/3/issue' @{}).Status -eq 405)
     Assert-True 'relais : chemin hors API refusé' ((Call GET '/jira/secure/Dashboard.jspa').Status -eq 400)
+
+    # --- Écriture des notes WSJF : seule écriture autorisée vers Jira
+    $r = Call POST '/api/jira/wsjf' @{ updates = @(@{ key = 'PAY-11'; fields = @{ customfield_10050 = 8; customfield_10060 = 4.3 } }, @{ key = 'PAY-12'; fields = @{ customfield_10050 = 5 } }) }
+    $w = Invoke-RestMethod "$jiraBase/__written"
+    Assert-True 'WSJF : notes écrites dans les tickets Jira' ($r.Data.ok -and @($r.Data.results | Where-Object { $_.ok }).Count -eq 2 -and $w.'PAY-11'.fields.customfield_10060 -eq 4.3 -and $w.'PAY-11'.fields.customfield_10050 -eq 8 -and $w.'PAY-12'.fields.customfield_10050 -eq 5) "$($r.Text) $($w | ConvertTo-Json -Compress -Depth 5)"
+    $r = Call POST '/api/jira/wsjf' @{ updates = @(@{ key = 'PAY-99'; fields = @{ customfield_10050 = 3 } }) }
+    Assert-True 'WSJF : refus de Jira rapporté pour le ticket' ($r.Data.ok -and -not $r.Data.results[0].ok -and $r.Data.results[0].error -match 'écran') "$($r.Text)"
+    $bad = @(@{ key = 'PAY-11/../../x'; fields = @{ customfield_10050 = 1 } }, @{ key = 'PAY-13'; fields = @{ summary = 'piraté' } },
+             @{ key = 'PAY-13'; fields = @{ customfield_10050 = 'texte' } }, @{ key = 'PAY-13'; fields = @{} })
+    $codes = $bad | ForEach-Object { (Call POST '/api/jira/wsjf' @{ updates = @($_) }).Status }
+    $w = Invoke-RestMethod "$jiraBase/__written"
+    Assert-True 'WSJF : clé, champ ou valeur non conformes refusés (400), rien écrit' (@($codes | Where-Object { $_ -ne 400 }).Count -eq 0 -and -not $w.'PAY-13') "$codes"
 
     # --- Reconnexion avec le token mémorisé (token vide)
     [void](Call POST '/api/jira/logout' @{ forget = $false })

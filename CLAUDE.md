@@ -1,9 +1,9 @@
 # Prism — consignes pour Claude Code
 
-Prism est le compagnon du Product Owner pour **Jira Cloud, en lecture seule** : priorisation WSJF, roadmap, story map, découpage INVEST de Features en User Stories (IA ou moteur local), documents. Utilisateurs francophones, sous Windows, sans installation : un serveur PowerShell local sert une page HTML.
+Prism est le compagnon du Product Owner pour **Jira Cloud, en lecture seule sauf l’envoi des notes WSJF** : priorisation WSJF, roadmap, story map, découpage INVEST de Features en User Stories (IA ou moteur local), documents. Utilisateurs francophones, sous Windows, sans installation : un serveur PowerShell local sert une page HTML.
 
 ## Règles à ne jamais enfreindre
-- **Aucune écriture vers Jira.** Le relais `/jira/` n'accepte que GET sur `/rest/api/3/` et `/rest/agile/1.0/`, vers `https://*.atlassian.net`. Ne jamais ajouter de POST/PUT/DELETE vers Jira, ni élargir ces listes.
+- **Une seule écriture vers Jira : les notes et le score WSJF.** La route `POST /api/jira/wsjf` (`Invoke-JiraWsjfRequest`), déclenchée par « Envoyer vers Jira » après aperçu et confirmation, écrit uniquement des nombres dans des champs `customfield_*` (5 au plus par ticket), par PUT sur `/rest/api/3/issue/{clé}`. Aucune autre écriture : jamais l'ordre du backlog (rang), ni aucun autre champ ou appel. Le relais `/jira/` reste en lecture seule : GET uniquement sur `/rest/api/3/` et `/rest/agile/1.0/`, vers `https://*.atlassian.net`. Ne pas élargir ces listes.
 - **Le token Jira reste dans le serveur** (`$script:JiraSession`, chiffré DPAPI s'il est mémorisé) : jamais renvoyé au navigateur, jamais dans `S`, les sauvegardes ou le localStorage. La clé IA reste dans le localStorage (`opo-ai-key`), hors sauvegardes.
 - **Clé de session** : toute route `/api/` et `/jira/` exige l'en-tête `X-Outil-Key` (valeur injectée dans la page à la place de `__OUTIL_PO_KEY__`).
 - **Échapper tout texte inséré dans le HTML** avec `esc()` (contenu Jira, documents, réponses IA).

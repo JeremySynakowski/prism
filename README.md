@@ -2,18 +2,18 @@
 
 **Prism, le compagnon du Product Owner pour Jira.** Un même backlog, vu sous tous les angles : priorités, roadmap, story map et découpage en User Stories.
 
-Un outil de **Product Owner** qui fonctionne dans le navigateur, sans installation, en compagnon de **Jira Cloud** (lecture seule).
+Un outil de **Product Owner** qui fonctionne dans le navigateur, sans installation, en compagnon de **Jira Cloud** (lecture seule, sauf l’envoi des notes WSJF à votre demande).
 
 Il lit le backlog Jira pour vous aider à :
 
-- **Prioriser** : notation WSJF (Fibonacci) des tickets, comparaison rang Jira / rang WSJF, export CSV.
+- **Prioriser** : notation WSJF (Fibonacci) des tickets, comparaison rang Jira / rang WSJF, export CSV, envoi des notes et du score WSJF dans les champs Jira (après aperçu).
 - **Planifier** : roadmap chronologique (mois, trimestres, PI), barres déplaçables, avancement calculé, jalons (dont versions Jira), dépendances « bloque », regroupements par epic, équipe, composant…, vue parties prenantes, vue *Maintenant / Ensuite / Plus tard*, export HTML et impression PDF.
 - **Visualiser** : story map *Epics → Features → stories* avec tranches de release (MVP, R2…), export HTML.
 - **Découper** : une Feature Jira en User Stories INVEST au format du template de l'équipe (ex-Jira INVEST Splitter, intégré) : IA (OpenRouter, OpenAI, Anthropic Claude) ou moteur local, documents métier, contrôle qualité, revue (accepter, modifier, régénérer, découper), copier-coller vers Jira.
 - **Documenter** : specs et maquettes rattachées à un ticket Jira.
 - **Suivre** : à chaque lecture du backlog, les changements depuis la lecture précédente (tickets nouveaux, terminés, modifiés, sortis du backlog).
 
-L'outil ne crée ni ne modifie jamais rien dans Jira : toutes ses requêtes vers Jira sont des lectures (GET).
+L'outil ne crée rien dans Jira et n'y modifie qu'une chose, à votre demande : « Envoyer vers Jira » (onglet WSJF) écrit vos notes et le score WSJF dans les champs associés, après aperçu et confirmation. L'ordre du backlog n'est jamais modifié ; toutes les autres requêtes vers Jira sont des lectures (GET).
 
 ## Démarrage (Windows)
 
@@ -47,7 +47,7 @@ Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
 | `MoteurLocal.ps1` | Découpage sans IA : exigences extraites des documents |
 | `IA.ps1` | Appels OpenAI, OpenRouter, Anthropic Claude : contexte, schéma, consignes |
 | `Qualite.ps1` | Normalisation des stories et contrôle qualité INVEST / Gherkin |
-| `Requetes.ps1` | Traitement des requêtes de l'API (relais Jira, test IA, analyse, régénération) |
+| `Requetes.ps1` | Traitement des requêtes de l'API (relais Jira, envoi des notes WSJF, test IA, analyse, régénération) |
 
 ### Application (`js/`)
 
@@ -59,6 +59,7 @@ Les tickets Jira sont enregistrés à part de vos données (clé `jira` d'Indexe
 
 - Le serveur n'écoute que sur la machine locale. Une clé de session aléatoire empêche d'autres sites web d'utiliser le relais.
 - Seules les adresses `https://*.atlassian.net` et les chemins `/rest/api/3/` et `/rest/agile/1.0/` sont autorisés, en GET uniquement.
+- Seule écriture : la route `/api/jira/wsjf` écrit des nombres dans des champs personnalisés (`customfield_*`, 5 au plus par ticket) ; le serveur vérifie toute la demande avant la première écriture. Jira notifie les observateurs des tickets modifiés comme pour une modification à la main.
 - Le token API est tenu par le serveur local, jamais par le navigateur ; s'il est mémorisé, il est chiffré par Windows DPAPI (compte Windows courant) dans `%LOCALAPPDATA%\OutilPO` (nom de dossier conservé depuis l'ancien nom de l'outil, pour garder les tokens déjà mémorisés).
 - La clé de l'IA reste dans le navigateur (localStorage) et n'est pas incluse dans les sauvegardes. Le contenu de la Feature et des documents est envoyé au fournisseur d'IA choisi.
 - Les données de l'outil (notes WSJF, dates, jalons, tranches, documents) sont stockées localement dans le navigateur (IndexedDB). Des sauvegardes JSON peuvent être exportées et restaurées.
