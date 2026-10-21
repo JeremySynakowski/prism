@@ -35,7 +35,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Connexion Jira (session serveur)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
   await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
   const F = (await st()).settings.jira.fields;
-  ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.js === 'customfield_10053' && F.ws === 'customfield_10060', JSON.stringify(F));
+  ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.js === 'customfield_10053' && F.ws === 'customfield_10060' && F.sprint === 'customfield_10020', JSON.stringify(F));
   await p.fill('[data-j="jql"]', 'project = PAY AND type != Epic ORDER BY rank');
   ok('Onglet Jira réservé au paramétrage', (await p.textContent('.panel [data-act="jira-sync"]')).includes('Enregistrer et lire le backlog') && await p.locator('#jira-result').count() === 0);
   await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
@@ -250,7 +250,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Changements détectés : nouveaux, terminés, modifiés, sortis', JSON.stringify(c.added) === '["PAY-400"]' && JSON.stringify(c.done) === '["PAY-106"]'
     && c.changed.map(x => x.key).join() === 'PAY-103,PAY-107,PAY-108' && c.removed.map(x => x.key).join() === 'PAY-202', JSON.stringify(c));
   const w107 = (c.changed.find(x => x.key === 'PAY-107') || { what: [] }).what.map(x => `${x.f}:${x.from}>${x.to}`).join();
-  ok('Détail d’un changement (statut, estimation)', w107 === 'status:À faire>En cours,sp:3>13', w107);
+  ok('Détail d’un changement (statut, estimation, entrée dans le sprint)', w107 === 'status:À faire>En cours,sp:3>13,sprint:>Sprint 12', w107);
+  ok('Champ Sprint nouvellement associé : pas de faux changements', await p.evaluate(() => {
+    const a = { key: 'X-1', summary: 's', status: 'À faire', cat: 'new', parent: '', fixVersions: [], sp: null };
+    return diffBacklog({ 'X-1': a }, { 'X-1': { ...a, sprint: 'Sprint 12' } }).changed.length === 0; }));
   ok('Bandeau : nombre de changements', (await p.textContent('header [data-act="changes"]')).includes('6 changements'));
   const topH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
   ok('Bandeau sur une seule ligne (1 500 px)', topH < 70, topH + ' px');
@@ -261,6 +264,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const panel = await p.textContent('#changes');
   ok('Panneau des changements', ['Nouveaux (1)', 'Terminés (1)', 'Modifiés (3)', 'Sortis du backlog (1)', 'Payer en plusieurs fois', 'Story orpheline 3', 'Parent : PAY-11 → PAY-12', 'Version : R2 → R1'].every(t => panel.includes(t)), panel.replace(/\s+/g, ' ').slice(0, 400));
   await p.screenshot({ path: SHOT + '/10-changements.png', fullPage: true });
+  const scope = async v => { await p.click(`#changes [data-act="chg-scope"][data-v="${v}"]`); return p.textContent('#changes'); };
+  const inSprint = await scope('sprint'), inBacklog = await scope('backlog');
+  const keys = t => ['PAY-103', 'PAY-106', 'PAY-107', 'PAY-108', 'PAY-202', 'PAY-400'].filter(k => t.includes(k)).join();
+  ok('Changements du sprint actif', keys(inSprint) === 'PAY-103,PAY-107,PAY-400' && inSprint.includes('Sprint actif (3)'), keys(inSprint));
+  ok('Changements du backlog général (sprints clos ou futurs compris)', keys(inBacklog) === 'PAY-106,PAY-108,PAY-202' && inBacklog.includes('Backlog général (3)'), keys(inBacklog));
+  ok('Périmètre choisi mémorisé', (await st()).settings.changes.scope === 'backlog');
+  const all = await scope('all');
+  await p.locator('#changes').screenshot({ path: SHOT + '/11-changements-sprint.png' });
+  ok('Tous : nom du sprint à côté du ticket', keys(all) === 'PAY-103,PAY-106,PAY-107,PAY-108,PAY-202,PAY-400' && all.includes('Sprint 12'));
   await p.locator('#changes [data-act="open"][data-key="PAY-107"]').click();
   ok('Un ticket modifié s’ouvre dans le tiroir, avec retour aux changements', (await p.textContent('.drawer')).includes('PAY-107') && await p.locator('.drawer [data-act="changes"]').count() === 1);
   await p.click('.drawer [data-act="changes"]');

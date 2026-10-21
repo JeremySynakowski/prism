@@ -11,7 +11,7 @@ Il lit le backlog Jira pour vous aider à :
 - **Visualiser** : story map *Epics → Features → stories* avec tranches de release (MVP, R2…), export HTML.
 - **Découper** : une Feature Jira en User Stories INVEST au format du template de l'équipe (ex-Jira INVEST Splitter, intégré) : IA (OpenRouter, OpenAI, Anthropic Claude) ou moteur local, documents métier, contrôle qualité, revue (accepter, modifier, régénérer, découper), copier-coller vers Jira.
 - **Documenter** : specs et maquettes rattachées à un ticket Jira.
-- **Suivre** : « ↻ Synchroniser » (bandeau du haut), ou automatiquement à l'ouverture de Prism et à la fréquence choisie dans Réglages, relit Jira ; le bandeau indique l'heure de lecture et le nombre de changements depuis la lecture précédente, détaillés dans un panneau (tickets nouveaux, terminés, modifiés, sortis du backlog) et signalés par une pastille dans l'onglet WSJF. L'onglet Jira est réservé au paramétrage.
+- **Suivre** : « ↻ Synchroniser » (bandeau du haut), ou automatiquement à l'ouverture de Prism et à la fréquence choisie dans Réglages, relit Jira ; le bandeau indique l'heure de lecture et le nombre de changements depuis la lecture précédente, détaillés dans un panneau (tickets nouveaux, terminés, modifiés, sortis du backlog ; filtre sprint actif / backlog général si le champ Sprint est associé) et signalés par une pastille dans l'onglet WSJF. L'onglet Jira est réservé au paramétrage.
 
 L'outil ne crée rien dans Jira et n'y modifie qu'une chose, à votre demande : « Envoyer vers Jira » (onglet WSJF) écrit vos notes et le score WSJF dans les champs associés, après aperçu et confirmation. L'ordre du backlog n'est jamais modifié ; toutes les autres requêtes vers Jira sont des lectures (GET).
 

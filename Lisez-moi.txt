@@ -33,7 +33,8 @@ PREMIÈRE CONNEXION À JIRA CLOUD
 3. Indiquez la clé du projet (ex. PAY). La requête JQL est facultative ;
    gardez « ORDER BY rank » pour respecter l'ordre du backlog Jira.
 4. « Charger les champs Jira » : l'outil propose les champs Date de début,
-   Équipe, Story points (et vos champs WSJF s'ils existent). Vérifiez.
+   Équipe, Story points, Sprint (et vos champs WSJF s'ils existent).
+   Vérifiez.
 5. « Enregistrer et lire le backlog » vérifie le paramétrage. L'onglet
    Jira ne sert ensuite qu'au paramétrage : au quotidien, le bouton
    « ↻ Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
@@ -57,6 +58,11 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    Dans l'onglet WSJF, une pastille « nouveau » ou « modifié » signale ces
    tickets jusqu'à la lecture suivante. Si vous changez la clé du projet
    ou la requête, la comparaison est sautée pour cette lecture.
+   Si le champ Sprint est associé, les boutons « Tous », « Sprint actif »
+   et « Backlog général » du panneau séparent les changements des tickets
+   du sprint en cours de ceux du reste du backlog (sprints clos ou futurs
+   compris). Votre choix est mémorisé. L'entrée ou la sortie d'un ticket
+   du sprint actif compte comme un changement (« Sprint : — → Sprint 12 »).
 
 Le token est confié au serveur local (la fenêtre noire), jamais au
 navigateur. S'il est mémorisé, il est chiffré par Windows (DPAPI) pour votre

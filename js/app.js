@@ -31,6 +31,7 @@ function needJira() {
 const ACT = {
   'open': a => openDrawer(a.dataset.key),
   'changes': () => openChanges(),
+  'chg-scope': a => { S.settings.changes.scope = a.dataset.v; save(); renderDrawer(); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
   'wsjf-sort': a => { S.settings.wsjf.sort = a.dataset.v; save(); render(); },

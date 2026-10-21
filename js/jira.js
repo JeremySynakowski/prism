@@ -47,6 +47,12 @@ function fieldText(v) {
   if (typeof v === 'object') return v.name || v.value || v.title || v.displayName || '';
   return String(v);
 }
+// Sprint(s) actif(s) d'un ticket : objets { name, state } (API actuelle) ou chaînes « …[state=ACTIVE,name=…] »
+function activeSprints(v) {
+  return (Array.isArray(v) ? v : v ? [v] : []).map(s => typeof s === 'string'
+    ? (/state=ACTIVE/i.test(s) ? (s.match(/name=([^,\]]*)/) || [])[1] || '' : '')
+    : String((s && s.state) || '').toLowerCase() === 'active' ? s.name || '' : '').filter(Boolean).join(', ');
+}
 function parseIssue(x) {
   const f = x.fields || {}, F = J().fields, it = f.issuetype || {};
   const blocks = [];
@@ -64,6 +70,7 @@ function parseIssue(x) {
     fixVersions: (f.fixVersions || []).map(v => ({ name: v.name, date: v.releaseDate || '' })),
     labels: f.labels || [], components: (f.components || []).map(c => c.name),
     due: d(f.duedate), start: F.start ? d(f[F.start]) : '', team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
+    sprint: F.sprint ? activeSprints(f[F.sprint]) : undefined,   // inconnu tant que le champ n'est pas associé
     jw: Object.fromEntries(['bv', 'tc', 'rr', 'js', 'ws'].map(k => [k, F[k] ? num(f[F[k]]) : null])),   // valeurs WSJF de Jira
     _links: blocks,
   };
@@ -89,7 +96,7 @@ async function jiraSync(auto = false) {
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
   const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'issuelinks',
-    ...['start', 'team', 'sp', 'bv', 'tc', 'rr', 'js', 'ws'].map(k => F[k]).filter(Boolean)].join(',');
+    ...['start', 'team', 'sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'ws'].map(k => F[k]).filter(Boolean)].join(',');
   jiraBusy = { n: 0 }; paintSync();
   try {
     const raw = await searchAll(jql, fields, n => { jiraBusy.n = n; paintSync(); });
@@ -165,7 +172,7 @@ function autoSyncTick() {
   jiraSync(true);
 }
 /* --------------- Changements depuis la lecture précédente --------------- */
-const CHG_FIELDS = [['status', 'Statut'], ['parent', 'Parent'], ['versions', 'Version'], ['sp', 'Estimation'], ['summary', 'Titre']];
+const CHG_FIELDS = [['status', 'Statut'], ['parent', 'Parent'], ['versions', 'Version'], ['sp', 'Estimation'], ['summary', 'Titre'], ['sprint', 'Sprint']];
 function chgVal(i, f) {
   if (f === 'versions') return (i.fixVersions || []).map(v => v.name).join(', ');
   if (f === 'sp') return i.sp === null || i.sp === undefined ? '' : String(i.sp);
@@ -178,10 +185,12 @@ function diffBacklog(before, after) {
     const o = before[i.key];
     if (!o) return c.added.push(i.key);
     if (i.cat === 'done' && o.cat !== 'done') return c.done.push(i.key);
-    const what = CHG_FIELDS.map(([f]) => ({ f, from: chgVal(o, f), to: chgVal(i, f) })).filter(x => x.from !== x.to);
+    // Sprint comparé seulement s'il était lu aux deux lectures (champ tout juste associé : pas de faux changements)
+    const what = CHG_FIELDS.filter(([f]) => f !== 'sprint' || (o.sprint !== undefined && i.sprint !== undefined))
+      .map(([f]) => ({ f, from: chgVal(o, f), to: chgVal(i, f) })).filter(x => x.from !== x.to);
     if (what.length) c.changed.push({ key: i.key, what });
   });
-  Object.values(before).filter(o => !o.subtask && !after[o.key]).forEach(o => c.removed.push({ key: o.key, type: o.type, level: o.level, summary: o.summary }));
+  Object.values(before).filter(o => !o.subtask && !after[o.key]).forEach(o => c.removed.push({ key: o.key, type: o.type, level: o.level, summary: o.summary, sprint: o.sprint }));
   return c;
 }
 const chgCount = c => c && !c.queryChanged ? c.added.length + c.done.length + c.changed.length + c.removed.length : 0;
@@ -193,13 +202,28 @@ function changesHTML() {
   if (c.queryChanged) return `${head}<p>La requête a changé : pas de comparaison possible avec la lecture précédente.</p>`;
   if (!chgCount(c)) return `${head}<p>Aucun changement dans Jira.</p>`;
   const keyBtn = k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`;
-  const item = (i, key, detail) => `<div class="chg-item"><div>${typeBadge(i)} ${key} ${esc(i.summary)}</div><div class="muted">${detail}</div></div>`;
-  const row = (k, detail) => { const i = iss(k); return i ? item(i, keyBtn(k), detail(i)) : ''; };
   const what = x => x.what.map(w => `${esc(CHG_FIELDS.find(([f]) => f === w.f)[1])} : ${esc(w.from || '—')} → ${esc(w.to || '—')}`).join('<br>');
-  const gone = x => { const u = jiraUrl(x.key); return item(x, u ? `<a class="key" href="${esc(u)}" target="_blank" rel="noopener">${esc(x.key)}</a>` : `<span class="key">${esc(x.key)}</span>`, 'supprimé dans Jira ou hors de la requête'); };
-  const groups = [['Nouveaux', c.added.map(k => row(k, stBadge))], ['Terminés', c.done.map(k => row(k, stBadge))],
-    ['Modifiés', c.changed.map(x => row(x.key, () => what(x)))], ['Sortis du backlog', c.removed.map(gone)]];
-  return head + groups.filter(([, rows]) => rows.length).map(([t, rows]) => `<details open><summary><b>${t} (${rows.length})</b></summary>${rows.join('')}</details>`).join('');
+  const entries = [
+    ...c.added.map(k => ({ g: 'Nouveaux', i: iss(k), detail: stBadge })),
+    ...c.done.map(k => ({ g: 'Terminés', i: iss(k), detail: stBadge })),
+    ...c.changed.map(x => ({ g: 'Modifiés', i: iss(x.key), detail: () => what(x) })),
+    ...c.removed.map(x => ({ g: 'Sortis du backlog', i: x, gone: true, detail: () => 'supprimé dans Jira ou hors de la requête' })),
+  ].filter(e => e.i);
+  // Périmètre : sprint actif (le ticket y est aujourd'hui, ou y était s'il est sorti) ou backlog général
+  const hasSprint = !!J().fields.sprint, scope = hasSprint ? S.settings.changes.scope : 'all';
+  const inScope = v => e => v === 'all' || (v === 'sprint') === !!e.i.sprint;
+  const seg = hasSprint ? `<div class="seg" role="group" aria-label="Périmètre">${[['all', 'Tous'], ['sprint', 'Sprint actif'], ['backlog', 'Backlog général']]
+    .map(([v, l]) => `<button class="${scope === v ? 'on' : ''}" data-act="chg-scope" data-v="${v}">${l} (${entries.filter(inScope(v)).length})</button>`).join('')}</div>`
+    : '<p class="muted">Pour distinguer le sprint actif du backlog général, associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») puis relisez le backlog.</p>';
+  const item = e => {
+    const i = e.i, u = jiraUrl(i.key);
+    const key = !e.gone ? keyBtn(i.key) : u ? `<a class="key" href="${esc(u)}" target="_blank" rel="noopener">${esc(i.key)}</a>` : `<span class="key">${esc(i.key)}</span>`;
+    return `<div class="chg-item"><div>${typeBadge(i)} ${key} ${esc(i.summary)}${scope === 'all' && i.sprint ? ` <span class="chip">${esc(i.sprint)}</span>` : ''}</div><div class="muted">${e.detail(i)}</div></div>`;
+  };
+  const shown = entries.filter(inScope(scope));
+  const groups = ['Nouveaux', 'Terminés', 'Modifiés', 'Sortis du backlog'].map(g => [g, shown.filter(e => e.g === g)]).filter(([, l]) => l.length);
+  return head + seg + (groups.map(([t, l]) => `<details open><summary><b>${t} (${l.length})</b></summary>${l.map(item).join('')}</details>`).join('')
+    || '<p class="muted">Aucun changement dans ce périmètre.</p>');
 }
 // Pastille « nouveau » / « modifié » à côté d'une clé, jusqu'à la lecture suivante
 let chgMarksFor = null, chgMarks = new Map();
@@ -216,10 +240,11 @@ async function jiraFields() {
   try {
     const all = await jira('/rest/api/3/field');
     const j = J();
-    j.allFields = all.filter(f => f.custom || f.id === 'duedate').map(f => ({ id: f.id, name: f.name, type: (f.schema && f.schema.type) || '' })).sort((a, b) => a.name.localeCompare(b.name));
+    j.allFields = all.filter(f => f.custom || f.id === 'duedate').map(f => ({ id: f.id, name: f.name, type: (f.schema && f.schema.type) || '', custom: (f.schema && f.schema.custom) || '' })).sort((a, b) => a.name.localeCompare(b.name));
     const guess = { start: [/^(start date|date de début|début)$/i, 'date'], team: [/^(team|équipe|equipe)$/i, null], sp: [/story point/i, 'number'],
       bv: [/(business value|valeur m)/i, 'number'], tc: [/(time crit|urgence|criticit)/i, 'number'], rr: [/(risk reduction|réduction|opportunit)/i, 'number'], js: [/(job size|taille)/i, 'number'], ws: [/^(score )?wsjf( score)?$/i, 'number'] };
     Object.entries(guess).forEach(([k, [re, type]]) => { if (!j.fields[k]) { const m = j.allFields.find(f => re.test(f.name) && (!type || f.type === type)); if (m) j.fields[k] = m.id; } });
+    if (!j.fields.sprint) { const m = j.allFields.find(f => /gh-sprint$/.test(f.custom) || /^sprint$/i.test(f.name)); if (m) j.fields.sprint = m.id; }
     save(); render(); toast(`${j.allFields.length} champ(s) personnalisé(s) trouvé(s)`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -263,10 +288,11 @@ function viewJira() {
     <h2>Champs Jira utilisés</h2>
     <p class="sub">Facultatif. Les noms de champs varient d’une entreprise à l’autre : chargez-les puis vérifiez l’association. Relancez ensuite une lecture du backlog.</p>
     <button class="btn" data-act="jira-fields">Charger les champs Jira</button>
-    <div class="grid3" style="margin-top:6px">
+    <div class="grid4" style="margin-top:6px">
       <div><label class="f">Date de début (roadmap)</label>${sel('start', ['date', 'datetime'])}</div>
       <div><label class="f">Équipe (regroupement)</label>${sel('team', null)}</div>
       <div><label class="f">Story points</label>${sel('sp', ['number'])}</div>
+      <div><label class="f">Sprint (changements : sprint actif / backlog)</label>${sel('sprint', ['array'])}</div>
     </div>
     <p class="muted" style="margin-top:12px">Champs WSJF de Jira : leurs valeurs servent de point de départ à vos notes, et « Envoyer vers Jira » (onglet WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
     <div class="grid4">${WSJF_FIELDS.map(([k, l]) => `<div><label class="f">${l}</label>${sel(k, ['number'])}</div>`).join('')}</div>

@@ -8,6 +8,9 @@ T = {"Epic": 2, "Feature": 1, "Story": 0, "Bug": 0, "Sous-tâche": -1}
 def it(name): return {"name": name, "hierarchyLevel": T[name], "subtask": name == "Sous-tâche"}
 def st(cat): return {"name": {"new": "À faire", "indeterminate": "En cours", "done": "Terminé"}[cat], "statusCategory": {"key": cat}}
 R1 = {"name": "R1", "releaseDate": "2026-12-15"}; R2 = {"name": "R2", "releaseDate": "2027-03-31"}
+# Sprints : stories de PAY-10 dans le sprint actif ; celles de PAY-11 dans un sprint clos et un sprint futur (donc hors sprint actif)
+SP11 = {"id": 11, "name": "Sprint 11", "state": "closed"}; SP12 = {"id": 12, "name": "Sprint 12", "state": "active"}; SP13 = {"id": 13, "name": "Sprint 13", "state": "future"}
+SPRINTS = {"PAY-10": [SP12], "PAY-11": [SP11, SP13]}
 I = []
 def add(key, summary, t, cat="new", parent=None, **f):
     fields = {"summary": summary, "issuetype": it(t), "status": st(cat), "labels": f.pop("labels", []), "components": [{"name": c} for c in f.pop("components", [])],
@@ -32,7 +35,8 @@ for k, s, p, sd, due, team in feats:
     for j in range(5):
         cat = "done" if (p == "PAY-3" or (k == "PAY-10" and j < 3)) else "indeterminate" if j == 0 else "new"
         add(f"PAY-{n}", f"Story {j+1} de {s}", "Bug" if j == 4 else "Story", cat, k, customfield_10016=[1, 2, 3, 5, 8][j],
-            fixVersions=[R1] if j < 2 else [R2] if j < 4 else [], customfield_10050=[8, 5, None, 3, 13][j], customfield_10053=[3, 5, 8, 2, 1][j])
+            fixVersions=[R1] if j < 2 else [R2] if j < 4 else [], customfield_10050=[8, 5, None, 3, 13][j], customfield_10053=[3, 5, 8, 2, 1][j],
+            customfield_10020=SPRINTS.get(k))
         n += 1
 for j in range(3): add(f"PAY-{200+j}", f"Story orpheline {j+1}", "Story")
 add("PAY-300", "Sous-tâche technique", "Sous-tâche", "new", "PAY-100")
@@ -44,11 +48,11 @@ def variant(name):
     if name != 'modifie': return
     get = lambda k: next(x for x in I if x['key'] == k)
     get('PAY-106')['fields']['status'] = st('done')
-    f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13
+    f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13; f['customfield_10020'] = [SP12]
     get('PAY-108')['fields']['parent'] = {'key': 'PAY-12'}
     get('PAY-103')['fields']['fixVersions'] = [R1]
     I.remove(get('PAY-202'))
-    add('PAY-400', 'Payer en plusieurs fois', 'Story', 'new', 'PAY-10')
+    add('PAY-400', 'Payer en plusieurs fois', 'Story', 'new', 'PAY-10', customfield_10020=[SP12])
 LOCK = threading.Lock()
 INV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'invest')
 SESSION = {'auth': None, 'saved': None}
@@ -140,7 +144,8 @@ class H(http.server.BaseHTTPRequestHandler):
             {"id": "customfield_10016", "name": "Story point estimate", "custom": True, "schema": {"type": "number"}},
             {"id": "customfield_10050", "name": "Business Value", "custom": True, "schema": {"type": "number"}},
             {"id": "customfield_10053", "name": "Job Size", "custom": True, "schema": {"type": "number"}},
-            {"id": "customfield_10060", "name": "WSJF", "custom": True, "schema": {"type": "number"}}])
+            {"id": "customfield_10060", "name": "WSJF", "custom": True, "schema": {"type": "number"}},
+            {"id": "customfield_10020", "name": "Sprint", "custom": True, "schema": {"type": "array", "items": "json", "custom": "com.pyxis.greenhopper.jira:gh-sprint"}}])
         if p == '/rest/api/3/search/jql':
             jql = q['jql'][0]; fields = q.get('fields', [''])[0].split(',')
             m = re.match(r'key in \((.*)\)', jql)
