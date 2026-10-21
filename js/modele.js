@@ -52,8 +52,17 @@ function typesPresent() {
   Object.values(S.issues).forEach(i => { if (!i.subtask && !m.has(i.type)) m.set(i.type, i.level); });
   return [...m.entries()].map(([name, level]) => ({ name, level })).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
 }
-const lvlClass = i => i.level >= 2 ? 'lvl2' : i.level === 1 ? 'lvl1' : '';
-const typeBadge = i => `<span class="type ${lvlClass(i)}">${esc(i.type)}</span>`;
+// Couleur du badge selon le type : Epics / Features (niveau Feature ou au-dessus) violet, Stories vert,
+// Bugs rouge, Tâches et sous-tâches bleu ; les autres types (Enabler…) restent neutres
+function typeClass(i) {
+  const t = String(i.type || '');
+  if (i.level >= 1) return 't-big';
+  if (/bug|anomalie|défaut|incident/i.test(t)) return 't-bug';
+  if (i.subtask || /t[aâ]che|task/i.test(t)) return 't-task';
+  if (/stor|histoire|^us$/i.test(t)) return 't-story';
+  return '';
+}
+const typeBadge = i => `<span class="type ${typeClass(i)}">${esc(i.type)}</span>`;
 const stBadge = i => `<span class="st ${esc(i.cat)}">${esc(i.status)}</span>`;
 // Hiérarchie et avancement recalculés une fois par rendu (invalidateModel)
 let childrenCache = null, progressCache = new Map();

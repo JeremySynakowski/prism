@@ -62,6 +62,30 @@ function segments(lo, hi, kind) {
   }
   return out;
 }
+// Étiquettes des jalons et d'« Aujourd'hui » : réparties sur autant de lignes que nécessaire pour
+// ne jamais se chevaucher (largeur mesurée du texte), la bande « Jalons » s'agrandit d'autant
+const MS_LANE = 18, MS_PAD = 8;
+let msCtx = null;
+function labelWidth(text) {
+  try {
+    if (!msCtx) { msCtx = document.createElement('canvas').getContext('2d'); msCtx.font = `700 11px ${getComputedStyle(document.body).fontFamily}`; }
+    return msCtx.measureText(text).width;
+  } catch { return text.length * 6.6; }
+}
+function msLayout(lo, hi, X) {
+  const t = todayS();
+  const marks = S.milestones.filter(ms => isDate(ms.date) && ms.date >= lo && ms.date <= hi)
+    .map(ms => ({ ms, x0: X(ms.date) - 5, w: 15 + labelWidth(ms.label) }));   // losange (11 px) + écart, puis le texte
+  if (t >= lo && t <= hi) marks.push({ today: true, x0: X(t), w: 11 + labelWidth('Aujourd’hui') * 10 / 11 });
+  marks.sort((a, b) => a.x0 - b.x0 || (a.today ? -1 : 1));
+  const ends = [];
+  marks.forEach(mk => {
+    let lane = ends.findIndex(e => e + 8 <= mk.x0);
+    if (lane < 0) { lane = ends.length; ends.push(0); }
+    ends[lane] = mk.x0 + mk.w; mk.lane = lane;
+  });
+  return { marks, msH: Math.max(MS_H, MS_PAD + Math.max(1, ends.length) * MS_LANE) };
+}
 function tlModel() {
   const rm = S.settings.roadmap, ppd = PPD[rm.scale] || 4;
   const dated = [], undated = [];
@@ -80,14 +104,15 @@ function tlModel() {
   const gmap = new Map();
   inRange.forEach(r => { const g = groupOf(r.i, parents) || '￿'; if (!gmap.has(g)) gmap.set(g, []); gmap.get(g).push(r); });
   const names = [...gmap.keys()].sort((a, b) => a.localeCompare(b, 'fr'));
-  let y = MS_H; const rows = [], groups = [];
+  const { marks, msH } = msLayout(lo, hi, X);
+  let y = msH; const rows = [], groups = [];
   names.forEach(g => {
     if (rm.group !== 'none') { groups.push({ name: g === '￿' ? NONE_LABEL[rm.group] || '—' : g, y }); y += GROUP_H; }
     gmap.get(g).sort((a, b) => (parentLabel(b.i.key) === g) - (parentLabel(a.i.key) === g) || a.s.localeCompare(b.s)).forEach(r => { rows.push({ ...r, y }); y += ROW_H; });
   });
   const pos = new Map(rows.map(r => [r.i.key, r]));
   const edges = rm.deps ? edgesAll().filter(e => pos.has(e.from) && pos.has(e.to)).map(e => ({ ...e, a: pos.get(e.from), b: pos.get(e.to) })) : [];
-  return { lo, hi, n0, ppd, W, H: y + 10, X, rows, groups, undated, edges, outside: dated.length - inRange.length };
+  return { lo, hi, n0, ppd, W, H: y + 10, X, rows, groups, undated, edges, outside: dated.length - inRange.length, marks, msH };
 }
 function tlHTML(m, interactive) {
   const rm = S.settings.roadmap, simple = rm.simple;
@@ -100,12 +125,12 @@ function tlHTML(m, interactive) {
   tier2.forEach(g => { c += `<div class="seg2" style="left:${m.X(g.s)}px;width:${wOf(g.s, g.e)}px">${esc(g.label)}</div><div class="vl" style="left:${m.X(g.s)}px;top:${top}px;height:${m.H}px"></div>`; });
   m.groups.forEach(g => { c += `<div class="band" style="top:${top + g.y}px;height:${GROUP_H}px"></div>`; });
   m.rows.forEach(r => { c += `<div class="rowline" style="top:${top + r.y + ROW_H - 1}px"></div>`; });
-  const t = todayS();
-  if (t >= m.lo && t <= m.hi) c += `<div class="today" style="left:${m.X(t)}px;top:${top}px;height:${m.H}px"><span>Aujourd’hui</span></div>`;
-  S.milestones.filter(ms => isDate(ms.date) && ms.date >= m.lo && ms.date <= m.hi).forEach(ms => {
-    const x = m.X(ms.date);
+  const laneY = lane => 4 + lane * MS_LANE;
+  m.marks.forEach(mk => {
+    if (mk.today) { c += `<div class="today" style="left:${mk.x0}px;top:${top}px;height:${m.H}px"><span style="top:${laneY(mk.lane) + 1}px">Aujourd’hui</span></div>`; return; }
+    const ms = mk.ms, x = mk.x0 + 5;
     c += `<div class="msl" style="left:${x}px;top:${top + 4}px;height:${m.H - 4}px"></div>`;
-    c += `<${interactive ? 'button' : 'div'} class="ms" ${interactive ? `data-act="ms-edit" data-ms="${ms.id}"` : ''} style="left:${x - 5}px;top:${top + 9}px" title="${esc(ms.kind + ' · ' + frDate(ms.date))}">${esc(ms.label)}</${interactive ? 'button' : 'div'}>`;
+    c += `<${interactive ? 'button' : 'div'} class="ms" ${interactive ? `data-act="ms-edit" data-ms="${ms.id}"` : ''} style="left:${mk.x0}px;top:${top + laneY(mk.lane)}px" title="${esc(ms.kind + ' · ' + frDate(ms.date))}">${esc(ms.label)}</${interactive ? 'button' : 'div'}>`;
   });
   m.rows.forEach(r => {
     const p = progress(r.i.key), w = Math.max(wOf(r.s, r.e), 8);
@@ -125,7 +150,7 @@ function tlHTML(m, interactive) {
       <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"/></marker>
       <marker id="arr-bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--danger)"/></marker></defs>${paths}</svg>`;
   }
-  let left = `<div class="r hd" style="height:${HEAD_H}px">${simple ? '' : 'Élément'}</div><div class="r" style="height:${MS_H}px"><span class="muted">Jalons</span></div>`;
+  let left = `<div class="r hd" style="height:${HEAD_H}px">${simple ? '' : 'Élément'}</div><div class="r" style="height:${m.msH}px"><span class="muted">Jalons</span></div>`;
   [...m.groups.map(g => ({ g, y: g.y })), ...m.rows.map(r => ({ r, y: r.y }))].sort((a, b) => a.y - b.y).forEach(({ g, r }) => {
     if (g) { left += `<div class="r g" style="height:${GROUP_H}px" title="${esc(g.name)}"><span class="lbl">${esc(g.name)}</span></div>`; return; }
     const p = progress(r.i.key);
@@ -185,10 +210,11 @@ function rankHTML() {
   const rows = groups.map(g => (g.grp === null ? '' : grpHead(g.grp, g.list.length, cols)) + g.list.map(i => {
     const jr = g.jiraRank.get(i.key), d = itemDates(i), p = prog ? progress(i.key) : null;
     const dates = d.s && d.e ? `<span ${d.rollup ? 'class="muted" title="Dates déduites des enfants"' : ''}>${dShort(d.s)} → ${dShort(d.e)}</span>` : '<span class="muted" title="Sans dates">–</span>';
-    return `<tr${grpAttr(g)}>
+    // Type visible d'un coup d'œil : badge coloré et liseré de la même couleur à gauche de la ligne
+    return `<tr data-tc="${typeClass(i)}"${grpAttr(g)}>
       <td>${wsjfOrder ? wRankHTML(jr, g.wRank.get(i.key)) : `<span class="muted">${jr}</span>`}</td>
       <td class="key"><button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button></td>
-      <td>${esc(i.summary)}</td>
+      <td>${typeBadge(i)} ${esc(i.summary)}</td>
       <td>${stBadge(i)}</td>
       <td class="score" data-score="${esc(i.key)}">${scoreHTML(i.key)}</td>
       <td class="dates">${dates}</td>

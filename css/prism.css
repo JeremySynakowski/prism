@@ -85,8 +85,17 @@ table.grid tr.grp td { background: var(--panel2); font-size: 13px; padding-top: 
 .days input { width: 4.5em; padding: 3px 5px; text-align: right; color: var(--text); }
 td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: nowrap; }
 .type { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); white-space: nowrap; }
-.lvl2 { background: #f3f0ff; border-color: #d0bfff; color: #6741d9; } .lvl1 { background: #e7f5ff; border-color: #a5d8ff; color: #1864ab; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lvl2 { background: #2b2250; border-color: #4c3b8a; color: #b197fc; } :root:not([data-theme="light"]) .lvl1 { background: #15304a; border-color: #1c4a70; color: #74c0fc; } }
+/* Couleur par type de ticket (typeClass) : Epics / Features violet, Stories vert, Bugs rouge, Tâches bleu */
+.type.t-big { background: #f3f0ff; border-color: #d0bfff; color: #6741d9; }
+.type.t-story { background: #ebfbee; border-color: #b2f2bb; color: #2b8a3e; }
+.type.t-bug { background: #fff5f5; border-color: #ffc9c9; color: #c92a2a; }
+.type.t-task { background: #e7f5ff; border-color: #a5d8ff; color: #1864ab; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .type.t-big { background: #2b2250; border-color: #4c3b8a; color: #b197fc; }
+  :root:not([data-theme="light"]) .type.t-story { background: #16301f; border-color: #2b5e37; color: #8ce99a; }
+  :root:not([data-theme="light"]) .type.t-bug { background: #3b1d1d; border-color: #7a2e2e; color: #ffa8a8; }
+  :root:not([data-theme="light"]) .type.t-task { background: #15304a; border-color: #1c4a70; color: #74c0fc; }
+}
 .st { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--st-new); }
 .st.indeterminate::before { background: var(--st-ind); } .st.done::before { background: var(--st-done); }
@@ -142,6 +151,11 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .rm-rank { flex: 0 0 560px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel); max-height: 80vh; overflow: auto; }
 .rm-rank table.grid td { font-size: 13px; }
 .rm-rank td.dates, .rm-rank td.pct { white-space: nowrap; font-size: 12px; }
+.rm-rank tr[data-tc="t-big"] td:first-child { box-shadow: inset 4px 0 0 #7950f2; }
+.rm-rank tr[data-tc="t-story"] td:first-child { box-shadow: inset 4px 0 0 #2f9e44; }
+.rm-rank tr[data-tc="t-bug"] td:first-child { box-shadow: inset 4px 0 0 #e03131; }
+.rm-rank tr[data-tc="t-task"] td:first-child { box-shadow: inset 4px 0 0 #1c7ed6; }
+.rm-rank tr[data-tc] td:first-child { padding-left: 10px; }
 @media (max-width: 1250px) { .rm-split { flex-direction: column; align-items: stretch; } .rm-rank { flex: none; max-height: none; } }
 .tl-canvas { position: relative; }
 .tl-canvas .seg1, .tl-canvas .seg2 { position: absolute; border-left: 1px solid var(--line); font-size: 11px; color: var(--muted); padding: 2px 5px; white-space: nowrap; overflow: hidden; }

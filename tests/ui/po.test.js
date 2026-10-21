@@ -65,6 +65,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 2. WSJF
   await tab('wsjf');
+  // Couleur par type de ticket : Epics / Features violet, Stories vert, Bugs rouge, Tâches bleu
+  const typeCls = await p.evaluate(() => [['Epic', 2], ['Feature', 1], ['Story', 0], ['User Story', 0], ['Bug', 0], ['Tâche', 0], ['Task', 0], ['Sous-tâche', -1], ['Enabler', 0]]
+    .map(([type, level]) => typeClass({ type, level, subtask: level < 0 })).join());
+  ok('Classe de couleur selon le type', typeCls === 't-big,t-big,t-story,t-story,t-bug,t-task,t-task,t-task,', typeCls);
+  const badgeColors = await p.evaluate(() => ['t-big', 't-story', 't-bug', 't-task', ''].map(c => { const el = document.createElement('span'); el.className = 'type ' + c; document.body.appendChild(el); const v = getComputedStyle(el).color; el.remove(); return v; }));
+  ok('Cinq couleurs de badge distinctes (dont le neutre)', new Set(badgeColors).size === 5, badgeColors.join(' | '));
+  const nBadges = await p.locator('tbody .type').count();
+  ok('Badges colorés dans la liste WSJF', nBadges > 0 && await p.locator('tbody .type[class*="t-"]').count() === nBadges, String(nBadges));
   const barH = await p.evaluate(() => $$('#view .toolbar').map(t => Math.round(t.getBoundingClientRect().height)));
   ok('Barres d’outils WSJF sur une seule ligne (1 500 px)', barH.every(h => h < 50), barH.join(' / ') + ' px');
   const famBtn = v => p.locator(`[data-act="wsjf-family"][data-v="${v}"]`);
@@ -201,6 +209,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('#ms-date', '2027-01-12'); await p.fill('#ms-label', 'PI Planning PI 7'); await p.selectOption('#ms-kind', 'PI Planning');
   await p.click('.modal button:has-text("Enregistrer")');
   ok('Jalon ajouté et affiché', await p.locator('.ms', { hasText: 'PI Planning PI 7' }).count() === 1);
+  // Jalons rapprochés et proches d'aujourd'hui : étiquettes sur plusieurs lignes, sans chevauchement
+  await p.evaluate(() => { const t = todayS(); [0, 2, 4].forEach((d, n) => S.milestones.push({ id: 'proche' + n, date: addDays(t, d), label: ['Démo sprint 12', 'Release 2.3 candidate', 'Comité de pilotage'][n], kind: 'Autre' })); render(); });
+  const boxes = await p.evaluate(() => [...$$('.tl-canvas .ms'), $('.tl-canvas .today span')].filter(Boolean).map(e => { const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right, top: r.top, b: r.bottom }; }));
+  const overlaps = [];
+  boxes.forEach((a, n) => boxes.slice(n + 1).forEach(b => { if (a.l < b.r && b.l < a.r && a.top < b.b && b.top < a.b) overlaps.push(a.t + ' / ' + b.t); }));
+  ok('Jalons rapprochés et « Aujourd’hui » : aucune étiquette ne se chevauche', boxes.length >= 5 && overlaps.length === 0, overlaps.join(' ; ') || String(boxes.length));
+  const lanes = await p.evaluate(() => { const ms = $$('.tl-canvas .ms').map(e => e.getBoundingClientRect().bottom), bar = $('.tl-canvas .bar'); return { msBottom: Math.max(...ms), barTop: bar ? bar.getBoundingClientRect().top : 9999, left: $$('.tl-left .r')[1].getBoundingClientRect().bottom, firstRow: $$('.tl-left .r')[2].getBoundingClientRect().top }; });
+  ok('Les barres restent sous les jalons, colonne de gauche alignée', lanes.msBottom <= lanes.barTop && Math.abs(lanes.left - lanes.firstRow) < 1.5, JSON.stringify(lanes));
+  await p.screenshot({ path: SHOT + '/03c-jalons-proches.png', clip: { x: 0, y: 230, width: 1500, height: 300 } });
+  await p.evaluate(() => { S.milestones = S.milestones.filter(m => !m.id.startsWith('proche')); render(); });
   // regroupements et échelles
   await p.selectOption('[data-rmsel="group"]', 'team');
   const groups = await p.locator('.tl-left .r.g').allTextContents();
@@ -249,6 +267,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.uncheck(`${rank} [data-rmrank="showDone"]`);
   await p.click(`${rank} [data-act="rm-rank-set"][data-k="level"][data-v="0"]`);
   ok('Niveau Stories : stories et bugs non terminés, groupés par parent', await p.locator(`${rank} tbody tr:not(.grp)`).count() === 25 && await p.locator(`${rank} tbody tr.grp`).count() === 6, await rankRows().count() + ' lignes');
+  const rkRow = k => p.locator(`${rank} tbody tr:not(.grp)`, { has: p.locator('button.key', { hasText: new RegExp(`^${k}$`) }) });
+  ok('Classement : badge et liseré de la couleur du type', await rkRow('PAY-104').locator('.type.t-bug').count() === 1 && await rkRow('PAY-103').locator('.type.t-story').count() === 1
+    && await rkRow('PAY-104').getAttribute('data-tc') === 't-bug' && await rkRow('PAY-103').getAttribute('data-tc') === 't-story'
+    && await rkRow('PAY-104').locator('td').first().evaluate(td => getComputedStyle(td).boxShadow) !== 'none');
   await p.click(`${rank} [data-act="rm-rank-set"][data-k="sort"][data-v="wsjf"]`);
   const grpKeys = async g => (await p.locator(`${rank} tbody tr[data-grp="${g}"]:not(.grp) button.key`).allTextContents()).map(x => x.trim());
   const first = (await p.locator(`${rank} tbody tr[data-grp="PAY-10"]:not(.grp)`).first().textContent()).replace(/\s+/g, ' ');
