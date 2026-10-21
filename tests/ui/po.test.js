@@ -38,11 +38,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
   s = await st();
   ok('Parents absents de la JQL récupérés (epics)', !!s.issues['PAY-1'] && s.issues['PAY-1'].level === 2 && s.order.length === 49, (await p.textContent('#jira-result')).trim());
+  ok('Première lecture : pas de comparaison', s.changes === null && await p.locator('#changes').count() === 0);
   const stored = await p.evaluate(async () => { await persist(); const m = await DB.get('state', 'main'), j = await DB.get('state', 'jira'); return { mainIssues: 'issues' in m, jira: j && j.order.length }; });
   ok('Backlog Jira enregistré à part des données de l’outil', !stored.mainIssues && stored.jira === 49, JSON.stringify(stored));
   await p.fill('[data-j="jql"]', ''); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
   s = await st();
+  ok('Requête modifiée : pas de comparaison avec la lecture précédente', s.changes.queryChanged === true && (await p.textContent('#changes')).includes('La requête a changé'));
   const i10 = s.issues['PAY-10'];
   ok('Ticket lu : dates, équipe, liens, hiérarchie', i10.start === '2026-09-01' && i10.due === '2026-11-30' && i10.team === 'Alpha' && i10.blocks.includes('PAY-12') && s.issues['PAY-11'].blocks.includes('PAY-13') && s.issues['PAY-100'].parent === 'PAY-10' && s.issues['PAY-100'].sp === 1);
   ok('WSJF pré-rempli depuis Jira sans écraser vos notes', s.local['PAY-100'].bv === 13 && s.local['PAY-101'].bv === 5 && s.local['PAY-101'].js === 5);
@@ -205,6 +207,26 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('jira'); await p.locator('.panel [data-act="jira-sync"]').click(); await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
   s = await st();
   ok('Re-synchronisation : vos données locales sont conservées', s.local['PAY-104'].tc === 20 && s.local['PAY-11'].start === '2026-12-01' && s.milestones.length === 3, JSON.stringify([s.local['PAY-104'], s.local['PAY-11'], s.milestones.length]));
+  ok('Re-synchronisation sans changement dans Jira', (await p.textContent('#changes')).includes('Aucun changement') && (await p.textContent('#jira-result')).includes('Aucun changement depuis la lecture précédente'));
+
+  // 7 bis. Changements depuis la lecture précédente
+  const mock = v => fetch(URL0 + '__test/jira', { method: 'POST', body: JSON.stringify({ variant: v }) });
+  await mock('modifie');
+  await p.locator('.panel [data-act="jira-sync"]').click(); await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
+  const c = (await st()).changes;
+  ok('Changements détectés : nouveaux, terminés, modifiés, sortis', JSON.stringify(c.added) === '["PAY-400"]' && JSON.stringify(c.done) === '["PAY-106"]'
+    && c.changed.map(x => x.key).join() === 'PAY-103,PAY-107,PAY-108' && c.removed.map(x => x.key).join() === 'PAY-202', JSON.stringify(c));
+  const w107 = (c.changed.find(x => x.key === 'PAY-107') || { what: [] }).what.map(x => `${x.f}:${x.from}>${x.to}`).join();
+  ok('Détail d’un changement (statut, estimation)', w107 === 'status:À faire>En cours,sp:3>13', w107);
+  const panel = await p.textContent('#changes');
+  ok('Panneau des changements', ['Nouveaux (1)', 'Terminés (1)', 'Modifiés (3)', 'Sortis du backlog (1)', 'Payer en plusieurs fois', 'Story orpheline 3', 'Parent : PAY-11 → PAY-12', 'Version : R2 → R1'].every(t => panel.includes(t)), panel.replace(/\s+/g, ' ').slice(0, 400));
+  ok('Résumé après la lecture', (await p.textContent('#jira-result')).includes('6 changement(s)'));
+  await p.screenshot({ path: SHOT + '/10-changements.png', fullPage: true });
+  await p.locator('#changes [data-act="open"][data-key="PAY-107"]').click();
+  ok('Un ticket modifié s’ouvre dans le tiroir', (await p.textContent('.drawer')).includes('PAY-107'));
+  await p.click('.drawer header [data-act="close-drawer"]');
+  await mock('base');
+  await p.locator('.panel [data-act="jira-sync"]').click(); await p.waitForSelector('#jira-result .okbox', { timeout: 15000 });
 
   // 8. Sauvegarde / restauration / rechargement
   const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);

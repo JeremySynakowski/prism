@@ -11,6 +11,7 @@ Il lit le backlog Jira pour vous aider à :
 - **Visualiser** : story map *Epics → Features → stories* avec tranches de release (MVP, R2…), export HTML.
 - **Découper** : une Feature Jira en User Stories INVEST au format du template de l'équipe (ex-Jira INVEST Splitter, intégré) : IA (OpenRouter, OpenAI, Anthropic Claude) ou moteur local, documents métier, contrôle qualité, revue (accepter, modifier, régénérer, découper), copier-coller vers Jira.
 - **Documenter** : specs et maquettes rattachées à un ticket Jira.
+- **Suivre** : à chaque lecture du backlog, les changements depuis la lecture précédente (tickets nouveaux, terminés, modifiés, sortis du backlog).
 
 L'outil ne crée ni ne modifie jamais rien dans Jira : toutes ses requêtes vers Jira sont des lectures (GET).
 

@@ -103,6 +103,7 @@ async function jiraSync() {
       }
       miss.forEach(k => have.add(k));
     }
+    const prev = S.issues, hadSync = S.order.length > 0;
     S.issues = {}; S.order = []; jiraDirty = true;
     list.forEach(i => {
       i.blocks = [];
@@ -113,11 +114,52 @@ async function jiraSync() {
     });
     list.forEach(i => (i._links || []).forEach(({ a, b }) => { if (S.issues[a] && !S.issues[a].blocks.includes(b)) S.issues[a].blocks.push(b); }));
     list.forEach(i => { delete i._links; delete i.jw; });
-    S.lastSync = Date.now();
+    // Comparaison avec la lecture précédente, seulement si la requête n'a pas changé
+    S.changes = !hadSync ? null : { at: Date.now(), since: S.lastSync, ...(S.lastJql && S.lastJql !== jql ? { queryChanged: true } : diffBacklog(prev, S.issues)) };
+    S.lastJql = jql; S.lastSync = Date.now();
     save(); render();
-    say(`<div class="okbox">${raw.length} ticket(s) lus${list.length > raw.length ? ` + ${list.length - raw.length} parent(s)` : ''}. ${raw.length >= 5000 ? 'Limite de 5 000 tickets atteinte : affinez la requête JQL.' : ''}</div>`);
+    const n = chgCount(S.changes);
+    say(`<div class="okbox">${raw.length} ticket(s) lus${list.length > raw.length ? ` + ${list.length - raw.length} parent(s)` : ''}.${S.changes && !S.changes.queryChanged ? ` ${n ? `${n} changement(s) depuis la lecture précédente : voir ci-dessous.` : 'Aucun changement depuis la lecture précédente.'}` : ''} ${raw.length >= 5000 ? 'Limite de 5 000 tickets atteinte : affinez la requête JQL.' : ''}</div>`);
     toast(`Jira synchronisé : ${list.length} ticket(s)`, 'ok');
   } catch (e) { say(`<div class="errbox">${esc(e.message)}</div>`); toast(e.message, 'err'); }
+}
+/* --------------- Changements depuis la lecture précédente --------------- */
+const CHG_FIELDS = [['status', 'Statut'], ['parent', 'Parent'], ['versions', 'Version'], ['sp', 'Estimation'], ['summary', 'Titre']];
+function chgVal(i, f) {
+  if (f === 'versions') return (i.fixVersions || []).map(v => v.name).join(', ');
+  if (f === 'sp') return i.sp === null || i.sp === undefined ? '' : String(i.sp);
+  return i[f] || '';
+}
+// Compare deux lectures (sous-tâches ignorées) ; les tickets sortis gardent de quoi être affichés
+function diffBacklog(before, after) {
+  const c = { added: [], done: [], changed: [], removed: [] };
+  Object.values(after).filter(i => !i.subtask).forEach(i => {
+    const o = before[i.key];
+    if (!o) return c.added.push(i.key);
+    if (i.cat === 'done' && o.cat !== 'done') return c.done.push(i.key);
+    const what = CHG_FIELDS.map(([f]) => ({ f, from: chgVal(o, f), to: chgVal(i, f) })).filter(x => x.from !== x.to);
+    if (what.length) c.changed.push({ key: i.key, what });
+  });
+  Object.values(before).filter(o => !o.subtask && !after[o.key]).forEach(o => c.removed.push({ key: o.key, type: o.type, level: o.level, summary: o.summary }));
+  return c;
+}
+const chgCount = c => c && !c.queryChanged ? c.added.length + c.done.length + c.changed.length + c.removed.length : 0;
+function viewChanges() {
+  const c = S.changes;
+  if (!c) return '';
+  const when = t => t ? new Date(t).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '?';
+  const head = `<section class="panel" id="changes"><h2>Changements depuis la lecture précédente</h2>
+    <p class="sub">Lecture du ${when(c.at)} comparée à celle du ${when(c.since)}. Les sous-tâches ne sont pas suivies.</p>`;
+  if (c.queryChanged) return `${head}<p class="muted">La requête a changé : pas de comparaison possible avec la lecture précédente.</p></section>`;
+  if (!chgCount(c)) return `${head}<p class="muted">Aucun changement dans Jira.</p></section>`;
+  const keyBtn = k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`;
+  const row = (k, detail) => { const i = iss(k); return i ? `<tr><td>${typeBadge(i)}</td><td class="key">${keyBtn(k)}</td><td>${esc(i.summary)}</td><td>${detail(i)}</td></tr>` : ''; };
+  const what = x => x.what.map(w => `${esc(CHG_FIELDS.find(([f]) => f === w.f)[1])} : ${esc(w.from || '—')} → ${esc(w.to || '—')}`).join('<br>');
+  const gone = x => { const u = jiraUrl(x.key); return `<tr><td>${typeBadge(x)}</td><td class="key">${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(x.key)}</a>` : esc(x.key)}</td><td>${esc(x.summary)}</td><td class="muted">supprimé dans Jira ou hors de la requête</td></tr>`; };
+  const groups = [['Nouveaux', c.added.map(k => row(k, stBadge))], ['Terminés', c.done.map(k => row(k, stBadge))],
+    ['Modifiés', c.changed.map(x => row(x.key, () => what(x)))], ['Sortis du backlog', c.removed.map(gone)]];
+  return `${head}${groups.filter(([, rows]) => rows.length).map(([t, rows]) =>
+    `<details open><summary><b>${t} (${rows.length})</b></summary><table class="grid chg"><colgroup><col style="width:110px"><col style="width:100px"><col><col style="width:34%"></colgroup><tbody>${rows.join('')}</tbody></table></details>`).join('')}</section>`;
 }
 async function jiraFields() {
   try {
@@ -166,6 +208,7 @@ function viewJira() {
     <div id="jira-result"></div>
     ${tp.length ? `<p class="muted">Hiérarchie détectée : ${tp.map(t => `${esc(t.name)} <span class="muted">(niv. ${t.level})</span>`).join(' · ')}</p>` : ''}
   </section>
+  ${viewChanges()}
   <section class="panel">
     <h2>Champs Jira utilisés</h2>
     <p class="sub">Facultatif. Les noms de champs varient d’une entreprise à l’autre : chargez-les puis vérifiez l’association. Relancez ensuite une lecture du backlog.</p>

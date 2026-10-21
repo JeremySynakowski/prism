@@ -36,7 +36,19 @@ for k, s, p, sd, due, team in feats:
         n += 1
 for j in range(3): add(f"PAY-{200+j}", f"Story orpheline {j+1}", "Story")
 add("PAY-300", "Sous-tâche technique", "Sous-tâche", "new", "PAY-100")
-import time, threading
+import copy, time, threading
+BASE = copy.deepcopy(I)
+def variant(name):
+    # Route de test seulement (POST /__test/jira) : simule des changements dans Jira entre deux lectures
+    I[:] = copy.deepcopy(BASE)
+    if name != 'modifie': return
+    get = lambda k: next(x for x in I if x['key'] == k)
+    get('PAY-106')['fields']['status'] = st('done')
+    f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13
+    get('PAY-108')['fields']['parent'] = {'key': 'PAY-12'}
+    get('PAY-103')['fields']['fixVersions'] = [R1]
+    I.remove(get('PAY-202'))
+    add('PAY-400', 'Payer en plusieurs fois', 'Story', 'new', 'PAY-10')
 LOCK = threading.Lock()
 INV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'invest')
 SESSION = {'auth': None, 'saved': None}
@@ -64,7 +76,9 @@ class H(http.server.BaseHTTPRequestHandler):
         elif f.endswith('.css'): ct = 'text/css; charset=utf-8'
         else: ct = 'application/javascript'
         self.send(200, data, ct)
-    def do_POST(self): self.api('POST')
+    def do_POST(self):
+        if self.path == '/__test/jira': variant(self.body().get('variant')); return self.send(200, {"ok": True})
+        self.api('POST')
     def do_PUT(self): self.api('PUT')
     def api(self, method):
         if self.headers.get('X-Outil-Key') != KEY: return self.send(403, b'bad key', 'text/plain')

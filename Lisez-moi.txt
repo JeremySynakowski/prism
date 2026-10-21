@@ -36,6 +36,12 @@ PREMIÈRE CONNEXION À JIRA CLOUD
 5. « Lire le backlog Jira ». Ensuite, le bouton « ↻ Synchroniser » en haut
    relit Jira à tout moment. Vos notes (WSJF, dates, tranches…) sont
    conservées d'une synchronisation à l'autre.
+6. À chaque nouvelle lecture, l'onglet Jira affiche les changements depuis
+   la lecture précédente : tickets nouveaux, terminés, modifiés (statut,
+   parent, version, estimation, titre) et sortis du backlog (supprimés
+   dans Jira ou ne correspondant plus à la requête). Cliquez sur une clé
+   pour ouvrir le ticket. Si vous changez la clé du projet ou la requête,
+   la comparaison est sautée pour cette lecture.
 
 Le token est confié au serveur local (la fenêtre noire), jamais au
 navigateur. S'il est mémorisé, il est chiffré par Windows (DPAPI) pour votre

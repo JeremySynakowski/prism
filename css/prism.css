@@ -68,6 +68,8 @@ table.grid th { text-align: left; font-size: 12px; color: var(--muted); font-wei
 table.grid td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 table.grid tr:hover td { background: var(--panel2); }
 table.grid select { padding: 3px 4px; }
+table.grid.chg { table-layout: fixed; margin: 4px 0 10px; }
+table.grid.chg td { overflow-wrap: anywhere; }
 td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: nowrap; }
 .type { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); white-space: nowrap; }
 .lvl2 { background: #f3f0ff; border-color: #d0bfff; color: #6741d9; } .lvl1 { background: #e7f5ff; border-color: #a5d8ff; color: #1864ab; }
