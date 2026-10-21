@@ -12,6 +12,7 @@ Il lit le backlog Jira pour vous aider à :
 - **Découper** : une Feature Jira en User Stories INVEST au format du template de l'équipe (ex-Jira INVEST Splitter, intégré) : IA (OpenRouter, OpenAI, Anthropic Claude) ou moteur local, documents métier, contrôle qualité, revue (accepter, modifier, régénérer, découper), copier-coller vers Jira.
 - **Documenter** : specs et maquettes rattachées à un ticket Jira.
 - **Suivre** : « ↻ Synchroniser » (bandeau du haut), ou automatiquement à l'ouverture de Prism et à la fréquence choisie dans Réglages, relit Jira ; le bandeau indique l'heure de lecture et le nombre de changements depuis la lecture précédente, détaillés dans un panneau (tickets nouveaux, terminés, modifiés, sortis du backlog ; filtre sprint actif / backlog général si le champ Sprint est associé) et signalés par une pastille dans l'onglet WSJF. L'onglet Jira est réservé au paramétrage.
+- **Assainir** : la pastille « ⚕ » du bandeau compte les tickets à corriger ; son panneau les regroupe par règle (sans parent, sans estimation, WSJF non noté, bloqués par un ticket ouvert, statuts parent / enfants incohérents, fin d'une feature après celle de son epic, version dépassée, tickets anciens). Règles activables une à une et ancienneté réglable dans Réglages ; contrôles faits sur les tickets déjà lus, sans écriture dans Jira.
 
 L'outil ne crée rien dans Jira et n'y modifie qu'une chose, à votre demande : « Envoyer vers Jira » (onglet WSJF) écrit vos notes et le score WSJF dans les champs associés, après aperçu et confirmation. L'ordre du backlog n'est jamais modifié ; toutes les autres requêtes vers Jira sont des lectures (GET).
 
@@ -51,7 +52,7 @@ Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
 
 ### Application (`js/`)
 
-`commun.js` (utilitaires, modales, export) → `stockage.js` (IndexedDB, sauvegardes) → `modele.js` (WSJF, hiérarchie, avancement) → un fichier par onglet (`wsjf.js`, `roadmap.js`, `storymap.js`, `documents.js`, `jira.js`, `invest-template.js` + `invest.js`, `reglages.js`) et `tiroir.js` (détail d'un ticket) → `app.js` (navigation, actions, démarrage), chargé en dernier.
+`commun.js` (utilitaires, modales, export) → `stockage.js` (IndexedDB, sauvegardes) → `modele.js` (WSJF, hiérarchie, avancement) → un fichier par onglet (`wsjf.js`, `roadmap.js`, `storymap.js`, `documents.js`, `jira.js`, `invest-template.js` + `invest.js`, `reglages.js`), `tiroir.js` (détail d'un ticket) et `sante.js` (santé du backlog) → `app.js` (navigation, actions, démarrage), chargé en dernier.
 
 Les tickets Jira sont enregistrés à part de vos données (clé `jira` d'IndexedDB) : une note ou une date ne réécrit pas tout le backlog. Les bibliothèques d'aperçu (`lib/`, 1,6 Mo) ne sont chargées qu'au premier aperçu Word ou Excel.
 

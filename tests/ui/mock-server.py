@@ -12,9 +12,13 @@ R1 = {"name": "R1", "releaseDate": "2026-12-15"}; R2 = {"name": "R2", "releaseDa
 SP11 = {"id": 11, "name": "Sprint 11", "state": "closed"}; SP12 = {"id": 12, "name": "Sprint 12", "state": "active"}; SP13 = {"id": 13, "name": "Sprint 13", "state": "future"}
 SPRINTS = {"PAY-10": [SP12], "PAY-11": [SP11, SP13]}
 I = []
+# Date de création (champ « created ») : récente pour tous, sauf ce que change la variante « sante »
+import time as _t
+ago = lambda d: _t.strftime('%Y-%m-%dT09:00:00.000+0200', _t.localtime(_t.time() - d * 86400))
+day = lambda d: _t.strftime('%Y-%m-%d', _t.localtime(_t.time() + d * 86400))
 def add(key, summary, t, cat="new", parent=None, **f):
     fields = {"summary": summary, "issuetype": it(t), "status": st(cat), "labels": f.pop("labels", []), "components": [{"name": c} for c in f.pop("components", [])],
-              "fixVersions": f.pop("fixVersions", []), "issuelinks": f.pop("links", []), "duedate": f.pop("due", None)}
+              "fixVersions": f.pop("fixVersions", []), "issuelinks": f.pop("links", []), "duedate": f.pop("due", None), "created": f.pop("created", ago(10))}
     if parent: fields["parent"] = {"key": parent}
     fields.update(f); I.append({"key": key, "fields": fields})
 add("PAY-1", "Payer avec son mobile", "Epic", "indeterminate")
@@ -45,8 +49,16 @@ BASE = copy.deepcopy(I)
 def variant(name):
     # Route de test seulement (POST /__test/jira) : simule des changements dans Jira entre deux lectures
     I[:] = copy.deepcopy(BASE)
-    if name != 'modifie': return
     get = lambda k: next(x for x in I if x['key'] == k)
+    if name == 'sante':
+        # Santé du backlog : epic qui finit avant une de ses features, statuts parent / enfants incohérents,
+        # version dont la date est passée, ticket ancien
+        get('PAY-1')['fields']['duedate'] = '2026-12-31'
+        get('PAY-125')['fields']['status'] = st('new')
+        for k in range(120, 125): get(f'PAY-{k}')['fields']['status'] = st('done')
+        get('PAY-105')['fields']['fixVersions'] = [{"name": "R0", "releaseDate": day(-30)}]
+        get('PAY-201')['fields']['created'] = ago(200)
+    if name != 'modifie': return
     get('PAY-106')['fields']['status'] = st('done')
     f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13; f['customfield_10020'] = [SP12]
     get('PAY-108')['fields']['parent'] = {'key': 'PAY-12'}

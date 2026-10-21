@@ -280,6 +280,49 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('.drawer header [data-act="close-drawer"]');
   await mock('base'); await syncTop();
 
+  // 7 bis bis. Santé du backlog : tickets à corriger, regroupés par règle (aucune écriture vers Jira)
+  await mock('sante'); await syncTop();
+  s = await st();
+  ok('Date de création lue dans Jira', /^\d{4}-\d{2}-\d{2}$/.test(s.issues['PAY-201'].created || '') && s.issues['PAY-201'].created < s.issues['PAY-200'].created, s.issues['PAY-201'].created);
+  const badge = () => p.textContent('#health-badge').then(t => +(t.match(/\d+/) || [-1])[0]);
+  const nBadge = await badge();
+  ok('Bandeau : pastille de santé avec un compteur', nBadge > 0 && (await p.getAttribute('#health-badge', 'title')).includes('Santé du backlog'), String(nBadge));
+  await p.click('#health-badge');
+  await p.waitForSelector('#health');
+  const hGroup = async r => (await p.locator(`#health [data-rule="${r}"] [data-act="open"]`).evaluateAll(l => l.map(x => x.dataset.key))).sort().join();
+  ok('Sans parent : stories orphelines (epics exclus)', await hGroup('orphan') === 'PAY-200,PAY-201,PAY-202', await hGroup('orphan'));
+  ok('Sans estimation (story points)', await hGroup('estimate') === 'PAY-200,PAY-201,PAY-202', await hGroup('estimate'));
+  const hW = await hGroup('wsjf');
+  ok('WSJF non noté (tickets terminés exclus)', hW.includes('PAY-107') && !hW.includes('PAY-104') && !hW.includes('PAY-100'), hW);
+  ok('Bloqué par un ticket encore ouvert', await hGroup('blocked') === 'PAY-12,PAY-13' && (await p.textContent('#health [data-rule="blocked"]')).includes('PAY-10'), await hGroup('blocked'));
+  ok('Parent terminé avec des enfants ouverts', await hGroup('parentDone') === 'PAY-15', await hGroup('parentDone'));
+  ok('Enfants tous terminés, parent ouvert', await hGroup('kidsDone') === 'PAY-14', await hGroup('kidsDone'));
+  ok('Fin d’une Feature après celle de son epic', await hGroup('dates') === 'PAY-11' && (await p.textContent('#health [data-rule="dates"]')).includes('31/12/2026'), await hGroup('dates'));
+  ok('Version dont la date est passée, ticket non terminé', (await hGroup('version')).split(',').includes('PAY-105') && (await p.textContent('#health [data-rule="version"]')).includes('R0'), await hGroup('version'));
+  ok('Ticket ancien (plus de 90 jours)', await hGroup('old') === 'PAY-201', await hGroup('old'));
+  const hKeys = await p.locator('#health [data-act="open"]').evaluateAll(l => new Set(l.map(x => x.dataset.key)).size);
+  ok('Compteur du bandeau = tickets distincts à corriger', hKeys === nBadge, `${hKeys} / ${nBadge}`);
+  await p.screenshot({ path: SHOT + '/12-sante.png' });
+  await p.locator('#health [data-rule="old"] [data-act="open"][data-key="PAY-201"]').click();
+  ok('Un ticket s’ouvre dans le tiroir, avec retour à la santé du backlog', (await p.textContent('.drawer header')).includes('PAY-201') && await p.locator('.drawer header [data-act="health"]').count() === 1);
+  await p.click('.drawer header [data-act="health"]');
+  ok('Retour au panneau de santé', await p.locator('#health').count() === 1);
+  await p.click('.drawer header [data-act="close-drawer"]');
+  // Réglages : règles activées une à une, ancienneté réglable
+  await tab('settings');
+  await p.uncheck('[data-hrule="wsjf"]');
+  s = await st();
+  ok('Règle désactivée dans Réglages', s.settings.health.off.includes('wsjf') && await badge() < nBadge, `${await badge()} / ${nBadge}`);
+  await p.fill('[data-hdays]', '365'); await p.locator('[data-hdays]').blur();
+  ok('Ancienneté réglable', (await st()).settings.health.oldDays === 365);
+  await p.locator('.panel', { has: p.locator('h2', { hasText: 'Santé du backlog' }) }).screenshot({ path: SHOT + '/13-sante-reglages.png' });
+  await p.click('#health-badge'); await p.waitForSelector('#health');
+  ok('Règles désactivées ou sans ticket absentes du panneau', await p.locator('#health [data-rule="wsjf"]').count() === 0 && await p.locator('#health [data-rule="old"]').count() === 0);
+  await p.click('.drawer header [data-act="close-drawer"]');
+  await p.check('[data-hrule="wsjf"]'); await p.fill('[data-hdays]', '90'); await p.locator('[data-hdays]').blur();
+  ok('Santé du backlog : aucune écriture vers Jira', JSON.parse(fs.readFileSync(S + '/mock-log.json')).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+  await mock('base'); await syncTop();
+
   // 7 ter. Synchronisation automatique (Réglages) : à l'ouverture et à intervalle régulier
   await tab('settings'); await p.check('[data-jopt="autoSync"]');
   await p.selectOption('[data-syncevery]', '15');

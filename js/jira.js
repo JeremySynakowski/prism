@@ -69,7 +69,7 @@ function parseIssue(x) {
     parent: (f.parent && f.parent.key) || '',
     fixVersions: (f.fixVersions || []).map(v => ({ name: v.name, date: v.releaseDate || '' })),
     labels: f.labels || [], components: (f.components || []).map(c => c.name),
-    due: d(f.duedate), start: F.start ? d(f[F.start]) : '', team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
+    due: d(f.duedate), created: d(f.created), start: F.start ? d(f[F.start]) : '', team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
     sprint: F.sprint ? activeSprints(f[F.sprint]) : undefined,   // inconnu tant que le champ n'est pas associé
     jw: Object.fromEntries(['bv', 'tc', 'rr', 'js', 'ws'].map(k => [k, F[k] ? num(f[F[k]]) : null])),   // valeurs WSJF de Jira
     _links: blocks,
@@ -95,7 +95,7 @@ async function jiraSync(auto = false) {
   const jql = j.jql || (j.project ? `project = "${j.project}" ORDER BY rank` : '');
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
-  const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'issuelinks',
+  const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'created', 'issuelinks',
     ...['start', 'team', 'sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'ws'].map(k => F[k]).filter(Boolean)].join(',');
   jiraBusy = { n: 0 }; paintSync();
   try {
