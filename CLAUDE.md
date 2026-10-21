@@ -24,6 +24,10 @@ Prism est le compagnon du Product Owner pour **Jira Cloud, en lecture seule sauf
 - JavaScript sans dépendance, dans le style existant : fonctions courtes, gabarits HTML en template strings, `$`/`$$` pour le DOM, délégation d'événements via `data-act` et l'objet `ACT`.
 - Mettre à jour `README.md` et `Lisez-moi.txt` (mode d'emploi utilisateur) quand un comportement visible ou un fichier change.
 
+## Agents spécialisés
+- `.claude/agents/backlog-po.md` (gestion de backlog : tickets déjà dans Jira) et `.claude/agents/discovery-po.md` (Discovery : avant Jira). Deux temps : « proposition » (aucune modification), puis « réalisation » de l'évolution choisie par l'utilisateur.
+- En réalisation, chacun travaille sur sa branche (`backlog/…`, `discovery/…`) partie d'`origin/main`, pousse cette branche et ouvre une pull request : **jamais de push ni de fusion sur `main`**, l'utilisateur valide et fusionne.
+
 ## Tests
 - Tout lancer : `tests/run-all.sh` (ou `tests/run-all.sh serveur` / `tests/run-all.sh ui`). Sous WSL, les suites PowerShell passent par `powershell.exe` ; les bibliothèques manquantes de Chromium sont téléchargées dans `tests/ui/.deps` si besoin.
 - `tests/server/Template.Tests.ps1` : fonctions du moteur. `tests/server/E2E.Tests.ps1` : vrai serveur + faux Jira + fausse IA (Windows uniquement).

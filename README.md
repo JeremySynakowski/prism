@@ -81,4 +81,6 @@ Tout lancer depuis WSL (ou Linux pour l'interface seule) : `tests/run-all.sh`, o
 - Serveur de bout en bout (faux Jira, fausse IA, Windows) : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1`
 - Interface (Playwright, Linux / WSL) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh`. Si Chromium signale des bibliothèques système manquantes : `sudo npx playwright install-deps` (le script `run-all.sh` sait s'en passer).
 
+Deux agents Claude Code (`.claude/agents/`) aident à faire évoluer Prism : `backlog-po` (gestion de backlog) et `discovery-po` (Discovery produit). Ils proposent des évolutions, puis implémentent celle choisie sur une branche et ouvrent une pull request, sans jamais toucher à `main`.
+
 La CI GitHub (`.github/workflows/tests.yml`) lance ces suites à chaque push sur `main` et à chaque pull request : moteur et serveur sous Windows PowerShell 5.1, interface sous Ubuntu.
