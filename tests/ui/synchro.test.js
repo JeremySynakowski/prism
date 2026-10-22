@@ -58,14 +58,15 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   await p.click('[data-act="pc-suggest"]');
   ok('Suggestion OneDrive reprise dans le champ', await p.inputValue('#pc-folder') === 'C:\\Users\\po\\OneDrive\\Prism');
   await p.click('[data-act="pc-folder"]');
-  await until(async () => (await writes()).length === 1);
+  // Référence mémorisée par la page à la réception de la réponse, après l'écriture côté serveur : attendre les deux
+  await until(async () => { const bs = await base(), x = await remote(); return (await writes()).length === 1 && !!bs && !!x.file && bs.rev === x.file.rev; });
   let w = await writes(), r = await remote(), f = r.file;
   ok('Activation : fichier écrit dans le dossier (premier poste)', r.folder === 'C:\\Users\\po\\OneDrive\\Prism' && f && f.app === 'outil-po' && f.kind === 'synchro' && w[0].expect === '', JSON.stringify(w.map(x => x.expect)));
   ok('Fichier : en-tête (version, poste) puis état', f.rev && f.parentRev === null && f.device.name === 'PC-TEST' && f.state.settings.jira.project === 'PAY' && Object.keys(f)[Object.keys(f).length - 1] === 'state');
   ok('Fichier : ni tickets Jira ni changements (relus sur chaque poste)', !('issues' in f.state) && !('order' in f.state) && !('lastSync' in f.state) && !('changes' in f.state));
   const raw = JSON.stringify(f);
   ok('Fichier : ni token Jira ni clé IA', !raw.includes('bon-token') && !raw.includes('sk-secret-ia'));
-  ok('Base de ce poste mémorisée (version écrite)', (await base()).rev === f.rev);
+  ok('Base de ce poste mémorisée (version écrite)', ((await base()) || {}).rev === f.rev);
   ok('Indicateur « Postes » affiché', await p.locator('#pc-status').isVisible() && (await p.textContent('#pc-status')).includes('Postes'));
   await p.screenshot({ path: SHOT + '/01-reglages.png', fullPage: true });
 
@@ -113,11 +114,15 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   await dialog().waitFor({ timeout: 5000 });
   const kept = toastHas('conflits/prism-POSTE-A-');   // message affiché quelques secondes : attendu dès le clic
   await dialog().locator('button', { hasText: 'Garder la version de ce poste' }).click();
-  await until(async () => (await remote()).conflicts.length === 1 && (await remote()).file.parentRev === 'rev-a-2');
+  // Le fichier est écrit côté serveur avant que la page reçoive la réponse et mémorise la version de référence :
+  // attendre les deux, sinon la vérification de la référence peut passer juste avant son écriture
+  await until(async () => { const x = await remote(), bs = await base(); return x.conflicts.length === 1 && x.file.parentRev === 'rev-a-2' && !!bs && bs.rev === x.file.rev; });
   r = await remote(); f = r.file;
+  const bs6 = await base();
   ok('Garder ce poste : version du poste A copiée dans « conflits »', r.conflicts.length === 1 && r.conflicts[0].rev === 'rev-a-2' && r.conflicts[0]._name.startsWith('prism-POSTE-A-'), r.conflicts.map(c => c._name).join());
-  ok('Garder ce poste : fichier = version de ce poste', f.parentRev === 'rev-a-2' && f.state.local['PAY-13'].bv === 13 && f.state.local['PAY-14'].bv === 5 && f.state.discovery[0].title === 'Fiche du poste A' && (await base()).rev === f.rev,
-    `${f.rev} ← ${f.parentRev} · ${(await log()).filter(l => l.p.startsWith('/api/sync/') && l.m === 'POST').map(l => l.p).join(' ')} · ${await p.textContent('#pc-line').catch(() => '')} · ${await p.textContent('#toast')}`);
+  ok('Garder ce poste : fichier = version de ce poste', f.parentRev === 'rev-a-2' && f.state.local['PAY-13'].bv === 13 && f.state.local['PAY-14'].bv === 5 && f.state.discovery[0].title === 'Fiche du poste A',
+    `${f.rev} ← ${f.parentRev} · PAY-13 ${JSON.stringify(f.state.local['PAY-13'])} · PAY-14 ${JSON.stringify(f.state.local['PAY-14'])} · fiche ${f.state.discovery[0] && f.state.discovery[0].title} · ${(await log()).filter(l => l.p.startsWith('/api/sync/') && l.m === 'POST').map(l => l.p).join(' ')}`);
+  ok('Garder ce poste : version de référence = fichier écrit', !!bs6 && bs6.rev === f.rev, `référence ${bs6 && bs6.rev} · fichier ${f.rev}`);
   ok('Garder ce poste : message avec le nom de la copie', await kept);
 
   // 7. Prendre la version de l'autre poste : la version de ce poste est copiée dans « conflits »
