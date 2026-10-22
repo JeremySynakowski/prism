@@ -21,6 +21,10 @@ const log = readLog;
   const st = () => p.evaluate(() => S);
   const fiche = async () => (await st()).discovery[0];
   const pathOn = async () => (await p.locator('.disc-path li.on').count()) === 1 ? (await p.textContent('.disc-path li.on')).trim() : '';
+  // État de chaque étape du parcours : done (faite), todo (sautée, à compléter), on (prochaine à faire), '' (à venir)
+  const pathStates = () => p.$$eval('.disc-path li', l => l.map(x => x.classList.contains('done') ? 'done' : x.classList.contains('todo') ? 'todo' : x.classList.contains('on') ? 'on' : '').join(','));
+  const pill = name => p.locator('.disc-item', { hasText: name }).locator('.disc-st.done');
+  const pathEnd = async () => (await p.locator('#disc-end').count()) ? (await p.textContent('#disc-end')).trim() : '';
   const clip = async () => { await p.waitForTimeout(300); return p.evaluate(() => navigator.clipboard.readText()); };
 
   // 0. Connexion Jira et lecture du backlog (pour relier une fiche à une Feature)
@@ -85,8 +89,8 @@ const log = readLog;
   const h1 = await p.evaluate(() => [discCopyHtml(discCur()), discHtml(discCur())]);
   ok('Copie mise en forme : titre en tête', h1[0] === '<h2>Paiement fractionné</h2>' + h1[1], h1[0].slice(0, 60));
   await p.selectOption('[data-disc="status"]', 'valid');
-  ok('Validée : étape ② en évidence, plus d’avertissement', (await pathOn()).includes('Valider') && await p.locator('#disc-warn').count() === 0
-    && await p.locator('.disc-path li.done').count() === 1, await pathOn());
+  ok('Validée : ① et ② faites, ③ à faire, plus d’avertissement', (await pathStates()) === 'done,done,on,' && (await pathOn()).includes('Créer dans Jira') && await p.locator('#disc-warn').count() === 0, await pathStates());
+  ok('Fiche non découpée : ni pastille ni ligne de fin', await pill('Paiement fractionné').count() === 0 && (await pathEnd()) === '');
   await p.screenshot({ path: SHOT + '/00-parcours.png', fullPage: true });
 
   // 4. Découper en User Stories
@@ -99,10 +103,16 @@ const log = readLog;
   s = await st();
   const ak = await p.evaluate(() => IV.cur.featureKey);
   ok('Clé de l’analyse mémorisée sur la fiche', s.discovery[0].analysisKey === ak && !!s.analyses[ak], ak);
+  const ivMsg1 = await p.evaluate(() => IV.msg.kind + ' ' + IV.msg.text);
+  ok('Découpage INVEST : rattaché à la fiche, reste la clé Jira', ivMsg1.includes('Découpage rattaché à la fiche « Paiement fractionné » ; reste à compléter : clé Jira de la Feature') && !ivMsg1.includes('Discovery terminée'), ivMsg1);
   ok('Requête d’analyse : texte de la fiche', (await log()).filter(l => l.p === '/api/invest/analyze').pop().body.input === input);
   await tab('discovery');
   ok('La fiche indique son découpage', (await p.textContent('#view')).includes('2 US'));
-  ok('Découpage rattaché : étape ④ en évidence', (await pathOn()).includes('Découper'), await pathOn());
+  ok('Découpé sans clé Jira : ④ faite, ③ à compléter (orange), aucune étape en cours', (await pathStates()) === 'done,done,todo,done' && await p.locator('.disc-path li.on').count() === 0, await pathStates());
+  ok('Découpé sans clé Jira : pas de pastille, la ligne dit ce qui manque', await pill('Paiement fractionné').count() === 0
+    && (await pathEnd()).includes('Découpage fait ; reste à compléter : clé Jira de la Feature'), await pathEnd());
+  ok('Étape sautée : libellé « à compléter »', /À compléter : copier-coller/.test(await p.textContent('.disc-path li.todo')));
+  await p.screenshot({ path: SHOT + '/05-a-completer.png', fullPage: true });
   // Fiche modifiée : le découpage précédent est retrouvé
   await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 250 €.');
   await p.click('[data-act="disc-cut"]');
@@ -115,6 +125,18 @@ const log = readLog;
   await p.fill('[data-disc="jiraKey"]', ' pay-10 '); await p.locator('[data-disc="jiraKey"]').blur();
   s = await st();
   ok('Clé Jira saisie, normalisée', s.discovery[0].jiraKey === 'PAY-10' && (await p.inputValue('[data-disc="jiraKey"]')) === 'PAY-10');
+  ok('Validée + clé + découpage : frise entièrement validée, sans recharger', (await pathStates()) === 'done,done,done,done', await pathStates());
+  ok('Discovery terminée : pastille dans la liste et ligne de fin', await pill('Paiement fractionné').count() === 1 && (await pill('Paiement fractionné').textContent()) === 'Discovery terminée'
+    && (await pathEnd()).startsWith('Discovery terminée') && (await pathEnd()).includes('2 US'), await pathEnd());
+  await p.screenshot({ path: SHOT + '/06-terminee.png', fullPage: true });
+  // Fiche complète : le découpage relancé l'annonce dans l'onglet INVEST
+  await p.click('[data-act="disc-cut"]');
+  await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
+  await p.click('[data-act="iv-go"]');
+  await p.waitForFunction(() => !IV.running && IV.msg && IV.msg.kind === 'ok', null, { timeout: 20000 });
+  const ivMsg2 = await p.evaluate(() => IV.msg.kind + ' ' + IV.msg.text);
+  ok('Découpage INVEST d’une fiche complète : « Discovery terminée »', ivMsg2.includes('Fiche « Paiement fractionné » : Discovery terminée') && !ivMsg2.includes('reste à compléter'), ivMsg2);
+  await tab('discovery');
   ok('Feature reconnue dans le backlog', (await p.textContent('#disc-jira')).includes('Paiement QR code'));
   await p.click('#disc-jira [data-act="open"]');
   await p.waitForSelector('.drawer');
@@ -134,13 +156,25 @@ const log = readLog;
   await p.fill('[data-disc="title"]', '<img src=x onerror="window.__xss=1">Idée');
   ok('Fiche vide : étape ①', (await pathOn()).includes('Cadrer'));
   await p.fill('[data-disc="jiraKey"]', 'PAY-11'); await p.locator('[data-disc="jiraKey"]').blur();
-  ok('Clé Jira saisie : étape ③ en évidence sans recharger', (await pathOn()).includes('Créer dans Jira') && await p.locator('.disc-path li.done').count() === 2, await pathOn());
+  ok('Clé Jira sans validation : ③ faite, ② à compléter, ④ à faire', (await pathStates()) === 'done,todo,done,on' && (await pathOn()).includes('Découper'), await pathStates());
   await p.selectOption('[data-disc="status"]', 'drop');
   await tab('wsjf'); await tab('discovery');
   ok('Texte échappé dans la liste', await p.locator('.disc-list img').count() === 0 && !(await p.evaluate(() => window.__xss)) && (await p.textContent('.disc-list')).includes('<img'));
   ok('Deux fiches, la plus récente en tête', (await st()).discovery.length === 2 && (await p.locator('.disc-item').first().textContent()).includes('Idée'));
   await p.locator('.disc-item', { hasText: 'Paiement fractionné' }).click();
   ok('Sélection d’une fiche dans la liste', (await p.inputValue('[data-disc="title"]')) === 'Paiement fractionné');
+  ok('Fiche avec seulement une clé : pas de pastille', await pill('onerror').count() === 0);
+  // Critère strict : découpée et clé saisie, mais plus « Validée » : pas terminée, ② en orange
+  await p.selectOption('[data-disc="status"]', 'test');
+  ok('Découpée mais non Validée : pas de pastille, ② à compléter', await pill('Paiement fractionné').count() === 0 && (await pathStates()) === 'done,todo,done,done'
+    && (await pathEnd()).includes('reste à compléter : statut « Validée »') && !(await pathEnd()).includes('clé Jira'), (await pathStates()) + ' ' + await pathEnd());
+  await p.selectOption('[data-disc="status"]', 'valid');
+  ok('De nouveau Validée : terminée tout de suite', await pill('Paiement fractionné').count() === 1 && (await pathStates()) === 'done,done,done,done');
+  // Analyse purgée (plus de 30 analyses) : la fiche reste terminée, seule la mention du découpage disparaît
+  const purged = await p.evaluate(() => { const f = discCur(), a = S.analyses[f.analysisKey]; delete S.analyses[f.analysisKey]; render(); return a; });
+  ok('Analyse purgée : fiche toujours terminée, sans « Découpage du »', await pill('Paiement fractionné').count() === 1 && (await pathStates()) === 'done,done,done,done'
+    && !(await p.textContent('.disc-edit')).includes('Découpage du') && (await pathEnd()).startsWith('Discovery terminée') && !(await pathEnd()).includes('US'), await pathEnd());
+  await p.evaluate(a => { S.analyses[discCur().analysisKey] = a; save(); render(); }, purged);
   await p.screenshot({ path: SHOT + '/03-liste.png', fullPage: true });
 
   // Fiche ancienne, sans job, statut ni clé : s'affiche sans erreur
@@ -172,7 +206,7 @@ const log = readLog;
   const imp = s.discovery[0];
   ok('Import de la fiche d’exemple : nouvelle fiche, sélectionnée', imp.title === 'Paiement fractionné' && imp.status === 'valid' && imp.persona.startsWith('Client particulier')
     && imp.job.want.includes('étaler') && imp.id !== s.discovery[1].id && imp.analysisKey === '' && (await p.inputValue('[data-disc="persona"]')).startsWith('Client particulier'));
-  ok('Fiche importée : parcours à l’étape ② Valider', (await p.textContent('.disc-path li.on')).includes('Valider'));
+  ok('Fiche importée (Validée, sans clé ni découpage) : ③ à faire, pas de pastille', (await pathStates()) === 'done,done,on,' && await pill('Paiement fractionné').count() === 1, await pathStates());
   // Comportements attendus : rubrique de la fiche, reprise dans la copie pour Jira et dans le texte du découpage
   ok('Rubrique « Comportements attendus » remplie par l’import', (await p.inputValue('[data-disc="behaviors"]')).startsWith('Le client doit pouvoir choisir') && imp.behaviors.split('\n').length === 6);
   await p.click('[data-act="disc-copy"]');
@@ -182,6 +216,7 @@ const log = readLog;
   await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
   ok('Découpage : le texte envoyé contient les comportements attendus', (await p.evaluate(() => IV.input)).includes("Comportements attendus\n- Le client doit pouvoir choisir") && (await p.evaluate(() => IV.input)).includes("\n- Le système doit afficher l'échéancier"));
   await tab('discovery');
+  ok('Clic sur « Découper » puis abandon : rien n’est marqué', (await st()).discovery[0].analysisKey === '' && (await pathStates()) === 'done,done,on,' && (await pathEnd()) === '');
   await p.fill('[data-disc="behaviors"]', 'Le client doit pouvoir annuler');
   ok('Saisie des comportements attendus enregistrée', (await st()).discovery[0].behaviors === 'Le client doit pouvoir annuler');
   await p.setInputFiles('#file-disc', await ex.path());

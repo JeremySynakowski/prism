@@ -142,8 +142,9 @@ async function ivAnalyze() {
     if (runId !== IV.runId) return;
     const stories = (Array.isArray(d.stories) ? d.stories : (d.stories ? [d.stories] : [])).map(x => Object.assign({}, upgradeStory(x), { reviewStatus: 'pending' }));
     const result = Object.assign({}, d); delete result.stories;
-    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories }; ivResetUi(); saveAnalysis(); discLinkAnalysis(input, IV.cur.featureKey);
-    let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` ⚠ ${d.contextWarning}`;
+    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories }; ivResetUi(); saveAnalysis();
+    const disc = discLinkAnalysis(input, IV.cur.featureKey);
+    let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` ⚠ ${d.contextWarning}`; if (disc) extra += ' ' + disc;
     IV.msg = { kind: 'ok', text: `Analyse terminée : ${stories.length} US validée(s), ${d.qualityRejected || 0} rejetée(s) par le contrôle qualité, ${d.documentsAnalyzed || 0} document(s) analysé(s), ${d.imageDocuments || 0} image(s), ${d.fileDocuments || 0} fichier(s) transmis à l’IA.${extra}` };
     ok = true;
   } catch (e) {
