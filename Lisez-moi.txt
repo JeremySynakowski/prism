@@ -216,9 +216,26 @@ DISCOVERY
   frise et le message de fin du découpage disent ce qui manque. La fiche
   reste terminée même si son analyse est retirée plus tard des analyses
   enregistrées (30 au plus).
+- Hypothèses et expériences : « + Hypothèse » ajoute une hypothèse
+  (« Nous pensons que… ») avec son type (désirabilité, viabilité,
+  faisabilité, utilisabilité), son importance, la preuve dont vous
+  disposez, puis son expérience : méthode, critère de succès fixé avant
+  de la lancer, résultat observé et verdict (à tester, confirmée,
+  infirmée, non concluante). Une matrice importance × preuve range les
+  hypothèses ; « À tester d'abord » regroupe les importantes encore peu
+  prouvées.
+- Décision : passer une fiche à « Validée » ou « Abandonnée » demande la
+  raison (obligatoire), la date et les hypothèses qui la justifient
+  (confirmées cochées d'office pour une validation, infirmées pour un
+  abandon). « Annuler » remet l'ancien statut. Si des hypothèses
+  importantes ne sont pas confirmées, Prism vous prévient sans bloquer.
+  Les décisions forment un journal sur la fiche ; le bouton
+  « Abandonnées : ce qu'on a appris » ne montre que les fiches
+  abandonnées, avec la raison de l'abandon.
 - « Copier pour Jira » : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
-  à coller dans Jira. Prism ne crée pas la Feature : créez-la vous-même.
+  à coller dans Jira, avec les hypothèses confirmées et leur résultat.
+  Prism ne crée pas la Feature : créez-la vous-même.
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
 - « Découper en User Stories » : ouvre le découpage INVEST avec le texte
@@ -229,7 +246,8 @@ DISCOVERY
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
   la partager ; « Importer une fiche » ajoute une fiche exportée depuis
   Prism (jamais d'écrasement : un réimport crée une copie). Le lien vers
-  un découpage, propre à votre poste, ne voyage pas.
+  un découpage, propre à votre poste, ne voyage pas. Les hypothèses et
+  le journal des décisions voyagent avec la fiche.
 - Exemple prêt à importer : exemples\fiche-cadrage-paiement-fractionne.json
   (opportunité « Paiement fractionné », statut Validée). Importez-la, puis
   suivez le parcours : Copier pour Jira, clé de la Feature, découpage
@@ -261,6 +279,25 @@ DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
   découper une US trop grosse (2 à 6), revenir en arrière.
 - « Copier le titre » (champ Résumé de Jira), « Copier la description »
   (à coller dans la description Jira), « Copier tout ».
+- « Exporter pour Jira (CSV) » : un fichier à importer dans Jira, une
+  Story par US acceptée ou à valider (les rejetées sont exclues), avec un
+  aperçu avant le téléchargement. Prism n'écrit rien dans Jira : c'est vous
+  qui importez le fichier. Colonnes : Summary (titre), Issue Type (Story),
+  Description (template de l'équipe en wiki markup, sans l'analyse INVEST),
+  Parent (clé de la Feature), Labels (« prism »).
+  Le Parent n'est renseigné que si la Feature est juste au-dessus des
+  Stories dans votre hiérarchie Jira (niveau 1) ; sinon, ou si Prism ne
+  connaît pas son niveau (relisez le backlog), il reste vide et les US
+  portent le label « feature-<clé> » : l'aperçu le signale. Sans Feature
+  Jira (description libre), pas de parent.
+  Dans Jira : ouvrez l'import CSV (selon votre site : « Importer des
+  tickets depuis un CSV » dans la recherche de tickets, ou Paramètres ›
+  Système › Import de système externe › CSV, réservé aux administrateurs),
+  choisissez le projet, l'encodage UTF-8 et le séparateur virgule, puis
+  faites correspondre Summary → Résumé, Issue Type → Type de ticket,
+  Description → Description, Parent → Parent, Labels → Étiquettes.
+  La première fois, essayez avec une seule US et vérifiez dans Jira
+  qu'elle est bien rattachée à la Feature.
 - Chaque analyse est enregistrée par Feature (avec votre revue) et peut
   être reprise plus tard ; elle est incluse dans les sauvegardes.
 
