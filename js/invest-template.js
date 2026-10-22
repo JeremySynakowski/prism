@@ -1,4 +1,4 @@
-/* Prism — Template US de l’équipe : formulation, élisions, scénarios Gherkin, copie vers Jira. */
+/* Prism — Template US de l’équipe : formulation, élisions, scénarios Gherkin, copie et export CSV vers Jira. */
 'use strict';
 
 /* ---- Template US de l'équipe (repris à l'identique du Splitter) ---- */
@@ -90,4 +90,44 @@ function descriptionText(x) { return TEMPLATE_SECTIONS.map(sec => { const c = se
 async function copyRich(html, text) {
   try { if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) { await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]); return; } } catch (_) {}
   await navigator.clipboard.writeText(text);
+}
+
+/* ---- Export CSV pour l'importeur CSV natif de Jira Cloud (Prism n'écrit rien dans Jira) ---- */
+// Wiki markup : l'importeur le convertit lui-même en description Jira. Les liens restent tels quels (cliquables).
+const wikiEsc = v => String(v || '').replace(/[\\{}\[\]|*_+^~]/g, m => '\\' + m);
+const wikiItem = v => /^https?:\/\/\S+$/.test(String(v).trim()) ? String(v).trim() : wikiEsc(v);
+// Mot-clé en gras ; avec élision, le gras englobe le premier mot (« *Lorsqu'il* paie ») : Jira n'ouvre ni ne ferme le gras au milieu d'un mot.
+function wikiKeyword(base, value) {
+  const v = String(value || '').trim();
+  if (!v) return `*${base}*`;
+  if (!elides(base, v)) return `*${base}* ${wikiEsc(v)}`;
+  const m = v.match(/^(\S+)(.*)$/s);
+  return `*${base.slice(0, -1)}'${wikiEsc(m[1])}*${wikiEsc(m[2])}`;
+}
+function sectionContentWiki(sec, x) {
+  if (sec.type === 'objective') return [['En tant que', x.role], ['Je veux', x.want], ['Afin de', x.benefit]].map(([k, v]) => `*${k} :* ${wikiEsc(String(v || '').trim())}`).join('\n');
+  if (sec.type === 'text') return wikiEsc(x[sec.key] || '').trim();
+  if (sec.type === 'list') return (x[sec.key] || []).filter(Boolean).map(it => '* ' + wikiItem(it)).join('\n');
+  if (sec.type === 'scenarios') return (x.scenarios || []).map((sc, k) => [`*Scénario ${k + 1} :* ${wikiEsc(sc.title || '')}`.trim()]
+    .concat(scenarioSteps(sc).flatMap(st => ['* ' + (st.kw === 'Alors' ? `*Alors* ${wikiEsc(st.text)}` : wikiKeyword(st.kw, st.text))].concat((st.sub || []).map(t => '** ' + wikiEsc(t))))).join('\n')).join('\n\n');
+  return '';
+}
+// Description d'une US au template de l'équipe, sans l'analyse INVEST
+function descriptionWiki(x) { return TEMPLATE_SECTIONS.map(sec => { const c = sectionContentWiki(sec, x); return `*${sec.icon} ${sec.label}*` + (c ? '\n' + c : ''); }).join('\n\n'); }
+// Construit le CSV des US gardées (acceptées et à valider) pour une Feature { key?, title, level? }.
+// La Feature peut venir d'ailleurs que Jira (ex. fiche Discovery sans clé) : elle n'a alors pas de Parent.
+// Parent renseigné seulement si la Feature est juste au-dessus de Story (niveau 1) ; sinon label feature-<clé>.
+function jiraCsvExport(stories, feature) {
+  const f = feature || {}, key = /^[A-Z][A-Z0-9_]*-\d+$/.test(String(f.key || '')) ? f.key : '';
+  const kept = (stories || []).filter(x => x && x.reviewStatus !== 'rejected');
+  const warnings = [];
+  let parent = '';
+  if (!key) warnings.push('Pas de Feature Jira : les US seront importées sans parent. Rattachez-les à la main dans Jira.');
+  else if (f.level === 1) parent = key;
+  else if (typeof f.level === 'number') warnings.push(`${key} n’est pas juste au-dessus des Stories dans la hiérarchie Jira (niveau ${f.level}) : Jira refuserait de l’indiquer comme parent. Les US portent le label « feature-${key} » pour les retrouver.`);
+  else warnings.push(`Niveau de ${key} inconnu (ticket absent du backlog lu) : les US sont exportées sans parent, avec le label « feature-${key} ». Relisez le backlog Jira pour que Prism le connaisse.`);
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const rows = [['Summary', 'Issue Type', 'Description', 'Parent', 'Labels', 'Labels']]
+    .concat(kept.map(x => [String(x.title || shortTitle(x.want) || x.id || 'User Story').replace(/\s+/g, ' ').trim().slice(0, 255), 'Story', descriptionWiki(x), parent, 'prism', key && !parent ? 'feature-' + key : '']));
+  return { csv: rows.map(r => r.map(q).join(',')).join('\r\n') + '\r\n', count: kept.length, parent, warnings, stories: kept };
 }
