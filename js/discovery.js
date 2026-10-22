@@ -72,11 +72,14 @@ function discCut() {
     : `La fiche a changé depuis son découpage du ${when} : le texte ci-dessus est à jour, relancez « Générer les User Stories » pour refaire le découpage.` };
   go('invest');
 }
-// Appelée par le découpage INVEST à la fin d'une analyse : relie l'analyse à la fiche qui l'a lancée
+// Appelée par le découpage INVEST à la fin d'une analyse : relie l'analyse à la fiche qui l'a lancée.
+// Renvoie la phrase à ajouter au message de fin d'analyse ('' si l'analyse ne vient pas d'une fiche).
 function discLinkAnalysis(input, key) {
-  const c = DISC.cut; if (!c || !String(input || '').startsWith(c.head)) return;
-  const f = S.discovery.find(x => x.id === c.id); if (!f) return;
+  const c = DISC.cut; if (!c || !String(input || '').startsWith(c.head)) return '';
+  const f = S.discovery.find(x => x.id === c.id); if (!f) return '';
   f.analysisKey = key; save();
+  const t = f.title || 'Sans titre', miss = discMissing(f);
+  return miss.length ? `Découpage rattaché à la fiche « ${t} » ; reste à compléter : ${miss.join(', ')}.` : `Fiche « ${t} » : Discovery terminée.`;
 }
 function discOpen(id) { DISC.sel = id; drawerKey = null; drawerFrom = null; $('#drawer-root').innerHTML = ''; go('discovery'); }
 async function discDelete() {
@@ -97,7 +100,8 @@ function discChange(el) {
   if (k === 'jiraKey') {
     f.jiraKey = el.value.trim().toUpperCase(); el.value = f.jiraKey; save();
     const j = $('#disc-jira'); if (j) j.innerHTML = discJiraHTML(f);
-    const pth = $('.disc-path'); if (pth) pth.outerHTML = discPathHTML(f);
+    const pth = $('.disc-path-wrap'); if (pth) pth.outerHTML = discPathHTML(f);
+    const ch = $(`.disc-item[data-id="${CSS.escape(f.id)}"] .chips`); if (ch) ch.innerHTML = discChipsHTML(f);
     return;
   }
   if (k === 'status') { f.status = el.value; save(); render(); return; }
@@ -143,17 +147,32 @@ async function discImport(file) {
 /* ---- Parcours de la fiche : ① Cadrer → ② Valider → ③ Créer dans Jira → ④ Découper ---- */
 const DISC_STEPS = [['Cadrer', 'Problème, persona, résultat visé'], ['Valider', 'Statut « Validée »'],
   ['Créer dans Jira', 'Copier-coller, puis saisir la clé'], ['Découper en User Stories', 'Découpage INVEST rattaché']];
-// Étape atteinte par la fiche (1 à 4), 0 sans fiche : la plus avancée l'emporte
+// Le découpage compte dès que sa clé est sur la fiche, même si l'analyse a été purgée depuis (30 au plus)
+const discFacts = f => [false, f.status === 'valid', !!f.jiraKey, !!f.analysisKey];
+// Étape la plus avancée réellement faite (1 à 4), 0 sans fiche
 function discStep(f) {
   if (!f) return 0;
-  if (f.analysisKey && analysesOf(f.analysisKey)) return 4;
-  if (f.jiraKey) return 3;
-  return f.status === 'valid' ? 2 : 1;
+  const k = discFacts(f).lastIndexOf(true);
+  return k < 0 ? 1 : k + 1;
+}
+// Ce qui manque à une fiche découpée pour terminer sa Discovery (critère strict : Validée, clé Jira, découpage)
+const discMissing = f => [f.status !== 'valid' && 'statut « Validée »', !f.jiraKey && 'clé Jira de la Feature'].filter(Boolean);
+const discDone = f => !!(f && f.analysisKey) && !discMissing(f).length;
+// État de chaque étape : done (faite), todo (sautée alors qu'une suivante est faite : à compléter, non bloquant),
+// on (prochaine étape à faire), '' (à venir). ① Cadrer est faite dès qu'une étape suivante l'est.
+function discStepStates(f) {
+  if (!f) return ['', '', '', ''];
+  const n = discStep(f), facts = discFacts(f);
+  return facts.map((x, i) => i === 0 ? (n > 1 ? 'done' : 'on') : x ? 'done' : i + 1 < n ? 'todo' : n > 1 && i === n ? 'on' : '');
 }
 function discPathHTML(f) {
-  const n = discStep(f);
-  return `<ol class="disc-path">${DISC_STEPS.map(([t, d], i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"><b>${'①②③④'[i]}</b> ${esc(t)}<small>${esc(d)}</small></li>`).join('')}</ol>`;
+  const st = discStepStates(f), an = f && f.analysisKey && analysesOf(f.analysisKey), miss = f ? discMissing(f) : [];
+  const end = !f || !f.analysisKey ? ''
+    : discDone(f) ? `<p class="disc-end ok" id="disc-end">Discovery terminée${an ? ` : découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')}, ${an.stories.length} US` : ''}.</p>`
+    : `<p class="disc-end" id="disc-end">Découpage fait ; reste à compléter : ${esc(miss.join(', '))}.</p>`;
+  return `<div class="disc-path-wrap"><ol class="disc-path">${DISC_STEPS.map(([t, d], i) => `<li class="${st[i]}"><b>${st[i] === 'done' ? '✓' : '①②③④'[i]}</b> ${esc(t)}<small>${esc(st[i] === 'todo' ? 'À compléter : ' + d.charAt(0).toLowerCase() + d.slice(1) : d)}</small></li>`).join('')}</ol>${end}</div>`;
 }
+const discChipsHTML = x => `<span class="disc-st ${esc(x.status)}">${esc(discStatus(x.status))}</span>${discDone(x) ? '<span class="disc-st done" title="Validée, Feature créée dans Jira et découpée en User Stories">Discovery terminée</span>' : ''}${x.jiraKey ? `<span class="chip">${esc(x.jiraKey)}</span>` : ''}`;
 
 /* ---- Rendu de l'onglet ---- */
 function viewDiscovery() {
@@ -168,7 +187,7 @@ function viewDiscovery() {
   <div class="disc-grid">
     <section class="panel disc-list"><h3>Fiches <span class="muted">(${S.discovery.length})</span></h3>
       ${S.discovery.map(x => `<button class="disc-item ${x === f ? 'on' : ''}" data-act="disc-sel" data-id="${esc(x.id)}"><span class="disc-t">${esc(x.title || 'Sans titre')}</span>
-        <span class="chips"><span class="disc-st ${esc(x.status)}">${esc(discStatus(x.status))}</span>${x.jiraKey ? `<span class="chip">${esc(x.jiraKey)}</span>` : ''}</span></button>`).join('')}
+        <span class="chips">${discChipsHTML(x)}</span></button>`).join('')}
     </section>
     <section class="panel disc-edit">
       <div class="grid2"><div><label class="f" for="disc-title">Titre de l’opportunité</label><input type="text" class="f-input" id="disc-title" data-disc="title" value="${esc(f.title)}" placeholder="ex. Paiement fractionné"></div>

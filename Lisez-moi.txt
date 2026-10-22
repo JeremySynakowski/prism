@@ -190,7 +190,17 @@ DISCOVERY
 - La sortie d'une fiche est une Feature dans Jira. Un parcours en haut de
   l'onglet montre où en est la fiche sélectionnée : 1 Cadrer, 2 Valider
   (statut « Validée »), 3 Créer dans Jira (clé de la Feature saisie),
-  4 Découper en User Stories (découpage rattaché).
+  4 Découper en User Stories (découpage rattaché). Les étapes faites sont
+  en vert ; une étape sautée alors qu'une suivante est faite est en orange
+  (« à compléter », non bloquant).
+- Discovery terminée : quand la fiche est « Validée », a sa clé Jira et
+  a été découpée (une analyse menée jusqu'au bout, un simple clic sur
+  « Découper en User Stories » ne suffit pas), toute la frise est verte
+  et la fiche porte la pastille « Discovery terminée » dans la liste. Une
+  fiche découpée mais incomplète n'a pas la pastille : la ligne sous la
+  frise et le message de fin du découpage disent ce qui manque. La fiche
+  reste terminée même si son analyse est retirée plus tard des analyses
+  enregistrées (30 au plus).
 - « Copier pour Jira » : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
   à coller dans Jira. Prism ne crée pas la Feature : créez-la vous-même.
