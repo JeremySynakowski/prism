@@ -507,6 +507,52 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(async () => { await DB.del('state', 'jira'); await DB.put('state', 'main', S); });
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
   ok('Ancien format d’enregistrement (tickets dans « main ») relu', (await st()).order.length === 49);
+
+  // 9. Accueil : page d'arrivée quand le backlog a été lu
+  ok('Accueil : page d’arrivée, premier onglet du bandeau', await p.locator('nav.tabs button.on[data-tab="home"]').count() === 1
+    && (await p.locator('nav.tabs button[data-tab]').first().getAttribute('data-tab')) === 'home');
+  ok('Accueil : les cinq blocs', await p.locator('#home-changes, #home-health, #home-wsjf, #home-milestones, #home-discovery').count() === 5);
+  await p.evaluate(() => {
+    const t = todayS();
+    S.milestones.push({ id: 'ms-a', date: addDays(t, 12), label: 'PI Planning <b>4</b>', kind: 'PI Planning' }, { id: 'ms-b', date: addDays(t, -3), label: 'Jalon passé', kind: 'Démo' },
+      { id: 'ms-c', date: t, label: 'MEP v2.3', kind: 'Release' });
+    S.discovery = [
+      { id: 'f1', title: '<img src=x onerror=alert(1)>', status: 'valid', jiraKey: '', analysisKey: '' },
+      { id: 'f2', title: 'Paiement fractionné', status: 'test', jiraKey: 'PAY-10', analysisKey: '' },
+      { id: 'f3', title: 'Abandonnée', status: 'drop', jiraKey: 'PAY-12', analysisKey: '' }];
+    S.changes = { at: Date.now(), since: Date.now() - 3600000, added: ['PAY-100'], done: [], changed: [{ key: 'PAY-101', what: [{ f: 'status', from: 'À faire', to: 'En cours' }] }], removed: [] };
+    save(); go('home');
+  });
+  const home = async id => (await p.textContent('#home-' + id)).replace(/\s+/g, ' ');
+  ok('Accueil : état du backlog et de Jira', /Backlog lu le \d\d\/\d\d\/\d{4}/.test(await p.textContent('#home-state')), await p.textContent('#home-state'));
+  ok('Accueil : changements depuis la lecture précédente', (await home('changes')).includes('2 changements') && (await home('changes')).includes('Nouveaux : 1')
+    && (await home('changes')).includes('Modifiés : 1') && await p.locator('#home-changes [data-act="open"][data-key="PAY-100"]').count() === 1, await home('changes'));
+  await p.click('#home-changes [data-act="changes"]');
+  ok('Accueil : « Voir les changements » ouvre le panneau', (await p.textContent('#drawer-root')).includes('Modifiés (1)'));
+  await p.locator('.drawer [data-act="close-drawer"]').click();
+  const hn = await p.evaluate(() => [healthReport().keys.size, healthReport().groups.length]);
+  ok('Accueil : tickets à corriger, comme la pastille santé', (await home('health')).includes(`${hn[0]} ticket`) && await p.locator('#home-health li').count() === hn[1], await home('health'));
+  const top = await p.evaluate(() => ordered().filter(i => !i.subtask && i.cat !== 'done' && famOf(i) === 'big' && wsjfTypes().includes(i.type) && wsjf(i.key) !== null)
+    .sort((a, b) => wsjf(b.key) - wsjf(a.key)).slice(0, 5).map(i => i.key));
+  const shownTop = await p.$$eval('#home-wsjf li [data-act="open"]', l => l.map(x => x.dataset.key));
+  ok('Accueil : top WSJF des epics / features ouverts, du meilleur score au moins bon', top.length > 0 && JSON.stringify(top) === JSON.stringify(shownTop), shownTop.join(','));
+  await p.click(`#home-wsjf [data-key="${shownTop[0]}"]`);
+  ok('Accueil : une clé ouvre le détail du ticket', await p.evaluate(k => drawerKey === k, shownTop[0]));
+  await p.locator('.drawer [data-act="close-drawer"]').click();
+  const ms = await p.$$eval('#home-milestones li', l => l.map(x => x.textContent));
+  ok('Accueil : prochains jalons, dans l’ordre, sans les jalons passés', ms.length === 4 && !ms.join().includes('Jalon passé') && ms[0].includes('MEP v2.3') && ms[0].includes('aujourd’hui') && ms[1].includes('PI Planning <b>4</b>') && ms[1].includes('dans 12 j'), ms.join(' | '));
+  const disc = await home('discovery');
+  ok('Accueil : Discovery par statut et fiches en attente', disc.includes('3 fiches') && disc.includes('Validée : 1') && disc.includes('En test : 1') && disc.includes('Abandonnée : 1')
+    && disc.includes('validée, Feature à créer dans Jira') && disc.includes('Paiement fractionné · à découper') && !disc.includes('Abandonnée · '), disc);
+  ok('Accueil : textes échappés', await p.locator('#view img').count() === 0 && disc.includes('<img src=x onerror=alert(1)>'));
+  await p.click('#home-discovery [data-act="disc-open"][data-id="f2"]');
+  ok('Accueil : une fiche s’ouvre dans l’onglet Discovery', await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1 && await p.inputValue('[data-disc="title"]') === 'Paiement fractionné');
+  await tab('home');
+  await p.screenshot({ path: SHOT + '/accueil.png', fullPage: true });
+  await p.locator('.home-head [data-act="home-disc-new"]').click();
+  ok('Accueil : « + Nouvelle fiche de cadrage » crée une fiche dans l’onglet Discovery', await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1 && (await st()).discovery.length === 4);
+  const homeH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
+  ok('Bandeau sur une seule ligne avec l’onglet Accueil', homeH < 70, homeH + ' px');
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

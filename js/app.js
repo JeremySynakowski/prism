@@ -4,7 +4,7 @@
 /* =====================================================================
    Navigation et rendu
    ===================================================================== */
-let tab = 'wsjf';
+let tab = 'home';   // page d'arrivée (onglet Jira tant que le backlog n'a pas été lu)
 let drawerKey = null;
 let tlScroll = null;
 let lastModel = null;
@@ -86,6 +86,7 @@ const ACT = {
   'iv-adddoc': () => $('#file-ivdocs').click(),
   'iv-cut': a => { IV.input = a.dataset.key; IV.picked = {}; if (!IV.running) { const prev = analysesOf(a.dataset.key); IV.cur = prev ? Object.assign({}, prev, { stories: prev.stories.map(upgradeStory) }) : null; IV.msg = null; ivResetUi(); } drawerKey = null; $('#drawer-root').innerHTML = ''; go('invest'); },
   'disc-new': () => discNew(),
+  'home-disc-new': () => { tab = 'discovery'; discNew(); window.scrollTo(0, 0); },
   'disc-sel': a => { DISC.sel = a.dataset.id; render(); },
   'disc-del': () => discDelete(),
   'disc-copy': () => discCopy(),
@@ -248,7 +249,7 @@ document.addEventListener('keydown', e => {
   if (drawerKey) closeDrawer();
 });
 
-const VIEWS = { wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */
