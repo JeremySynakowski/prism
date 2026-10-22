@@ -42,7 +42,8 @@ chromium_deps() {
       || { echo "Téléchargement impossible : lancez « sudo npx playwright install-deps »."; return 1; }
     for f in "$deps"/debs/*.deb; do dpkg-deb -x "$f" "$deps/root"; done
   fi
-  export LD_LIBRARY_PATH="$deps/root/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  # Dossier des bibliothèques selon le processeur (x86_64-linux-gnu, aarch64-linux-gnu…), comme les paquets téléchargés
+  export LD_LIBRARY_PATH="$deps/root/usr/lib/$(uname -m)-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
   export PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS=1
 }
 
