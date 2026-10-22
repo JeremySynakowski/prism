@@ -99,14 +99,26 @@ const ACT = {
   'disc-hyp-add': () => discHypAdd(),
   'disc-hyp-del': a => discHypDel(a.dataset.id),
   'disc-learn': () => { DISC.learn = !DISC.learn; render(); },
-  'disc-rule-add': () => discRuleAdd(),
-  'disc-rule-del': a => discRuleDel(a.dataset.id),
-  'disc-ex-add': a => discExAdd(a.dataset.rid),
-  'disc-ex-del': a => discExDel(a.dataset.rid, a.dataset.id),
-  'disc-q-add': () => discQAdd(),
-  'disc-q-del': a => discQDel(a.dataset.id),
-  'disc-show': () => discShow(),
-  'disc-show-off': () => discShowOff(),
+  'ref-new': () => refNew(),
+  'ref-sel': a => { REF.sel = a.dataset.id; REF.cur = null; REF.q = ''; render(); },
+  'ref-del': () => refDelete(),
+  'ref-add': a => refAdd(a.dataset.key),
+  'ref-pick': a => { REF.cur = a.dataset.key; render(); },
+  'ref-move': a => refMove(a.dataset.key, +a.dataset.d),
+  'ref-remove': a => refRemove(a.dataset.key),
+  'ref-status': a => refSetStatus(a.dataset.key, a.dataset.v),
+  'ref-sug': () => { REF.sug = !REF.sug; render(); },
+  'ref-copy': a => refCopy(a.dataset.key),
+  'ref-show': () => refShow(),
+  'ref-show-off': () => refShowOff(),
+  'ref-prev': () => refStep(-1),
+  'ref-next': () => refStep(1),
+  'map-rule-add': a => mapRuleAdd(a),
+  'map-rule-del': a => mapRuleDel(a),
+  'map-ex-add': a => mapExAdd(a),
+  'map-ex-del': a => mapExDel(a),
+  'map-q-add': a => mapQAdd(a),
+  'map-q-del': a => mapQDel(a),
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
   'backup': () => exportBackup(),
@@ -117,7 +129,7 @@ const ACT = {
   'pc-now': () => pcCheck(true),
   'pc-off': () => pcSetFolder(''),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, séances de refinement, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
       + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
     await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },
@@ -140,7 +152,8 @@ document.addEventListener('input', e => {
   if (d.iv === 'input') { IV.input = el.value; return; }
   if (d.disc) { discInput(el); return; }
   if (d.hyp) { discHypInput(el); return; }
-  if (d.map) { discMapInput(el); return; }
+  if (d.ref) { refInput(el); return; }
+  if (d.map) { mapInput(el); return; }
   if (el.id === 'iv-aikey') { try { localStorage.setItem(AI_KEY_STORE, el.value.trim()); } catch {} return; }
   if (d.ivai === 'endpoint' || d.ivai === 'model') { S.settings.ai[d.ivai] = el.value; saveSoon(); return; }
   if (d.pc === 'name') { pcRename(el.value); pcPaint(); return; }
@@ -171,7 +184,8 @@ document.addEventListener('change', async e => {
   if (d.iv === 'input') { paintInvest(); return; }
   if (d.disc) { discChange(el); return; }
   if (d.hyp) { discHypChange(el); return; }
-  if (d.map) { discMapChange(el); return; }
+  if (d.ref) { refChange(el); return; }
+  if (d.map) { mapChange(el); return; }
   if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
   if (d.ivdoc) { IV.picked[d.ivdoc] = el.checked; return; }
   if (el.id === 'file-ivdocs') {
@@ -254,18 +268,21 @@ $$('nav.tabs .tab-group').forEach(g => {
   g.addEventListener('mouseover', e => { if (e.target.closest('.tab-group-btn')) g.classList.remove('shut'); });   // retour sur le titre du menu
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ref === 'q') { e.preventDefault(); return refAddFirst(); }
+  // Mode présentation de la séance : flèches gauche / droite pour changer de Story (hors saisie)
+  if (REF.show && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return refStep(e.key === 'ArrowLeft' ? -1 : 1);
   if (e.key !== 'Escape') return;
   if ($('nav.tabs .tab-group.open, nav.tabs .tab-group:focus-within')) return closeMenus(true);
   const m = $('#modal-root .modal-back:last-child');
   if (m) return m._close();
-  if (DISC.show) return discShowOff();
+  if (REF.show) return refShowOff();
   if (drawerKey) closeDrawer();
 });
-// Plein écran quitté par le navigateur (Échap, F11) : le mode présentation de l'atelier se ferme aussi
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && DISC.show) discShowOff(); });
+// Plein écran quitté par le navigateur (Échap, F11) : le mode présentation de la séance se ferme aussi
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
-const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, discovery: bindDiscovery, docs: bindDocs };
+const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, refinement: viewRefinement, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */
 (async () => {
