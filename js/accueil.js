@@ -62,7 +62,7 @@ function homeDiscovery() {
   if (!all.length) return homeCard('discovery', 'Discovery', '<p class="muted">Aucune fiche de cadrage pour l’instant.</p>', more);
   const counts = DISC_STATUS.map(([v, l]) => [l, by(v)]).filter(([, k]) => k).map(([l, k]) => `<span class="chip">${esc(l)} : ${k}</span>`).join(' ');
   const todo = [
-    ...all.filter(f => f.status === 'valid' && !f.jiraKey).map(f => [f, 'validée, Feature à créer dans Jira']),
+    ...all.filter(f => f.status === 'valid' && !f.jiraKey).map(f => [f, `validée, ticket ${lvl1Label()} à créer dans Jira`]),
     ...all.filter(f => f.jiraKey && !f.analysisKey && f.status !== 'drop').map(f => [f, 'à découper en User Stories']),
     ...all.filter(f => f.analysisKey && !discDone(f) && f.status !== 'drop').map(f => [f, 'à compléter : ' + discMissing(f).join(', ')]),
   ];
@@ -74,7 +74,7 @@ function homeDiscovery() {
 function viewHome() {
   const shortcuts = [
     '<button class="btn" data-act="home-disc-new">+ Nouvelle fiche de cadrage</button>',
-    '<button class="btn" data-act="goto" data-tab="invest">✂ Découper une Feature</button>',
+    `<button class="btn" data-act="goto" data-tab="invest">✂ Découper un ticket ${esc(lvl1Label())}</button>`,
     jiraSess.authenticated ? '<button class="btn" data-act="jira-sync">↻ Synchroniser</button>' : '<button class="btn" data-act="goto" data-tab="jira">Connecter Jira</button>',
   ].join('');
   const backlog = S.order.length ? `<div class="home-grid">${homeChanges()}${homeHealth()}${homeWsjf()}${homeMilestones()}</div>`

@@ -52,6 +52,18 @@ function typesPresent() {
   Object.values(S.issues).forEach(i => { if (!i.subtask && !m.has(i.type)) m.set(i.type, i.level); });
   return [...m.entries()].map(([name, level]) => ({ name, level })).sort((a, b) => b.level - a.level || a.name.localeCompare(b.name));
 }
+// Libellé du ticket juste au-dessus des Stories (niveau 1), celui que la Discovery fait créer et que le découpage
+// INVEST découpe : « Epic » dans un Jira à deux niveaux (Epic → Story), « Feature » en SAFe (Epic → Feature → Story).
+// Plusieurs types au niveau 1 : le plus fréquent ; backlog pas encore lu ou sans niveau 1 : « Feature ».
+// Nom venu de Jira : l'échapper avec esc() dans le HTML. Recalculé une fois par rendu (invalidateModel).
+let lvl1Cache = null;
+function lvl1Label() {
+  if (lvl1Cache !== null) return lvl1Cache;
+  const n = new Map(), lv = new Map(typesPresent().map(t => [t.name, t.level]));
+  Object.values(S.issues || {}).forEach(i => { if (!i.subtask && lv.get(i.type) === 1) n.set(i.type, (n.get(i.type) || 0) + 1); });
+  const best = [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  return (lvl1Cache = String((best && best[0]) || '').trim() || 'Feature');
+}
 // Couleur du badge selon le type : Epics / Features (niveau Feature ou au-dessus) violet, Stories vert,
 // Bugs rouge, Tâches et sous-tâches bleu ; les autres types (Enabler…) restent neutres
 function typeClass(i) {
@@ -66,7 +78,7 @@ const typeBadge = i => `<span class="type ${typeClass(i)}">${esc(i.type)}</span>
 const stBadge = i => `<span class="st ${esc(i.cat)}">${esc(i.status)}</span>`;
 // Hiérarchie et avancement recalculés une fois par rendu (invalidateModel)
 let childrenCache = null, progressCache = new Map();
-function invalidateModel() { childrenCache = null; progressCache = new Map(); scaleCache = null; }
+function invalidateModel() { childrenCache = null; progressCache = new Map(); scaleCache = null; lvl1Cache = null; }
 function children() {
   if (childrenCache) return childrenCache;
   const m = {};

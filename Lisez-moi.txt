@@ -211,7 +211,8 @@ DISCOVERY
   nombre d'échéances », « Le système doit afficher l'échéancier »). C'est
   ce que le découpage INVEST transforme en User Stories : sans IA, le
   moteur local ne trouve rien dans une fiche qui n'en contient pas.
-- La sortie d'une fiche est une Feature dans Jira. Un parcours en haut de
+- La sortie d'une fiche est une Feature dans Jira (ou un Epic : voir
+  ci-dessous). Un parcours en haut de
   l'onglet montre où en est la fiche sélectionnée : 1 Cadrer, 2 Valider
   (statut « Validée »), 3 Créer dans Jira (clé de la Feature saisie),
   4 Découper en User Stories (découpage rattaché). Les étapes faites sont
@@ -281,6 +282,12 @@ DISCOVERY
   sauvegardes. Évitez d'y mettre des données personnelles (noms de
   clients interviewés…) : le découpage avec IA les enverrait au
   fournisseur d'IA.
+- Feature ou Epic ? Prism nomme le ticket qui sort d'une fiche (et que
+  le découpage INVEST découpe) d'après la hiérarchie lue dans Jira : le
+  type juste au-dessus des Stories. En SAFe (Epic → Feature → Story),
+  c'est « Feature » ; dans un Jira à deux niveaux (Epic → Story), c'est
+  « Epic ». S'il y a plusieurs types à ce niveau, le plus fréquent ;
+  tant que le backlog n'est pas lu, « Feature ». Aucun réglage.
 
 DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
 - Transforme une Feature Jira (ou une description libre) en User Stories
