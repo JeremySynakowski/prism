@@ -183,10 +183,19 @@ ROADMAP
 STORY MAP
 - 1re ligne : les epics (activités) ; 2e ligne : les features (étapes) ;
   dessous : les stories, rangées par tranches de release.
+- « 2 niveaux / 3 niveaux » : en 2 niveaux, les stories sont directement
+  sous les epics (les features éventuelles sont masquées). Par défaut,
+  Prism suit la hiérarchie Jira.
+- 3 niveaux sans niveau « Feature » dans Jira (Epics → Stories) : les
+  étapes sont propres à Prism, rien n'est écrit dans Jira. Bouton
+  « Étapes… » sur chaque activité pour les créer, renommer, ordonner ou
+  supprimer ; glissez ensuite les stories dans leur étape. Les stories
+  sans étape sont dans la colonne « Sans étape ». Les étapes sont
+  incluses dans les sauvegardes et la synchronisation entre postes.
 - La structure suit la hiérarchie Jira ; elle se modifie dans
   « Structure… (modifier) » si besoin.
 - Glissez une story d'une tranche à l'autre (MVP, Release 2…). Le
-  rattachement à une feature, lui, se change dans Jira.
+  rattachement à une feature ou à un epic, lui, se change dans Jira.
 - « Gérer les tranches », « Tranches depuis les versions Jira »,
   export HTML et impression.
 
@@ -364,7 +373,8 @@ EN CAS DE PROBLÈME
 - Un PDF scanné n'a pas de texte : il est transmis tel quel à l'IA
   (OpenAI, Claude) quand elle est activée.
 - Story map à deux niveaux seulement : votre Jira n'a pas de niveau
-  « Feature » au-dessus des stories ; choisissez les types à la main.
+  « Feature » au-dessus des stories ; choisissez « 3 niveaux » pour
+  ajouter des étapes propres à Prism.
 - Plus de 5 000 tickets : affinez la requête JQL.
 - Synchronisation entre postes : « Dossier de synchronisation introuvable »
   → OneDrive est-il démarré, le dossier a-t-il été déplacé ? Choisissez-le
