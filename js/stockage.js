@@ -37,12 +37,13 @@ const DB = {
     S.changes : changements constatés par la dernière synchro (S.lastJql : requête de cette synchro)
     S.smSteps : étapes de story map propres à Prism, par activité (étape d'une story : S.local[clé].step)
     S.discovery : fiches de cadrage de l'onglet Discovery (avant Jira)
+    S.refinement : séances de refinement (ordre du jour par clé Jira) et Example Mapping par clé de Story (refinement.js)
     Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
     rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -56,6 +57,7 @@ function loadState(st) {
   if (st.version === 2) {
     Object.assign(S, st);
     if (!Array.isArray(S.discovery)) S.discovery = [];
+    S.refinement = refClean(S.refinement);
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     return;
@@ -71,6 +73,11 @@ function loadState(st) {
   S.settings.jira = deepMerge(S.settings.jira, { site: oj.site || '', email: oj.email || '', project: oj.project || '',
     fields: { bv: (oj.fields || {}).bv || '', tc: (oj.fields || {}).tc || '', rr: (oj.fields || {}).rr || '', js: (oj.fields || {}).js || '' } });
   if (st.settings && st.settings.roadmap) S.settings.roadmap.columns = st.settings.roadmap.columns || S.settings.roadmap.columns;
+}
+// Séances de refinement : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés)
+function refClean(r) {
+  const o = v => v && typeof v === 'object' && !Array.isArray(v);
+  return { sessions: o(r) && Array.isArray(r.sessions) ? r.sessions.filter(o) : [], maps: o(r) && o(r.maps) ? r.maps : {} };
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est

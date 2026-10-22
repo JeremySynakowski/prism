@@ -4,7 +4,8 @@
 /* =====================================================================
    Fiches de cadrage (S.discovery) : problème, persona, job à accomplir,
    résultat visé, solution, comportements attendus, hors périmètre, critères de succès, statut,
-   hypothèses (test cards), journal des décisions go/no-go et atelier d'affinage (Example Mapping).
+   hypothèses (test cards) et journal des décisions go/no-go.
+   L'Example Mapping se fait par User Story, en séance de refinement (onglet Refinement, refinement.js).
    Rien n'est écrit dans Jira : la Feature se crée à la main (« Copier pour Jira »).
    ===================================================================== */
 const DISC_STATUS = [['explore', 'À explorer'], ['test', 'En test'], ['valid', 'Validée'], ['drop', 'Abandonnée']];
@@ -19,7 +20,7 @@ const DISC_TEXT = [
   // (y compris le moteur local, sans IA) transforme en User Stories
   ['behaviors', 'Comportements attendus (un par ligne)', 'Ce que l’utilisateur pourra faire, ex. :\nLe client doit pouvoir choisir le nombre d’échéances\nLe système doit afficher l’échéancier avant la validation'],
 ];
-const DISC = { sel: null, cut: null, learn: false, show: false };   // fiche affichée ; fiche envoyée au découpage INVEST ; filtre « ce qu'on a appris » ; mode présentation de l'atelier
+const DISC = { sel: null, cut: null, learn: false };   // fiche affichée ; fiche envoyée au découpage INVEST ; filtre « ce qu'on a appris »
 const discStatus = v => (DISC_STATUS.find(s => s[0] === v) || DISC_STATUS[0])[1];
 const discCur = () => S.discovery.find(f => f.id === DISC.sel) || S.discovery[0] || null;
 const discOf = k => S.discovery.filter(f => k && f.jiraKey === k);
@@ -27,7 +28,7 @@ const discLines = s => String(s || '').split(/\r?\n/).map(x => x.trim().replace(
 
 function discNew() {
   const f = { id: uid(), title: '', problem: '', persona: '', job: { when: '', want: '', so: '' }, outcome: '', solution: '', behaviors: '', outOfScope: '', success: '',
-    hypotheses: [], decisions: [], rules: [], questions: [], status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
+    hypotheses: [], decisions: [], status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
   S.discovery.unshift(f); DISC.sel = f.id; save(); render();
   const t = $('[data-disc="title"]'); if (t) t.focus();
 }
@@ -40,14 +41,13 @@ function discJob(j) {
   return s.charAt(0).toUpperCase() + s.slice(1) + '.';
 }
 // Sections de la description de Feature : [titre, texte] ou [titre, liste].
-// Les hypothèses confirmées et les questions ouvertes de l'atelier ne vont que dans la copie pour Jira (withHyp),
-// pas dans le texte du découpage INVEST ; les règles et exemples de l'atelier vont dans les deux.
+// Les hypothèses confirmées ne vont que dans la copie pour Jira (withHyp), pas dans le texte du découpage INVEST.
+// Champs « rules » / « questions » d'une fiche enregistrée avec l'ancien atelier d'affinage : ignorés (gardés tels quels).
 function discSections(f, withHyp) {
   const conf = withHyp ? discHyps(f).filter(h => h.verdict === 'confirmed' && String(h.text || '').trim())
     .map(h => String(h.text).trim() + (String(h.result || '').trim() ? ` (${String(h.result).trim()})` : '')) : [];
   return [['Problème', f.problem], ['Persona', f.persona], ['Job à accomplir', discJob(f.job || {})], ['Résultat visé', f.outcome], ['Solution retenue', f.solution],
-    ['Comportements attendus', discLines(f.behaviors)], ['Hors périmètre', discLines(f.outOfScope)], ['Critères de succès', discLines(f.success)],
-    ['Règles métier et exemples', discMapLines(f)], ['Hypothèses confirmées', conf], ['Questions ouvertes', withHyp ? discOpenQs(f).map(q => String(q.text).trim()) : []]]
+    ['Comportements attendus', discLines(f.behaviors)], ['Hors périmètre', discLines(f.outOfScope)], ['Critères de succès', discLines(f.success)], ['Hypothèses confirmées', conf]]
     .filter(([, v]) => Array.isArray(v) ? v.length : String(v || '').trim());
 }
 const discText = (f, withHyp) => discSections(f, withHyp).map(([t, v]) => `${t}\n${Array.isArray(v) ? v.map(x => '- ' + x).join('\n') : String(v).trim()}`).join('\n\n');
@@ -134,9 +134,7 @@ function discExport() {
   const j = f.job || {};
   const out = { ...Object.fromEntries(DISC_FIELDS.map(k => [k, f[k] || ''])), job: { when: j.when || '', want: j.want || '', so: j.so || '' }, status: f.status || 'explore', jiraKey: f.jiraKey || '',
     hypotheses: discHyps(f).map(h => ({ id: h.id, ...Object.fromEntries(DISC_HYP_TEXT.map(k => [k, h[k] || ''])), type: h.type, importance: h.importance, evidence: h.evidence, verdict: h.verdict })),
-    decisions: discDecs(f).map(d => ({ status: d.status, date: d.date || '', reason: d.reason || '', hyps: Array.isArray(d.hyps) ? d.hyps : [] })),
-    rules: discRules(f).map(r => ({ text: r.text || '', examples: discExs(r).map(x => ({ text: x.text || '' })) })),
-    questions: discQuestions(f).map(q => ({ text: q.text || '', answer: q.answer || '', done: !!q.done })) };
+    decisions: discDecs(f).map(d => ({ status: d.status, date: d.date || '', reason: d.reason || '', hyps: Array.isArray(d.hyps) ? d.hyps : [] })) };
   download(new Blob([JSON.stringify({ app: 'outil-po', type: 'fiche-cadrage', version: 1, exported: new Date().toISOString(), fiches: [out] }, null, 2)], { type: 'application/json' }),
     `fiche-cadrage-${discSlug(f.title)}.json`);
   toast('Fiche exportée', 'ok');
@@ -157,10 +155,7 @@ function discClean(x) {
     date: typeof d.date === 'string' && isDate(d.date) ? d.date : '', reason: discStr(d.reason),
     hyps: (Array.isArray(d.hyps) ? d.hyps : []).filter(h => typeof h === 'string' && ids.has(h)).map(h => ids.get(h)), at: Date.now() }));
   return { id: uid(), ...Object.fromEntries(DISC_FIELDS.map(k => [k, discStr(x[k])])), job: { when: discStr(j.when), want: discStr(j.want), so: discStr(j.so) },
-    hypotheses, decisions,
-    rules: discObjs(x.rules).map(r => ({ id: uid(), text: discStr(r.text), examples: discObjs(r.examples).map(e => ({ id: uid(), text: discStr(e.text) })) })),
-    questions: discObjs(x.questions).map(q => ({ id: uid(), text: discStr(q.text), answer: discStr(q.answer), done: q.done === true })),
-    status: DISC_STATUS.some(s => s[0] === x.status) ? x.status : 'explore', jiraKey: /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? key : '',
+    hypotheses, decisions, status: DISC_STATUS.some(s => s[0] === x.status) ? x.status : 'explore', jiraKey: /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? key : '',
     analysisKey: '', created: Date.now(), updated: Date.now() };
 }
 async function discImport(file) {
@@ -274,131 +269,6 @@ function discDecHTML(f) {
 // Ce qu'une fiche abandonnée a appris : la raison de sa dernière décision d'abandon
 const discLearned = f => { const d = discDecs(f).find(x => x.status === 'drop'); return d && d.reason ? d.reason : 'Raison non notée'; };
 
-/* ---- Atelier d'affinage (Example Mapping) ----
-   En séance avec l'équipe (PO, développeur, testeur) : les règles métier de la solution, des exemples concrets
-   sous chaque règle et les questions auxquelles personne ne sait répondre. Mode présentation pour projeter l'atelier.
-   discRules, discQuestions et discOpenQs ne font que lire la fiche : un futur ordre du jour de séance peut les reprendre. */
-const discRules = f => Array.isArray(f && f.rules) ? f.rules : [];
-const discExs = r => Array.isArray(r && r.examples) ? r.examples : [];
-const discQuestions = f => Array.isArray(f && f.questions) ? f.questions : [];
-const discOpenQs = f => discQuestions(f).filter(q => !q.done && String(q.text || '').trim());
-// « Règle : … » puis ses « Exemple : … », une ligne chacun (le moteur local n'en fait jamais une User Story à part)
-const discMapLines = f => discRules(f).flatMap(r => [String(r.text || '').trim() && 'Règle : ' + String(r.text).trim(),
-  ...discExs(r).map(x => String(x.text || '').trim() && 'Exemple : ' + String(x.text).trim())]).filter(Boolean);
-const discN = (n, w, w2 = '') => `${n} ${w}${n > 1 ? 's' : ''}${w2 ? ' ' + w2 + (n > 1 ? 's' : '') : ''}`;
-function discMapSum(f) {
-  const rs = discRules(f);
-  return `${discN(rs.length, 'règle')} · ${discN(rs.reduce((a, r) => a + discExs(r).length, 0), 'exemple')} · ${discN(discOpenQs(f).length, 'question', 'ouverte')}`;
-}
-const discRuleOf = id => discRules(discCur()).find(r => r.id === id);
-const discQOf = id => discQuestions(discCur()).find(q => q.id === id);
-function discMapDone(f, k, id) {
-  f.updated = Date.now(); save(); render();
-  if (k) { const t = $(`[data-map="${k}"][data-id="${CSS.escape(id)}"]`); if (t) t.focus(); }
-}
-function discRuleAdd() {
-  const f = discCur(); if (!f) return;
-  const r = { id: uid(), text: '', examples: [] };
-  f.rules = discRules(f); f.rules.push(r); discMapDone(f, 'rule', r.id);
-}
-function discExAdd(rid) {
-  const f = discCur(), r = discRuleOf(rid); if (!r) return;
-  const x = { id: uid(), text: '' };
-  r.examples = discExs(r); r.examples.push(x); discMapDone(f, 'ex', x.id);
-}
-function discQAdd() {
-  const f = discCur(); if (!f) return;
-  const q = { id: uid(), text: '', answer: '', done: false };
-  f.questions = discQuestions(f); f.questions.push(q); discMapDone(f, 'q', q.id);
-}
-async function discRuleDel(id) {
-  const f = discCur(), i = discRules(f).findIndex(r => r.id === id); if (i < 0) return;
-  const r = f.rules[i], n = discExs(r).length;
-  if ((String(r.text || '').trim() || n) && !await confirmBox(`Supprimer la règle R${i + 1}${n ? ` et ses ${n} exemple(s)` : ''} ?`)) return;
-  f.rules.splice(i, 1); discMapDone(f);
-}
-function discExDel(rid, id) {
-  const f = discCur(), r = discRuleOf(rid); if (!r) return;
-  r.examples = discExs(r).filter(x => x.id !== id); discMapDone(f);
-}
-function discQDel(id) {
-  const f = discCur(); if (!f) return;
-  f.questions = discQuestions(f).filter(q => q.id !== id); discMapDone(f);
-}
-// Texte : enregistré pendant la frappe, sans redessiner (le curseur reste en place)
-function discMapInput(el) {
-  const f = discCur(), k = el.dataset.map; if (!f) return;
-  const it = k === 'rule' ? discRuleOf(el.dataset.id) : k === 'ex' ? discExs(discRuleOf(el.dataset.rid)).find(x => x.id === el.dataset.id) : discQOf(el.dataset.id);
-  if (!it || !['rule', 'ex', 'q', 'qa'].includes(k)) return;
-  it[k === 'qa' ? 'answer' : 'text'] = el.value; f.updated = Date.now(); saveSoon();
-  if (el.tagName === 'TEXTAREA') discFit(el);
-  if (k !== 'q') return;
-  const s = $('#disc-map-sum'), w = $('#disc-q-warn');
-  if (s) s.textContent = discMapSum(f);
-  if (w) w.outerHTML = discQWarnHTML(f);
-}
-// Avertissement non bloquant au passage à la Delivery (élément toujours présent, pour la mise à jour pendant la frappe)
-function discQWarnHTML(f) {
-  const n = discOpenQs(f).length;
-  return n ? `<div class="warnbox" id="disc-q-warn">${n} question(s) de l’atelier restent ouvertes. Rien n’est bloqué ; elles sont reprises dans « Copier pour Jira ».</div>` : '<div id="disc-q-warn" hidden></div>';
-}
-// Cartes à la hauteur de leur texte : rien n'est coupé à l'écran projeté
-function discFit(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; }
-function bindDiscovery(v) { $$('textarea.map-card', v).forEach(discFit); }
-function discMapChange(el) {
-  const f = discCur(); if (!f) return;
-  if (el.dataset.map !== 'qdone') return save();
-  const q = discQOf(el.dataset.id); if (!q) return;
-  q.done = el.checked; discMapDone(f);
-}
-function discMapHTML(f, big) {
-  const rs = discRules(f), qs = discQuestions(f), A = x => `data-id="${esc(x.id)}"`;
-  const card = (k, x, label, ph, more = '') => `<textarea class="f-input map-card ${k}" rows="2" data-map="${k}" ${A(x)}${more} aria-label="${esc(label)}" placeholder="${esc(ph)}">${esc(x.text || '')}</textarea>`;
-  const rule = (r, i) => {
-    const xs = discExs(r), rid = ` data-rid="${esc(r.id)}"`;
-    return `<div class="map-rule${xs.length ? '' : ' bare'}"><div class="map-head"><b class="map-num">R${i + 1}</b><span class="grow"></span>
-      <button class="btn small danger" data-act="disc-rule-del" ${A(r)} title="Supprimer cette règle et ses exemples">Supprimer</button></div>
-      ${card('rule', r, `Règle R${i + 1}`, 'Une règle métier, ex. Le paiement en trois fois est réservé aux paniers d’au moins 100 €')}
-      ${xs.map((x, j) => `<div class="map-ex">${card('ex', x, `Exemple ${j + 1} de la règle R${i + 1}`, 'Un cas concret, ex. Panier de 250 € : trois échéances de 83,33 €', rid)}
-        <button class="btn small map-x" data-act="disc-ex-del" ${A(x)}${rid} title="Supprimer cet exemple" aria-label="Supprimer cet exemple">×</button></div>`).join('')}
-      ${xs.length ? '' : '<p class="map-bare">Aucun exemple : illustrez cette règle par un cas concret.</p>'}
-      <button class="btn small" data-act="disc-ex-add"${rid}>+ Exemple</button></div>`;
-  };
-  const q = (x, i) => `<div class="map-q${x.done ? ' done' : ''}">${card('q', x, `Question ${i + 1}`, 'Ce que personne ne sait en séance, ex. Que se passe-t-il si une échéance est refusée ?')}
-    <input type="text" class="f-input map-qa" data-map="qa" ${A(x)} value="${esc(x.answer || '')}" aria-label="Réponse à la question ${i + 1}" placeholder="Réponse, une fois trouvée">
-    <div class="map-head"><label class="chk"><input type="checkbox" data-map="qdone" ${A(x)} ${x.done ? 'checked' : ''}> Résolue</label><span class="grow"></span>
-      <button class="btn small danger" data-act="disc-q-del" ${A(x)} title="Supprimer cette question">Supprimer</button></div></div>`;
-  return `<div class="disc-map${big ? ' big' : ''}">
-    <div><h5>Règles et exemples</h5><div class="map-rules">${rs.map(rule).join('')}<button class="btn map-add" data-act="disc-rule-add">+ Règle</button></div></div>
-    <div class="map-qs"><h5>Questions</h5>${qs.map(q).join('')}<button class="btn" data-act="disc-q-add">+ Question</button></div></div>`;
-}
-function discMapSectionHTML(f) {
-  return `<h4>Atelier d’affinage (Example Mapping)</h4>
-      <p class="muted" style="margin:0 0 8px" id="disc-map-help">En séance avec l’équipe (PO, développeur, testeur) : listez les règles métier de la solution, illustrez chacune par des exemples concrets et notez les questions auxquelles personne ne sait répondre. Une règle sans exemple est souvent mal comprise ; beaucoup de questions ouvertes : la fiche n’est pas prête. Les règles et exemples sont repris dans « Copier pour Jira » et dans le découpage en User Stories, les questions ouvertes dans « Copier pour Jira ».</p>
-      <div class="toolbar"><b id="disc-map-sum">${esc(discMapSum(f))}</b><span class="grow"></span>
-        <button class="btn" data-act="disc-show" title="Afficher l’atelier en plein écran pour le projeter en séance (Échap pour sortir)">Présenter l’atelier</button></div>
-      ${discMapHTML(f)}`;
-}
-// Mode présentation : l'atelier seul, en grand, par-dessus tout l'écran (Échap ou « Quitter » pour sortir)
-function discShowHTML(f) {
-  return `<div id="disc-show" class="disc-show" role="dialog" aria-modal="true" aria-label="Atelier d’affinage">
-    <div class="show-head"><div><small>Atelier d’affinage</small><h2>${esc(f.title || 'Sans titre')}</h2>${String(f.solution || '').trim() ? `<p>${esc(short(f.solution, 300))}</p>` : ''}</div>
-      <span class="grow"></span><b id="disc-map-sum">${esc(discMapSum(f))}</b><button class="btn" data-act="disc-show-off">Quitter (Échap)</button></div>
-    ${discMapHTML(f, true)}</div>`;
-}
-function discShow() {
-  if (!discCur()) return;
-  DISC.show = true; render();
-  const el = document.documentElement;   // plein écran du navigateur si possible ; sinon, le calque couvre la fenêtre
-  if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
-}
-function discShowOff() {
-  if (!DISC.show) return;
-  DISC.show = false;
-  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
-  render();
-}
-
 /* ---- Parcours de la fiche : ① Cadrer → ② Valider → ③ Créer dans Jira → ④ Découper ---- */
 const DISC_STEPS = [['Cadrer', 'Problème, persona, résultat visé'], ['Valider', 'Statut « Validée »'],
   ['Créer dans Jira', 'Copier-coller, puis saisir la clé'], ['Découper en User Stories', 'Découpage INVEST rattaché']];
@@ -432,8 +302,6 @@ const discChipsHTML = x => `<span class="disc-st ${esc(x.status)}">${esc(discSta
 /* ---- Rendu de l'onglet ---- */
 function viewDiscovery() {
   const f = discCur(); if (f) DISC.sel = f.id;
-  if (DISC.show && f) return discShowHTML(f);
-  DISC.show = false;
   const intro = `<p class="sub">Une fiche cadre une opportunité avant d’en faire un ticket : problème, persona, job à accomplir, résultat visé et critères de succès. Une fois l’opportunité validée, sa sortie est un ticket ${esc(lvl1Label())} dans Jira, que vous créez vous-même par copier-coller, puis son découpage en User Stories. Les fiches restent dans ce navigateur (et dans les sauvegardes) ; rien n’est envoyé à Jira.</p>${discPathHTML(f)}`;
   if (!f) return `<section class="panel"><h2>Discovery</h2>${intro}<div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import">Importer une fiche</button></div></section>`;
   const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {}, list = DISC.learn ? S.discovery.filter(x => x.status === 'drop') : S.discovery;
@@ -465,11 +333,9 @@ function viewDiscovery() {
       ${discMatrixHTML(f)}${discRiskHTML(f)}
       <h4>Décisions</h4>
       ${discDecHTML(f)}
-      ${discMapSectionHTML(f)}
       <h4>Passage à la Delivery</h4>
       <p class="muted" style="margin:0 0 8px">Cette fiche deviendra un ticket ${esc(lvl1Label())} dans Jira : « Copier pour Jira » copie son titre et sa description, à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas), puis saisissez ci-dessous la clé de ce ticket.</p>
       ${f.status !== 'valid' ? `<div class="warnbox" id="disc-warn">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}). Vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</div>` : ''}
-      ${discQWarnHTML(f)}
       <div class="toolbar"><button class="btn primary" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button>
         <button class="btn" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">✂ Découper en User Stories</button>
         ${an ? `<span class="muted">Découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s)</span>` : ''}

@@ -101,7 +101,7 @@ En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
 Roadmap, Story map et Découpage INVEST ; « Discovery » regroupe les
-fiches de cadrage. Survolez le menu (ou cliquez dessus) puis choisissez ;
+fiches de cadrage et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
 
@@ -242,37 +242,22 @@ DISCOVERY
   Les décisions forment un journal sur la fiche ; le bouton
   « Abandonnées : ce qu'on a appris » ne montre que les fiches
   abandonnées, avec la raison de l'abandon.
-- Atelier d'affinage (Example Mapping), à mener avec l'équipe (PO,
-  développeur, testeur) : « + Règle » ajoute une règle métier de la
-  solution (carte bleue, R1, R2…), « + Exemple » un cas concret sous
-  cette règle (carte verte), « + Question » ce que personne ne sait en
-  séance (carte rouge), avec sa réponse et la case « Résolue ». Une
-  règle sans exemple est entourée en orange. Le compteur (règles,
-  exemples, questions ouvertes) dit si la fiche est prête : beaucoup de
-  questions ouvertes, elle ne l'est pas. Tant que des questions restent
-  ouvertes, un avertissement le rappelle au passage à la Delivery, sans
-  rien bloquer.
-- « Présenter l'atelier » : l'atelier seul, en plein écran et en grandes
-  cartes, pour le projeter en séance ; tout reste modifiable. Échap (ou
-  « Quitter ») revient à la fiche.
 - « Copier pour Jira » : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
-  à coller dans Jira, avec les hypothèses confirmées et leur résultat,
-  les règles et exemples de l'atelier et ses questions encore ouvertes.
+  à coller dans Jira, avec les hypothèses confirmées et leur résultat.
   Prism ne crée pas la Feature : créez-la vous-même.
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
 - « Découper en User Stories » : ouvre le découpage INVEST avec le texte
-  de la fiche (règles et exemples de l'atelier compris, sans les
-  questions). Le découpage obtenu reste attaché à la fiche : si vous la
+  de la fiche. Le découpage obtenu reste attaché à la fiche : si vous la
   modifiez, le bouton le retrouve, avec le texte à jour pour le relancer.
 - « Clé Jira de la Feature » (ex. PAY-12), une fois la Feature créée : le
   détail de ce ticket affiche un lien « Cadrage Discovery » vers la fiche.
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
   la partager ; « Importer une fiche » ajoute une fiche exportée depuis
   Prism (jamais d'écrasement : un réimport crée une copie). Le lien vers
-  un découpage, propre à votre poste, ne voyage pas. Les hypothèses, le
-  journal des décisions et l'atelier d'affinage voyagent avec la fiche.
+  un découpage, propre à votre poste, ne voyage pas. Les hypothèses et
+  le journal des décisions voyagent avec la fiche.
 - Exemple prêt à importer : exemples\fiche-cadrage-paiement-fractionne.json
   (opportunité « Paiement fractionné », statut Validée). Importez-la, puis
   suivez le parcours : Copier pour Jira, clé de la Feature, découpage
@@ -288,6 +273,48 @@ DISCOVERY
   c'est « Feature » ; dans un Jira à deux niveaux (Epic → Story), c'est
   « Epic ». S'il y a plusieurs types à ce niveau, le plus fréquent ;
   tant que le backlog n'est pas lu, « Feature ». Aucun réglage.
+
+REFINEMENT (menu Discovery)
+- L'Example Mapping se fait par User Story, en séance de refinement
+  avec l'équipe (« Three Amigos » : PO, développeur, testeur). Prism
+  n'écrit rien dans Jira et n'utilise pas l'IA ici.
+- Séances : « + Nouvelle séance » (date du jour, à changer au besoin, et
+  un titre, ex. « Refinement du sprint 12 »). La liste de gauche ouvre
+  une séance ; « Supprimer la séance » la retire.
+- Ordre du jour : les Stories à passer en revue, dans l'ordre de la
+  séance. Ajoutez-les par leur clé ou un mot du titre (Entrée ajoute la
+  première trouvée) ; seules les Stories (tickets de niveau Story, hors
+  sous-tâches) du backlog lu sont proposées. « Stories pas prêtes »
+  suggère celles que la santé du backlog signale (sans estimation, sans
+  parent, bloquées). Flèches ↑ ↓ pour réordonner, × pour retirer. Une
+  clé absente du backlog lu (Story supprimée ou hors de la requête) peut
+  être ajoutée quand même : elle s'affiche avec sa clé seule.
+- Cliquez une Story de l'ordre du jour pour la travailler : clé, titre,
+  statut Jira et lien « Ouvrir dans Jira », puis son Example Mapping :
+  « + Règle » ajoute une règle métier (carte bleue, R1, R2…),
+  « + Exemple » un cas concret sous cette règle (carte verte),
+  « + Question » ce que personne ne sait en séance (carte rouge), avec
+  sa réponse et la case « Résolue ». Une règle sans exemple est
+  entourée en orange. Le compteur (règles, exemples, questions
+  ouvertes) dit si la Story est prête.
+- L'Example Mapping appartient à la Story (rangé par sa clé Jira) : une
+  Story revue dans une autre séance retrouve ses règles, et supprimer
+  une séance ou retirer une Story de l'ordre du jour ne les efface pas.
+- Statut de la Story dans la séance : « Prête », « À revoir » ou
+  « Reportée » (un second clic revient à « À affiner »). Il est propre à
+  chaque séance.
+- « Présenter la séance » : plein écran, une Story à la fois, en grandes
+  cartes, pour la projeter ; « Précédente » / « Suivante » (ou les
+  flèches ← → du clavier, hors saisie) ; tout reste modifiable. Échap
+  (ou « Quitter ») revient à la séance.
+- « Copier les critères d'acceptation » : copie les règles et leurs
+  exemples, puis les questions encore ouvertes, à coller vous-même dans
+  la Story dans Jira.
+- Les séances restent dans le navigateur et sont incluses dans les
+  sauvegardes et la synchronisation entre postes.
+- L'atelier d'affinage qui était sur la fiche de cadrage a été retiré :
+  les règles déjà saisies sur une fiche restent dans vos données et vos
+  sauvegardes, mais ne sont plus affichées.
 
 DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
 - Transforme une Feature Jira (ou une description libre) en User Stories
