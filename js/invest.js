@@ -227,6 +227,7 @@ function ivStoryOp(op, i, btn) {
     case 'unsplit': ivUnsplit(i); break;
     case 'undo': if (x.previous) st[i] = Object.assign({}, x.previous, { id: x.id, reviewStatus: 'pending' }); delete u.notes[i]; break;
     case 'copy-title': navigator.clipboard.writeText(x.title || '').then(() => toast('Titre copié', 'ok')).catch(() => toast('Copie impossible', 'err')); return;
+    case 'csv': ivCsv(x); return;
     case 'copy-desc': copyRich(descriptionHtml(x), descriptionText(x)).then(() => toast('Description copiée : collez-la dans Jira', 'ok')).catch(() => toast('Copie impossible', 'err')); return;
     default: return;
   }
@@ -240,18 +241,19 @@ function ivCopyAll() {
 // Export CSV pour l'importeur de Jira : aperçu, puis téléchargement (aucun appel à Jira)
 function ivFeatureRef() {
   const k = IV.cur && IV.cur.featureKey, i = k && !k.startsWith('libre:') ? iss(k) : null, res = (IV.cur && IV.cur.result) || {};
-  return { key: k && !k.startsWith('libre:') ? k : '', title: (i && i.summary) || res.title || '', level: i ? i.level : undefined };
+  return { key: k && !k.startsWith('libre:') ? k : '', id: i ? i.id || '' : '', title: (i && i.summary) || res.title || '', level: i ? i.level : undefined };
 }
-function ivCsv() {
-  const f = ivFeatureRef(), ex = jiraCsvExport(ivStories(), f);
+// one : une seule US (bouton « Exporter cette US (CSV) » de sa carte) ; sinon toutes les US gardées
+function ivCsv(one) {
+  const f = ivFeatureRef(), ex = jiraCsvExport(one ? [one] : ivStories(), f);
   if (!ex.count) return toast('Aucune US à exporter', 'err');
-  const day = new Date().toISOString().slice(0, 10), name = `US-${f.key || 'libre'}-${day}.csv`;
+  const day = new Date().toISOString().slice(0, 10), name = `US-${f.key || 'libre'}${one ? '-' + String(one.id || 'US').replace(/[^A-Za-z0-9-]+/g, '-') : ''}-${day}.csv`;
   const c = { accepted: 0, pending: 0 }; ex.stories.forEach(x => { if (x.reviewStatus === 'accepted') c.accepted++; else c.pending++; });
-  modal('Exporter pour Jira (CSV)', `<p>${ex.count} US (${c.accepted} acceptée(s), ${c.pending} à valider ; les US rejetées sont exclues), au format de l’importeur CSV de Jira. Prism n’écrit rien dans Jira : c’est vous qui importez le fichier.</p>
-    <p>Parent : ${ex.parent ? `<b>${esc(ex.parent)}</b> — ${esc(f.title)}` : '<b>aucun</b>'} · Type : Story · Labels : prism${f.key && !ex.parent ? ', feature-' + esc(f.key) : ''}</p>
+  modal(one ? 'Exporter cette US pour Jira (CSV)' : 'Exporter pour Jira (CSV)', `<p>${one ? `Une seule US (${c.accepted ? 'acceptée' : 'à valider'}), pratique pour un premier essai d’import` : `${ex.count} US (${c.accepted} acceptée(s), ${c.pending} à valider ; les US rejetées sont exclues)`}, au format de l’importeur CSV de Jira. Prism n’écrit rien dans Jira : c’est vous qui importez le fichier.</p>
+    <p>Parent : ${ex.parent ? `<b>${esc(ex.parent)}</b> — ${esc(f.title)} <span class="muted">(identifiant Jira ${esc(ex.parentId)})</span>` : '<b>aucun</b>'} · Type : Story · Labels : prism${f.key && !ex.parent ? ', feature-' + esc(f.key) : ''}</p>
     ${ex.warnings.map(w => `<div class="warnbox">${esc(w)}</div>`).join('')}
     <div style="max-height:40vh;overflow:auto"><table class="grid"><tbody>${ex.stories.map(x => `<tr><td class="key">${esc(x.id || '')}</td><td>${esc(x.title || '')}</td><td class="muted">${x.reviewStatus === 'accepted' ? 'acceptée' : 'à valider'}</td></tr>`).join('')}</tbody></table></div>
-    <p class="muted">Dans Jira : importez le fichier depuis l’import CSV (encodage UTF-8, séparateur virgule), puis faites correspondre les colonnes Summary → Résumé, Issue Type → Type de ticket, Description → Description, Parent → Parent, Labels → Étiquettes. Fichier : ${esc(name)}</p>`, [
+    <p class="muted">Dans Jira : importez le fichier depuis l’import CSV (encodage UTF-8, séparateur virgule), puis faites correspondre les colonnes Summary → Résumé, Issue Type → Type de ticket (Work Type), Issue ID → ID de ticket (Work item ID), Description → Description, Parent → Parent, Labels → Étiquettes. Fichier : ${esc(name)}</p>`, [
     { label: 'Annuler' },
     { label: 'Télécharger le CSV', cls: 'primary', act: () => { download(new Blob([ex.csv], { type: 'text/csv;charset=utf-8' }), name); toast(`${ex.count} US exportée(s) : importez le fichier dans Jira`, 'ok'); } },
   ]);
@@ -296,7 +298,7 @@ function storyCardHTML(x, i) {
   const aiAttr = ready && !busy ? '' : `disabled title="Activez l’analyse IA et renseignez une clé API"`;
   const actions = `<div class="toolbar" style="margin:12px 0 0">${st !== 'accepted' ? b('accept', '✓ Accepter', '', 'ok') : ''}${b('reject', '✗ Rejeter')}${b('edit', '✎ Modifier')}
     ${b('regen-open', '↻ Régénérer', aiAttr)}${b('split-open', '✂ Découper', aiAttr)}${x.previous ? b('undo', '↶ Version précédente') : ''}${x.splitGroup ? b('unsplit', '↶ Annuler le découpage') : ''}
-    <span class="grow"></span>${b('copy-title', 'Copier le titre')}${b('copy-desc', 'Copier la description', '', 'primary')}</div>`;
+    <span class="grow"></span>${b('csv', 'Exporter (CSV)', 'title="Exporter cette seule US pour l’importeur CSV de Jira"')}${b('copy-title', 'Copier le titre')}${b('copy-desc', 'Copier la description', '', 'primary')}</div>`;
   const src = (x.sourceEvidence || []).filter(Boolean).join(' | ') || x.requirement || x.source || '';
   const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? '✓' : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">💡 ${esc(x.notes)}</div>` : ''}</details>`;
   return `<div class="iv-story ${st}">${head}<div class="iv-body"><div class="tpl">${TEMPLATE_SECTIONS.map(sec => { const c = sectionContentHtml(sec, x); return `<div class="tpl-sec tone-${sec.tone}"><div class="tpl-label">${sec.icon} ${esc(sec.label)}</div>${c || '<div class="muted">—</div>'}</div>`; }).join('')}</div>
