@@ -125,7 +125,7 @@ function jiraCsvExport(stories, feature) {
   const kept = (stories || []).filter(x => x && x.reviewStatus !== 'rejected');
   const warnings = [];
   let parent = '';
-  if (!key) warnings.push('Pas de Feature Jira : les US seront importées sans parent. Rattachez-les à la main dans Jira.');
+  if (!key) warnings.push(`Pas de ticket ${lvl1Label()} dans Jira : les US seront importées sans parent. Rattachez-les à la main dans Jira.`);
   else if (f.level === 1 && /^\d+$/.test(String(f.id || ''))) parent = key;
   else if (f.level === 1) warnings.push(`Identifiant Jira de ${key} inconnu (backlog lu avant cette version de Prism) : les US sont exportées sans parent, avec le label « feature-${key} ». Relisez le backlog Jira (↻ Synchroniser) puis exportez de nouveau.`);
   else if (typeof f.level === 'number') warnings.push(`${key} n’est pas juste au-dessus des Stories dans la hiérarchie Jira (niveau ${f.level}) : Jira refuserait de l’indiquer comme parent. Les US portent le label « feature-${key} » pour les retrouver.`);

@@ -579,7 +579,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : prochains jalons, dans l’ordre, sans les jalons passés', ms.length === 4 && !ms.join().includes('Jalon passé') && ms[0].includes('MEP v2.3') && ms[0].includes('aujourd’hui') && ms[1].includes('PI Planning <b>4</b>') && ms[1].includes('dans 12 j'), ms.join(' | '));
   const disc = await home('discovery');
   ok('Accueil : Discovery par statut et fiches en attente', disc.includes('3 fiches') && disc.includes('Validée : 1') && disc.includes('En test : 1') && disc.includes('Abandonnée : 1')
-    && disc.includes('validée, Feature à créer dans Jira') && disc.includes('Paiement fractionné · à découper') && !disc.includes('Abandonnée · '), disc);
+    && disc.includes('validée, ticket Feature à créer dans Jira') && disc.includes('Paiement fractionné · à découper') && !disc.includes('Abandonnée · '), disc);
   ok('Accueil : textes échappés', await p.locator('#view img').count() === 0 && disc.includes('<img src=x onerror=alert(1)>'));
   await p.click('#home-discovery [data-act="disc-open"][data-id="f2"]');
   ok('Accueil : une fiche s’ouvre dans l’onglet Discovery', await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1 && await p.inputValue('[data-disc="title"]') === 'Paiement fractionné');

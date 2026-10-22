@@ -14,7 +14,7 @@ const AI_KEY_STORE = 'opo-ai-key';
 const aiKey = () => { try { return localStorage.getItem(AI_KEY_STORE) || ''; } catch { return ''; } };
 function aiCfg() { const a = S.settings.ai; return { enabled: !!a.enabled, provider: a.provider, endpoint: (a.endpoint || '').trim(), model: (a.model || '').trim(), apiKey: aiKey().trim() }; }
 const aiReady = () => { const c = aiCfg(); return c.enabled && !!c.apiKey; };
-const RUN_STEPS = [['Lecture de la Feature', 'Récupération et préparation du besoin.'], ['Analyse des documents', 'Extraction des règles et contraintes.'],
+const RUN_STEPS = [['Lecture du ticket', 'Récupération et préparation du besoin.'], ['Analyse des documents', 'Extraction des règles et contraintes.'],
   ['Analyse métier par l’IA', 'Compréhension fonctionnelle et découpage.'], ['Génération des User Stories', 'Création des US et critères testables.'], ['Contrôle qualité', 'Validation INVEST et cohérence Gherkin.']];
 const REVIEW_LABELS = { pending: 'À VALIDER', accepted: '✓ ACCEPTÉE', rejected: '✗ REJETÉE' };
 const MAX_ANALYSES = 30;
@@ -83,7 +83,7 @@ function runEnd(ok) {
   if (ok) {
     try { const old = Number(localStorage.getItem('opo-invest-avg')); localStorage.setItem('opo-invest-avg', String(Math.min(600, Math.max(10, Number.isFinite(old) && old >= 10 ? old * .7 + el * .3 : el)))); } catch {}
     Object.assign(r, { state: 'done', pct: 100, stage: 6, eta: 'Temps restant estimé : 0 s', message: 'Analyse terminée.', hint: 'Traitement terminé — durée réelle : ' + fmtDur(el) + '.' });
-  } else Object.assign(r, { state: 'error', message: 'Le traitement a rencontré une erreur.', eta: 'Temps restant estimé : indisponible', hint: 'Consultez le message d’erreur affiché sous la Feature.' });
+  } else Object.assign(r, { state: 'error', message: 'Le traitement a rencontré une erreur.', eta: 'Temps restant estimé : indisponible', hint: `Consultez le message d’erreur affiché sous le ticket ${lvl1Label()} à découper.` });
   paintRun();
 }
 function runHTML() {
@@ -94,7 +94,7 @@ function runHTML() {
     <div class="iv-run-top"><div><div class="iv-run-title">${r.state === 'running' ? '<span class="spinner"></span> Analyse en cours' : r.state === 'done' ? '✓ Analyse terminée' : '⚠ Analyse interrompue'}</div>
       <div class="muted">${esc(r.message)}</div></div>
       <div class="iv-clock">Écoulé : <b>${elapsed}</b><small>${esc(r.eta)}</small></div></div>
-    <div class="iv-steps">${RUN_STEPS.map(([t, d], n) => { const k = n + 1, st = r.state === 'done' || k < r.stage ? 'done' : k === r.stage ? (r.state === 'error' ? 'error' : 'active') : ''; return `<div class="iv-step ${st}"><span class="ic">${st === 'done' ? '✓' : st === 'error' ? '!' : k}</span><b>${t}</b><span>${d}</span></div>`; }).join('')}</div>
+    <div class="iv-steps">${RUN_STEPS.map(([t, d], n) => { const k = n + 1, st = r.state === 'done' || k < r.stage ? 'done' : k === r.stage ? (r.state === 'error' ? 'error' : 'active') : ''; return `<div class="iv-step ${st}"><span class="ic">${st === 'done' ? '✓' : st === 'error' ? '!' : k}</span><b>${esc(n ? t : t + ' ' + lvl1Label())}</b><span>${d}</span></div>`; }).join('')}</div>
     <div class="iv-bar"><i style="width:${r.pct}%"></i></div>
     <div class="iv-run-foot"><span>${esc(r.hint)}</span><b>${r.pct} %</b></div></div>`;
 }
@@ -118,9 +118,9 @@ async function ivAnalyze() {
   const input = String(IV.input || '').trim(), docsSel = ivPickedDocs();
   if (!input && !docsSel.length) { IV.msg = { kind: 'err', text: 'Saisissez une clé Jira, une URL, une description ou ajoutez au moins un document.' }; return render(); }
   const prev = S.analyses[featureKeyOf(input)];
-  if (hasReviewWork(prev) && !await confirmBox('Cette Feature a déjà des User Stories acceptées, rejetées ou modifiées.\nRelancer l’analyse remplacera ce travail. Continuer ?')) return;
+  if (hasReviewWork(prev) && !await confirmBox(`Ce ticket ${lvl1Label()} a déjà des User Stories acceptées, rejetées ou modifiées.\nRelancer l’analyse remplacera ce travail. Continuer ?`)) return;
   const c = aiCfg(), mode = c.enabled && c.apiKey ? 'IA avancée' : 'moteur local';
-  if (ivKey() && !jiraSess.authenticated) toast('Non connecté à Jira : la Feature ne sera pas lue (onglet Jira)', 'err');
+  if (ivKey() && !jiraSess.authenticated) toast(`Non connecté à Jira : le ticket ${lvl1Label()} ne sera pas lu (onglet Jira)`, 'err');
   const documents = [];
   for (const d of docsSel) {
     if (d.size > 20 * 1024 * 1024) { toast(`${d.name} dépasse 20 Mo : ignoré`, 'err'); continue; }
@@ -307,7 +307,7 @@ function storyCardHTML(x, i) {
 function contextHTML(d) {
   if (!d) return '';
   const at = d.attachments || [];
-  return `<details class="iv-context" ${IV.running ? 'open' : ''}><summary><b>📄 Contexte de l’analyse</b> · ${esc(d.key || 'Description libre')} · ${d.mode === 'jira' ? 'Feature lue dans Jira' : 'sans Jira'} · ${d.aiUsed ? 'IA' : 'moteur local'}</summary>
+  return `<details class="iv-context" ${IV.running ? 'open' : ''}><summary><b>📄 Contexte de l’analyse</b> · ${esc(d.key || 'Description libre')} · ${d.mode === 'jira' ? `ticket ${esc(lvl1Label())} lu dans Jira` : 'sans Jira'} · ${d.aiUsed ? 'IA' : 'moteur local'}</summary>
     <div class="iv-ctx-text">${esc(d.description || 'Aucune description')}</div>
     ${at.length ? `<div style="margin-top:8px"><b style="font-size:12px">📎 Sources Jira et documents</b>${at.map(a => `<div class="attach"><span class="n">${esc(a.name)} <span class="muted">${esc(a.mimeType || 'fichier')}</span></span><span class="iv-tag ${/prêt|extrait/.test(String(a.status || '')) ? 'rv-accepted' : /IA/.test(String(a.status || '')) ? 'ai' : 'rv-pending'}">${esc(a.status || '')}</span></div>`).join('')}</div>` : ''}</details>`;
 }
@@ -333,9 +333,9 @@ function ivResultsHTML() {
     </div>
     <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">User Stories générées</h2><div class="muted">${esc((view && view.title) || '')}${res && !IV.running ? ` · ${st.length} US · ${res.aiUsed ? 'IA' : 'moteur local'} · ${c.accepted} acceptée(s), ${c.rejected} rejetée(s), ${c.pending} à valider` : ''}</div></div>
       <div class="toolbar" style="margin:0"><button class="btn" data-act="iv-copyall" ${res && !IV.running && st.length ? '' : 'disabled'}>Copier tout</button>
-      <button class="btn" data-act="iv-csv" title="Fichier CSV à importer dans Jira (import CSV natif) : une Story par US gardée, rattachée à la Feature si possible" ${res && !IV.running && st.length ? '' : 'disabled'}>Exporter pour Jira (CSV)</button></div></div>
+      <button class="btn" data-act="iv-csv" title="Fichier CSV à importer dans Jira (import CSV natif) : une Story par US gardée, rattachée au ticket ${esc(lvl1Label())} si possible" ${res && !IV.running && st.length ? '' : 'disabled'}>Exporter pour Jira (CSV)</button></div></div>
     ${contextHTML(view)}
-    ${IV.running ? '<div class="empty">Feature récupérée. Analyse des documents et génération des User Stories en cours…</div>' : st.length ? st.map(storyCardHTML).join('') : '<div class="empty">Aucune User Story validée n’a été générée.</div>'}
+    ${IV.running ? `<div class="empty">Ticket ${esc(lvl1Label())} récupéré. Analyse des documents et génération des User Stories en cours…</div>` : st.length ? st.map(storyCardHTML).join('') : '<div class="empty">Aucune User Story validée n’a été générée.</div>'}
   </section>`;
 }
 function paintInvest() { [['#iv-featinfo', ivFeatInfoHTML], ['#iv-docs', ivDocsHTML], ['#iv-results', ivResultsHTML]].forEach(([id, f]) => { const el = $(id); if (el) el.innerHTML = f(); }); }
@@ -346,9 +346,9 @@ function viewInvest() {
   const hist = Object.values(S.analyses).filter(x => x && Array.isArray(x.stories)).sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt)));
   return `
   <section class="panel">
-    <div class="toolbar" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Découpage INVEST d’une Feature</h2>
+    <div class="toolbar" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Découpage INVEST d’un ticket ${esc(lvl1Label())}</h2>
       <label class="chk iv-switch"><input type="checkbox" data-ivai="enabled" ${a.enabled ? 'checked' : ''} ${IV.running ? 'disabled' : ''}> Activer l’analyse IA avancée</label></div>
-    <p class="sub">Transforme une Feature Jira (ou une description) en User Stories au format du template de l’équipe, à copier-coller dans Jira ou à importer en CSV. Sans IA, un moteur local fait un premier découpage.</p>
+    <p class="sub">Transforme un ticket ${esc(lvl1Label())} de Jira (ou une description) en User Stories au format du template de l’équipe, à copier-coller dans Jira ou à importer en CSV. Sans IA, un moteur local fait un premier découpage.</p>
     <div class="iv-ai">
       <div><label class="f">Fournisseur</label><select class="f-input" data-ivai="provider" ${IV.running ? 'disabled' : ''}>${[['openrouter', 'OpenRouter · gratuit'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['custom', 'Endpoint compatible']].map(([v, l]) => `<option value="${v}" ${a.provider === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div><label class="f">Endpoint API</label><input type="text" class="f-input" data-ivai="endpoint" value="${esc(a.endpoint)}" placeholder="${esc(prov.endpoint || 'https://…')}" ${IV.running ? 'disabled' : ''}></div>
@@ -357,21 +357,21 @@ function viewInvest() {
       <div style="align-self:end"><button class="btn" data-act="iv-aitest" ${IV.running ? 'disabled' : ''}>Tester l’IA</button></div>
     </div>
     ${IV.aiMsg ? `<div class="${IV.aiMsg.kind === 'err' ? 'errbox' : IV.aiMsg.kind === 'ok' ? 'okbox' : 'hint'}" style="margin-top:10px">${esc(IV.aiMsg.text)}</div>` : ''}
-    <p class="muted" style="margin:8px 0 0">${prov.help} · La clé IA reste dans ce navigateur (hors sauvegardes). Le contenu de la Feature et des documents est envoyé au fournisseur d’IA choisi : respectez les règles de votre entreprise.</p>
+    <p class="muted" style="margin:8px 0 0">${prov.help} · La clé IA reste dans ce navigateur (hors sauvegardes). Le contenu du ticket ${esc(lvl1Label())} et des documents est envoyé au fournisseur d’IA choisi : respectez les règles de votre entreprise.</p>
   </section>
   <div class="iv-grid">
     <section class="panel">
-      <h3>🧩 Feature à découper</h3>
-      ${feats.length ? `<select class="f-input" data-ivpick="1" ${IV.running ? 'disabled' : ''} style="margin-bottom:8px"><option value="">Choisir une feature du backlog Jira…</option>${feats.map(i => `<option value="${esc(i.key)}" ${key === i.key ? 'selected' : ''}>${esc(i.key + ' · ' + short(i.summary, 70))}</option>`).join('')}</select>` : ''}
-      <textarea class="f-input" rows="7" data-iv="input" ${IV.running ? 'disabled' : ''} placeholder="Clé ou URL Jira (ex. PAY-12)&#10;&#10;ou décrivez votre feature ici…">${esc(IV.running && view && view.title ? view.title + '\n\nTraitement en cours…' : IV.input)}</textarea>
+      <h3>🧩 ${esc(lvl1Label())} à découper</h3>
+      ${feats.length ? `<select class="f-input" data-ivpick="1" ${IV.running ? 'disabled' : ''} style="margin-bottom:8px"><option value="">Choisir un ticket ${esc(lvl1Label())} du backlog Jira…</option>${feats.map(i => `<option value="${esc(i.key)}" ${key === i.key ? 'selected' : ''}>${esc(i.key + ' · ' + short(i.summary, 70))}</option>`).join('')}</select>` : ''}
+      <textarea class="f-input" rows="7" data-iv="input" ${IV.running ? 'disabled' : ''} placeholder="Clé ou URL Jira (ex. PAY-12)&#10;&#10;ou décrivez votre ${esc(lvl1Label())} ici…">${esc(IV.running && view && view.title ? view.title + '\n\nTraitement en cours…' : IV.input)}</textarea>
       <div id="iv-featinfo">${ivFeatInfoHTML()}</div>
       <div class="toolbar" style="margin:10px 0 0"><button class="btn primary" data-act="iv-go" ${IV.running ? 'disabled' : ''}>✦ Générer les User Stories</button>
-        <button class="btn" data-act="iv-reset" title="Effacer la Feature, la sélection de documents, la progression et le résultat affiché">↺ Tout réinitialiser</button></div>
+        <button class="btn" data-act="iv-reset" title="Effacer le ticket ${esc(lvl1Label())}, la sélection de documents, la progression et le résultat affiché">↺ Tout réinitialiser</button></div>
       ${IV.msg ? `<div class="${IV.msg.kind === 'err' ? 'errbox' : IV.msg.kind === 'ok' ? 'okbox' : 'hint'}" style="margin-top:10px">${esc(IV.msg.text)}</div>` : ''}
     </section>
     <section class="panel">
       <h3>📚 Documents métier</h3>
-      <p class="muted" style="margin-top:0">Les pièces jointes de la Feature Jira sont lues automatiquement. Ajoutez vos specs, comptes rendus ou maquettes : ils sont rangés dans la bibliothèque, rattachés à la Feature.</p>
+      <p class="muted" style="margin-top:0">Les pièces jointes du ticket ${esc(lvl1Label())} sont lues automatiquement dans Jira. Ajoutez vos specs, comptes rendus ou maquettes : ils sont rangés dans la bibliothèque, rattachés à ce ticket.</p>
       <div id="iv-docs">${ivDocsHTML()}</div>
       <button class="btn small" data-act="iv-adddoc" ${IV.running ? 'disabled' : ''} style="margin-top:8px">+ Ajouter des documents</button>
       <p class="muted">PDF, Word, Excel, PowerPoint, TXT, CSV, Markdown, JSON, XML, RTF et images · 20 Mo max. par fichier.</p>

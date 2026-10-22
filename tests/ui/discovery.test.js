@@ -51,14 +51,14 @@ const log = readLog;
   const pathTxt = await p.locator('.disc-path li').allTextContents();
   ok('Parcours en 4 étapes et explication de l’onglet', (await p.locator('.disc-path li').count()) === 4
     && ['Cadrer', 'Valider', 'Créer dans Jira', 'Découper en User Stories'].every((t, i) => pathTxt[i].includes(t))
-    && (await p.textContent('#view')).includes('sa sortie est une Feature dans Jira'), pathTxt.join(' | '));
+    && (await p.textContent('#view')).includes('sa sortie est un ticket Feature dans Jira'), pathTxt.join(' | '));
   ok('Aucune fiche : aucune étape en évidence', await p.locator('.disc-path li.on').count() === 0);
   ok('Aucune fiche : message et bouton de création', (await p.textContent('#view')).includes('Aucune fiche de cadrage') && await p.locator('[data-act="disc-new"]').count() >= 1);
   await p.locator('[data-act="disc-new"]').first().click();
   let s = await st();
   ok('Nouvelle fiche créée, statut « À explorer »', s.discovery.length === 1 && s.discovery[0].status === 'explore' && await p.locator('[data-disc="title"]').count() === 1);
   ok('Nouvelle fiche : étape ① Cadrer en évidence', (await pathOn()).includes('Cadrer'), await pathOn());
-  ok('Passage à la Delivery : la fiche deviendra une Feature', (await p.textContent('.disc-edit')).includes('Cette fiche deviendra une Feature dans Jira'));
+  ok('Passage à la Delivery : la fiche deviendra une Feature', (await p.textContent('.disc-edit')).includes('Cette fiche deviendra un ticket Feature dans Jira'));
 
   // 2. Saisie de la fiche
   await p.fill('[data-disc="title"]', 'Paiement fractionné');
@@ -110,13 +110,13 @@ const log = readLog;
   const ak = await p.evaluate(() => IV.cur.featureKey);
   ok('Clé de l’analyse mémorisée sur la fiche', s.discovery[0].analysisKey === ak && !!s.analyses[ak], ak);
   const ivMsg1 = await p.evaluate(() => IV.msg.kind + ' ' + IV.msg.text);
-  ok('Découpage INVEST : rattaché à la fiche, reste la clé Jira', ivMsg1.includes('Découpage rattaché à la fiche « Paiement fractionné » ; reste à compléter : clé Jira de la Feature') && !ivMsg1.includes('Discovery terminée'), ivMsg1);
+  ok('Découpage INVEST : rattaché à la fiche, reste la clé Jira', ivMsg1.includes('Découpage rattaché à la fiche « Paiement fractionné » ; reste à compléter : clé Jira du ticket Feature') && !ivMsg1.includes('Discovery terminée'), ivMsg1);
   ok('Requête d’analyse : texte de la fiche', (await log()).filter(l => l.p === '/api/invest/analyze').pop().body.input === input);
   await tab('discovery');
   ok('La fiche indique son découpage', (await p.textContent('#view')).includes('2 US'));
   ok('Découpé sans clé Jira : ④ faite, ③ à compléter (orange), aucune étape en cours', (await pathStates()) === 'done,done,todo,done' && await p.locator('.disc-path li.on').count() === 0, await pathStates());
   ok('Découpé sans clé Jira : pas de pastille, la ligne dit ce qui manque', await pill('Paiement fractionné').count() === 0
-    && (await pathEnd()).includes('Découpage fait ; reste à compléter : clé Jira de la Feature'), await pathEnd());
+    && (await pathEnd()).includes('Découpage fait ; reste à compléter : clé Jira du ticket Feature'), await pathEnd());
   ok('Étape sautée : libellé « à compléter »', /À compléter : copier-coller/.test(await p.textContent('.disc-path li.todo')));
   await p.screenshot({ path: SHOT + '/05-a-completer.png', fullPage: true });
   // Fiche modifiée : le découpage précédent est retrouvé

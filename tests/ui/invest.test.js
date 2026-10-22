@@ -89,7 +89,7 @@ function parseCsv(t) {
   const req = (await log()).filter(l => l.p === '/api/invest/analyze').pop().body;
   ok('Requête : clé, IA et document envoyés', req.input === 'PAY-10' && req.ai.provider === 'anthropic' && req.ai.apiKey === 'sk-ant-test' && req.documents.length === 1 && req.documents[0].name === 'specs.docx' && req.documents[0].data.startsWith('data:'));
   ok('2 User Stories au format du template', await p.locator('.iv-story').count() === 2 && (await card(0).textContent()).includes('Pourquoi faisons-nous cette US') && (await card(0).textContent()).includes('Étant donné'));
-  ok('Contexte : Feature Jira + pièce jointe', (await p.textContent('.iv-context')).includes('Feature lue dans Jira') && (await p.textContent('.iv-context')).includes('regles-jira.txt'));
+  ok('Contexte : Feature Jira + pièce jointe', (await p.textContent('.iv-context')).includes('ticket Feature lu dans Jira') && (await p.textContent('.iv-context')).includes('regles-jira.txt'));
   s = await st();
   ok('Analyse enregistrée par feature', s.analyses['PAY-10'] && s.analyses['PAY-10'].stories.length === 2);
   await p.screenshot({ path: SHOT + '/03-results.png', fullPage: true });
