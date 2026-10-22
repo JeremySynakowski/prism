@@ -26,6 +26,12 @@ const log = readLog;
   const pill = name => p.locator('.disc-item', { hasText: name }).locator('.disc-st.done');
   const pathEnd = async () => (await p.locator('#disc-end').count()) ? (await p.textContent('#disc-end')).trim() : '';
   const clip = async () => { await p.waitForTimeout(300); return p.evaluate(() => navigator.clipboard.readText()); };
+  // Décision go/no-go : passer à « Validée » ou « Abandonnée » ouvre une modale (raison, date, hypothèses justificatives)
+  const decide = async (status, reason, date) => {
+    await p.selectOption('[data-disc="status"]', status); await p.waitForSelector('#disc-dec');
+    await p.fill('#disc-dec-reason', reason); if (date) await p.fill('#disc-dec-date', date);
+    await p.locator('.modal-back button', { hasText: 'Enregistrer la décision' }).click(); await p.waitForSelector('#disc-dec', { state: 'detached' });
+  };
 
   // 0. Connexion Jira et lecture du backlog (pour relier une fiche à une Feature)
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
@@ -88,7 +94,7 @@ const log = readLog;
   ok('Copier pour Jira : titre de la fiche en première ligne', c1.startsWith('Paiement fractionné\n\nProblème\n'), c1.slice(0, 60));
   const h1 = await p.evaluate(() => [discCopyHtml(discCur()), discHtml(discCur())]);
   ok('Copie mise en forme : titre en tête', h1[0] === '<h2>Paiement fractionné</h2>' + h1[1], h1[0].slice(0, 60));
-  await p.selectOption('[data-disc="status"]', 'valid');
+  await decide('valid', 'Entretiens concluants');
   ok('Validée : ① et ② faites, ③ à faire, plus d’avertissement', (await pathStates()) === 'done,done,on,' && (await pathOn()).includes('Créer dans Jira') && await p.locator('#disc-warn').count() === 0, await pathStates());
   ok('Fiche non découpée : ni pastille ni ligne de fin', await pill('Paiement fractionné').count() === 0 && (await pathEnd()) === '');
   await p.screenshot({ path: SHOT + '/00-parcours.png', fullPage: true });
@@ -157,7 +163,7 @@ const log = readLog;
   ok('Fiche vide : étape ①', (await pathOn()).includes('Cadrer'));
   await p.fill('[data-disc="jiraKey"]', 'PAY-11'); await p.locator('[data-disc="jiraKey"]').blur();
   ok('Clé Jira sans validation : ③ faite, ② à compléter, ④ à faire', (await pathStates()) === 'done,todo,done,on' && (await pathOn()).includes('Découper'), await pathStates());
-  await p.selectOption('[data-disc="status"]', 'drop');
+  await decide('drop', 'Pas de besoin identifié');
   await tab('wsjf'); await tab('discovery');
   ok('Texte échappé dans la liste', await p.locator('.disc-list img').count() === 0 && !(await p.evaluate(() => window.__xss)) && (await p.textContent('.disc-list')).includes('<img'));
   ok('Deux fiches, la plus récente en tête', (await st()).discovery.length === 2 && (await p.locator('.disc-item').first().textContent()).includes('Idée'));
@@ -168,7 +174,7 @@ const log = readLog;
   await p.selectOption('[data-disc="status"]', 'test');
   ok('Découpée mais non Validée : pas de pastille, ② à compléter', await pill('Paiement fractionné').count() === 0 && (await pathStates()) === 'done,todo,done,done'
     && (await pathEnd()).includes('reste à compléter : statut « Validée »') && !(await pathEnd()).includes('clé Jira'), (await pathStates()) + ' ' + await pathEnd());
-  await p.selectOption('[data-disc="status"]', 'valid');
+  await decide('valid', 'Validée de nouveau');
   ok('De nouveau Validée : terminée tout de suite', await pill('Paiement fractionné').count() === 1 && (await pathStates()) === 'done,done,done,done');
   // Analyse purgée (plus de 30 analyses) : la fiche reste terminée, seule la mention du découpage disparaît
   const purged = await p.evaluate(() => { const f = discCur(), a = S.analyses[f.analysisKey]; delete S.analyses[f.analysisKey]; render(); return a; });
@@ -234,6 +240,107 @@ const log = readLog;
   ok('Import contrôlé : texte échappé, statut, clés internes et types ramenés aux valeurs sûres', s.discovery[0].status === 'explore' && s.discovery[0].analysisKey === '' && s.discovery[0].id !== 'imposé'
     && s.discovery[0].problem === '42' && s.discovery[0].job.when === '' && await p.locator('.disc-list img').count() === 0 && !(await p.evaluate(() => window.pirate)));
   await p.screenshot({ path: SHOT + '/04-import.png', fullPage: true });
+
+  // 9. Hypothèses et expériences (test cards), matrice importance × preuve
+  await p.locator('[data-act="disc-new"]').first().click();
+  await p.fill('[data-disc="title"]', 'Livraison express');
+  ok('Fiche sans hypothèse : invitation à en formuler', (await p.textContent('#disc-hyps')).includes('Aucune hypothèse') && (await st()).discovery[0].hypotheses.length === 0);
+  await p.click('[data-act="disc-hyp-add"]'); await p.click('[data-act="disc-hyp-add"]');
+  s = await st();
+  ok('Deux hypothèses ajoutées, formulées « Nous pensons que… »', await p.locator('.disc-hyp').count() === 2 && s.discovery[0].hypotheses.length === 2
+    && (await p.locator('.disc-hyp [data-hyp="text"]').first().inputValue()).startsWith('Nous pensons que') && s.discovery[0].hypotheses.every(h => h.verdict === 'open'));
+  const hp1 = p.locator(".disc-hyp").nth(0);
+  await hp1.locator('[data-hyp="text"]').fill('Nous pensons que les clients paieront 5 € pour être livrés le lendemain');
+  await hp1.locator('[data-hyp="type"]').selectOption('viab');
+  await hp1.locator('[data-hyp="importance"]').selectOption('high');
+  await hp1.locator('[data-hyp="method"]').fill('Smoke test : bouton « Livraison express » sur la page panier');
+  await hp1.locator('[data-hyp="criterion"]').fill('Au moins 3 % de clics sur deux semaines');
+  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="text"]').fill('<img src=x onerror="window.__hyp=1">Nous pensons que les transporteurs suivront');
+  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="type"]').selectOption('faisa');
+  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="importance"]').selectOption('high');
+  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="evidence"]').selectOption('strong');
+  s = await st();
+  const hy = s.discovery[0].hypotheses;
+  ok('Test card enregistrée (type, importance, méthode, critère défini avant)', hy[0].type === 'viab' && hy[0].importance === 'high' && hy[0].evidence === 'weak' && hy[0].method.startsWith('Smoke test') && hy[0].criterion.includes('3 %')
+    && hy[1].evidence === 'strong' && hy[1].type === 'faisa', JSON.stringify(hy).slice(0, 300));
+  ok('Matrice : importante et peu prouvée = « À tester d’abord »', (await p.textContent('.disc-mx [data-q="test"]')).includes('H1') && !(await p.textContent('.disc-mx [data-q="test"]')).includes('H2')
+    && (await p.textContent('.disc-mx [data-q="known"]')).includes('H2'), await p.textContent('.disc-mx'));
+  ok('Hypothèse échappée', await p.locator('#disc-hyps img').count() === 0 && !(await p.evaluate(() => window.__hyp)));
+  await p.screenshot({ path: SHOT + '/07-hypotheses.png', fullPage: true });
+
+  // 10. Décision go/no-go : avertir sans bloquer, raison obligatoire, annulation
+  await p.selectOption('[data-disc="status"]', 'valid'); await p.waitForSelector('#disc-dec');
+  ok('Validée avec hypothèses importantes non confirmées : avertissement dans la modale', (await p.textContent('#disc-dec')).includes('2 hypothèse(s) importante(s) non confirmée(s)'), await p.textContent('#disc-dec'));
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
+  s = await st();
+  ok('Décision annulée : statut inchangé, rien dans le journal', s.discovery[0].status === 'explore' && (await p.inputValue('[data-disc="status"]')) === 'explore' && s.discovery[0].decisions.length === 0);
+  await hp1.locator('[data-hyp="result"]').fill('4,2 % de clics');
+  await hp1.locator('[data-hyp="verdict"]').selectOption('confirmed');
+  ok('Hypothèse confirmée : sort de « À tester d’abord »', !(await p.textContent('.disc-mx [data-q="test"]')).includes('H1') && (await st()).discovery[0].hypotheses[0].result === '4,2 % de clics');
+  await p.selectOption('[data-disc="status"]', 'valid'); await p.waitForSelector('#disc-dec');
+  ok('Modale : une hypothèse importante non confirmée, H1 confirmée cochée d’office', (await p.textContent('#disc-dec')).includes('1 hypothèse(s) importante(s) non confirmée(s) : H2')
+    && await p.locator('#disc-dec [data-dhyp]').nth(0).isChecked() && !(await p.locator('#disc-dec [data-dhyp]').nth(1).isChecked()) && await p.locator('#disc-dec img').count() === 0);
+  await p.locator('.modal-back button', { hasText: 'Enregistrer la décision' }).click();
+  await p.waitForSelector('#toast .err:has-text("raison")');
+  ok('Raison obligatoire : la modale reste ouverte', await p.locator('#disc-dec').count() === 1 && (await st()).discovery[0].status === 'explore');
+  await p.fill('#disc-dec-reason', 'Smoke test concluant ; transporteurs à confirmer'); await p.fill('#disc-dec-date', '2026-10-01');
+  await p.locator('.modal-back button', { hasText: 'Enregistrer la décision' }).click(); await p.waitForSelector('#disc-dec', { state: 'detached' });
+  s = await st();
+  const d1 = s.discovery[0].decisions[0];
+  ok('Décision enregistrée (statut, raison, date, hypothèse justificative)', s.discovery[0].status === 'valid' && s.discovery[0].decisions.length === 1 && d1.status === 'valid' && d1.date === '2026-10-01'
+    && d1.reason.startsWith('Smoke test') && d1.hyps.length === 1 && d1.hyps[0] === s.discovery[0].hypotheses[0].id, JSON.stringify(d1));
+  const jr = await p.textContent('#disc-decisions');
+  ok('Journal des décisions sur la fiche', ['Validée', '01/10/2026', 'Smoke test concluant', 'H1'].every(t => jr.includes(t)), jr);
+  ok('Fiche Validée : avertissement non bloquant sur H2', (await p.textContent('#disc-hyp-warn')).includes('H2') && await p.locator('[data-act="disc-copy"]').isEnabled());
+  await p.click('[data-act="disc-copy"]');
+  const c3 = await clip();
+  ok('Copier pour Jira : hypothèses confirmées seulement', c3.includes('Hypothèses confirmées\n- Nous pensons que les clients paieront 5 € pour être livrés le lendemain (4,2 % de clics)') && !c3.includes('transporteurs'), c3);
+  ok('Texte du découpage INVEST : sans les hypothèses', !(await p.evaluate(() => discText(discCur()))).includes('Hypothèses'));
+  await p.screenshot({ path: SHOT + '/08-decision.png', fullPage: true });
+  // Abandon : hypothèse infirmée cochée d'office, filtre « ce qu'on a appris »
+  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="verdict"]').selectOption('refuted');
+  await p.selectOption('[data-disc="status"]', 'drop'); await p.waitForSelector('#disc-dec');
+  ok('Abandon : hypothèse infirmée cochée d’office', !(await p.locator('#disc-dec [data-dhyp]').nth(0).isChecked()) && await p.locator('#disc-dec [data-dhyp]').nth(1).isChecked());
+  await p.fill('#disc-dec-reason', 'Les transporteurs ne livrent pas le lendemain en zone rurale');
+  await p.locator('.modal-back button', { hasText: 'Enregistrer la décision' }).click(); await p.waitForSelector('#disc-dec', { state: 'detached' });
+  s = await st();
+  ok('Deux décisions, la plus récente en tête, datée du jour', s.discovery[0].decisions.length === 2 && s.discovery[0].decisions[0].status === 'drop' && /^\d{4}-\d{2}-\d{2}$/.test(s.discovery[0].decisions[0].date)
+    && (await p.locator('#disc-decisions li').count()) === 2 && (await p.locator('#disc-decisions li').first().textContent()).includes('Abandonnée'));
+  await p.click('[data-act="disc-learn"]');
+  const learn = await p.locator('.disc-item').allTextContents();
+  ok('Filtre « Abandonnées : ce qu’on a appris »', learn.length === 1 && learn[0].includes('Livraison express') && learn[0].includes('Les transporteurs ne livrent pas'), learn.join(' | '));
+  await p.screenshot({ path: SHOT + '/09-appris.png', fullPage: true });
+  await p.click('[data-act="disc-learn"]');
+  ok('Filtre retiré : toutes les fiches', await p.locator('.disc-item').count() === (await st()).discovery.length);
+
+  // 11. Export / import des hypothèses et décisions
+  const [ex2] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="disc-export"]')]);
+  const ex2F = JSON.parse(fs.readFileSync(await ex2.path(), 'utf8')).fiches[0];
+  ok('Export : hypothèses et décisions incluses', ex2F.hypotheses.length === 2 && ex2F.hypotheses[0].verdict === 'confirmed' && ex2F.decisions.length === 2 && ex2F.decisions[1].hyps[0] === ex2F.hypotheses[0].id);
+  const n0 = (await st()).discovery.length;
+  await p.setInputFiles('#file-disc', await ex2.path());
+  await p.waitForFunction(n => S.discovery.length === n + 1, n0);
+  s = await st();
+  const im2 = s.discovery[0], src = s.discovery[1];
+  ok('Import : hypothèses et décisions reprises, identifiants renouvelés et liens conservés', im2.hypotheses.length === 2 && im2.hypotheses[0].id !== src.hypotheses[0].id && im2.hypotheses[0].text === src.hypotheses[0].text
+    && im2.decisions.length === 2 && im2.decisions[1].hyps[0] === im2.hypotheses[0].id && im2.decisions[0].reason.startsWith('Les transporteurs'), JSON.stringify(im2.decisions));
+  fs.writeFileSync(tmp + '/piege2.json', JSON.stringify({ app: 'outil-po', type: 'fiche-cadrage', version: 1, fiches: [{ title: 'Piège 2',
+    hypotheses: [{ id: 'h', text: '<b>x</b>', type: 'pirate', importance: 'énorme', evidence: 3, verdict: 'pirate', method: { a: 1 } }, 'chaîne', null],
+    decisions: [{ status: 'pirate', reason: 'x' }, { status: 'drop', date: 'pas une date', reason: 'r', hyps: ['inconnu', 'h'] }, 'texte'] }] }));
+  await p.setInputFiles('#file-disc', tmp + '/piege2.json');
+  await p.waitForFunction(n => S.discovery.length === n + 2, n0);
+  const pg = (await st()).discovery[0], ph = pg.hypotheses[0] || {}, pd = pg.decisions[0] || {};
+  ok('Import contrôlé des hypothèses et décisions', pg.hypotheses.length === 1 && ph.type === 'desir' && ph.importance === 'low' && ph.evidence === 'weak' && ph.verdict === 'open' && ph.method === '' && ph.id !== 'h'
+    && pg.decisions.length === 1 && pd.status === 'drop' && pd.date === '' && pd.hyps.length === 1 && pd.hyps[0] === ph.id, JSON.stringify(pg).slice(0, 400));
+  ok('Hypothèse importée échappée', await p.locator('#disc-hyps b', { hasText: /^x$/ }).count() === 0 && (await p.inputValue('.disc-hyp [data-hyp="text"]')) === '<b>x</b>');
+
+  // 12. Supprimer une hypothèse
+  await p.locator('.disc-item', { hasText: 'Livraison express' }).nth(1).click();
+  await p.locator('.disc-hyp').nth(1).locator('[data-act="disc-hyp-del"]').click(); await confirm();
+  s = await st();
+  const le = s.discovery.find(f => f.title === 'Livraison express' && f.id === src.id);
+  ok('Hypothèse supprimée, journal toujours affiché', le.hypotheses.length === 1 && await p.locator('.disc-hyp').count() === 1 && (await p.locator('#disc-decisions li').count()) === 2
+    && (await p.textContent('#disc-decisions')).includes('hypothèse supprimée'), await p.textContent('#disc-decisions'));
 
   ok('Aucune écriture vers Jira', !(await log()).some(l => l.p === '/api/jira/wsjf') && (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
