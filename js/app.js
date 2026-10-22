@@ -93,6 +93,9 @@ const ACT = {
   'disc-open': a => discOpen(a.dataset.id),
   'disc-export': () => discExport(),
   'disc-import': () => $('#file-disc').click(),
+  'disc-hyp-add': () => discHypAdd(),
+  'disc-hyp-del': a => discHypDel(a.dataset.id),
+  'disc-learn': () => { DISC.learn = !DISC.learn; render(); },
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
   'backup': () => exportBackup(),
@@ -125,6 +128,7 @@ document.addEventListener('input', e => {
   if (d.j) { J()[d.j] = d.j === 'project' ? el.value.trim().toUpperCase() : el.value.trim(); saveSoon(); return; }
   if (d.iv === 'input') { IV.input = el.value; return; }
   if (d.disc) { discInput(el); return; }
+  if (d.hyp) { discHypInput(el); return; }
   if (el.id === 'iv-aikey') { try { localStorage.setItem(AI_KEY_STORE, el.value.trim()); } catch {} return; }
   if (d.ivai === 'endpoint' || d.ivai === 'model') { S.settings.ai[d.ivai] = el.value; saveSoon(); return; }
   if (d.pc === 'name') { pcRename(el.value); pcPaint(); return; }
@@ -154,6 +158,7 @@ document.addEventListener('change', async e => {
   if (d.ivai) { save(); return; }
   if (d.iv === 'input') { paintInvest(); return; }
   if (d.disc) { discChange(el); return; }
+  if (d.hyp) { discHypChange(el); return; }
   if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
   if (d.ivdoc) { IV.picked[d.ivdoc] = el.checked; return; }
   if (el.id === 'file-ivdocs') {

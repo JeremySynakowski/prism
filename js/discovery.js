@@ -3,7 +3,8 @@
 
 /* =====================================================================
    Fiches de cadrage (S.discovery) : problème, persona, job à accomplir,
-   résultat visé, solution, comportements attendus, hors périmètre, critères de succès, statut.
+   résultat visé, solution, comportements attendus, hors périmètre, critères de succès, statut,
+   hypothèses (test cards) et journal des décisions go/no-go.
    Rien n'est écrit dans Jira : la Feature se crée à la main (« Copier pour Jira »).
    ===================================================================== */
 const DISC_STATUS = [['explore', 'À explorer'], ['test', 'En test'], ['valid', 'Validée'], ['drop', 'Abandonnée']];
@@ -18,7 +19,7 @@ const DISC_TEXT = [
   // (y compris le moteur local, sans IA) transforme en User Stories
   ['behaviors', 'Comportements attendus (un par ligne)', 'Ce que l’utilisateur pourra faire, ex. :\nLe client doit pouvoir choisir le nombre d’échéances\nLe système doit afficher l’échéancier avant la validation'],
 ];
-const DISC = { sel: null, cut: null };   // fiche affichée ; fiche envoyée au découpage INVEST
+const DISC = { sel: null, cut: null, learn: false };   // fiche affichée ; fiche envoyée au découpage INVEST ; filtre « ce qu'on a appris »
 const discStatus = v => (DISC_STATUS.find(s => s[0] === v) || DISC_STATUS[0])[1];
 const discCur = () => S.discovery.find(f => f.id === DISC.sel) || S.discovery[0] || null;
 const discOf = k => S.discovery.filter(f => k && f.jiraKey === k);
@@ -26,7 +27,7 @@ const discLines = s => String(s || '').split(/\r?\n/).map(x => x.trim().replace(
 
 function discNew() {
   const f = { id: uid(), title: '', problem: '', persona: '', job: { when: '', want: '', so: '' }, outcome: '', solution: '', behaviors: '', outOfScope: '', success: '',
-    status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
+    hypotheses: [], decisions: [], status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
   S.discovery.unshift(f); DISC.sel = f.id; save(); render();
   const t = $('[data-disc="title"]'); if (t) t.focus();
 }
@@ -38,23 +39,26 @@ function discJob(j) {
   const s = parts.join(', ').replace(/[\s.]+$/, '');
   return s.charAt(0).toUpperCase() + s.slice(1) + '.';
 }
-// Sections de la description de Feature : [titre, texte] ou [titre, liste]
-function discSections(f) {
+// Sections de la description de Feature : [titre, texte] ou [titre, liste].
+// Les hypothèses confirmées ne vont que dans la copie pour Jira (withHyp), pas dans le texte du découpage INVEST.
+function discSections(f, withHyp) {
+  const conf = withHyp ? discHyps(f).filter(h => h.verdict === 'confirmed' && String(h.text || '').trim())
+    .map(h => String(h.text).trim() + (String(h.result || '').trim() ? ` (${String(h.result).trim()})` : '')) : [];
   return [['Problème', f.problem], ['Persona', f.persona], ['Job à accomplir', discJob(f.job || {})], ['Résultat visé', f.outcome], ['Solution retenue', f.solution],
-    ['Comportements attendus', discLines(f.behaviors)], ['Hors périmètre', discLines(f.outOfScope)], ['Critères de succès', discLines(f.success)]]
+    ['Comportements attendus', discLines(f.behaviors)], ['Hors périmètre', discLines(f.outOfScope)], ['Critères de succès', discLines(f.success)], ['Hypothèses confirmées', conf]]
     .filter(([, v]) => Array.isArray(v) ? v.length : String(v || '').trim());
 }
-const discText = f => discSections(f).map(([t, v]) => `${t}\n${Array.isArray(v) ? v.map(x => '- ' + x).join('\n') : String(v).trim()}`).join('\n\n');
-const discHtml = f => discSections(f).map(([t, v]) => `<h3>${esc(t)}</h3>${Array.isArray(v) ? `<ul>${v.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(String(v).trim()).replace(/\n/g, '<br>')}</p>`}`).join('');
+const discText = (f, withHyp) => discSections(f, withHyp).map(([t, v]) => `${t}\n${Array.isArray(v) ? v.map(x => '- ' + x).join('\n') : String(v).trim()}`).join('\n\n');
+const discHtml = (f, withHyp) => discSections(f, withHyp).map(([t, v]) => `<h3>${esc(t)}</h3>${Array.isArray(v) ? `<ul>${v.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(String(v).trim()).replace(/\n/g, '<br>')}</p>`}`).join('');
 // Copie pour Jira : le titre de la fiche (résumé de la Feature) en première ligne, puis la description
 const discTitle = f => String(f.title || '').trim();
-const discCopyText = f => (discTitle(f) ? discTitle(f) + '\n\n' : '') + discText(f);
-const discCopyHtml = f => (discTitle(f) ? `<h2>${esc(discTitle(f))}</h2>` : '') + discHtml(f);
+const discCopyText = f => (discTitle(f) ? discTitle(f) + '\n\n' : '') + discText(f, true);
+const discCopyHtml = f => (discTitle(f) ? `<h2>${esc(discTitle(f))}</h2>` : '') + discHtml(f, true);
 const discHead = f => 'Feature : ' + (String(f.title || '').trim() || 'Sans titre');
 
 function discCopy() {
   const f = discCur(); if (!f) return;
-  if (!discSections(f).length) return toast('La fiche est vide : rien à copier', 'err');
+  if (!discSections(f, true).length) return toast('La fiche est vide : rien à copier', 'err');
   copyRich(discCopyHtml(f), discCopyText(f)).then(() => toast('Titre et description de Feature copiés : collez-les dans Jira', 'ok')).catch(() => toast('Copie impossible', 'err'));
 }
 // Envoie le texte de la fiche au découpage INVEST (description libre) ; retrouve le découpage déjà fait
@@ -89,7 +93,7 @@ async function discDelete() {
 }
 // Saisie : enregistrée pendant la frappe, sans redessiner l'onglet (le curseur reste en place)
 function discInput(el) {
-  const f = discCur(), k = el.dataset.disc; if (!f) return;
+  const f = discCur(), k = el.dataset.disc; if (!f || k === 'status') return;   // statut : à « change » (décision éventuelle)
   if (['when', 'want', 'so'].includes(k)) { f.job = f.job || {}; f.job[k] = el.value; const j = $('#disc-job'); if (j) j.textContent = discJob(f.job) || '—'; }
   else f[k] = el.value;
   f.updated = Date.now(); saveSoon();
@@ -104,7 +108,11 @@ function discChange(el) {
     const ch = $(`.disc-item[data-id="${CSS.escape(f.id)}"] .chips`); if (ch) ch.innerHTML = discChipsHTML(f);
     return;
   }
-  if (k === 'status') { f.status = el.value; save(); render(); return; }
+  if (k === 'status') {
+    // Validée ou Abandonnée : la décision se note (raison, date, hypothèses) ; Annuler remet l'ancien statut
+    if (['valid', 'drop'].includes(el.value) && el.value !== f.status) return discDecide(f, el.value, el);
+    f.status = el.value; save(); render(); return;
+  }
   save();
 }
 function discJiraHTML(f) {
@@ -122,16 +130,30 @@ const discSlug = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/
 function discExport() {
   const f = discCur(); if (!f) return;
   const j = f.job || {};
-  const out = { ...Object.fromEntries(DISC_FIELDS.map(k => [k, f[k] || ''])), job: { when: j.when || '', want: j.want || '', so: j.so || '' }, status: f.status || 'explore', jiraKey: f.jiraKey || '' };
+  const out = { ...Object.fromEntries(DISC_FIELDS.map(k => [k, f[k] || ''])), job: { when: j.when || '', want: j.want || '', so: j.so || '' }, status: f.status || 'explore', jiraKey: f.jiraKey || '',
+    hypotheses: discHyps(f).map(h => ({ id: h.id, ...Object.fromEntries(DISC_HYP_TEXT.map(k => [k, h[k] || ''])), type: h.type, importance: h.importance, evidence: h.evidence, verdict: h.verdict })),
+    decisions: discDecs(f).map(d => ({ status: d.status, date: d.date || '', reason: d.reason || '', hyps: Array.isArray(d.hyps) ? d.hyps : [] })) };
   download(new Blob([JSON.stringify({ app: 'outil-po', type: 'fiche-cadrage', version: 1, exported: new Date().toISOString(), fiches: [out] }, null, 2)], { type: 'application/json' }),
     `fiche-cadrage-${discSlug(f.title)}.json`);
   toast('Fiche exportée', 'ok');
 }
 const discStr = v => typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 20000) : '';
+const discObjs = v => (Array.isArray(v) ? v : []).filter(o => o && typeof o === 'object' && !Array.isArray(o)).slice(0, 100);
+const discOneOf = (list, v) => list.some(s => s[0] === v) ? v : list[0][0];   // valeur connue, sinon la première de la liste
 function discClean(x) {
   const j = x.job && typeof x.job === 'object' ? x.job : {}, key = discStr(x.jiraKey).trim().toUpperCase();
+  // Hypothèses : nouveaux identifiants ; les décisions gardent leurs liens vers les hypothèses du même fichier
+  const ids = new Map();
+  const hypotheses = discObjs(x.hypotheses).map(h => {
+    const id = uid(); if (typeof h.id === 'string') ids.set(h.id, id);
+    return { id, ...Object.fromEntries(DISC_HYP_TEXT.map(k => [k, discStr(h[k])])), type: discOneOf(DISC_HYP_TYPES, h.type),
+      importance: discOneOf(DISC_IMP, h.importance), evidence: discOneOf(DISC_EVI, h.evidence), verdict: discOneOf(DISC_VERDICTS, h.verdict) };
+  });
+  const decisions = discObjs(x.decisions).filter(d => d.status === 'valid' || d.status === 'drop').map(d => ({ id: uid(), status: d.status,
+    date: typeof d.date === 'string' && isDate(d.date) ? d.date : '', reason: discStr(d.reason),
+    hyps: (Array.isArray(d.hyps) ? d.hyps : []).filter(h => typeof h === 'string' && ids.has(h)).map(h => ids.get(h)), at: Date.now() }));
   return { id: uid(), ...Object.fromEntries(DISC_FIELDS.map(k => [k, discStr(x[k])])), job: { when: discStr(j.when), want: discStr(j.want), so: discStr(j.so) },
-    status: DISC_STATUS.some(s => s[0] === x.status) ? x.status : 'explore', jiraKey: /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? key : '',
+    hypotheses, decisions, status: DISC_STATUS.some(s => s[0] === x.status) ? x.status : 'explore', jiraKey: /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? key : '',
     analysisKey: '', created: Date.now(), updated: Date.now() };
 }
 async function discImport(file) {
@@ -143,6 +165,107 @@ async function discImport(file) {
   S.discovery.unshift(...added); DISC.sel = added[0].id; save(); render();
   toast(`${added.length} fiche(s) importée(s)`, 'ok');
 }
+
+/* ---- Hypothèses et expériences (test cards) ----
+   « Nous pensons que… », type, importance × preuve, puis l'expérience : méthode, critère de succès
+   défini avant le test, résultat observé et verdict. Une hypothèse tranchée (confirmée ou infirmée) compte comme prouvée. */
+const DISC_HYP_TYPES = [['desir', 'Désirabilité'], ['viab', 'Viabilité'], ['faisa', 'Faisabilité'], ['usab', 'Utilisabilité']];
+const DISC_IMP = [['low', 'Faible'], ['high', 'Forte']];
+const DISC_EVI = [['weak', 'Faible'], ['strong', 'Solide']];
+const DISC_VERDICTS = [['open', 'À tester'], ['confirmed', 'Confirmée'], ['refuted', 'Infirmée'], ['inconclusive', 'Non concluante']];
+const DISC_HYP_TEXT = ['text', 'method', 'criterion', 'result'];
+const DISC_Q = [['test', 'À tester d’abord', 'Importantes, peu de preuves'], ['known', 'Étayées', 'Importantes, preuves solides'],
+  ['watch', 'À surveiller', 'Secondaires, peu de preuves'], ['minor', 'Secondaires', 'Secondaires, preuves solides']];
+const discHyps = f => Array.isArray(f && f.hypotheses) ? f.hypotheses : [];
+const discDecs = f => Array.isArray(f && f.decisions) ? f.decisions : [];
+const discLabel = (list, v) => (list.find(s => s[0] === v) || list[0])[1];
+const discQuad = h => {
+  const proved = h.evidence === 'strong' || h.verdict === 'confirmed' || h.verdict === 'refuted';
+  return h.importance === 'high' ? (proved ? 'known' : 'test') : (proved ? 'minor' : 'watch');
+};
+// Hypothèses importantes pas encore confirmées (H1, H2… dans l'ordre de la fiche)
+const discRisks = f => discHyps(f).map((h, i) => h.importance === 'high' && h.verdict !== 'confirmed' ? 'H' + (i + 1) : '').filter(Boolean);
+const discHypOf = id => { const f = discCur(); return f && discHyps(f).find(h => h.id === id); };
+
+function discHypAdd() {
+  const f = discCur(); if (!f) return;
+  f.hypotheses = discHyps(f);
+  f.hypotheses.push({ id: uid(), text: 'Nous pensons que ', type: 'desir', importance: 'low', evidence: 'weak', method: '', criterion: '', result: '', verdict: 'open' });
+  f.updated = Date.now(); save(); render();
+  const t = $$('.disc-hyp [data-hyp="text"]').pop(); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+}
+async function discHypDel(id) {
+  const f = discCur(), i = discHyps(f).findIndex(h => h.id === id); if (i < 0) return;
+  if (!await confirmBox(`Supprimer l’hypothèse H${i + 1} et son expérience ?`)) return;
+  f.hypotheses.splice(i, 1); f.updated = Date.now(); save(); render();
+}
+// Texte : enregistré pendant la frappe, sans redessiner ; listes : redessinent la matrice et l'avertissement
+function discHypInput(el) {
+  const h = discHypOf(el.dataset.id); if (!h || !DISC_HYP_TEXT.includes(el.dataset.hyp)) return;
+  h[el.dataset.hyp] = el.value; discCur().updated = Date.now(); saveSoon();
+}
+function discHypChange(el) {
+  const h = discHypOf(el.dataset.id), k = el.dataset.hyp; if (!h) return;
+  const lists = { type: DISC_HYP_TYPES, importance: DISC_IMP, evidence: DISC_EVI, verdict: DISC_VERDICTS };
+  if (lists[k]) { h[k] = discOneOf(lists[k], el.value); discCur().updated = Date.now(); save(); render(); return; }
+  if (DISC_HYP_TEXT.includes(k)) { h[k] = el.value; save(); }
+}
+const discOpts = (list, v) => list.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
+function discHypHTML(f) {
+  const hs = discHyps(f);
+  if (!hs.length) return '<p class="muted" style="margin:0">Aucune hypothèse pour l’instant. Formulez ce qui doit être vrai pour que la solution marche (« Nous pensons que… »), puis testez d’abord les plus importantes et les moins prouvées.</p>';
+  return hs.map((h, i) => {
+    const id = `hyp-${i}`, sel = (k, label, list) => `<div><label class="f" for="${id}-${k}">${label}</label><select class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}">${discOpts(list, h[k])}</select></div>`;
+    const inp = (k, label, ph) => `<div><label class="f" for="${id}-${k}">${label}</label><input type="text" class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}" value="${esc(h[k] || '')}" placeholder="${esc(ph)}"></div>`;
+    return `<div class="disc-hyp v-${esc(h.verdict)}"><div class="disc-hyp-head"><b>H${i + 1}</b>
+      <textarea class="f-input" rows="2" id="${id}-text" aria-label="Hypothèse H${i + 1}" data-hyp="text" data-id="${esc(h.id)}" placeholder="Nous pensons que…">${esc(h.text || '')}</textarea>
+      <button class="btn small danger" data-act="disc-hyp-del" data-id="${esc(h.id)}" title="Supprimer cette hypothèse">Supprimer</button></div>
+      <div class="grid4">${sel('type', 'Type', DISC_HYP_TYPES)}${sel('importance', 'Importance', DISC_IMP)}${sel('evidence', 'Preuve actuelle', DISC_EVI)}${sel('verdict', 'Verdict', DISC_VERDICTS)}</div>
+      <div class="grid3">${inp('method', 'Expérience', 'ex. Smoke test, prototype, entretiens')}${inp('criterion', 'Critère de succès (défini avant)', 'ex. Au moins 3 % de clics')}${inp('result', 'Résultat observé', 'ex. 4,2 % de clics')}</div></div>`;
+  }).join('');
+}
+function discMatrixHTML(f) {
+  const hs = discHyps(f); if (!hs.length) return '';
+  const cell = ([q, t, d]) => `<div class="disc-q q-${q}" data-q="${q}"><b>${esc(t)}</b><small>${esc(d)}</small><span>${hs.map((h, i) => discQuad(h) === q
+    ? `<span class="disc-hc v-${esc(h.verdict)}" title="${esc(h.text || '')} · ${esc(discLabel(DISC_VERDICTS, h.verdict))}">H${i + 1}</span>` : '').join('')}</span></div>`;
+  return `<div class="disc-mx" aria-label="Matrice importance × preuve"><span class="disc-mx-y">Importance ↑</span>${DISC_Q.map(cell).join('')}<span class="disc-mx-x">Preuve →</span></div>`;
+}
+function discRiskHTML(f) {
+  const r = discRisks(f);
+  return f.status === 'valid' && r.length ? `<div class="warnbox" id="disc-hyp-warn">Fiche « Validée » alors que ${r.length} hypothèse(s) importante(s) ne sont pas confirmées : ${r.join(', ')}. Rien n’est bloqué ; vérifiez qu’elles ne remettent pas la décision en cause.</div>` : '';
+}
+
+/* ---- Décision go/no-go : raison, date et hypothèses justificatives, notées au passage à Validée ou Abandonnée ---- */
+function discDecide(f, v, el) {
+  const hs = discHyps(f), r = discRisks(f), pre = h => v === 'valid' ? h.verdict === 'confirmed' : h.verdict === 'refuted';
+  let done = false;
+  const html = `<div id="disc-dec"><p>Fiche « ${esc(f.title || 'Sans titre')} » : passage au statut <b>${esc(discStatus(v))}</b>. Notez pourquoi, pour vous en souvenir et pour l’expliquer.</p>
+    ${v === 'valid' && r.length ? `<div class="warnbox">${r.length} hypothèse(s) importante(s) non confirmée(s) : ${r.join(', ')}. Vous pouvez valider quand même : la décision sera notée.</div>` : ''}
+    <label class="f" for="disc-dec-reason">Raison de la décision</label><textarea class="f-input" rows="3" id="disc-dec-reason" placeholder="${v === 'valid' ? 'ex. Smoke test concluant : 4,2 % de clics pour 3 % attendus' : 'ex. Pas de besoin confirmé en entretien'}"></textarea>
+    <label class="f" for="disc-dec-date">Date</label><input type="date" class="f-input" id="disc-dec-date" value="${todayS()}" style="max-width:200px">
+    ${hs.length ? `<label class="f">Hypothèses qui justifient la décision</label>${hs.map((h, i) => `<label class="disc-dec-h"><input type="checkbox" data-dhyp="${esc(h.id)}" ${pre(h) ? 'checked' : ''}> H${i + 1} · ${esc(short(h.text, 90))} <span class="disc-hc v-${esc(h.verdict)}">${esc(discLabel(DISC_VERDICTS, h.verdict))}</span></label>`).join('')}` : ''}</div>`;
+  modal('Décision : ' + discStatus(v), html, [
+    { label: 'Annuler' },
+    { label: 'Enregistrer la décision', cls: 'primary', act: () => {
+      const reason = $('#disc-dec-reason').value.trim(), date = $('#disc-dec-date').value;
+      if (!reason) { toast('Indiquez la raison de la décision', 'err'); $('#disc-dec-reason').focus(); return false; }
+      done = true;
+      f.decisions = discDecs(f);
+      f.decisions.unshift({ id: uid(), status: v, date: isDate(date) ? date : todayS(), reason: reason.slice(0, 20000), hyps: $$('#disc-dec [data-dhyp]').filter(c => c.checked).map(c => c.dataset.dhyp), at: Date.now() });
+      f.status = v; f.updated = Date.now(); save(); render();
+    } },
+  ], () => { if (!done && el.isConnected) el.value = f.status; });
+  setTimeout(() => { const t = $('#disc-dec-reason'); if (t) t.focus(); });
+}
+function discDecHTML(f) {
+  const ds = discDecs(f), hs = discHyps(f);
+  if (!ds.length) return '<div id="disc-decisions"><p class="muted" style="margin:0">Aucune décision notée : passer la fiche à « Validée » ou « Abandonnée » vous demandera la raison.</p></div>';
+  const hyp = id => { const i = hs.findIndex(h => h.id === id); return i < 0 ? '(hypothèse supprimée)' : `H${i + 1} « ${short(hs[i].text, 70)} »`; };
+  return `<div id="disc-decisions"><ul class="disc-dec">${ds.map(d => `<li><span class="disc-st ${esc(d.status)}">${esc(discStatus(d.status))}</span> <b>${esc(frDate(d.date) || 'Date non notée')}</b> — <span class="disc-dec-r">${esc(d.reason || '')}</span>
+    ${Array.isArray(d.hyps) && d.hyps.length ? `<small>Hypothèses : ${esc(d.hyps.map(hyp).join(' ; '))}</small>` : ''}</li>`).join('')}</ul></div>`;
+}
+// Ce qu'une fiche abandonnée a appris : la raison de sa dernière décision d'abandon
+const discLearned = f => { const d = discDecs(f).find(x => x.status === 'drop'); return d && d.reason ? d.reason : 'Raison non notée'; };
 
 /* ---- Parcours de la fiche : ① Cadrer → ② Valider → ③ Créer dans Jira → ④ Découper ---- */
 const DISC_STEPS = [['Cadrer', 'Problème, persona, résultat visé'], ['Valider', 'Statut « Validée »'],
@@ -179,15 +302,16 @@ function viewDiscovery() {
   const f = discCur(); if (f) DISC.sel = f.id;
   const intro = `<p class="sub">Une fiche cadre une opportunité avant d’en faire un ticket : problème, persona, job à accomplir, résultat visé et critères de succès. Une fois l’opportunité validée, sa sortie est une Feature dans Jira, que vous créez vous-même par copier-coller, puis son découpage en User Stories. Les fiches restent dans ce navigateur (et dans les sauvegardes) ; rien n’est envoyé à Jira.</p>${discPathHTML(f)}`;
   if (!f) return `<section class="panel"><h2>Discovery</h2>${intro}<div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import">Importer une fiche</button></div></section>`;
-  const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {};
+  const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {}, list = DISC.learn ? S.discovery.filter(x => x.status === 'drop') : S.discovery;
   const txt = (k, label, ph) => `<label class="f" for="disc-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="disc-${k}" data-disc="${k}" placeholder="${esc(ph)}">${esc(f[k] || '')}</textarea>`;
   const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}">${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"></div>`;
   return `
   <section class="panel"><div class="toolbar" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">Discovery</h2><span class="grow"></span><button class="btn" data-act="disc-import" title="Ajouter une fiche exportée depuis Prism (fichier .json)">Importer une fiche</button><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button></div>${intro}</section>
   <div class="disc-grid">
     <section class="panel disc-list"><h3>Fiches <span class="muted">(${S.discovery.length})</span></h3>
-      ${S.discovery.map(x => `<button class="disc-item ${x === f ? 'on' : ''}" data-act="disc-sel" data-id="${esc(x.id)}"><span class="disc-t">${esc(x.title || 'Sans titre')}</span>
-        <span class="chips">${discChipsHTML(x)}</span></button>`).join('')}
+      <button class="btn small" data-act="disc-learn" aria-pressed="${DISC.learn}" title="N’afficher que les fiches abandonnées, avec la raison de l’abandon" style="margin-bottom:8px">Abandonnées : ce qu’on a appris</button>
+      ${list.length ? list.map(x => `<button class="disc-item ${x === f ? 'on' : ''}" data-act="disc-sel" data-id="${esc(x.id)}"><span class="disc-t">${esc(x.title || 'Sans titre')}</span>
+        <span class="chips">${discChipsHTML(x)}</span>${DISC.learn ? `<small class="disc-learn">Appris : ${esc(short(discLearned(x), 200))}</small>` : ''}</button>`).join('') : '<p class="muted">Aucune fiche abandonnée.</p>'}
     </section>
     <section class="panel disc-edit">
       <div class="grid2"><div><label class="f" for="disc-title">Titre de l’opportunité</label><input type="text" class="f-input" id="disc-title" data-disc="title" value="${esc(f.title)}" placeholder="ex. Paiement fractionné"></div>
@@ -200,6 +324,13 @@ function viewDiscovery() {
       ${txt(...DISC_TEXT[6])}
       <p class="muted" style="margin:4px 0 0">Un comportement par ligne, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… ») : le découpage INVEST en fait des User Stories, même sans IA.</p>
       <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
+      <h4>Hypothèses et expériences</h4>
+      <p class="muted" style="margin:0 0 8px">Ce qui doit être vrai pour que la solution marche. Pour chacune : son importance, la preuve dont vous disposez, puis l’expérience et son critère de succès, fixé avant de la lancer. Les hypothèses confirmées sont reprises dans « Copier pour Jira ».</p>
+      <div id="disc-hyps">${discHypHTML(f)}</div>
+      <div class="toolbar" style="margin-top:8px"><button class="btn" data-act="disc-hyp-add">+ Hypothèse</button></div>
+      ${discMatrixHTML(f)}${discRiskHTML(f)}
+      <h4>Décisions</h4>
+      ${discDecHTML(f)}
       <h4>Passage à la Delivery</h4>
       <p class="muted" style="margin:0 0 8px">Cette fiche deviendra une Feature dans Jira : « Copier pour Jira » copie son titre et sa description, à coller dans une nouvelle Feature (Prism ne la crée pas), puis saisissez ci-dessous la clé de cette Feature.</p>
       ${f.status !== 'valid' ? `<div class="warnbox" id="disc-warn">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}). Vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</div>` : ''}

@@ -300,3 +300,29 @@ pre.text { white-space: pre-wrap; background: var(--panel2); padding: 12px; bord
 .disc-path li.todo { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); border-style: dashed; }
 .disc-end { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
 .disc-end.ok { color: var(--ok); font-weight: 600; }
+.disc-hyp { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: var(--panel); }
+.disc-hyp.v-confirmed { border-left-color: var(--ok); }
+.disc-hyp.v-refuted { border-left-color: var(--danger); }
+.disc-hyp.v-inconclusive { border-left-color: var(--warn); }
+.disc-hyp .grid4, .disc-hyp .grid3 { gap: 8px; }
+.disc-hyp-head { display: flex; gap: 8px; align-items: flex-start; }
+.disc-hyp-head b { padding-top: 6px; min-width: 24px; }
+.disc-hyp-head textarea { flex: 1; }
+@media (max-width: 700px) { .disc-hyp .grid4 { grid-template-columns: 1fr 1fr; } }
+.disc-hc { display: inline-block; border-radius: 999px; font-size: 11px; padding: 1px 8px; margin: 2px 4px 0 0; font-weight: 600; background: var(--panel2); color: var(--muted); }
+.disc-hc.v-confirmed { background: var(--ok-soft); color: var(--ok); }
+.disc-hc.v-refuted { background: var(--danger-soft); color: var(--danger); }
+.disc-hc.v-inconclusive { background: var(--warn-soft); color: var(--warn); }
+.disc-mx { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin: 10px 0; max-width: 560px; }
+.disc-mx-y { grid-row: 1 / 3; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 11px; color: var(--muted); }
+.disc-mx-x { grid-column: 2 / 4; text-align: center; font-size: 11px; color: var(--muted); }
+.disc-q { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 58px; background: var(--panel); }
+.disc-q b { display: block; font-size: 12px; }
+.disc-q small { display: block; font-size: 11px; color: var(--muted); }
+.disc-q.q-test { border-color: var(--warn); background: var(--warn-soft); }
+.disc-dec { list-style: none; margin: 0; padding: 0; }
+.disc-dec li { border-bottom: 1px solid var(--line); padding: 6px 0; }
+.disc-dec li small { display: block; color: var(--muted); margin-top: 2px; }
+.disc-dec-r { white-space: pre-wrap; }
+.disc-dec-h { display: block; margin: 4px 0; font-size: 13px; }
+.disc-learn { font-size: 12px; color: var(--muted); }

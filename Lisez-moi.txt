@@ -201,9 +201,26 @@ DISCOVERY
   frise et le message de fin du découpage disent ce qui manque. La fiche
   reste terminée même si son analyse est retirée plus tard des analyses
   enregistrées (30 au plus).
+- Hypothèses et expériences : « + Hypothèse » ajoute une hypothèse
+  (« Nous pensons que… ») avec son type (désirabilité, viabilité,
+  faisabilité, utilisabilité), son importance, la preuve dont vous
+  disposez, puis son expérience : méthode, critère de succès fixé avant
+  de la lancer, résultat observé et verdict (à tester, confirmée,
+  infirmée, non concluante). Une matrice importance × preuve range les
+  hypothèses ; « À tester d'abord » regroupe les importantes encore peu
+  prouvées.
+- Décision : passer une fiche à « Validée » ou « Abandonnée » demande la
+  raison (obligatoire), la date et les hypothèses qui la justifient
+  (confirmées cochées d'office pour une validation, infirmées pour un
+  abandon). « Annuler » remet l'ancien statut. Si des hypothèses
+  importantes ne sont pas confirmées, Prism vous prévient sans bloquer.
+  Les décisions forment un journal sur la fiche ; le bouton
+  « Abandonnées : ce qu'on a appris » ne montre que les fiches
+  abandonnées, avec la raison de l'abandon.
 - « Copier pour Jira » : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
-  à coller dans Jira. Prism ne crée pas la Feature : créez-la vous-même.
+  à coller dans Jira, avec les hypothèses confirmées et leur résultat.
+  Prism ne crée pas la Feature : créez-la vous-même.
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
 - « Découper en User Stories » : ouvre le découpage INVEST avec le texte
@@ -214,7 +231,8 @@ DISCOVERY
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
   la partager ; « Importer une fiche » ajoute une fiche exportée depuis
   Prism (jamais d'écrasement : un réimport crée une copie). Le lien vers
-  un découpage, propre à votre poste, ne voyage pas.
+  un découpage, propre à votre poste, ne voyage pas. Les hypothèses et
+  le journal des décisions voyagent avec la fiche.
 - Exemple prêt à importer : exemples\fiche-cadrage-paiement-fractionne.json
   (opportunité « Paiement fractionné », statut Validée). Importez-la, puis
   suivez le parcours : Copier pour Jira, clé de la Feature, découpage
