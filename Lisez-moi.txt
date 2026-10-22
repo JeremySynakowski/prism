@@ -258,6 +258,33 @@ VOS DONNÉES
   recharge une sauvegarde, y compris sur un autre poste.
 - Vider les données du navigateur efface aussi les données de l'outil.
 
+PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
+- Réglages > « Synchronisation entre postes ». Sur chaque poste, choisissez
+  le MÊME dossier synchronisé par OneDrive (Prism propose le dossier Prism
+  de votre OneDrive), puis « Activer la synchronisation ».
+- Prism y recopie vos notes WSJF, dates, jalons, tranches, fiches
+  Discovery, analyses INVEST et réglages, quelques secondes après chaque
+  modification. Le bouton « ⇄ Postes » du bandeau montre où il en est.
+- Ce qui ne voyage pas : les tickets (relus dans Jira sur chaque poste),
+  le token Jira, la clé IA, et le contenu des documents (ils restent sur
+  le poste où vous les avez ajoutés ; ailleurs, ils sont marqués « absent
+  sur ce poste »).
+- À l'ouverture de Prism, puis toutes les 30 secondes : si un autre poste
+  a enregistré une version plus récente et que vous n'avez rien modifié
+  ici, elle est reprise automatiquement (« Données reprises du poste… »).
+- Modifié des deux côtés ? Prism vous demande quelle version garder. Rien
+  n'est perdu : l'autre version est copiée dans le sous-dossier
+  « conflits » du dossier synchronisé, et « Restaurer une sauvegarde »
+  sait la rouvrir. « Plus tard » laisse le choix en attente (bouton
+  « ⇄ Conflit » du bandeau) ; rien n'est écrit en attendant.
+- Laissez Prism ouvert quelques secondes après votre dernière saisie, et
+  OneDrive le temps d'envoyer le fichier avant d'éteindre le poste. Sinon,
+  la copie se fera à la prochaine ouverture de Prism sur ce poste.
+- Conseil OneDrive : clic droit sur le dossier > « Toujours conserver sur
+  cet appareil », pour que Prism le lise même hors connexion.
+- « Nom de ce poste » : celui affiché sur vos autres postes (par défaut,
+  le nom de l'ordinateur).
+
 
 EN CAS DE PROBLÈME
 ------------------
@@ -273,6 +300,9 @@ EN CAS DE PROBLÈME
 - Story map à deux niveaux seulement : votre Jira n'a pas de niveau
   « Feature » au-dessus des stories ; choisissez les types à la main.
 - Plus de 5 000 tickets : affinez la requête JQL.
+- Synchronisation entre postes : « Dossier de synchronisation introuvable »
+  → OneDrive est-il démarré, le dossier a-t-il été déplacé ? Choisissez-le
+  à nouveau dans Réglages.
 
 
 CONTENU DU DOSSIER

@@ -16,5 +16,6 @@ $EngineModules = @(
     'IA'           # appels aux fournisseurs d'IA
     'Qualite'      # normalisation et contrôle qualité
     'Requetes'     # API du découpage
+    'Synchro'      # synchronisation entre postes (dossier OneDrive)
 )
 foreach ($module in $EngineModules) { . (Join-Path $PSScriptRoot "$module.ps1") }

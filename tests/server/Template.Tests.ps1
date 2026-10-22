@@ -166,4 +166,51 @@ $titres = (@($us | ForEach-Object { $_.title }) -join ' | ')
 Assert-True 'fiche de cadrage : le moteur local tire des US des comportements attendus' ($us.Count -ge 5 -and $titres -match '(?i)échéancier' -and $titres -match '(?i)rappel') "-> $($us.Count) US : $titres"
 Assert-True 'fiche de cadrage sans comportements attendus : aucune exigence (raison de la rubrique)' (@(Build-LocalStories 'Paiement fractionné' $sans @()).Count -eq 0)
 
+# --- Synchronisation entre postes (moteur\Synchro.ps1) : dossier, en-tête, écriture conditionnelle et atomique
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('opo-sync-' + [guid]::NewGuid().ToString('N'))
+$od = Join-Path $tmp 'OneDrive'; [void][IO.Directory]::CreateDirectory($od)
+$app = Join-Path $tmp 'Prism'; [void][IO.Directory]::CreateDirectory($app)
+try {
+    function Get-SyncFolderError([string] $P) { try { [void](Resolve-SyncFolder $P $app @($od)); return '' } catch { return $_.Exception.Message } }
+    Assert-True 'synchro : chemin relatif refusé' ((Get-SyncFolderError 'OneDrive\Prism') -match 'chemin complet')
+    Assert-True 'synchro : chemin réseau refusé' ((Get-SyncFolderError '\\serveur\partage\Prism') -match 'chemin complet')
+    Assert-True 'synchro : racine d''un lecteur refusée' ((Get-SyncFolderError 'C:\') -match 'racine')
+    Assert-True 'synchro : dossier de Prism refusé' ((Get-SyncFolderError (Join-Path $app 'js')) -match 'Prism')
+    Assert-True 'synchro : dossier inexistant hors OneDrive refusé' ((Get-SyncFolderError (Join-Path $tmp 'ailleurs')) -match "n'existe pas")
+    $made = Resolve-SyncFolder (Join-Path $od 'Prism') $app @($od)
+    Assert-True 'synchro : dossier inexistant sous OneDrive créé' ((Test-Path -LiteralPath $made -PathType Container) -and $made -eq (Join-Path $od 'Prism')) $made
+    Assert-Equal 'synchro : chemin normalisé (guillemets, ..)' (Resolve-SyncFolder ('"' + $od + '\Prism\..\Prism\"') $app @($od)) (Join-Path $od 'Prism')
+    Assert-Equal 'synchro : chemin vide = désactivée' (Resolve-SyncFolder '  ' $app @($od)) ''
+
+    $text = '{"app":"outil-po","kind":"synchro","version":2,"rev":"rev-0001","parentRev":null,"device":{"id":"d","name":"Poste \"state\":"},"savedAt":"2026-10-22T08:00:00.000Z","state":{"local":{"state":1},"titre":"été"}}'
+    $h = Get-SyncHeader $text
+    Assert-True 'synchro : en-tête lu sans analyser l''état' ($h.rev -eq 'rev-0001' -and $h.device.name -eq 'Poste "state":')
+    Assert-True 'synchro : autre fichier refusé' ($null -eq (Get-SyncHeader '{"app":"outil-po","state":{}}') -and $null -eq (Get-SyncHeader '{"app":"outil-po","kind":"synchro","rev":"x y","state":{}}'))
+
+    $file = Join-Path $made 'prism-synchro.json'
+    $r = Save-SyncState $made $text ''
+    Assert-True 'synchro : premier fichier écrit tel quel (UTF-8 sans BOM)' ($r.ok -and [IO.File]::ReadAllBytes($file)[0] -eq 0x7B -and [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8) -eq $text)
+    $text2 = $text.Replace('"rev":"rev-0001","parentRev":null', '"rev":"rev-0002","parentRev":"rev-0001"').Replace('"state":1', '"state":2')
+    $r = Save-SyncState $made $text2 'rev-autre'
+    Assert-True 'synchro : version attendue différente (409), fichier intact' (-not $r.ok -and $r.status -eq 409 -and $r.rev -eq 'rev-0001' -and [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8) -eq $text)
+    $r = Save-SyncState $made $text2 'rev-0001'
+    Assert-True 'synchro : version attendue, fichier remplacé sans fichier temporaire' ($r.ok -and [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8) -eq $text2 -and @(Get-ChildItem -LiteralPath $made -Filter '*.tmp' -Force).Count -eq 0)
+    Assert-Equal 'synchro : en-tête relu dans le fichier' (Read-SyncHeaderFromFile $file).rev 'rev-0002'
+    Assert-Equal 'synchro : contenu non conforme refusé (400)' (Save-SyncState $made '{"pas":"synchro"}' 'rev-0002').status 400
+
+    $c = Save-SyncConflictCopy $made $text
+    $copy = Join-Path (Join-Path $made 'conflits') $c.name
+    Assert-True 'synchro : copie dans conflits, nommée d''après le poste' ($c.ok -and $c.name -match '^prism-Poste-state-\d{8}-\d{6}\.json$' -and [IO.File]::ReadAllText($copy, [Text.Encoding]::UTF8) -eq $text) $c.name
+    Assert-True 'synchro : deux copies la même seconde, noms distincts' ((Save-SyncConflictCopy $made $text).name -ne $c.name)
+
+    [IO.File]::WriteAllText($file, 'corrompu', $Utf8NoBom)
+    $r = Save-SyncState $made $text 'rev-0002'
+    Assert-True 'synchro : fichier illisible mis de côté dans conflits, puis remplacé' ($r.ok -and [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8) -eq $text -and @(Get-ChildItem -LiteralPath (Join-Path $made 'conflits') -Filter 'prism-illisible-*').Count -eq 1)
+
+    $cfg = Join-Path $tmp 'cfg\synchro.json'
+    Save-SyncConfig $cfg $made
+    Assert-Equal 'synchro : dossier mémorisé et relu' (Read-SyncConfig $cfg) $made
+    Assert-Equal 'synchro : sans configuration, désactivée' (Read-SyncConfig (Join-Path $tmp 'absent.json')) ''
+} finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+
 Complete-Tests

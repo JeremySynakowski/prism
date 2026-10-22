@@ -51,7 +51,7 @@ run_ui() {
   ( cd "$DIR/ui" && { [ -d node_modules ] || npm install --silent; } && npx playwright install chromium >/dev/null ) \
     || { record "Interface" 1 "installation de Playwright impossible"; return; }
   local t log code
-  for t in po invest discovery; do
+  for t in po invest discovery synchro; do
     log="$(mktemp)"
     bash "$DIR/ui/run-tests.sh" "$t.test.js" 2>&1 | grep -v '^Skipping host' | tee "$log" | grep -v '^PASS'
     code=${PIPESTATUS[0]}

@@ -22,7 +22,7 @@ function render() {
   si.textContent = jiraSess.authenticated ? '● Jira' : '○ Jira';
   si.style.color = jiraSess.authenticated ? 'var(--ok)' : 'var(--muted)';
   si.title = (jiraSess.authenticated ? `Connecté à Jira (${jiraSess.name})` : 'Non connecté à Jira') + (S.lastSync ? ` · backlog lu le ${new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '');
-  paintSync(); paintHealth();
+  paintSync(); paintHealth(); pcPaint();
   const v = $('#view');
   v.innerHTML = VIEWS[tab]();
   if (BIND[tab]) BIND[tab](v);
@@ -96,8 +96,14 @@ const ACT = {
   'jira-sync': () => jiraSync(),
   'backup': () => exportBackup(),
   'restore': () => $('#file-backup').click(),
+  'pc-status': () => { if (PC.conflict) pcConflictBox(); else go('settings'); },
+  'pc-suggest': () => { $('#pc-folder').value = PC.cfg.suggested; },
+  'pc-folder': () => pcSetFolder($('#pc-folder').value.trim()),
+  'pc-now': () => pcCheck(true),
+  'pc-off': () => pcSetFolder(''),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.')) return;
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
+      + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
     await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },
 };
@@ -120,6 +126,7 @@ document.addEventListener('input', e => {
   if (d.disc) { discInput(el); return; }
   if (el.id === 'iv-aikey') { try { localStorage.setItem(AI_KEY_STORE, el.value.trim()); } catch {} return; }
   if (d.ivai === 'endpoint' || d.ivai === 'model') { S.settings.ai[d.ivai] = el.value; saveSoon(); return; }
+  if (d.pc === 'name') { pcRename(el.value); pcPaint(); return; }
 });
 document.addEventListener('change', async e => {
   const el = e.target, d = el.dataset;
@@ -244,6 +251,8 @@ const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, docs: bindDocs };
   catch (e) { loadState(null); toast('Stockage local indisponible : ' + e.message, 'err'); }
   if (!S.order.length) tab = 'jira';
   render();
+  // Synchronisation entre postes (si activée sur ce poste) et documents restés sur un autre poste
+  pcInit(); checkDocsAbsent();
   // Reconnexion automatique à Jira si un token est mémorisé sur ce poste
   await jiraRefresh();
   if (!jiraSess.authenticated && jiraSess.hasSavedToken) {
@@ -254,6 +263,6 @@ const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, docs: bindDocs };
   // Lecture du backlog à l'ouverture, si demandée (onglet Jira) et possible sans ressaisie
   if (J().autoSync && jiraSess.authenticated && S.order.length) jiraSync(true);
   // Rafraîchissement automatique (Réglages) : contrôle toutes les 30 s, et au retour sur l'onglet
-  setInterval(autoSyncTick, 30000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSyncTick(); });
+  setInterval(() => { autoSyncTick(); pcTick(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { autoSyncTick(); pcTick(); } });
 })();

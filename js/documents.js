@@ -17,7 +17,7 @@ function viewDocs() {
     const i = d.key && iss(d.key);
     return `<tr>
       <td><span class="kind">${d.kind}</span></td>
-      <td><button class="link" data-act="doc-preview" data-doc="${d.id}">${esc(d.name)}</button><div class="muted" style="font-size:12px">${fmtSize(d.size)} · ajouté le ${frDate(new Date(d.added).toISOString().slice(0, 10))}</div></td>
+      <td><button class="link" data-act="doc-preview" data-doc="${d.id}">${esc(d.name)}</button>${absentTag(d)}<div class="muted" style="font-size:12px">${fmtSize(d.size)} · ajouté le ${frDate(new Date(d.added).toISOString().slice(0, 10))}</div></td>
       <td><input list="keys" placeholder="Clé Jira (ex. PAY-12)" data-doclink="${d.id}" value="${esc(d.key || '')}" style="width:150px">
         ${i ? `<div class="muted" style="font-size:12px">${esc(short(i.summary, 50))}</div>` : d.key ? '<div class="muted" style="font-size:12px">ticket absent de la dernière synchro</div>' : ''}</td>
       <td style="white-space:nowrap"><button class="btn small" data-act="doc-download" data-doc="${d.id}">Télécharger</button>
@@ -64,7 +64,21 @@ function loadLib(src) {
     document.head.appendChild(s);
   });
 }
-async function docBlob(d) { const b = await DB.get('files', d.id); if (!b) throw new Error('Fichier introuvable dans le stockage local'); return b; }
+async function docBlob(d) {
+  const b = await DB.get('files', d.id);
+  if (!b) throw new Error(docsAbsent.has(d.id) ? `${d.name} : document absent sur ce poste (ajouté sur un autre poste). Ajoutez-le aussi ici, ou ouvrez-le sur son poste d’origine.` : 'Fichier introuvable dans le stockage local');
+  return b;
+}
+/* Documents connus par la synchronisation entre postes mais dont le fichier est resté sur un autre poste */
+let docsAbsent = new Set();
+async function checkDocsAbsent() {
+  const miss = new Set();
+  try { for (const d of S.docs) if (!await DB.get('files', d.id)) miss.add(d.id); } catch { return; }
+  const changed = miss.size !== docsAbsent.size || [...miss].some(id => !docsAbsent.has(id));
+  docsAbsent = miss;
+  if (changed) { render(); if (drawerKey) renderDrawer(); }
+}
+const absentTag = d => docsAbsent.has(d.id) ? ' <span class="chip chg-mod" title="Ajouté sur un autre poste : le fichier n’est pas sur celui-ci">absent sur ce poste</span>' : '';
 async function previewDoc(d) {
   try {
     const blob = await docBlob(d);

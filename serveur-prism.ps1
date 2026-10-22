@@ -7,6 +7,8 @@
 #    pour contourner le blocage CORS du navigateur.
 #  - Découpage INVEST d'une Feature en User Stories (dossier moteur\) :
 #    lecture de la Feature Jira, documents, IA ou moteur local, contrôle qualité.
+#  - Synchronisation entre postes (dossier moteur\Synchro.ps1) : vos données
+#    recopiées dans un dossier choisi (OneDrive), sans token ni clé IA.
 #  - N'écoute QUE sur la machine locale. Ne modifie jamais Jira.
 # =====================================================================
 param(
@@ -15,6 +17,8 @@ param(
     [string]$TestJiraSite = '',
     # Réservé aux tests automatisés : fichier de token mémorisé de substitution.
     [string]$CredentialPath = '',
+    # Réservé aux tests automatisés : fichier de configuration de la synchronisation entre postes.
+    [string]$SyncConfigPath = '',
     [switch]$NoBrowser
 )
 
@@ -36,6 +40,9 @@ $script:JiraCredentialPath = Join-Path $env:LOCALAPPDATA 'OutilPO\credentials.js
 # Token mémorisé par l'ancien Jira INVEST Splitter : repris s'il existe.
 $LegacyCredentialPath = Join-Path $env:LOCALAPPDATA 'JiraInvestSplitter\credentials.json'
 if ($CredentialPath) { $script:JiraCredentialPath = $CredentialPath; $LegacyCredentialPath = $CredentialPath + '.legacy' }
+# Synchronisation entre postes : dossier choisi dans Réglages, propre à ce poste (jamais dans les données synchronisées)
+$script:SyncConfigPath = if ($SyncConfigPath) { $SyncConfigPath } else { Join-Path $env:LOCALAPPDATA 'OutilPO\synchro.json' }
+$script:SyncFolder = Read-SyncConfig $script:SyncConfigPath
 
 function Get-StoredJiraCredentials {
     $saved = Get-SavedJiraCredentials
@@ -237,6 +244,12 @@ while ($listener.IsListening) {
             # Copie figée de la session : une déconnexion pendant l'analyse
             # n'affecte pas la requête déjà lancée. Sans session : mode description libre.
             Start-BackgroundRequest 'Invoke-AnalyzeRequest' @{ Context = $ctx; Session = (Get-SessionCopy) }
+            continue
+        }
+        # Synchronisation entre postes : lectures et écritures courtes dans le dossier choisi, traitées ici
+        # (et non dans le pool) pour que la comparaison de version et l'écriture ne se croisent jamais
+        if ($path.StartsWith('/api/sync/')) {
+            Invoke-SyncRequest $ctx $path $Root
             continue
         }
         if ($path.StartsWith('/api/')) { Send-Json $ctx ([ordered]@{ ok = $false; error = 'Route inconnue' }) 404; continue }

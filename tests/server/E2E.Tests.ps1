@@ -11,13 +11,18 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('opo-e2e-' + [Guid]::NewGuid().ToS
 New-Item -ItemType Directory $work | Out-Null
 $creds = Join-Path $work 'credentials.json'
 $requests = Join-Path $work 'requests'
+# Synchronisation entre postes : OneDrive simulé (variable héritée par le serveur), configuration dans le dossier de test
+$oneDrive = Join-Path $work 'OneDrive'
+New-Item -ItemType Directory $oneDrive | Out-Null
+$env:OneDrive = $oneDrive; $env:OneDriveCommercial = $null; $env:OneDriveConsumer = $null
+$syncCfg = Join-Path $work 'synchro.json'
 function Get-FreePort { $l = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $l.Start(); $p = $l.LocalEndpoint.Port; $l.Stop(); return $p }
 $srvPort = Get-FreePort; $jiraPort = Get-FreePort; $aiPort = Get-FreePort
 $jiraBase = "http://127.0.0.1:$jiraPort"
 function Quote([string]$Path) { return '"' + $Path + '"' }
 $mockAi = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-ai.ps1')), '-RequestDir', (Quote $requests), '-FixtureDir', (Quote (Join-Path $PSScriptRoot 'fixtures')), '-Port', $aiPort -PassThru -WindowStyle Hidden
 $mockJira = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $PSScriptRoot 'mock-jira.ps1')), '-Port', $jiraPort -PassThru -WindowStyle Hidden
-$srv = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $repo 'serveur-prism.ps1')), '-Port', $srvPort, '-TestJiraSite', $jiraBase, '-CredentialPath', (Quote $creds), '-NoBrowser' -PassThru -WindowStyle Hidden
+$srv = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Quote (Join-Path $repo 'serveur-prism.ps1')), '-Port', $srvPort, '-TestJiraSite', $jiraBase, '-CredentialPath', (Quote $creds), '-SyncConfigPath', (Quote $syncCfg), '-NoBrowser' -PassThru -WindowStyle Hidden
 $base = "http://localhost:$srvPort"
 Add-Type -AssemblyName System.Net.Http
 $http = New-Object System.Net.Http.HttpClient
@@ -32,6 +37,17 @@ function Call([string]$Method, [string]$Path, $Body = $null, [switch]$NoKey) {
     $data = $null
     if ($Path -eq '/api/invest/analyze') { $data = (@($text -split "`n" | Where-Object { $_.Trim() }) | Select-Object -Last 1 | ConvertFrom-Json) }
     else { try { $data = $text | ConvertFrom-Json } catch { $data = $text } }
+    return [pscustomobject]@{ Status = [int]$r.StatusCode; Data = $data; Text = $text }
+}
+# Corps brut (fichier de synchronisation) et version attendue (X-Sync-Expect)
+function CallRaw([string]$Path, [string]$Text, [string]$Expect = '') {
+    $m = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, "$base$Path")
+    [void]$m.Headers.TryAddWithoutValidation('X-Outil-Key', $script:Key)
+    [void]$m.Headers.TryAddWithoutValidation('X-Sync-Expect', $Expect)
+    $m.Content = New-Object System.Net.Http.StringContent($Text, [Text.Encoding]::UTF8, 'application/json')
+    $r = $http.SendAsync($m).GetAwaiter().GetResult()
+    $text = $r.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+    $data = $null; try { $data = $text | ConvertFrom-Json } catch { $data = $text }
     return [pscustomobject]@{ Status = [int]$r.StatusCode; Data = $data; Text = $text }
 }
 function Get-RequestText($N) {
@@ -118,6 +134,39 @@ try {
     Assert-True 'découpage en 3 US' ($r.ok -and @($r.stories).Count -eq 3) "error=$($r.error)"
     $l = (Call POST '/api/invest/analyze' @{ input = "Le salarié doit pouvoir saisir une demande de congés en indiquant la date de début et la date de fin."; ai = @{ enabled = $false }; documents = @() }).Data.data
     Assert-True 'moteur local (sans IA, description libre)' (@($l.stories).Count -ge 1 -and $l.stories[0].title) "aiError=$($l.aiError)"
+
+    # --- Synchronisation entre postes : dossier choisi, fichier écrit tel quel, écriture conditionnelle
+    $c = (Call GET '/api/sync/config').Data
+    $folder = Join-Path $oneDrive 'Prism'
+    Assert-True 'synchro : désactivée au départ, OneDrive proposé, nom du poste' (-not $c.folder -and $c.suggested -eq $folder -and $c.computer -eq $env:COMPUTERNAME) "$($c | ConvertTo-Json -Compress)"
+    Assert-True 'synchro : refusée sans clé' ((Call GET '/api/sync/meta' -NoKey).Status -eq 403)
+    Assert-True 'synchro : non activée (400)' ((Call GET '/api/sync/meta').Status -eq 400)
+    $r = Call POST '/api/sync/config' @{ folder = 'relatif\Prism' }
+    Assert-True 'synchro : chemin relatif refusé' ($r.Status -eq 400 -and $r.Data.error -match 'chemin complet') "$($r.Text)"
+    Assert-True 'synchro : dossier de Prism refusé' ((Call POST '/api/sync/config' @{ folder = (Join-Path $repo 'js') }).Status -eq 400)
+    $r = Call POST '/api/sync/config' @{ folder = $c.suggested }
+    Assert-True 'synchro : dossier OneDrive créé et mémorisé' ($r.Data.ok -and $r.Data.folder -eq $folder -and (Test-Path -LiteralPath $folder) -and ([IO.File]::ReadAllText($syncCfg) | ConvertFrom-Json).folder -eq $folder) "$($r.Text)"
+    $m = (Call GET '/api/sync/meta').Data
+    Assert-True 'synchro : pas encore de fichier' ($m.ok -and -not $m.exists)
+    Assert-True 'synchro : lecture sans fichier (404)' ((Call GET '/api/sync/state').Status -eq 404)
+    $t1 = '{"app":"outil-po","kind":"synchro","version":2,"rev":"rev-e2e-1","parentRev":null,"device":{"id":"a","name":"Poste é"},"savedAt":"2026-10-22T08:00:00.000Z","exported":"2026-10-22T08:00:00.000Z","state":{"version":2,"discovery":[{"title":"Fiche « été »","notes":"' + ('x' * 3MB) + '"}]}}'
+    $r = CallRaw '/api/sync/state' $t1 ''
+    $syncFile = Join-Path $folder 'prism-synchro.json'
+    Assert-True 'synchro : écriture d''un gros fichier (3 Mo, accents)' ($r.Data.ok -and [IO.File]::ReadAllText($syncFile, [Text.Encoding]::UTF8) -eq $t1) "$($r.Status) $($r.Text)"
+    $m = (Call GET '/api/sync/meta').Data
+    Assert-True 'synchro : en-tête (version, poste)' ($m.exists -and $m.rev -eq 'rev-e2e-1' -and $m.device.name -eq 'Poste é') "$($m | ConvertTo-Json -Compress)"
+    $r = Call GET '/api/sync/state'
+    Assert-True 'synchro : fichier relu tel quel' ($r.Status -eq 200 -and $r.Text -eq $t1)
+    $t2 = $t1.Replace('"rev":"rev-e2e-1","parentRev":null', '"rev":"rev-e2e-2","parentRev":"rev-e2e-1"')
+    $r = CallRaw '/api/sync/state' $t2 'rev-autre'
+    Assert-True 'synchro : version attendue différente (409), fichier intact' ($r.Status -eq 409 -and $r.Data.conflict -and $r.Data.rev -eq 'rev-e2e-1' -and (Call GET '/api/sync/meta').Data.rev -eq 'rev-e2e-1') "$($r.Status) $($r.Text)"
+    $r = CallRaw '/api/sync/state' $t2 'rev-e2e-1'
+    Assert-True 'synchro : version attendue, fichier remplacé' ($r.Data.ok -and (Call GET '/api/sync/meta').Data.rev -eq 'rev-e2e-2')
+    Assert-True 'synchro : contenu non conforme refusé (400)' ((CallRaw '/api/sync/state' '{"app":"outil-po","state":{}}' 'rev-e2e-2').Status -eq 400)
+    $r = CallRaw '/api/sync/conflict' $t1
+    Assert-True 'synchro : copie dans conflits' ($r.Data.ok -and (Test-Path -LiteralPath (Join-Path (Join-Path $folder 'conflits') $r.Data.name))) "$($r.Text)"
+    $r = Call POST '/api/sync/config' @{ folder = '' }
+    Assert-True 'synchro : désactivation' ($r.Data.ok -and -not $r.Data.folder -and (Call GET '/api/sync/meta').Status -eq 400)
 
     # --- Oubli du token
     [void](Call POST '/api/jira/logout' @{ forget = $true })
