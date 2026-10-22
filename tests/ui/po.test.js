@@ -329,6 +329,42 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const [smx] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="sm-export"]')]);
   const smHtml = fs.readFileSync(await smx.path(), 'utf8'); fs.writeFileSync(SHOT + '/storymap.html', smHtml);
   ok('Export HTML de la story map', smHtml.includes('table class="sm"') && smHtml.includes('Déclarer un litige') && !smHtml.includes('data-story='));
+  // Story map : 2 ou 3 niveaux, étapes propres à Prism quand Jira n'a pas de niveau intermédiaire
+  await p.click('[data-act="sm-levels"][data-v="2"]');
+  ok('Story map 2 niveaux : epics → stories, sans étapes', (await st()).settings.storymap.levels === 2 && await p.locator('.sm-step:not(.none)').count() === 0
+    && await p.locator('.sm-act').count() === 4 && await p.locator('[data-cell][data-akey="PAY-1"] [data-story="PAY-104"]').count() === 1);
+  await p.click('[data-act="sm-levels"][data-v="3"]');
+  ok('Retour à 3 niveaux : features en étapes', await p.locator('.sm-step:not(.none)').count() === 7 && await p.locator('[data-act="sm-steps"]').count() === 0);
+  await p.click('.panel details summary');
+  await p.selectOption('[data-smtypes="step"]', []);
+  ok('3 niveaux sans niveau Jira intermédiaire : étapes Prism', await p.locator('.hint', { hasText: 'étapes sont propres à Prism' }).count() === 1
+    && await p.locator('[data-act="sm-steps"]').count() === 3 && await p.locator('.sm-step.none', { hasText: 'Sans étape' }).count() === 3);
+  await p.click('[data-act="sm-steps"][data-key="PAY-1"]');
+  await p.click('#st-add'); await p.click('#st-add');
+  await p.locator('#st-list input').first().fill('Choisir');
+  await p.locator('.modal footer button', { hasText: 'Fermer' }).click();
+  s = await st();
+  const [st1, st2] = s.smSteps['PAY-1'] || [];
+  ok('Étapes Prism créées et nommées', s.smSteps['PAY-1'].length === 2 && st1.name === 'Choisir' && st2.name === 'Étape 2'
+    && await p.locator('.sm-step:not(.none)', { hasText: 'Choisir' }).count() === 1);
+  const lane104 = await p.locator('[data-story="PAY-104"]').evaluate(c => c.closest('[data-cell]').dataset.lane);
+  await p.locator('[data-story="PAY-104"]').dragTo(p.locator(`[data-cell][data-akey="PAY-1"][data-lstep="${st1.id}"][data-lane="${lane104}"]`));
+  s = await st();
+  ok('Glisser une story dans une étape Prism', s.local['PAY-104'].step === st1.id && await p.locator(`[data-cell][data-lstep="${st1.id}"] [data-story="PAY-104"]`).count() === 1, JSON.stringify(s.local['PAY-104']));
+  await p.screenshot({ path: SHOT + '/05b-storymap-etapes.png' });
+  const pay2 = p.locator('[data-cell][data-akey="PAY-2"] [data-story]').first(), k2 = await pay2.getAttribute('data-story');
+  await pay2.dragTo(p.locator(`[data-cell][data-akey="PAY-1"][data-lstep="${st1.id}"][data-lane="${lane104}"]`));
+  ok('Changement d’activité refusé (géré dans Jira)', !(await st()).local[k2] || (await st()).local[k2].step === undefined);
+  const [smx2] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="sm-export"]')]);
+  const smHtml2 = fs.readFileSync(await smx2.path(), 'utf8');
+  ok('Export HTML avec les étapes Prism', smHtml2.includes('Choisir') && !smHtml2.includes('data-act="sm-steps"'));
+  await p.click('[data-act="sm-steps"][data-key="PAY-1"]');
+  await p.locator('#st-list .slice-row').first().locator('[data-st="del"]').click();
+  await p.locator('.modal footer button', { hasText: 'Fermer' }).click();
+  s = await st();
+  ok('Étape supprimée : ses stories retournent dans « Sans étape »', s.smSteps['PAY-1'].length === 1 && s.local['PAY-104'].step === undefined);
+  await p.click('.panel details summary'); await p.click('[data-act="sm-auto"]');
+  ok('Détection automatique : 3 niveaux Jira', (await st()).settings.storymap.levels === null && await p.locator('.sm-step:not(.none)').count() === 7);
 
   // 5. Tiroir : dépendance locale, notes, dates
   await tab('roadmap');

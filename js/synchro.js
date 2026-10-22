@@ -155,6 +155,7 @@ function pcDiff(a, b) {
     [n(byId(a.discovery), byId(b.discovery)), 'fiche(s) Discovery'],
     [n(byId(a.milestones), byId(b.milestones)), 'jalon(s)'],
     [n(byId(a.slices), byId(b.slices)), 'tranche(s) de story map'],
+    [n(obj(a.smSteps), obj(b.smSteps)), 'activité(s) aux étapes de story map différentes'],
     [n(obj(a.analyses), obj(b.analyses)), 'analyse(s) INVEST'],
     [n(byId(a.docs), byId(b.docs)), 'document(s)'],
     [set(a.settings) !== set(b.settings) ? 1 : 0, 'réglages'],

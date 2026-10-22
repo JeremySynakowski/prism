@@ -35,13 +35,14 @@ const DB = {
     S.order  : clés dans l'ordre du backlog Jira (rank)
     S.local  : vos données par clé Jira (WSJF, dates, tranche, objectif, dépendances, notes)
     S.changes : changements constatés par la dernière synchro (S.lastJql : requête de cette synchro)
+    S.smSteps : étapes de story map propres à Prism, par activité (étape d'une story : S.local[clé].step)
     S.discovery : fiches de cadrage de l'onglet Discovery (avant Jira)
     Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
     rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), docs: [], analyses: {}, discovery: [], settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -55,6 +56,7 @@ function loadState(st) {
   if (st.version === 2) {
     Object.assign(S, st);
     if (!Array.isArray(S.discovery)) S.discovery = [];
+    if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     return;
   }

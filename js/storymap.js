@@ -2,28 +2,46 @@
 'use strict';
 
 /* ----------------------------- Story map ----------------------------- */
+/* Niveaux : 2 (activités → stories) ou 3 (activités → étapes → stories), au choix (levels ; null = automatique).
+   Étapes : un niveau intermédiaire de Jira (Feature…), ou, s'il n'y en a pas, des étapes propres à Prism
+   (S.smSteps[clé de l'activité] = [{ id, name }], étape d'une story dans L(clé).step) : rien n'est écrit dans Jira. */
 function smLevels() {
   const sm = S.settings.storymap, tp = typesPresent();
   const maxL = Math.max(0, ...tp.map(t => t.level));
   let act = sm.act, step = sm.step;
   if (!act) act = tp.filter(t => t.level === maxL && maxL >= 1).map(t => t.name);
   if (!step) step = maxL >= 2 ? tp.filter(t => t.level === maxL - 1).map(t => t.name) : [];
-  return { act, step, maxL };
+  const jiraSteps = step.filter(t => !act.includes(t)).length > 0;
+  const levels = sm.levels === 2 || sm.levels === 3 ? sm.levels : jiraSteps ? 3 : 2;
+  return { act, step: levels === 3 ? step : [], stepTypes: step, maxL, levels, local: levels === 3 && !jiraSteps };
 }
+const smSteps = k => (S.smSteps && S.smSteps[k]) || [];
 function smModel() {
-  const sm = S.settings.storymap, { act, step } = smLevels(), ch = children();
+  const sm = S.settings.storymap, { act, step, levels, local } = smLevels(), ch = children();
   const isAct = i => act.includes(i.type), isStep = i => step.includes(i.type) && !isAct(i);
-  const isStory = i => !i.subtask && !isAct(i) && !isStep(i);
+  // Avec des étapes Jira : stories = enfants directs ; sinon toutes les stories sous l'activité (niveaux intermédiaires traversés)
+  const viaJira = step.length > 0;
+  const isStory = viaJira ? i => !i.subtask && !isAct(i) && !isStep(i) : i => !i.subtask && i.level <= 0 && !isAct(i);
   const vis = i => sm.showDone || i.cat !== 'done';
   let acts = ordered().filter(isAct);
   if (sm.filter) acts = acts.filter(a => a.key === sm.filter);
   const cols = [], heads = [], placed = new Set();
   acts.forEach(a => {
-    const kids = ch[a.key] || [];
-    const steps = kids.filter(isStep), direct = kids.filter(isStory);
-    const span = steps.map(s => { const st = (ch[s.key] || []).filter(isStory); st.forEach(x => placed.add(x.key)); return { act: a, step: s, stories: st.filter(vis) }; });
-    direct.forEach(x => placed.add(x.key));
-    if (direct.length || !steps.length) span.push({ act: a, step: null, stories: direct.filter(vis) });
+    const span = [];
+    if (viaJira) {
+      const kids = ch[a.key] || [], steps = kids.filter(isStep), direct = kids.filter(isStory);
+      steps.forEach(s => { const st = (ch[s.key] || []).filter(isStory); st.forEach(x => placed.add(x.key)); span.push({ act: a, step: s, stories: st.filter(vis) }); });
+      direct.forEach(x => placed.add(x.key));
+      if (direct.length || !steps.length) span.push({ act: a, step: null, stories: direct.filter(vis) });
+    } else {
+      const all = leaves(a.key).filter(isStory); all.forEach(x => placed.add(x.key));
+      if (local) {
+        const ls = smSteps(a.key), ids = new Set(ls.map(x => x.id)), stepOf = x => ids.has(LV(x.key).step) ? LV(x.key).step : '';
+        ls.forEach(x => span.push({ act: a, lstep: x, stories: all.filter(s => stepOf(s) === x.id).filter(vis) }));
+        const rest = all.filter(s => !stepOf(s));
+        if (rest.length || !ls.length) span.push({ act: a, lstep: null, stories: rest.filter(vis) });
+      } else span.push({ act: a, step: null, stories: all.filter(vis) });
+    }
     heads.push({ a, n: span.length }); cols.push(...span);
   });
   if (!sm.filter) {
@@ -33,7 +51,7 @@ function smModel() {
   const ids = new Set(S.slices.map(s => s.id));
   const sliceOf = k => { const s = LV(k).slice; return s && ids.has(s) ? s : ''; };
   const lanes = [...S.slices.map(s => ({ id: s.id, name: s.name })), { id: '', name: 'À découper (backlog)' }];
-  return { cols, heads, lanes, sliceOf, act, step };
+  return { cols, heads, lanes, sliceOf, act, step, levels, local };
 }
 function smHTML(m, interactive) {
   const simple = S.settings.storymap.simple;
@@ -42,13 +60,14 @@ function smHTML(m, interactive) {
   m.heads.forEach(({ a, n }) => {
     const p = a && progress(a.key);
     h += `<th colspan="${n}"><div class="sm-act">${a ? `<div class="t">${interactive ? `<button class="link" data-act="open" data-key="${esc(a.key)}">${esc(a.summary)}</button>` : esc(a.summary)}</div>
-      <div class="m"><span>${simple ? '' : esc(a.key)}</span><span>${p && !simple ? `${p.done}/${p.total} terminées` : ''}</span></div>${p && !simple ? `<div class="prog" style="margin-top:4px"><i style="width:${p.pct}%"></i></div>` : ''}`
+      <div class="m"><span>${simple ? '' : esc(a.key)}</span><span>${p && !simple ? `${p.done}/${p.total} terminées` : ''}</span></div>${p && !simple ? `<div class="prog" style="margin-top:4px"><i style="width:${p.pct}%"></i></div>` : ''}${interactive && m.local ? `<button class="btn small" style="margin-top:6px" data-act="sm-steps" data-key="${esc(a.key)}" title="Créer, renommer ou ordonner les étapes de cette activité (propres à Prism)">Étapes…</button>` : ''}`
       : '<div class="t">Stories non rattachées</div><div class="m">sans epic ni feature</div>'}</div></th>`;
   });
   h += '</tr><tr>';
   m.cols.forEach(c => {
     h += `<th>${c.step ? `<div class="sm-step"><div class="t">${interactive ? `<button class="link" data-act="open" data-key="${esc(c.step.key)}">${esc(c.step.summary)}</button>` : esc(c.step.summary)}</div><div class="m"><span>${simple ? '' : esc(c.step.key)}</span><span>${simple ? '' : esc(c.step.status)}</span></div></div>`
-      : `<div class="sm-step none">${c.orphan ? '—' : m.step.length ? 'Sans feature' : 'Stories'}</div>`}</th>`;
+      : c.lstep ? `<div class="sm-step"><div class="t">${esc(c.lstep.name)}</div>${simple ? '' : '<div class="m"><span>étape Prism</span></div>'}</div>`
+      : `<div class="sm-step none">${c.orphan ? '—' : m.local ? 'Sans étape' : m.step.length ? 'Sans feature' : 'Stories'}</div>`}</th>`;
   });
   h += '</tr></thead>';
   m.lanes.forEach(lane => {
@@ -62,7 +81,7 @@ function smHTML(m, interactive) {
           <div>${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}" style="font-weight:500">${esc(s.summary)}</button>` : esc(s.summary)}</div>
           <div class="m"><span>${simple ? '' : `<span class="key">${esc(s.key)}</span>`}</span><span>${stBadge(s)}</span>${!simple && (sp(s.key) || w !== null) ? `<span>${sp(s.key) ? sp(s.key) + ' pts' : ''}${w !== null ? ' · W ' + fr1(w) : ''}</span>` : ''}</div></div>`;
       }).join('');
-      h += `<td class="cell" ${interactive ? `data-cell="${ci}" data-lane="${esc(lane.id)}"` : ''}>${cards}</td>`;
+      h += `<td class="cell" ${interactive ? `data-cell="${ci}" data-lane="${esc(lane.id)}" data-akey="${esc(c.act ? c.act.key : '')}"${m.local && c.act ? ` data-lstep="${esc(c.lstep ? c.lstep.id : '')}"` : ''}` : ''}>${cards}</td>`;
     });
     h += '</tr></tbody>';
   });
@@ -71,7 +90,7 @@ function smHTML(m, interactive) {
 function viewStorymap() {
   if (!S.order.length) return `<section class="panel"><h2>Story map</h2>${needJira()}</section>`;
   const sm = S.settings.storymap, m = smModel(), tp = typesPresent();
-  const { act, step } = m;
+  const { act, levels, local } = m, { stepTypes } = smLevels();
   const acts = ordered().filter(i => act.includes(i.type));
   const typeSel = (k, cur) => `<select data-smtypes="${k}" multiple size="${Math.min(4, tp.length)}" style="min-width:160px">${tp.map(t => `<option value="${esc(t.name)}" ${cur.includes(t.name) ? 'selected' : ''}>${esc(t.name)} (niv. ${t.level})</option>`).join('')}</select>`;
   return `
@@ -79,6 +98,7 @@ function viewStorymap() {
     <div class="toolbar">
       <h2 style="margin:0">Story map</h2>
       <select data-smsel="filter" aria-label="Activité"><option value="">Toutes les activités (${acts.length})</option>${acts.map(a => `<option value="${esc(a.key)}" ${sm.filter === a.key ? 'selected' : ''}>${esc(a.key + ' · ' + short(a.summary, 50))}</option>`).join('')}</select>
+      <div class="seg" role="group" aria-label="Niveaux de la story map">${[2, 3].map(n => `<button class="${levels === n ? 'on' : ''}" data-act="sm-levels" data-v="${n}" title="${n === 2 ? 'Activités → stories' : 'Activités → étapes → stories'}">${n} niveaux</button>`).join('')}</div>
       <label class="chk"><input type="checkbox" data-smopt="showDone" ${sm.showDone ? 'checked' : ''}> Afficher les terminées</label>
       <label class="chk"><input type="checkbox" data-smopt="simple" ${sm.simple ? 'checked' : ''}> Vue parties prenantes</label>
       <span class="grow"></span>
@@ -87,29 +107,34 @@ function viewStorymap() {
       <button class="btn" data-act="sm-export">Exporter en HTML</button>
       <button class="btn primary" data-act="sm-print">Imprimer / PDF</button>
     </div>
-    <details style="margin-bottom:12px"><summary class="muted" style="cursor:pointer">Structure : <b>${esc(act.join(', ') || '—')}</b> → <b>${esc(step.join(', ') || '—')}</b> → stories (modifier)</summary>
+    <details style="margin-bottom:12px"><summary class="muted" style="cursor:pointer">Structure : <b>${esc(act.join(', ') || '—')}</b> → ${levels === 3 ? `<b>${local ? 'étapes Prism' : esc(m.step.join(', '))}</b> → ` : ''}stories (modifier)</summary>
       <div class="toolbar" style="margin-top:8px;align-items:flex-start">
         <div><label class="f">Activités (1re ligne)</label>${typeSel('act', act)}</div>
-        <div><label class="f">Étapes (2e ligne)</label>${typeSel('step', step)}</div>
-        <div><p class="muted" style="max-width:420px">Par défaut, l’outil suit la hiérarchie Jira : niveau le plus haut = activités, niveau suivant = étapes, niveau 0 = stories. Ctrl+clic pour sélectionner plusieurs types.</p>
+        ${levels === 3 ? `<div><label class="f">Étapes (2e ligne)</label>${typeSel('step', stepTypes)}<p class="muted" style="max-width:220px">Aucun type choisi : étapes propres à Prism.</p></div>` : ''}
+        <div><p class="muted" style="max-width:420px">Par défaut, l’outil suit la hiérarchie Jira : niveau le plus haut = activités, niveau suivant = étapes (en 3 niveaux), niveau 0 = stories. Ctrl+clic pour sélectionner plusieurs types.</p>
         <button class="btn small" data-act="sm-auto">Revenir à la détection automatique</button></div>
       </div></details>
-    ${!step.length ? `<div class="hint">Votre Jira n’a que deux niveaux (${esc(act.join(', '))} → stories). Pour une story map à trois niveaux, il faut un niveau « Feature » au-dessus des stories dans la hiérarchie Jira. Vous pouvez aussi choisir les types manuellement ci-dessus.</div>` : ''}
-    <p class="sub">Glissez les stories d’une tranche à l’autre (MVP, Release 2…). Le rattachement à une feature se modifie dans Jira.</p>
+    ${local ? `<div class="hint">Pas de niveau Jira entre ${esc(act.join(', ') || 'les activités')} et les stories : les étapes sont propres à Prism (rien n’est écrit dans Jira). Créez-les avec « Étapes… » sur chaque activité, puis glissez-y les stories.</div>` : ''}
+    <p class="sub">Glissez les stories d’une tranche à l’autre (MVP, Release 2…)${local ? ' et d’une étape à l’autre' : ''}. Le rattachement à ${local || levels === 2 ? 'une activité' : 'une feature'} se modifie dans Jira.</p>
     ${m.cols.length ? `<div class="sm-scroll">${smHTML(m, true)}</div>` : '<div class="empty">Aucune activité trouvée avec cette structure.</div>'}
   </section>`;
 }
 function bindStorymap(v) {
   let drag = null;
-  $$('[data-story]', v).forEach(c => c.addEventListener('dragstart', e => { drag = { key: c.dataset.story, ci: c.dataset.ci }; e.dataTransfer.setData('text/plain', drag.key); }));
+  $$('[data-story]', v).forEach(c => c.addEventListener('dragstart', e => { drag = { key: c.dataset.story, ci: c.dataset.ci, akey: c.closest('[data-cell]').dataset.akey }; e.dataTransfer.setData('text/plain', drag.key); }));
   $$('[data-cell]', v).forEach(td => {
     td.addEventListener('dragover', e => { e.preventDefault(); td.classList.add('drag-over'); });
     td.addEventListener('dragleave', () => td.classList.remove('drag-over'));
     td.addEventListener('drop', e => {
       e.preventDefault(); td.classList.remove('drag-over');
       if (!drag) return;
-      if (td.dataset.cell !== drag.ci) return toast('Le rattachement à une feature ou un epic se modifie dans Jira', 'err');
-      L(drag.key).slice = td.dataset.lane || null; save(); render();
+      const l = L(drag.key);
+      if (td.dataset.cell !== drag.ci) {
+        // Étapes Prism : une story change d'étape au sein de son activité
+        if (td.dataset.lstep === undefined || !td.dataset.akey || td.dataset.akey !== drag.akey) return toast('Le rattachement à une feature ou un epic se modifie dans Jira', 'err');
+        if (td.dataset.lstep) l.step = td.dataset.lstep; else delete l.step;
+      }
+      l.slice = td.dataset.lane || null; save(); render();
     });
   });
 }
@@ -129,6 +154,30 @@ function slicesModal() {
     if (b.dataset.sl === 'del') S.slices.splice(n, 1);
     if (b.dataset.sl === 'up' && n > 0) S.slices.splice(n - 1, 0, S.slices.splice(n, 1)[0]);
     if (b.dataset.sl === 'down' && n < S.slices.length - 1) S.slices.splice(n + 1, 0, S.slices.splice(n, 1)[0]);
+    refresh();
+  });
+}
+// Étapes Prism d'une activité (story map à 3 niveaux sans niveau intermédiaire dans Jira)
+function stepsModal(k) {
+  const a = iss(k); if (!a) return;
+  const list = () => (S.smSteps = S.smSteps || {})[k] = S.smSteps[k] || [];
+  const rows = () => list().map((s, n, all) => `<div class="slice-row" data-sid="${s.id}"><input type="text" class="f-input" value="${esc(s.name)}" data-stepname="${s.id}" aria-label="Nom de l’étape">
+    <button class="btn small" data-st="up" ${n === 0 ? 'disabled' : ''}>▲</button><button class="btn small" data-st="down" ${n === all.length - 1 ? 'disabled' : ''}>▼</button>
+    <button class="btn small danger" data-st="del">Supprimer</button></div>`).join('');
+  const m = modal(`Étapes de ${a.key} · ${short(a.summary, 40)}`, `<p class="muted">De gauche à droite : les étapes du parcours utilisateur. Elles sont propres à Prism : rien n’est écrit dans Jira. Les stories d’une étape supprimée retournent dans « Sans étape ».</p>
+    <div id="st-list">${rows()}</div><button class="btn small" id="st-add">+ Ajouter une étape</button>`, [{ label: 'Fermer', cls: 'primary' }], () => {
+    if (!list().length) delete S.smSteps[k];
+    save(); render();
+  });
+  const refresh = () => { $('#st-list', m).innerHTML = rows(); };
+  $('#st-add', m).onclick = () => { list().push({ id: uid(), name: `Étape ${list().length + 1}` }); refresh(); const ins = $$('#st-list input', m); if (ins.length) ins[ins.length - 1].select(); };
+  m.addEventListener('input', e => { const id = e.target.dataset.stepname; if (id) list().find(s => s.id === id).name = e.target.value; });
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-st]'); if (!b) return;
+    const ls = list(), id = b.closest('[data-sid]').dataset.sid, n = ls.findIndex(s => s.id === id);
+    if (b.dataset.st === 'del') { ls.splice(n, 1); Object.values(S.local).forEach(l => { if (l.step === id) delete l.step; }); }
+    if (b.dataset.st === 'up' && n > 0) ls.splice(n - 1, 0, ls.splice(n, 1)[0]);
+    if (b.dataset.st === 'down' && n < ls.length - 1) ls.splice(n + 1, 0, ls.splice(n, 1)[0]);
     refresh();
   });
 }

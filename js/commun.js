@@ -30,7 +30,7 @@ const DEFAULT_SETTINGS = {
              from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'],
              rank: { show: false, level: null, sort: 'jira', showDone: false } },   // classement à côté de la roadmap (level : niveau de hiérarchie, null = le plus haut)
   pi: { start: '', weeks: 10, first: 1 },
-  storymap: { act: null, step: null, filter: '', showDone: true, simple: false },
+  storymap: { act: null, step: null, levels: null, filter: '', showDone: true, simple: false },   // levels : 2 ou 3 niveaux (null = selon la hiérarchie Jira)
   ai: { enabled: false, provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free' },
 };
 const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP' }, { id: uid(), name: 'Release 2' }, { id: uid(), name: 'Release 3' }];
