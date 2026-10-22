@@ -6,6 +6,20 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 // Journal des requêtes reçues par le faux serveur (route de test /__test/log)
 const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
 const log = readLog;
+// Lecteur CSV minimal (cellules entre guillemets, "" pour un guillemet, sauts de ligne dans les cellules)
+function parseCsv(t) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\r' && t[i + 1] === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; i++; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1500, height: 1000 } });
@@ -117,6 +131,44 @@ const log = readLog;
   await p.click('[data-act="iv-copyall"]'); await p.waitForTimeout(300);
   const clip2 = await p.evaluate(() => navigator.clipboard.readText());
   ok('Copier tout (sans les US rejetées)', clip2.includes('US-01') && !clip2.includes('US-02'));
+  // export CSV pour l'importeur de Jira : aperçu puis téléchargement, sans aucun appel à Jira
+  const nLog = (await log()).length;
+  await p.click('[data-act="iv-csv"]');
+  await p.waitForSelector('.modal:has-text("Exporter pour Jira")');
+  const prev = await p.textContent('.modal');
+  ok('Export CSV : aperçu (1 US, parent PAY-10)', prev.includes('1 US') && prev.includes('PAY-10') && prev.includes('Choisir le paiement en trois fois') && !prev.includes('Consulter mon échéancier'), prev.slice(0, 200));
+  await p.screenshot({ path: SHOT + '/04-export-csv.png' });
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('.modal-back button', { hasText: 'Télécharger le CSV' }).click()]);
+  const raw = fs.readFileSync(await dl.path());
+  const rows = parseCsv(raw.toString('utf8'));
+  ok('Export CSV : nom du fichier', /^US-PAY-10-\d{4}-\d{2}-\d{2}\.csv$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  ok('Export CSV : UTF-8 sans BOM, toutes les cellules entre guillemets', raw[0] === 0x22 && raw.toString('utf8').split('\r\n')[0] === '"Summary","Issue Type","Description","Parent","Labels","Labels"');
+  ok('Export CSV : en-têtes et une ligne par US gardée', rows.length === 2 && rows[0].join('|') === 'Summary|Issue Type|Description|Parent|Labels|Labels', JSON.stringify(rows.map(r => r[0])));
+  const r1 = rows[1] || [];
+  ok('Export CSV : US rattachée à la Feature (niveau juste au-dessus de Story)', r1[0] === 'Choisir le paiement en trois fois' && r1[1] === 'Story' && r1[3] === 'PAY-10' && r1[4] === 'prism' && r1[5] === '');
+  ok('Export CSV : description en wiki markup, sans l’analyse INVEST', /\*En tant que :\* client/.test(r1[2] || '') && (r1[2] || '').includes('* *Étant donné que* le client valide') && (r1[2] || '').includes('* *Alors* trois échéances') && !(r1[2] || '').includes('Analyse INVEST'), (r1[2] || '').slice(0, 300));
+  ok('Export CSV : aucune requête envoyée', (await log()).length === nLog);
+  // fonction de construction : US à valider incluses, échappement, parent selon le niveau, description libre
+  const ex = await p.evaluate(() => {
+    const sc = [{ title: 'Cas "spécial", virgule', given: ['il a une remise *VIP*'], when: ['il paie'], then: ['le total, arrondi, s’affiche', 'un reçu {pdf} est envoyé'] }];
+    const mk = (id, st, title) => ({ id, title, role: 'client', want: 'payer', benefit: 'économiser', context: 'Ligne 1\nLigne 2', scenarios: sc, risks: ['Refus [banque]'], reviewStatus: st, invest: { Small: true } });
+    const list = [mk('US-01', 'accepted', 'Payer "vite", bien'), mk('US-02', 'pending', 'À valider'), mk('US-03', 'rejected', 'Rejetée')];
+    return {
+      f1: jiraCsvExport(list, { key: 'PAY-10', title: 'Paiement', level: 1 }),
+      f2: jiraCsvExport(list, { key: 'PAY-1', title: 'Paiement', level: 2 }),
+      f3: jiraCsvExport(list, { key: 'PAY-99', title: 'Inconnue' }),
+      libre: jiraCsvExport(list, { title: 'Fiche Discovery' }),
+    };
+  });
+  const c1 = parseCsv(ex.f1.csv), c2 = parseCsv(ex.f2.csv), c3 = parseCsv(ex.f3.csv), cl = parseCsv(ex.libre.csv);
+  ok('Construction CSV : acceptées + à valider, rejetées exclues', c1.length === 3 && c1[1][0] === 'Payer "vite", bien' && c1[2][0] === 'À valider' && ex.f1.count === 2);
+  ok('Construction CSV : guillemets doublés, sauts de ligne gardés dans la cellule', ex.f1.csv.includes('"Payer ""vite"", bien"') && c1[1][2].includes('Ligne 1\nLigne 2') && !ex.f1.csv.replace(/"(?:[^"]|"")*"/g, '').replace(/\r\n/g, '').includes('\n'));
+  ok('Construction CSV : caractères wiki échappés', c1[1][2].includes('\\*VIP\\*') && c1[1][2].includes('\\{pdf\\}') && c1[1][2].includes('Refus \\[banque\\]'), c1[1][2].slice(0, 400));
+  ok('Construction CSV : scénario et détails du résultat', c1[1][2].includes('*Scénario 1 :* Cas "spécial", virgule') && c1[1][2].includes('* *Lorsqu\'il* paie') && c1[1][2].includes('** un reçu'));
+  ok('Construction CSV : Feature au niveau 1 → Parent', c1[1][3] === 'PAY-10' && c1[1][5] === '' && !ex.f1.warnings.length && ex.f1.parent === 'PAY-10');
+  ok('Construction CSV : Feature à un autre niveau → pas de Parent, label feature-<clé>, avertissement', c2[1][3] === '' && c2[1][5] === 'feature-PAY-1' && ex.f2.warnings.length === 1 && !ex.f2.parent);
+  ok('Construction CSV : niveau inconnu → pas de Parent, avertissement', c3[1][3] === '' && c3[1][5] === 'feature-PAY-99' && ex.f3.warnings.length === 1);
+  ok('Construction CSV : description libre → ni Parent ni label de Feature', cl[1][3] === '' && cl[1][4] === 'prism' && cl[1][5] === '' && ex.libre.warnings.length === 1);
 
   // 5. Historique et reprise
   await p.click('[data-act="iv-reset"]'); await confirm();

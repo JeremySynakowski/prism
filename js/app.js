@@ -80,6 +80,7 @@ const ACT = {
   'iv-aitest': () => ivAiTest(),
   'iv-story': a => ivStoryOp(a.dataset.op, Number(a.dataset.index), a),
   'iv-copyall': () => ivCopyAll(),
+  'iv-csv': () => ivCsv(),
   'iv-open': a => ivOpen(a.dataset.k),
   'iv-del': async a => { if (!await confirmBox('Supprimer cette analyse enregistrée ?')) return; delete S.analyses[a.dataset.k]; if (IV.cur && IV.cur.featureKey === a.dataset.k) IV.cur = null; save(); render(); },
   'iv-adddoc': () => $('#file-ivdocs').click(),

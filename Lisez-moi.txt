@@ -264,6 +264,25 @@ DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
   découper une US trop grosse (2 à 6), revenir en arrière.
 - « Copier le titre » (champ Résumé de Jira), « Copier la description »
   (à coller dans la description Jira), « Copier tout ».
+- « Exporter pour Jira (CSV) » : un fichier à importer dans Jira, une
+  Story par US acceptée ou à valider (les rejetées sont exclues), avec un
+  aperçu avant le téléchargement. Prism n'écrit rien dans Jira : c'est vous
+  qui importez le fichier. Colonnes : Summary (titre), Issue Type (Story),
+  Description (template de l'équipe en wiki markup, sans l'analyse INVEST),
+  Parent (clé de la Feature), Labels (« prism »).
+  Le Parent n'est renseigné que si la Feature est juste au-dessus des
+  Stories dans votre hiérarchie Jira (niveau 1) ; sinon, ou si Prism ne
+  connaît pas son niveau (relisez le backlog), il reste vide et les US
+  portent le label « feature-<clé> » : l'aperçu le signale. Sans Feature
+  Jira (description libre), pas de parent.
+  Dans Jira : ouvrez l'import CSV (selon votre site : « Importer des
+  tickets depuis un CSV » dans la recherche de tickets, ou Paramètres ›
+  Système › Import de système externe › CSV, réservé aux administrateurs),
+  choisissez le projet, l'encodage UTF-8 et le séparateur virgule, puis
+  faites correspondre Summary → Résumé, Issue Type → Type de ticket,
+  Description → Description, Parent → Parent, Labels → Étiquettes.
+  La première fois, essayez avec une seule US et vérifiez dans Jira
+  qu'elle est bien rattachée à la Feature.
 - Chaque analyse est enregistrée par Feature (avec votre revue) et peut
   être reprise plus tard ; elle est incluse dans les sauvegardes.
 
