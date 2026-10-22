@@ -300,3 +300,18 @@ pre.text { white-space: pre-wrap; background: var(--panel2); padding: 12px; bord
 .disc-path li.todo { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); border-style: dashed; }
 .disc-end { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
 .disc-end.ok { color: var(--ok); font-weight: 600; }
+
+/* ---- Accueil ---- */
+.home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+@media (max-width: 900px) { .home-grid { grid-template-columns: 1fr; } }
+.home-head .toolbar { margin: 0; }
+.home-card { display: flex; flex-direction: column; }
+.home-card h3 .muted { font-weight: 400; }
+.home-list { margin: 4px 0 0; padding-left: 18px; }
+.home-list li { padding: 3px 0; }
+.home-right { float: right; margin-left: 8px; }
+.home-score { font-weight: 700; }
+.home-more { margin-top: auto; padding-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+.home-ok { color: var(--ok); margin: 4px 0; }
+.home-on { color: var(--ok); }
+.home-warn { color: var(--warn); }

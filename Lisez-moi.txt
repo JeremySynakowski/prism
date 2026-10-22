@@ -97,11 +97,26 @@ PowerShell est autorisé dans l'entreprise.
 
 LES ONGLETS
 -----------
-En haut de l'écran, « Gestion du backlog » regroupe Priorisation WSJF,
+En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
+lancement de Prism dès que le backlog a été lu (avant cela, Prism
+s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
 Roadmap, Story map et Découpage INVEST ; « Discovery » regroupe les
 fiches de cadrage. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
+
+ACCUEIL
+- Ce qui demande votre attention, sans rien lire de plus dans Jira :
+  « Depuis la dernière lecture » (tickets nouveaux, terminés, modifiés,
+  sortis du backlog), « À traiter » (tickets à corriger, par règle de
+  santé du backlog), « Top 5 WSJF » (epics / features ouverts les mieux
+  notés), « Prochains jalons » (roadmap) et « Discovery » (fiches par
+  statut, et fiches en attente : Feature à créer dans Jira, à découper
+  en User Stories, à compléter).
+- Cliquez sur une clé pour ouvrir le détail du ticket, sur une fiche
+  pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
+  l'onglet correspondant. Raccourcis : nouvelle fiche de cadrage,
+  découpage d'une Feature, synchronisation.
 
 WSJF (PRIORISATION)
 - Deux familles, deux classements : basculez entre « Epics / Features »
