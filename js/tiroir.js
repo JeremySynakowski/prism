@@ -80,7 +80,7 @@ function renderDrawer() {
       <textarea rows="4" data-lf="notes" placeholder="Notes personnelles (non envoyées à Jira)">${esc(l.notes || '')}</textarea>
 
       <h4>Documents</h4>
-      ${docs.map(x => `<div class="attach"><span class="kind">${x.kind}</span><span class="n" title="${esc(x.name)}">${esc(x.name)}</span>
+      ${docs.map(x => `<div class="attach"><span class="kind">${x.kind}</span><span class="n" title="${esc(x.name)}">${esc(x.name)}</span>${absentTag(x)}
         <button class="btn small" data-act="doc-preview" data-doc="${x.id}">Voir</button><button class="btn small" data-act="doc-unlink" data-doc="${x.id}">Retirer</button></div>`).join('') || '<p class="muted">Aucun document.</p>'}
       <button class="btn small" data-act="attach">+ Joindre des fichiers</button>
     </div>

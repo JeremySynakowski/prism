@@ -50,10 +50,11 @@ Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
 | `IA.ps1` | Appels OpenAI, OpenRouter, Anthropic Claude : contexte, schéma, consignes |
 | `Qualite.ps1` | Normalisation des stories et contrôle qualité INVEST / Gherkin |
 | `Requetes.ps1` | Traitement des requêtes de l'API (relais Jira, envoi des notes WSJF, test IA, analyse, régénération) |
+| `Synchro.ps1` | Synchronisation entre postes : choix du dossier, écriture conditionnelle et atomique du fichier de synchronisation, copies des conflits (routes `/api/sync/*`) |
 
 ### Application (`js/`)
 
-`commun.js` (utilitaires, modales, export) → `stockage.js` (IndexedDB, sauvegardes) → `modele.js` (WSJF, hiérarchie, avancement) → un fichier par onglet (`wsjf.js`, `roadmap.js`, `storymap.js`, `discovery.js`, `documents.js`, `jira.js`, `invest-template.js` + `invest.js`, `reglages.js`), `tiroir.js` (détail d'un ticket) et `sante.js` (santé du backlog) → `app.js` (navigation, actions, démarrage), chargé en dernier.
+`commun.js` (utilitaires, modales, export) → `stockage.js` (IndexedDB, sauvegardes) → `modele.js` (WSJF, hiérarchie, avancement) → un fichier par onglet (`wsjf.js`, `roadmap.js`, `storymap.js`, `discovery.js`, `documents.js`, `jira.js`, `invest-template.js` + `invest.js`, `reglages.js`), `tiroir.js` (détail d'un ticket) et `sante.js` (santé du backlog) → `synchro.js` (synchronisation entre postes) → `app.js` (navigation, actions, démarrage), chargé en dernier.
 
 Les tickets Jira sont enregistrés à part de vos données (clé `jira` d'IndexedDB) : une note ou une date ne réécrit pas tout le backlog. Les bibliothèques d'aperçu (`lib/`, 1,6 Mo) ne sont chargées qu'au premier aperçu Word ou Excel.
 
@@ -65,6 +66,16 @@ Les tickets Jira sont enregistrés à part de vos données (clé `jira` d'Indexe
 - Le token API est tenu par le serveur local, jamais par le navigateur ; s'il est mémorisé, il est chiffré par Windows DPAPI (compte Windows courant) dans `%LOCALAPPDATA%\OutilPO` (nom de dossier conservé depuis l'ancien nom de l'outil, pour garder les tokens déjà mémorisés).
 - La clé de l'IA reste dans le navigateur (localStorage) et n'est pas incluse dans les sauvegardes. Le contenu de la Feature et des documents est envoyé au fournisseur d'IA choisi.
 - Les données de l'outil (notes WSJF, dates, jalons, tranches, documents) sont stockées localement dans le navigateur (IndexedDB ; à la fermeture de la page juste après une saisie, l'état en attente passe aussi par le localStorage le temps d'être repris). Des sauvegardes JSON peuvent être exportées et restaurées.
+
+### Synchronisation entre postes
+
+Activée dans Réglages, sur chaque poste, avec le même dossier (par défaut `Prism` dans le dossier OneDrive détecté). Aucun service ni appel réseau ajouté : c'est OneDrive (ou tout autre outil de synchronisation de fichiers) qui transporte le fichier.
+
+- Le dossier choisi est mémorisé par le serveur dans `%LOCALAPPDATA%\OutilPO\synchro.json`, propre au poste. Il doit être un chemin complet de ce poste, hors du dossier de Prism ; un dossier inexistant n'est créé que sous OneDrive.
+- Fichier `prism-synchro.json` : en-tête (`app`, `kind: "synchro"`, `rev`, `parentRev`, poste, date) puis `state`, l'état de Prism **sans** les tickets Jira (`issues`, `order`, `lastSync`, `lastJql`, `changes`), relus dans Jira sur chaque poste. Le token Jira (serveur) et la clé IA (localStorage) n'y figurent jamais. Le contenu des documents reste sur le poste où ils ont été ajoutés : les autres postes les affichent « absent sur ce poste ».
+- Écriture 3 s après la dernière modification, conditionnelle : `POST /api/sync/state` porte la version attendue (`X-Sync-Expect`) et le serveur répond 409 si le fichier a changé entre-temps. Écriture atomique (fichier temporaire puis remplacement), pour que OneDrive n'envoie jamais un fichier à moitié écrit.
+- Chaque poste retient dans son localStorage la dernière version écrite ou reprise (`opo-sync-base` : `rev` et empreinte SHA-256 de ses données) et son identité (`opo-device`). À l'ouverture, toutes les 30 s et au retour sur l'onglet (`GET /api/sync/meta`) : version plus récente ailleurs et rien modifié ici → reprise automatique, signalée ; modifications des deux côtés (ou 409) → l'utilisateur choisit la version à garder, l'autre est copiée dans `conflits/` (`POST /api/sync/conflict`). Pas de fusion champ par champ.
+- « Restaurer une sauvegarde » accepte aussi ce fichier et ses copies de `conflits/` : tickets Jira et documents du poste conservés.
 
 Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts PowerShell est autorisé dans votre entreprise.
 
@@ -81,7 +92,7 @@ Tout lancer depuis WSL (ou Linux pour l'interface seule) : `tests/run-all.sh`, o
 
 - Moteur INVEST : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\Template.Tests.ps1`
 - Serveur de bout en bout (faux Jira, fausse IA, Windows) : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1`
-- Interface (Playwright, Linux / WSL) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh`. Si Chromium signale des bibliothèques système manquantes : `sudo npx playwright install-deps` (le script `run-all.sh` sait s'en passer).
+- Interface (Playwright, Linux / WSL), dont la synchronisation entre postes (`synchro.test.js`) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh`. Si Chromium signale des bibliothèques système manquantes : `sudo npx playwright install-deps` (le script `run-all.sh` sait s'en passer).
 
 Deux agents Claude Code (`.claude/agents/`) aident à faire évoluer Prism : `backlog-po` (gestion de backlog) et `discovery-po` (Discovery produit). Ils proposent des évolutions, puis implémentent celle choisie sur une branche et ouvrent une pull request, sans jamais toucher à `main`.
 

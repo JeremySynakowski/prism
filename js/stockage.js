@@ -91,7 +91,8 @@ function persist() {
   const { issues, order, ...user } = S, entries = [['main', user]], withJira = jiraDirty;
   if (withJira) entries.push(['jira', { issues, order }]);
   jiraDirty = false;
-  return DB.putMany('state', entries).then(clearPending, e => { if (withJira) jiraDirty = true; throw e; });
+  // Puis recopie vers les autres postes, si la synchronisation est activée (synchro.js)
+  return DB.putMany('state', entries).then(() => { clearPending(); pcSoon(); }, e => { if (withJira) jiraDirty = true; throw e; });
 }
 // Enregistrement immédiat après chaque action ; différé (saveSoon) seulement pendant la frappe
 function save() {
@@ -120,13 +121,23 @@ async function exportBackup() {
   download(new Blob([JSON.stringify({ app: 'outil-po', version: 2, exported: new Date().toISOString(), state: S, files })], { type: 'application/json' }), `prism-sauvegarde-${todayS()}.json`);
   toast('Sauvegarde téléchargée', 'ok');
 }
+/* Accepte aussi un fichier de la synchronisation entre postes (prism-synchro.json ou copie du dossier
+   « conflits ») : sans tickets Jira ni contenu des documents, qui restent donc ceux de ce poste. */
 async function restoreBackup(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { return toast('Fichier de sauvegarde illisible', 'err'); }
-  if (!data || data.app !== 'outil-po' || !data.state) return toast('Ce fichier n’est pas une sauvegarde de Prism', 'err');
-  if (!await confirmBox(`Restaurer la sauvegarde du ${new Date(data.exported).toLocaleDateString('fr-FR')} ?\nVos données actuelles seront remplacées.`)) return;
-  await DB.clear('files');
-  for (const [id, url] of Object.entries(data.files || {})) await DB.put('files', id, await (await fetch(url)).blob());
-  loadState(data.state); await persist();
-  toast('Sauvegarde restaurée', 'ok'); render();
+  if (!data || data.app !== 'outil-po' || !data.state || typeof data.state !== 'object') return toast('Ce fichier n’est pas une sauvegarde de Prism', 'err');
+  const sync = data.kind === 'synchro', when = new Date(data.exported).toLocaleDateString('fr-FR');
+  if (!await confirmBox(sync ? `Restaurer la version du poste ${pcName(data)} du ${when} ?\nVos données actuelles seront remplacées. Les tickets Jira et les documents de ce poste sont conservés.`
+    : `Restaurer la sauvegarde du ${when} ?\nVos données actuelles seront remplacées.`)) return;
+  if (sync) {
+    const docs = Array.isArray(data.state.docs) ? data.state.docs : [], ids = new Set(docs.map(d => d.id));
+    loadState(Object.assign({}, data.state, pcLocalOnly(), { docs: docs.concat(S.docs.filter(d => !ids.has(d.id))) }));
+  } else {
+    await DB.clear('files');
+    for (const [id, url] of Object.entries(data.files || {})) await DB.put('files', id, await (await fetch(url)).blob());
+    loadState(data.state);
+  }
+  await persist();
+  toast('Sauvegarde restaurée', 'ok'); render(); checkDocsAbsent();
 }

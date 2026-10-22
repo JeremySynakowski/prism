@@ -73,6 +73,19 @@ def variant(name):
 LOCK = threading.Lock()
 INV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'invest')
 SESSION = {'auth': None, 'saved': None}
+# Synchronisation entre postes : dossier choisi, fichier de synchro (texte brut) et copies du dossier « conflits »
+# (en mémoire). « stale » : en-tête renvoyé une fois par /api/sync/meta à la place de l'actuel (fichier arrivé entre la
+# lecture de l'en-tête et l'écriture, pour provoquer un 409).
+SYNC = {'folder': '', 'file': None, 'stale': None, 'conflicts': []}
+SYNC_HEAD = '{"app":"outil-po","kind":"synchro"'
+def sync_head(text):
+    # Comme Get-SyncHeader (moteur/Synchro.ps1) : en-tête lu avant « state », sans analyser tout le fichier
+    if not text or not text.startswith(SYNC_HEAD): return None
+    i = text.find(',"state":')
+    if i < 0: return None
+    try: h = json.loads(text[:i] + '}')
+    except ValueError: return None
+    return h if re.match(r'^[A-Za-z0-9-]{1,64}$', str(h.get('rev', ''))) else None
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, body=b'', ctype='application/json'):
@@ -86,6 +99,8 @@ class H(http.server.BaseHTTPRequestHandler):
         # car un fichier lu pendant sa réécriture échoue ou bloque sur le disque Windows vu depuis WSL
         if self.path == '/__test/log':
             with LOCK: return self.send(200, list(LOG))
+        if self.path == '/__test/sync':
+            return self.send(200, {'folder': SYNC['folder'], 'file': json.loads(SYNC['file']) if SYNC['file'] else None, 'conflicts': [dict(json.loads(c['text']), _name=c['name']) for c in SYNC['conflicts']]})
         if self.path.startswith('/jira/') or self.path.startswith('/api/'): return self.api('GET')
         rel = urllib.parse.unquote(urllib.parse.urlparse(self.path).path.lstrip('/')) or 'prism.html'
         f = os.path.join(ROOT, rel)
@@ -97,6 +112,12 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(200, data, ct)
     def do_POST(self):
         if self.path == '/__test/jira': variant(self.body().get('variant')); return self.send(200, {"ok": True})
+        if self.path == '/__test/sync':
+            # Route de test : fichier écrit par « un autre poste » (stale : l'en-tête annoncé reste l'ancien)
+            d = self.body() or {}; old = SYNC['file']
+            SYNC['file'] = json.dumps(d['file'], ensure_ascii=False, separators=(',', ':')) if d.get('file') else None   # compact, comme JSON.stringify
+            SYNC['stale'] = old if d.get('stale') else None
+            return self.send(200, {"ok": True})
         self.api('POST')
     def do_PUT(self): self.api('PUT')
     def api(self, method):
@@ -107,8 +128,10 @@ class H(http.server.BaseHTTPRequestHandler):
             if method != 'GET': return self.send(405, b'lecture seule', 'text/plain')
             if not SESSION['auth']: return self.send(401, {"errorMessages": ["Connectez-vous"]})
             return self.jira(p[5:], urllib.parse.parse_qs(u.query))
-        b = self.body() if method == 'POST' else None
-        with LOCK: LOG.append({'m': method, 'p': p, 'body': b})
+        raw = self.rfile.read(int(self.headers.get('Content-Length', 0) or 0)).decode() if method == 'POST' else ''
+        b = json.loads(raw) if raw else None
+        with LOCK: LOG.append({'m': method, 'p': p, 'body': b, **({'expect': self.headers.get('X-Sync-Expect')} if p == '/api/sync/state' else {})})
+        if p.startswith('/api/sync/'): return self.sync(method, p, raw, b)
         if p == '/api/jira/session':
             a = SESSION['auth'] or {}; sv = SESSION['saved'] or {}
             return self.send(200, {"ok": True, "authenticated": bool(SESSION['auth']), "name": a.get('name', ''), "url": a.get('url') or sv.get('url', ''), "email": a.get('email') or sv.get('email', ''), "hasSavedToken": bool(SESSION['saved'])})
@@ -149,6 +172,35 @@ class H(http.server.BaseHTTPRequestHandler):
                 self.wfile.write((ln + '\n').encode()); self.wfile.flush(); time.sleep(0.25)
             self.close_connection = True
             return
+        return self.send(404, {"ok": False, "error": "route inconnue " + p})
+    def sync(self, method, p, raw, b):
+        # Synchronisation entre postes : imite Invoke-SyncRequest (moteur/Synchro.ps1)
+        if p == '/api/sync/config':
+            if method == 'POST':
+                f = str((b or {}).get('folder') or '').strip()
+                if f and not re.match(r'^[A-Za-z]:\\', f): return self.send(400, {"ok": False, "error": "Indiquez le chemin complet d’un dossier de ce poste (par exemple C:\\Users\\vous\\OneDrive\\Prism)."})
+                if 'inexistant' in f: return self.send(400, {"ok": False, "error": "Ce dossier n’existe pas : " + f})
+                SYNC['folder'] = f
+            return self.send(200, {"ok": True, "folder": SYNC['folder'], "suggested": "C:\\Users\\po\\OneDrive\\Prism", "computer": "PC-TEST"})
+        if not SYNC['folder']: return self.send(400, {"ok": False, "error": "Synchronisation entre postes non activée (Réglages)."})
+        if p == '/api/sync/meta' and method == 'GET':
+            h = sync_head(SYNC['stale'] or SYNC['file']) or {}; SYNC['stale'] = None   # en-tête périmé : une seule fois
+            return self.send(200, {"ok": True, "exists": bool(SYNC['file']), "rev": h.get('rev', ''), "device": h.get('device'), "savedAt": h.get('savedAt', '')})
+        if p == '/api/sync/state' and method == 'GET':
+            if not SYNC['file']: return self.send(404, {"ok": False, "error": "Aucun fichier de synchronisation dans ce dossier."})
+            return self.send(200, SYNC['file'].encode(), 'application/json; charset=utf-8')
+        if p in ('/api/sync/state', '/api/sync/conflict') and method == 'POST':
+            h = sync_head(raw)
+            if not h: return self.send(400, {"ok": False, "error": "Fichier de synchronisation non conforme."})
+            if p == '/api/sync/conflict':
+                name = 'prism-' + (re.sub(r'[^A-Za-z0-9-]+', '-', str((h.get('device') or {}).get('name') or '')).strip('-')[:40] or 'poste') + '-' + time.strftime('%Y%m%d-%H%M%S') + '.json'
+                SYNC['conflicts'].append({'name': name, 'text': raw})
+                return self.send(200, {"ok": True, "name": name})
+            cur = sync_head(SYNC['file'])
+            if cur and cur['rev'] != (self.headers.get('X-Sync-Expect') or ''):
+                return self.send(409, {"ok": False, "conflict": True, "rev": cur['rev'], "device": cur.get('device'), "savedAt": cur.get('savedAt', ''), "error": "Le fichier a été modifié par un autre poste."})
+            SYNC['file'] = raw; SYNC['stale'] = None
+            return self.send(200, {"ok": True, "rev": h['rev']})
         return self.send(404, {"ok": False, "error": "route inconnue " + p})
     def jira(self, p, q):
         if p == '/rest/api/3/myself': return self.send(200, {"displayName": "Jérémy Test"})

@@ -31,6 +31,7 @@ function viewSettings() {
     <div class="grid3"><div><label class="f">Ticket ancien : ouvert depuis plus de (jours)</label>
       <input type="number" min="1" class="f-input" data-hdays="1" value="${esc(s.health.oldDays)}"></div></div>
   </section>
+  ${viewPostes()}
   <section class="panel">
     <h2>Données</h2>
     <p class="sub">Vos notes WSJF, dates, jalons, tranches, fiches Discovery et documents sont enregistrés dans le navigateur de ce poste (http://localhost:47815). Les tickets sont relus depuis Jira à chaque synchronisation.</p>

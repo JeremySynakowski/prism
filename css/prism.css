@@ -117,6 +117,11 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .health-pill { border: 1px solid var(--line); background: var(--panel); color: var(--ok); border-radius: 999px; padding: 1px 5px; margin-left: -3px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .health-pill.bad { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
 .health-pill:hover { filter: brightness(.96); }
+/* Synchronisation entre postes (synchro.js) */
+.pc-pill { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.pc-pill.ok { color: var(--ok); }
+.pc-pill.conflict, .pc-pill.err { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.pc-pill:hover { filter: brightness(.96); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 /* Tiroir */
