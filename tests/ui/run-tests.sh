@@ -6,7 +6,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$DIR/../.." && pwd)"
 status=0
 # Port libre choisi à chaque passage (ou imposé par PRISM_TEST_PORT) : deux suites peuvent tourner en même temps
 free_port() { python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'; }
-for t in "${@:-po.test.js invest.test.js discovery.test.js atelier.test.js synchro.test.js}"; do
+for t in "${@:-po.test.js invest.test.js discovery.test.js refinement.test.js synchro.test.js}"; do
   for f in $t; do
     port="${PRISM_TEST_PORT:-$(free_port)}"
     python3 -I "$DIR/mock-server.py" "$ROOT" "$port" & pid=$!
