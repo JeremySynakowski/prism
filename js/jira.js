@@ -63,7 +63,7 @@ function parseIssue(x) {
   });
   const d = v => { const s = fieldText(v).slice(0, 10); return isDate(s) ? s : ''; };
   return {
-    key: x.key, summary: f.summary || '', type: it.name || '?', subtask: !!it.subtask,
+    key: x.key, id: String(x.id || ''), summary: f.summary || '', type: it.name || '?', subtask: !!it.subtask,
     level: typeof it.hierarchyLevel === 'number' ? it.hierarchyLevel : (it.subtask ? -1 : /epic|épopée/i.test(it.name || '') ? 1 : 0),
     status: (f.status && f.status.name) || '', cat: (f.status && f.status.statusCategory && f.status.statusCategory.key) || 'new',
     parent: (f.parent && f.parent.key) || '',

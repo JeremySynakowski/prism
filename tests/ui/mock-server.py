@@ -20,7 +20,7 @@ def add(key, summary, t, cat="new", parent=None, **f):
     fields = {"summary": summary, "issuetype": it(t), "status": st(cat), "labels": f.pop("labels", []), "components": [{"name": c} for c in f.pop("components", [])],
               "fixVersions": f.pop("fixVersions", []), "issuelinks": f.pop("links", []), "duedate": f.pop("due", None), "created": f.pop("created", ago(10))}
     if parent: fields["parent"] = {"key": parent}
-    fields.update(f); I.append({"key": key, "fields": fields})
+    fields.update(f); I.append({"key": key, "id": str(10000 + len(I)), "fields": fields})
 # Taille des Epics / Features en jours : champ « Effort » (customfield_10070), renseigné sur quelques tickets
 add("PAY-1", "Payer avec son mobile", "Epic", "indeterminate", customfield_10070=120)
 add("PAY-2", "Gérer ses litiges", "Epic")
@@ -218,7 +218,7 @@ class H(http.server.BaseHTTPRequestHandler):
             jql = q['jql'][0]; fields = q.get('fields', [''])[0].split(',')
             m = re.match(r'key in \((.*)\)', jql)
             pool = [x for x in I if x['key'] in m.group(1).split(',')] if m else I
-            pool = [{"key": x["key"], "fields": {k: v for k, v in x["fields"].items() if k in fields}} for x in pool]
+            pool = [{"key": x["key"], "id": x["id"], "fields": {k: v for k, v in x["fields"].items() if k in fields}} for x in pool]
             start = int(q.get('nextPageToken', ['0'])[0]); size = int(q['maxResults'][0])
             page = pool[start:start + size]; last = start + size >= len(pool)
             d = {"issues": page, "isLast": last}
