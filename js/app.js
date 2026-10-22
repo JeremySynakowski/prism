@@ -99,6 +99,14 @@ const ACT = {
   'disc-hyp-add': () => discHypAdd(),
   'disc-hyp-del': a => discHypDel(a.dataset.id),
   'disc-learn': () => { DISC.learn = !DISC.learn; render(); },
+  'disc-rule-add': () => discRuleAdd(),
+  'disc-rule-del': a => discRuleDel(a.dataset.id),
+  'disc-ex-add': a => discExAdd(a.dataset.rid),
+  'disc-ex-del': a => discExDel(a.dataset.rid, a.dataset.id),
+  'disc-q-add': () => discQAdd(),
+  'disc-q-del': a => discQDel(a.dataset.id),
+  'disc-show': () => discShow(),
+  'disc-show-off': () => discShowOff(),
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
   'backup': () => exportBackup(),
@@ -132,6 +140,7 @@ document.addEventListener('input', e => {
   if (d.iv === 'input') { IV.input = el.value; return; }
   if (d.disc) { discInput(el); return; }
   if (d.hyp) { discHypInput(el); return; }
+  if (d.map) { discMapInput(el); return; }
   if (el.id === 'iv-aikey') { try { localStorage.setItem(AI_KEY_STORE, el.value.trim()); } catch {} return; }
   if (d.ivai === 'endpoint' || d.ivai === 'model') { S.settings.ai[d.ivai] = el.value; saveSoon(); return; }
   if (d.pc === 'name') { pcRename(el.value); pcPaint(); return; }
@@ -162,6 +171,7 @@ document.addEventListener('change', async e => {
   if (d.iv === 'input') { paintInvest(); return; }
   if (d.disc) { discChange(el); return; }
   if (d.hyp) { discHypChange(el); return; }
+  if (d.map) { discMapChange(el); return; }
   if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
   if (d.ivdoc) { IV.picked[d.ivdoc] = el.checked; return; }
   if (el.id === 'file-ivdocs') {
@@ -248,11 +258,14 @@ document.addEventListener('keydown', e => {
   if ($('nav.tabs .tab-group.open, nav.tabs .tab-group:focus-within')) return closeMenus(true);
   const m = $('#modal-root .modal-back:last-child');
   if (m) return m._close();
+  if (DISC.show) return discShowOff();
   if (drawerKey) closeDrawer();
 });
+// Plein écran quitté par le navigateur (Échap, F11) : le mode présentation de l'atelier se ferme aussi
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && DISC.show) discShowOff(); });
 
 const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
-const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, docs: bindDocs };
+const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, discovery: bindDiscovery, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */
 (async () => {

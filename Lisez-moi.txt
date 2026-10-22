@@ -241,22 +241,37 @@ DISCOVERY
   Les décisions forment un journal sur la fiche ; le bouton
   « Abandonnées : ce qu'on a appris » ne montre que les fiches
   abandonnées, avec la raison de l'abandon.
+- Atelier d'affinage (Example Mapping), à mener avec l'équipe (PO,
+  développeur, testeur) : « + Règle » ajoute une règle métier de la
+  solution (carte bleue, R1, R2…), « + Exemple » un cas concret sous
+  cette règle (carte verte), « + Question » ce que personne ne sait en
+  séance (carte rouge), avec sa réponse et la case « Résolue ». Une
+  règle sans exemple est entourée en orange. Le compteur (règles,
+  exemples, questions ouvertes) dit si la fiche est prête : beaucoup de
+  questions ouvertes, elle ne l'est pas. Tant que des questions restent
+  ouvertes, un avertissement le rappelle au passage à la Delivery, sans
+  rien bloquer.
+- « Présenter l'atelier » : l'atelier seul, en plein écran et en grandes
+  cartes, pour le projeter en séance ; tout reste modifiable. Échap (ou
+  « Quitter ») revient à la fiche.
 - « Copier pour Jira » : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
-  à coller dans Jira, avec les hypothèses confirmées et leur résultat.
+  à coller dans Jira, avec les hypothèses confirmées et leur résultat,
+  les règles et exemples de l'atelier et ses questions encore ouvertes.
   Prism ne crée pas la Feature : créez-la vous-même.
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
 - « Découper en User Stories » : ouvre le découpage INVEST avec le texte
-  de la fiche. Le découpage obtenu reste attaché à la fiche : si vous la
+  de la fiche (règles et exemples de l'atelier compris, sans les
+  questions). Le découpage obtenu reste attaché à la fiche : si vous la
   modifiez, le bouton le retrouve, avec le texte à jour pour le relancer.
 - « Clé Jira de la Feature » (ex. PAY-12), une fois la Feature créée : le
   détail de ce ticket affiche un lien « Cadrage Discovery » vers la fiche.
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
   la partager ; « Importer une fiche » ajoute une fiche exportée depuis
   Prism (jamais d'écrasement : un réimport crée une copie). Le lien vers
-  un découpage, propre à votre poste, ne voyage pas. Les hypothèses et
-  le journal des décisions voyagent avec la fiche.
+  un découpage, propre à votre poste, ne voyage pas. Les hypothèses, le
+  journal des décisions et l'atelier d'affinage voyagent avec la fiche.
 - Exemple prêt à importer : exemples\fiche-cadrage-paiement-fractionne.json
   (opportunité « Paiement fractionné », statut Validée). Importez-la, puis
   suivez le parcours : Copier pour Jira, clé de la Feature, découpage
