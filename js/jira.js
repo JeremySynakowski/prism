@@ -47,12 +47,15 @@ function fieldText(v) {
   if (typeof v === 'object') return v.name || v.value || v.title || v.displayName || '';
   return String(v);
 }
-// Sprint(s) actif(s) d'un ticket : objets { name, state } (API actuelle) ou chaînes « …[state=ACTIVE,name=…] »
-function activeSprints(v) {
+// Sprints d'un ticket, dans l'ordre de Jira : objets { name, state } (API actuelle) ou chaînes « …[state=ACTIVE,name=…] » ;
+// state en minuscules : active, closed ou future
+function sprintList(v) {
   return (Array.isArray(v) ? v : v ? [v] : []).map(s => typeof s === 'string'
-    ? (/state=ACTIVE/i.test(s) ? (s.match(/name=([^,\]]*)/) || [])[1] || '' : '')
-    : String((s && s.state) || '').toLowerCase() === 'active' ? s.name || '' : '').filter(Boolean).join(', ');
+    ? { name: (s.match(/name=([^,\]]*)/) || [])[1] || '', state: ((s.match(/state=([^,\]]*)/) || [])[1] || '').toLowerCase() }
+    : { name: String((s && s.name) || ''), state: String((s && s.state) || '').toLowerCase() }).filter(s => s.name);
 }
+// Sprint(s) actif(s) d'un ticket, séparés par des virgules
+const activeSprints = l => l.filter(s => s.state === 'active').map(s => s.name).join(', ');
 function parseIssue(x) {
   const f = x.fields || {}, F = J().fields, it = f.issuetype || {};
   const blocks = [];
@@ -70,7 +73,8 @@ function parseIssue(x) {
     fixVersions: (f.fixVersions || []).map(v => ({ name: v.name, date: v.releaseDate || '' })),
     labels: f.labels || [], components: (f.components || []).map(c => c.name),
     due: d(f.duedate), created: d(f.created), start: F.start ? d(f[F.start]) : '', team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
-    sprint: F.sprint ? activeSprints(f[F.sprint]) : undefined,   // inconnu tant que le champ n'est pas associé
+    sprint: F.sprint ? activeSprints(sprintList(f[F.sprint])) : undefined,   // inconnu tant que le champ n'est pas associé
+    sprints: F.sprint ? sprintList(f[F.sprint]) : undefined,   // historique (tickets reportés) ; absent des tickets lus avant cette version
     jw: Object.fromEntries(['bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => [k, F[k] ? num(f[F[k]]) : null])),   // valeurs WSJF de Jira
     _links: blocks,
   };
@@ -222,9 +226,27 @@ function changesHTML() {
     return `<div class="chg-item"><div>${typeBadge(i)} ${key} ${esc(i.summary)}${scope === 'all' && i.sprint ? ` <span class="chip">${esc(i.sprint)}</span>` : ''}</div><div class="muted">${e.detail(i)}</div></div>`;
   };
   const shown = entries.filter(inScope(scope));
+  const sum = hasSprint && scope === 'sprint' ? sprintSummary(c) : '';
   const groups = ['Nouveaux', 'Terminés', 'Modifiés', 'Sortis du backlog'].map(g => [g, shown.filter(e => e.g === g)]).filter(([, l]) => l.length);
-  return head + seg + (groups.map(([t, l]) => `<details open><summary><b>${t} (${l.length})</b></summary>${l.map(item).join('')}</details>`).join('')
+  return head + seg + sum + (groups.map(([t, l]) => `<details open><summary><b>${t} (${l.length})</b></summary>${l.map(item).join('')}</details>`).join('')
     || '<p class="muted">Aucun changement dans ce périmètre.</p>');
+}
+// Bilan du sprint actif : tickets qui y sont, terminés, et entrées / sorties constatées depuis la lecture précédente
+// (Prism ne lit que l'état actuel : un ajout entre deux lectures est vu, pas la date exacte)
+function sprintSummary(c) {
+  const list = ordered().filter(i => !i.subtask && i.sprint);
+  if (!list.length) return '<p class="muted sprint-sum">Aucun ticket dans un sprint actif.</p>';
+  const names = [...new Set(list.flatMap(i => i.sprint.split(', ')))].join(', ');
+  const done = list.filter(i => i.cat === 'done').length;
+  const split = v => (v || '').split(', ').filter(Boolean);
+  const moved = (from, to) => split(to).some(n => !split(from).includes(n));
+  const sw = x => x.what.find(w => w.f === 'sprint');
+  const inn = [...c.added.filter(k => (iss(k) || {}).sprint), ...c.changed.filter(x => sw(x) && moved(sw(x).from, sw(x).to)).map(x => x.key)];
+  const out = c.changed.filter(x => sw(x) && moved(sw(x).to, sw(x).from)).map(x => x.key);
+  const keys = l => l.sort((a, b) => S.order.indexOf(a) - S.order.indexOf(b)).map(k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`).join(', ');
+  return `<div class="sprint-sum"><b>${esc(names)}</b> : ${list.length} ticket${list.length > 1 ? 's' : ''} dans le sprint, dont ${done} terminé${done > 1 ? 's' : ''}.
+    ${inn.length ? `<br>Ajoutés en cours de sprint (depuis la lecture précédente) : ${keys(inn)}` : ''}
+    ${out.length ? `<br>Retirés du sprint (depuis la lecture précédente) : ${keys(out)}` : ''}</div>`;
 }
 // Pastille « nouveau » / « modifié » à côté d'une clé, jusqu'à la lecture suivante
 let chgMarksFor = null, chgMarks = new Map();
@@ -302,7 +324,7 @@ function viewJira() {
       <div><label class="f">Date de début (roadmap)</label>${sel('start', ['date', 'datetime'])}</div>
       <div><label class="f">Équipe (regroupement)</label>${sel('team', null)}</div>
       <div><label class="f">Story points</label>${sel('sp', ['number'])}</div>
-      <div><label class="f">Sprint (changements : sprint actif / backlog)</label>${sel('sprint', ['array'])}</div>
+      <div><label class="f">Sprint (sprint actif, tickets reportés)</label>${sel('sprint', ['array'])}</div>
     </div>
     <p class="muted" style="margin-top:12px">Champs WSJF de Jira : leurs valeurs servent de point de départ à vos notes, et « Envoyer vers Jira » (onglet WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
     <div class="grid4">${WSJF_FIELDS.filter(([k]) => k !== 'js').map(([k, l]) => `<div><label class="f">${l}</label>${sel(k, ['number'])}</div>`).join('')}

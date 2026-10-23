@@ -44,6 +44,7 @@ function renderDrawer() {
         ${i.team ? `<dt>Équipe</dt><dd>${esc(i.team)}</dd>` : ''}
         ${(i.components || []).length ? `<dt>Composants</dt><dd>${esc(i.components.join(', '))}</dd>` : ''}
         ${(i.labels || []).length ? `<dt>Labels</dt><dd>${esc(i.labels.join(', '))}</dd>` : ''}
+        ${(i.sprints || []).length ? `<dt>Sprints</dt><dd>${i.sprints.map(s => esc(s.name) + (SPRINT_STATES[s.state] ? ` <span class="muted">(${SPRINT_STATES[s.state]})</span>` : '')).join(', ')}${carriedChip(i)}</dd>` : ''}
         ${i.sp !== null && i.sp !== undefined ? `<dt>Story points</dt><dd>${esc(i.sp)}</dd>` : ''}
         <dt>Dates Jira</dt><dd>${i.start ? 'Début ' + frDate(i.start) : '<span class="muted">pas de début</span>'} · ${i.due ? 'Échéance ' + frDate(i.due) : '<span class="muted">pas d’échéance</span>'}</dd>
       </dl>

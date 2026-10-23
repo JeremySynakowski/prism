@@ -24,7 +24,7 @@ const DEFAULT_SETTINGS = {
   jira: { site: '', email: '', project: '', jql: '', autoSync: false, fields: { start: '', team: '', sp: '', sprint: '', bv: '', tc: '', rr: '', js: '', jd: '', ws: '' }, allFields: [] },
   sync: { every: 0 },
   changes: { scope: 'all' },   // panneau des changements : all, sprint (sprint actif) ou backlog   // rafraîchissement automatique, en minutes (0 : désactivé)
-  health: { off: [], oldDays: 90 },   // santé du backlog : règles désactivées, ancienneté (jours) d'un ticket « ancien »
+  health: { off: [], oldDays: 90, sprints: 2 },   // santé du backlog : règles désactivées, ancienneté (jours) d'un ticket « ancien », sprints terminés d'un ticket « reporté »
   wsjf: { types: null, showDone: false, sort: 'jira', family: 'big', famTypes: {} },   // famTypes : famille choisie par type (sinon selon le niveau)
   roadmap: { title: 'Roadmap produit', view: 'timeline', scale: 'month', group: 'parent', types: null, showDone: true, simple: false, deps: true,
              from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'],

@@ -10,6 +10,7 @@ def st(cat): return {"name": {"new": "À faire", "indeterminate": "En cours", "d
 R1 = {"name": "R1", "releaseDate": "2026-12-15"}; R2 = {"name": "R2", "releaseDate": "2027-03-31"}
 # Sprints : stories de PAY-10 dans le sprint actif ; celles de PAY-11 dans un sprint clos et un sprint futur (donc hors sprint actif)
 SP11 = {"id": 11, "name": "Sprint 11", "state": "closed"}; SP12 = {"id": 12, "name": "Sprint 12", "state": "active"}; SP13 = {"id": 13, "name": "Sprint 13", "state": "future"}
+SP9 = {"id": 9, "name": "Sprint 9", "state": "closed"}; SP10 = {"id": 10, "name": "Sprint 10", "state": "closed"}
 SPRINTS = {"PAY-10": [SP12], "PAY-11": [SP11, SP13]}
 I = []
 # Date de création (champ « created ») : récente pour tous, sauf ce que change la variante « sante »
@@ -63,6 +64,11 @@ def variant(name):
         for k in range(120, 125): get(f'PAY-{k}')['fields']['status'] = st('done')
         get('PAY-105')['fields']['fixVersions'] = [{"name": "R0", "releaseDate": day(-30)}]
         get('PAY-201')['fields']['created'] = ago(200)
+        # Tickets reportés de sprint en sprint : PAY-105 (3 sprints clos), PAY-106 (2, au format texte de l'ancienne API),
+        # PAY-108 terminé malgré 3 sprints clos (ignoré)
+        get('PAY-105')['fields']['customfield_10020'] = [SP9, SP10, SP11, SP12]
+        get('PAY-106')['fields']['customfield_10020'] = [f"com.atlassian.greenhopper.service.sprint.Sprint@1a[id={x['id']},rapidViewId=1,state={x['state'].upper()},name={x['name']},startDate=2026-01-01]" for x in (SP10, SP11, SP12)]
+        f = get('PAY-108')['fields']; f['customfield_10020'] = [SP9, SP10, SP11]; f['status'] = st('done')
     if name != 'modifie': return
     get('PAY-106')['fields']['status'] = st('done')
     f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13; f['customfield_10020'] = [SP12]

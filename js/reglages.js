@@ -29,7 +29,9 @@ function viewSettings() {
     <p class="sub">Règles appliquées aux tickets lus dans Jira : la pastille ⚕︎ du bandeau compte les tickets à corriger, détaillés en cliquant dessus. Décochez les règles qui ne vous concernent pas.</p>
     <div class="grid3">${HEALTH_RULES.map(r => `<label class="chk" title="${esc(r.hint)}"><input type="checkbox" data-hrule="${r.id}" ${healthOff().includes(r.id) ? '' : 'checked'}> ${esc(r.label)}</label>`).join('')}</div>
     <div class="grid3"><div><label class="f">Ticket ancien : ouvert depuis plus de (jours)</label>
-      <input type="number" min="1" class="f-input" data-hdays="1" value="${esc(s.health.oldDays)}"></div></div>
+      <input type="number" min="1" class="f-input" data-hdays="1" value="${esc(s.health.oldDays)}"></div>
+      <div><label class="f">Ticket reporté : encore ouvert après (sprints terminés)</label>
+      <input type="number" min="1" class="f-input" data-hsprints="1" value="${esc(minSprints())}"></div></div>
   </section>
   ${viewPostes()}
   <section class="panel">

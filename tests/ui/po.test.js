@@ -453,6 +453,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const inSprint = await scope('sprint'), inBacklog = await scope('backlog');
   const keys = t => ['PAY-103', 'PAY-106', 'PAY-107', 'PAY-108', 'PAY-202', 'PAY-400'].filter(k => t.includes(k)).join();
   ok('Changements du sprint actif', keys(inSprint) === 'PAY-103,PAY-107,PAY-400' && inSprint.includes('Sprint actif (3)'), keys(inSprint));
+  await scope('sprint');
+  const sum = (await p.textContent('#changes .sprint-sum') || '').replace(/\s+/g, ' ');
+  await p.locator('#changes').screenshot({ path: SHOT + '/16-changements-bilan-sprint.png' });
+  await scope('backlog');
+  ok('Bilan du sprint réservé au périmètre « Sprint actif »', await p.locator('#changes .sprint-sum').count() === 0);
+  ok('Sprint actif : tickets du sprint, terminés, ajoutés en cours de sprint', sum.includes('Sprint 12 : 7 tickets dans le sprint, dont 3 terminés')
+    && sum.includes('Ajoutés en cours de sprint (depuis la lecture précédente) : PAY-107, PAY-400') && !sum.includes('Retirés'), sum);
   ok('Changements du backlog général (sprints clos ou futurs compris)', keys(inBacklog) === 'PAY-106,PAY-108,PAY-202' && inBacklog.includes('Backlog général (3)'), keys(inBacklog));
   ok('Périmètre choisi mémorisé', (await st()).settings.changes.scope === 'backlog');
   const all = await scope('all');
@@ -485,6 +492,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Fin d’une Feature après celle de son epic', await hGroup('dates') === 'PAY-11' && (await p.textContent('#health [data-rule="dates"]')).includes('31/12/2026'), await hGroup('dates'));
   ok('Version dont la date est passée, ticket non terminé', (await hGroup('version')).split(',').includes('PAY-105') && (await p.textContent('#health [data-rule="version"]')).includes('R0'), await hGroup('version'));
   ok('Ticket ancien (plus de 90 jours)', await hGroup('old') === 'PAY-201', await hGroup('old'));
+  ok('Historique des sprints lu (objets et ancien format texte)', JSON.stringify(s.issues['PAY-106'].sprints) === JSON.stringify([{ name: 'Sprint 10', state: 'closed' }, { name: 'Sprint 11', state: 'closed' }, { name: 'Sprint 12', state: 'active' }])
+    && s.issues['PAY-106'].sprint === 'Sprint 12', JSON.stringify(s.issues['PAY-106'].sprints));
+  ok('Reportés de sprint en sprint (2 sprints clos ou plus, terminés exclus)', await hGroup('carried') === 'PAY-105,PAY-106'
+    && (await p.textContent('#health [data-rule="carried"] summary')).includes('Reportés (2 sprints ou plus)')
+    && (await p.textContent('#health [data-rule="carried"]')).includes('3 sprints terminés sans être fini : Sprint 9, Sprint 10, Sprint 11'), await hGroup('carried'));
   const hKeys = await p.locator('#health [data-act="open"]').evaluateAll(l => new Set(l.map(x => x.dataset.key)).size);
   ok('Compteur du bandeau = tickets distincts à corriger', hKeys === nBadge, `${hKeys} / ${nBadge}`);
   await p.screenshot({ path: SHOT + '/12-sante.png' });
@@ -492,6 +504,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Un ticket s’ouvre dans le tiroir, avec retour à la santé du backlog', (await p.textContent('.drawer header')).includes('PAY-201') && await p.locator('.drawer header [data-act="health"]').count() === 1);
   await p.click('.drawer header [data-act="health"]');
   ok('Retour au panneau de santé', await p.locator('#health').count() === 1);
+  await p.locator('#health [data-rule="carried"] [data-act="open"][data-key="PAY-105"]').click();
+  const dr105 = (await p.textContent('.drawer')).replace(/\s+/g, ' ');
+  ok('Tiroir : historique des sprints et pastille « reporté »', dr105.includes('Sprint 9 (terminé), Sprint 10 (terminé), Sprint 11 (terminé), Sprint 12 (en cours)') && dr105.includes('↻ 3 sprints'), dr105.slice(0, 600));
+  await p.locator('.drawer .body').screenshot({ path: SHOT + '/14-tiroir-sprints.png' });
+  await p.click('.drawer header [data-act="health"]');
   await p.click('.drawer header [data-act="close-drawer"]');
   // Réglages : règles activées une à une, ancienneté réglable
   await tab('settings');
@@ -500,11 +517,26 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Règle désactivée dans Réglages', s.settings.health.off.includes('wsjf') && await badge() < nBadge, `${await badge()} / ${nBadge}`);
   await p.fill('[data-hdays]', '365'); await p.locator('[data-hdays]').blur();
   ok('Ancienneté réglable', (await st()).settings.health.oldDays === 365);
+  await p.fill('[data-hsprints]', '3'); await p.locator('[data-hsprints]').blur();
+  ok('Seuil des reportés réglable', (await st()).settings.health.sprints === 3 && await p.evaluate(() => healthReport().groups.find(g => g.r.id === 'carried').items.map(x => x.i.key).join()) === 'PAY-105');
   await p.locator('.panel', { has: p.locator('h2', { hasText: 'Santé du backlog' }) }).screenshot({ path: SHOT + '/13-sante-reglages.png' });
   await p.click('#health-badge'); await p.waitForSelector('#health');
   ok('Règles désactivées ou sans ticket absentes du panneau', await p.locator('#health [data-rule="wsjf"]').count() === 0 && await p.locator('#health [data-rule="old"]').count() === 0);
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.check('[data-hrule="wsjf"]'); await p.fill('[data-hdays]', '90'); await p.locator('[data-hdays]').blur();
+  await p.fill('[data-hsprints]', '2'); await p.locator('[data-hsprints]').blur();
+  // Pastille « ↻ N sprints » dans la liste WSJF (seulement à partir du seuil)
+  const fam0 = (await st()).settings.wsjf.family;
+  await tab('wsjf'); await p.click('[data-act="wsjf-family"][data-v="work"]');
+  ok('Liste WSJF : pastille des tickets reportés', (await rowOf('PAY-105').textContent()).includes('↻ 3 sprints') && (await rowOf('PAY-106').textContent()).includes('↻ 2 sprints')
+    && !(await rowOf('PAY-107').textContent()).includes('↻'), (await rowOf('PAY-105').textContent()).replace(/\s+/g, ' '));
+  await rowOf('PAY-105').screenshot({ path: SHOT + '/15-wsjf-reporte.png' });
+  // Tickets enregistrés avant cette version : pas d'historique des sprints, pas d'erreur
+  const oldData = await p.evaluate(() => { Object.values(S.issues).forEach(i => { delete i.sprints; }); invalidateModel(); render(); openDrawer('PAY-105');
+    const h = healthReport(); return { carried: h.groups.some(g => g.r.id === 'carried'), note: h.notes.some(n => n.includes('historique des sprints')), chip: $('.drawer').textContent.includes('↻') }; });
+  ok('Données anciennes sans historique des sprints : règle en attente de relecture, sans erreur', !oldData.carried && oldData.note && !oldData.chip, JSON.stringify(oldData));
+  await p.click('.drawer header [data-act="close-drawer"]');
+  await p.click(`[data-act="wsjf-family"][data-v="${fam0}"]`);
   ok('Santé du backlog : aucune écriture vers Jira', (await readLog()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   await mock('base'); await syncTop();
 
