@@ -53,14 +53,17 @@ run_ui() {
     || { record "Interface" 1 "installation de Playwright impossible"; return; }
   local t tmp; tmp="$(mktemp -d)"
   local -a suites=(po invest discovery refinement entretiens libelle synchro prevision releases)
-  # Suites lancées en même temps, chacune avec son faux serveur sur un port libre ; résultats affichés
-  # ensuite dans l'ordre. Une après l'autre si PRISM_TEST_PORT impose un port, ou avec PRISM_TESTS_UN_PAR_UN=1.
-  for t in "${suites[@]}"; do
-    if [ -n "${PRISM_TEST_PORT:-}" ] || [ -n "${PRISM_TESTS_UN_PAR_UN:-}" ]; then
-      bash "$DIR/ui/run-tests.sh" "$t.test.js" > "$tmp/$t.log" 2>&1; echo $? > "$tmp/$t.code"
-    else
-      { bash "$DIR/ui/run-tests.sh" "$t.test.js" > "$tmp/$t.log" 2>&1; echo $? > "$tmp/$t.code"; } &
-    fi
+  # Suites lancées en même temps, PRISM_TESTS_EN_MEME_TEMPS au plus (par défaut, le nombre de cœurs : au-delà, sur un
+  # poste chargé, les délais d'attente de Playwright sont dépassés), chacune avec son faux serveur sur un port libre ; la plus longue
+  # (synchro) part en premier. Résultats affichés ensuite dans l'ordre de la liste. Une après l'autre si
+  # PRISM_TEST_PORT impose un port, ou avec PRISM_TESTS_UN_PAR_UN=1.
+  local max="${PRISM_TESTS_EN_MEME_TEMPS:-$(nproc 2>/dev/null || echo 4)}"
+  [[ "$max" =~ ^[1-9][0-9]*$ ]] || max=4
+  { [ -n "${PRISM_TEST_PORT:-}" ] || [ -n "${PRISM_TESTS_UN_PAR_UN:-}" ]; } && max=1
+  local -a order=(synchro); for t in "${suites[@]}"; do [ "$t" = synchro ] || order+=("$t"); done
+  for t in "${order[@]}"; do
+    while [ "$(jobs -rp | wc -l)" -ge "$max" ]; do wait -n; done
+    { bash "$DIR/ui/run-tests.sh" "$t.test.js" > "$tmp/$t.log" 2>&1; echo $? > "$tmp/$t.code"; } &
   done
   wait
   for t in "${suites[@]}"; do
