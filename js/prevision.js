@@ -4,7 +4,7 @@
 /* ------------------------- Prévision de release ------------------------- */
 // Calculée sur les tickets déjà lus (story points, versions, historique des sprints) : aucune requête ni écriture Jira.
 // Travail compté : stories, bugs, tâches (niveau 0, hors sous-tâches) ; une epic ou une feature rattachée à une
-// version ou à une tranche apporte ses stories. Date probable = aujourd'hui + sprints restants × durée d'un sprint,
+// version apporte ses stories ; une tranche compte aussi les stories restantes des features concernées (fcSliceMap). Date probable = aujourd'hui + sprints restants × durée d'un sprint,
 // en fourchette : vélocité haute (date optimiste) et basse (date pessimiste).
 const FC = () => S.settings.forecast;
 const FC_LIGHTS = { ok: 'Dans les temps', risk: 'À risque', late: 'En retard', nodate: 'Sans date prévue', unknown: 'Vélocité inconnue', noest: 'Rien d’estimé' };
@@ -45,6 +45,39 @@ function fcVelocity() {
   if (manual) return { src: 'manual', fallback: f.source !== 'manual', ...manual, days };
   return { src: null, days };
 }
+// Tranche de chaque story, bug ou tâche pour la prévision : celle où il est posé sur la story map ; sinon celle de
+// son parent le plus proche qui en a une. Un parent (Feature, Epic…) a la tranche où il est lui-même posé ; le parent
+// direct prend sinon la plus prioritaire (la plus haute dans « Gérer les tranches ») des tranches où ses stories sont
+// posées. Ainsi une tranche compte toutes les stories restantes des features concernées, même non posées, et une
+// story posée explicitement compte toujours dans sa tranche à elle (jamais deux fois).
+function fcSliceMap() {
+  const rank = new Map(S.slices.map((s, n) => [s.id, n])), ch = children(), via = new Map();
+  const own = k => { const s = LV(k).slice; return s && rank.has(s) ? s : ''; };
+  const best = l => l.filter(Boolean).sort((a, b) => rank.get(a) - rank.get(b))[0] || '';
+  const viaStories = k => { if (!via.has(k)) via.set(k, best((ch[k] || []).filter(c => !c.subtask && c.level <= 0).map(c => own(c.key)))); return via.get(k); };
+  const m = new Map();
+  ordered().forEach(i => {
+    if (i.subtask || i.level > 0) return;
+    const placed = own(i.key), seen = new Set([i.key]);
+    let slice = placed, feat = null, p = iss(i.parent);
+    while (p && !seen.has(p.key)) {
+      seen.add(p.key);
+      if (p.level > 0) {
+        if (!feat) { feat = p; if (!slice) slice = own(p.key) || viaStories(p.key); }
+        else if (!slice) slice = own(p.key);
+      }
+      p = iss(p.parent);
+    }
+    m.set(i.key, { slice, placed: !!placed, feat });
+  });
+  return m;
+}
+// Parent le plus proche de niveau Feature ou au-dessus (null : ticket sans parent)
+function fcFeat(i) {
+  const seen = new Set([i.key]);
+  for (let p = iss(i.parent); p && !seen.has(p.key); p = iss(p.parent)) { seen.add(p.key); if (p.level > 0) return p; }
+  return null;
+}
 // Périmètres : versions Jira (date de livraison lue avec les tickets) puis tranches de la story map
 function fcScopes() {
   const vers = new Map();
@@ -57,7 +90,8 @@ function fcScopes() {
     });
   });
   const byDate = (a, b) => (a.jira || '9999').localeCompare(b.jira || '9999') || a.name.localeCompare(b.name, 'fr', { numeric: true });
-  const slices = S.slices.map(s => ({ id: 's:' + s.id, kind: 'slice', name: s.name, jira: '', items: ordered().filter(i => !i.subtask && LV(i.key).slice === s.id) }));
+  const sm = fcSliceMap(), work = ordered().filter(i => sm.has(i.key));
+  const slices = S.slices.map(s => ({ id: 's:' + s.id, kind: 'slice', name: s.name, jira: '', items: work.filter(i => sm.get(i.key).slice === s.id), sm }));
   return [...[...vers.values()].sort(byDate), ...slices];
 }
 // Tickets de travail d'un périmètre (sans doublon)
@@ -69,7 +103,7 @@ function fcWork(items) {
 function fcRow(sc, v, today) {
   const work = fcWork(sc.items), open = work.filter(i => i.cat !== 'done');
   const sum = l => l.reduce((a, i) => a + (num(i.sp) || 0), 0);
-  const r = { sc, n: work.length, open: open.length, done: sum(work.filter(i => i.cat === 'done')), left: sum(open), unest: open.filter(i => num(i.sp) === null).length,
+  const r = { sc, work: open, n: work.length, open: open.length, done: sum(work.filter(i => i.cat === 'done')), left: sum(open), unest: open.filter(i => num(i.sp) === null).length,
     target: sc.jira || (isDate(FC().targets[sc.id]) ? FC().targets[sc.id] : '') };
   if (!v.src) return Object.assign(r, { light: 'unknown' });
   if (!r.left) return Object.assign(r, { light: 'noest' });
@@ -82,13 +116,33 @@ function fcRow(sc, v, today) {
 function fcVelHTML(v) {
   const days = `sprints de ${v.days.n} jours (${v.days.jira ? 'dates des sprints Jira' : 'durée saisie dans Réglages'})`;
   const set = '<button class="link" data-act="fc-settings">Réglages</button>';
+  const pace = () => `<b>Vélocité : ${v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`} points par sprint</b>`;
   if (v.src === 'history') {
     const n = v.used.length;
-    return `Vélocité utilisée : <b>${fcPts(v.low)} à ${fcPts(v.high)} points par sprint</b> (moyenne ${fcPts(v.avg)}), calculée sur ${n > 1 ? `les ${n} derniers sprints terminés` : 'le dernier sprint terminé'}
-      (${v.used.map(x => `${esc(x.name)} : ${fcPts(x.pts)}`).join(' · ')}) · ${days}. Points des tickets terminés, comptés dans leur dernier sprint. ${set}`;
+    return `<div>${pace()}${n > 1 ? ` (moyenne ${fcPts(v.avg)})` : ''}</div>
+      <div class="muted">Points des tickets terminés sur ${n > 1 ? `les ${n} derniers sprints terminés` : 'le dernier sprint terminé'} : ${v.used.map(x => `${esc(x.name)} : ${fcPts(x.pts)}`).join(' · ')} · ${days} · ${set}</div>`;
   }
-  if (v.src === 'manual') return `Vélocité utilisée : <b>${fcPts(v.low)} à ${fcPts(v.high)} points par sprint</b>, saisie dans Réglages${v.fallback ? ', faute d’historique des sprints exploitable (champ Sprint associé, tickets terminés et estimés lus dans Jira)' : ''} · ${days}. ${set}`;
-  return `<b>Vélocité inconnue</b> : ${FC().source === 'manual' ? 'saisissez-la' : 'pas d’historique des sprints exploitable (associez le champ « Sprint » dans l’onglet Jira et lisez les tickets terminés), ou saisissez-la'} dans ${set}. Les points restent affichés.`;
+  if (v.src === 'manual') return `<div>${pace()}, saisie dans Réglages</div>
+    <div class="muted">${v.fallback ? 'Faute d’historique des sprints exploitable (champ Sprint associé, tickets terminés et estimés lus dans Jira). ' : ''}${days} · ${set}</div>`;
+  return `<div><b>Vélocité inconnue</b> : les dates ne peuvent pas être calculées, les points restent affichés.</div>
+    <div class="muted">${FC().source === 'manual' ? 'Saisissez-la' : 'Pas d’historique des sprints exploitable (associez le champ « Sprint » dans l’onglet Jira et lisez les tickets terminés), ou saisissez-la'} dans ${set}.</div>`;
+}
+// D'où viennent les tickets ouverts d'une ligne : regroupés par feature (parent de niveau Feature ou au-dessus)
+function fcFromHTML(r) {
+  if (!r.work.length) return '';
+  const g = new Map(), slice = r.sc.kind === 'slice';
+  r.work.forEach(i => {
+    const f = slice ? r.sc.sm.get(i.key).feat : fcFeat(i), k = f ? f.key : '';
+    const x = g.get(k) || { f, n: 0, loose: 0 }; x.n++; if (slice && !r.sc.sm.get(i.key).placed) x.loose++; g.set(k, x);
+  });
+  const feats = [...g.values()].filter(x => x.f), solo = g.get(''), loose = feats.reduce((a, x) => a + x.loose, 0);
+  const plural = (n, w) => `${n} ${w}${n > 1 && !/[sx]$/i.test(w) ? 's' : ''}`;
+  const types = new Map(); feats.forEach(x => types.set(x.f.type, (types.get(x.f.type) || 0) + 1));
+  const parts = [...[...types].map(([t, n]) => esc(plural(n, t))), solo ? `${solo.n} sans parent` : '', loose ? `dont ${loose} non posée${loose > 1 ? 's' : ''} sur la story map` : ''].filter(Boolean);
+  const li = x => `<li><button class="link" data-act="open" data-key="${esc(x.f.key)}">${esc(x.f.key)}</button> ${esc(short(x.f.summary, 60))}
+    <span class="muted">· ${x.n} ouvert${x.n > 1 ? 's' : ''}${x.loose ? `, dont ${x.loose} non posée${x.loose > 1 ? 's' : ''} sur la story map` : ''}</span></li>`;
+  const soloLi = solo ? `<li>${solo.n} ticket${solo.n > 1 ? 's' : ''} sans parent${slice ? ` posé${solo.n > 1 ? 's' : ''} dans la tranche` : ''}</li>` : '';
+  return `<details class="fc-from"><summary>${parts.join(' · ')}</summary><ul>${feats.map(li).join('')}${soloLi}</ul></details>`;
 }
 function forecastHTML() {
   const head = '<h2>Prévision de release</h2>';
@@ -105,7 +159,7 @@ function forecastHTML() {
       : `<input type="date" class="f-input" data-fcdate="${esc(r.sc.id)}" value="${esc(r.target)}" aria-label="${esc('Date prévue : ' + r.sc.name)}">`;
     const tip = r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '';
     return `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}">
-      ${cell('name', `${r.sc.kind === 'version' ? 'Version' : 'Tranche'} <b>${esc(r.sc.name)}</b>`)}
+      ${cell('name', `${r.sc.kind === 'version' ? 'Version' : 'Tranche'} <b>${esc(r.sc.name)}</b>${fcFromHTML(r)}`)}
       ${cell('open', r.open, 'num')}${cell('done', fcPts(r.done), 'num')}${cell('left', fcPts(r.left), 'num')}
       ${cell('unest', r.unest ? `${r.unest} / ${r.open} <span class="muted">(${pct} %)</span>` : '<span class="muted">0</span>', `num${pct >= 20 ? ' fc-warn' : ''}`)}
       ${cell('sprints', sprints)}${cell('date', date)}${cell('target', target)}
@@ -114,14 +168,28 @@ function forecastHTML() {
   };
   const group = (kind, title) => { const l = shown.filter(r => r.sc.kind === kind); return l.length ? `<tr class="grp"><td colspan="9"><b>${title}</b></td></tr>${l.map(tr).join('')}` : ''; };
   const rows = group('version', 'Versions Jira') + group('slice', 'Tranches de la story map');
+  const th = (t, tip = '', isNum = false) => `<th${isNum ? ' class="num"' : ''}${tip ? ` title="${esc(tip)}"` : ''}>${t}</th>`;
+  const lg = (l, t) => `<li><span class="fc-light ${l}">${esc(FC_LIGHTS[l])}</span> ${t}</li>`;
   return `<section class="panel" id="forecast">${head}
-    <p class="sub">Les versions Jira et les tranches de la story map encore ouvertes : date probable à partir d’aujourd’hui (vélocité haute, puis basse), comparée à la date prévue (celle de la version Jira, sinon celle que vous saisissez).
-      Vert : même au rythme bas ; orange : seulement au rythme haut ; rouge : même au rythme haut, c’est trop tard. La prévision ne vaut pas mieux que les estimations : * = tickets non estimés, non comptés.</p>
+    <p class="sub">Pour chaque release encore ouverte : le travail qui reste, le nombre de sprints qu’il faut à l’équipe à son rythme actuel et la date de fin probable, comparée à la date prévue.</p>
+    <ul class="fc-legend">
+      ${lg('ok', 'finie à temps, même au rythme le plus lent de l’équipe')}
+      ${lg('risk', 'finie à temps seulement au rythme le plus rapide')}
+      ${lg('late', 'en retard, même au rythme le plus rapide')}
+      ${lg('nodate', '(gris) pas de date prévue, vélocité inconnue ou rien d’estimé')}
+    </ul>
+    <p class="muted fc-note">* Des tickets ouverts n’ont pas de story points : ils ne sont pas comptés, la date est donc trop optimiste.</p>
     <div class="hint fc-vel">${fcVelHTML(v)}</div>
+    <div class="fc-origin muted">
+      <p>Les lignes s’ajoutent seules : une par <b>version Jira</b> (champ fixVersion des tickets lus) et une par <b>tranche de la story map</b> (MVP, Release 2… : onglet Story map) qui ont des tickets ouverts.
+        <button class="btn small" data-act="sm-slices">Gérer les tranches</button></p>
+      <p>Une tranche compte les stories qui y sont posées et toutes les stories restantes de leurs features, même pas encore posées sur la story map. Feature répartie sur plusieurs tranches : ses stories non posées comptent dans la plus prioritaire (la plus haute dans « Gérer les tranches ») ; une story posée compte toujours dans sa tranche.</p>
+    </div>
     <div class="tablewrap"><table class="grid fc-table">
-      <thead><tr><th>Périmètre</th><th title="Stories, bugs et tâches non terminés">Ouverts</th><th>Points terminés</th><th>Points restants</th><th title="Tickets ouverts sans story points">Non estimés</th>
-        <th>Sprints restants</th><th>Date probable</th><th>Date prévue</th><th>Voyant</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="9" class="empty">Aucune version Jira ni tranche de la story map avec des tickets ouverts.</td></tr>'}</tbody>
+      <thead><tr>${th('Périmètre')}${th('Ouverts', 'Stories, bugs et tâches non terminés', true)}${th('Points terminés', '', true)}${th('Points restants', '', true)}${th('Non estimés', 'Tickets ouverts sans story points', true)}
+        ${th('Sprints restants')}${th('Date probable')}${th('Date prévue')}${th('Voyant')}</tr></thead>
+      <tbody>${rows || `<tr><td colspan="9" class="empty">Aucune release à prévoir pour l’instant.<br>Pour faire apparaître une ligne : dans Jira, renseignez une version (fixVersion) sur des tickets puis relisez le backlog ;
+        ou, dans Prism, posez des stories dans une tranche de la story map (onglet Story map, ou fiche du ticket).</td></tr>`}</tbody>
     </table></div>
     ${doneV ? `<p class="muted">${doneV} version${doneV > 1 ? 's' : ''} terminée${doneV > 1 ? 's' : ''} masquée${doneV > 1 ? 's' : ''}.</p>` : ''}
   </section>`;

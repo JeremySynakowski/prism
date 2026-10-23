@@ -74,13 +74,45 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const escHtml = await p.innerHTML('#forecast');
   ok('Nom de version venu de Jira échappé', escHtml.includes('&lt;b&gt;R4&lt;/b&gt;') && !(await p.locator('#forecast td b:text-is("R4")').count()));
 
-  // Tranches de la story map : stories rattachées à « MVP »
-  await p.evaluate(() => { const mvp = S.slices[0].id; ['PAY-117', 'PAY-118', 'PAY-200'].forEach(k => { L(k).slice = mvp; }); save(); render(); });
-  const mvpId = await p.evaluate(() => 's:' + S.slices[0].id);
+  // Titres alignés sur leurs colonnes (chiffres à droite, texte à gauche)
+  const align = await p.evaluate(() => {
+    const ths = [...document.querySelectorAll('#forecast thead th')], tds = [...document.querySelector('#forecast tr[data-fc="v:R2"]').children];
+    const a = el => getComputedStyle(el).textAlign.replace('start', 'left');
+    return ths.map((th, n) => [th.textContent.trim(), a(th), a(tds[n])]);
+  });
+  ok('Titres des colonnes alignés comme leurs données (nombres à droite)', align.length === 9 && align.every(([, a, b]) => a === b)
+    && ['Ouverts', 'Points terminés', 'Points restants', 'Non estimés'].every(t => align.find(x => x[0] === t)[1] === 'right'), JSON.stringify(align));
+  // Explication : ce que montre le tableau, légende des voyants, origine des lignes
+  const sub = (await p.textContent('#forecast .sub')).replace(/\s+/g, ' ');
+  ok('Explication courte de ce que montre le tableau', sub.includes('date de fin probable') && sub.length < 260, sub);
+  const legend = await p.$$eval('#forecast .fc-legend li', l => l.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
+  ok('Légende des voyants : vert, orange, rouge, gris', legend.length === 4 && legend[0].startsWith('Dans les temps') && legend[1].startsWith('À risque')
+    && legend[2].startsWith('En retard') && legend[3].includes('Sans date prévue'), JSON.stringify(legend));
+  const origin = (await p.textContent('#forecast .fc-origin')).replace(/\s+/g, ' ');
+  ok('Origine des lignes expliquée (versions Jira, tranches de la story map)', origin.includes('fixVersion') && origin.includes('tranche') && origin.includes('Story map'), origin);
+
+  // Tranches de la story map : une story posée dans une tranche y entraîne toutes les stories restantes de sa feature.
+  // PAY-13 : PAY-117 dans MVP, PAY-118 dans Release 2, PAY-115, 116 et 119 non posées → MVP (première tranche de la feature).
+  // PAY-14 posée elle-même dans Release 2, PAY-120 posée dans MVP → PAY-120 dans MVP, ses 4 autres stories dans Release 2.
+  // PAY-200 : story sans parent posée dans MVP, sans estimation.
+  await p.evaluate(() => { const [mvp, r2] = S.slices; L('PAY-117').slice = mvp.id; L('PAY-200').slice = mvp.id; L('PAY-118').slice = r2.id; L('PAY-120').slice = mvp.id; L('PAY-14').slice = r2.id; save(); render(); });
+  const [mvpId, r2Id, r3Id] = await p.evaluate(() => S.slices.map(s => 's:' + s.id));
   r = await row(mvpId);
-  ok('Tranche MVP : 2 estimées (8 points) et 1 non estimée, date à saisir', r && r.left === '8' && r.unest.startsWith('1 / 3') && r.light === 'nodate' && r.name.includes('MVP'), JSON.stringify(r));
-  ok('Tranches vides non affichées', !(await row(await p.evaluate(() => 's:' + S.slices[1].id))));
+  ok('Tranche MVP : stories non posées de la feature comptées (15 points, 6 ouverts dont 1 non estimé)', r && r.left === '15' && r.open === '6' && r.unest.startsWith('1 / 6') && r.light === 'nodate' && r.name.includes('MVP'), JSON.stringify(r));
+  r = await row(r2Id);
+  ok('Tranche Release 2 : story posée + feature posée (stories posées ailleurs exclues)', r && r.left === '23' && r.open === '5', JSON.stringify(r));
+  ok('Tranches vides non affichées', !(await row(r3Id)));
+  const from = (await p.textContent(`#forecast tr[data-fc="${mvpId}"] .fc-from`)).replace(/\s+/g, ' ');
+  ok('Features à l’origine des stories de la tranche affichées', from.includes('PAY-13') && from.includes('3 non posées') && from.includes('PAY-14') && from.includes('sans parent'), from);
+  await p.click(`#forecast tr[data-fc="${mvpId}"] .fc-from summary`);
   await p.locator('#forecast').screenshot({ path: SHOT + '/01-prevision.png' });
+
+  // Bouton « Gérer les tranches » : la fenêtre de la story map, le tableau suit
+  await p.click('#forecast [data-act="sm-slices"]');
+  ok('« Gérer les tranches » ouvre la fenêtre des tranches', await p.locator('.modal header:text-is("Tranches de release")').count() === 1);
+  await p.fill(`.modal [data-slicename="${mvpId.slice(2)}"]`, 'Lot 1');
+  await p.click('.modal footer .btn');
+  ok('Tranche renommée : le tableau suit', (await row(mvpId)).name.includes('Lot 1'));
 
   // 3. Réglages : nombre de sprints pris en compte
   await tab('settings');
@@ -123,6 +155,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R1');
   ok('Ni historique ni vélocité saisie : vélocité inconnue, points toujours affichés', v.includes('Vélocité inconnue') && r.light === 'unknown' && r.left === '10' && r.sprints === '–', v + ' ' + JSON.stringify(r));
+  // Rien à prévoir : message qui dit comment faire apparaître une ligne
+  await p.evaluate(() => { Object.values(S.issues).forEach(i => { i.fixVersions = []; }); Object.values(S.local).forEach(l => { delete l.slice; }); jiraDirty = true; save(); render(); });
+  const empty = (await p.textContent('#forecast tbody')).replace(/\s+/g, ' ');
+  ok('Tableau vide : comment faire apparaître une version ou une tranche', empty.includes('fixVersion') && empty.includes('story map') && await p.locator('#forecast [data-act="sm-slices"]').count() === 1, empty);
   await p.click('[data-act="fc-toggle"]');
   ok('Bouton de nouveau : panneau masqué', await p.locator('#forecast').count() === 0 && (await p.evaluate(() => S.settings.forecast.show)) === false);
 

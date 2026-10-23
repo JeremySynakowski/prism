@@ -164,7 +164,17 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .rm-rank tr[data-tc="t-task"] td:first-child { box-shadow: inset 4px 0 0 #1c7ed6; }
 .rm-rank tr[data-tc] td:first-child { padding-left: 10px; }
 /* Prévision de release (onglet Roadmap) : voyant par version / tranche */
-.fc-table td.num { text-align: right; white-space: nowrap; }
+.fc-table td.num, .fc-table th.num { text-align: right; white-space: nowrap; }
+.fc-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; padding: 0; font-size: 13px; }
+.fc-note { margin: 0 0 12px; font-size: 13px; }
+.fc-vel .muted { font-size: 13px; margin-top: 2px; }
+.fc-origin { font-size: 13px; margin-bottom: 10px; }
+.fc-origin p { margin: 0 0 6px; }
+.fc-origin .btn { margin-left: 6px; }
+.fc-from { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.fc-from summary { cursor: pointer; }
+.fc-from ul { margin: 4px 0 0; padding-left: 18px; }
+.fc-from .link { font-size: 12px; }
 .fc-table td.fc-warn { color: var(--warn); font-weight: 600; }
 .fc-table td[data-c="sprints"], .fc-table td[data-c="date"] { white-space: nowrap; }
 .fc-table input[type="date"] { width: auto; padding: 3px 6px; }
