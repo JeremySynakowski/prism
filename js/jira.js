@@ -47,12 +47,17 @@ function fieldText(v) {
   if (typeof v === 'object') return v.name || v.value || v.title || v.displayName || '';
   return String(v);
 }
-// Sprints d'un ticket, dans l'ordre de Jira : objets { name, state } (API actuelle) ou chaînes « …[state=ACTIVE,name=…] » ;
-// state en minuscules : active, closed ou future
+// Sprints d'un ticket, dans l'ordre de Jira : objets { name, state, startDate… } (API actuelle) ou chaînes « …[state=ACTIVE,name=…] » ;
+// state en minuscules : active, closed ou future ; start / end (AAAA-MM-JJ, fin réelle sinon prévue) seulement s'ils sont connus
+// (durée des sprints de la prévision de release)
 function sprintList(v) {
-  return (Array.isArray(v) ? v : v ? [v] : []).map(s => typeof s === 'string'
-    ? { name: (s.match(/name=([^,\]]*)/) || [])[1] || '', state: ((s.match(/state=([^,\]]*)/) || [])[1] || '').toLowerCase() }
-    : { name: String((s && s.name) || ''), state: String((s && s.state) || '').toLowerCase() }).filter(s => s.name);
+  const day = x => { const s = String(x || '').slice(0, 10); return isDate(s) ? s : ''; };
+  const one = (name, state, start, end) => Object.assign({ name, state }, start ? { start } : {}, end ? { end } : {});
+  return (Array.isArray(v) ? v : v ? [v] : []).map(s => {
+    if (typeof s !== 'string') return one(String((s && s.name) || ''), String((s && s.state) || '').toLowerCase(), day(s && s.startDate), day(s && s.completeDate) || day(s && s.endDate));
+    const g = k => (s.match(new RegExp(k + '=([^,\\]]*)')) || [])[1] || '';
+    return one(g('name'), g('state').toLowerCase(), day(g('startDate')), day(g('completeDate')) || day(g('endDate')));
+  }).filter(s => s.name);
 }
 // Sprint(s) actif(s) d'un ticket, séparés par des virgules
 const activeSprints = l => l.filter(s => s.state === 'active').map(s => s.name).join(', ');

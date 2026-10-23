@@ -69,6 +69,28 @@ def variant(name):
         get('PAY-105')['fields']['customfield_10020'] = [SP9, SP10, SP11, SP12]
         get('PAY-106')['fields']['customfield_10020'] = [f"com.atlassian.greenhopper.service.sprint.Sprint@1a[id={x['id']},rapidViewId=1,state={x['state'].upper()},name={x['name']},startDate=2026-01-01]" for x in (SP10, SP11, SP12)]
         f = get('PAY-108')['fields']; f['customfield_10020'] = [SP9, SP10, SP11]; f['status'] = st('done')
+    if name == 'prevision':
+        # Prévision de release : sprints datés (14 jours), stories terminées dans les sprints clos 8 à 11
+        # (vélocité 3, 10, 12, 16), versions datées par rapport à aujourd'hui, une version sans date (R3),
+        # une au nom à échapper, une entièrement terminée (R0), une story de R1 sans estimation
+        dt = lambda d: day(d) + 'T09:00:00.000Z'
+        span = {8: (-63, -49), 9: (-49, -35), 10: (-35, -21), 11: (-21, -7), 12: (-7, 7), 13: (7, 21)}
+        sp = lambda n, state: {"id": n, "name": f"Sprint {n}", "state": state, "boardId": 1, "startDate": dt(span[n][0]), "endDate": dt(span[n][1]),
+                               **({"completeDate": dt(span[n][1])} if state == 'closed' else {})}
+        S8, S9, S10, S11, S12, S13 = sp(8, 'closed'), sp(9, 'closed'), sp(10, 'closed'), sp(11, 'closed'), sp(12, 'active'), sp(13, 'future')
+        dated = {"Sprint 11": S11, "Sprint 12": S12, "Sprint 13": S13}
+        vdate = {"R1": day(10), "R2": day(50)}
+        for x in I:
+            f = x['fields']
+            if f.get('customfield_10020'): f['customfield_10020'] = [dated[s['name']] for s in f['customfield_10020']]
+            f['fixVersions'] = [dict(v, releaseDate=vdate.get(v['name'], v.get('releaseDate'))) for v in f.get('fixVersions', [])]
+        hist = {'PAY-102': [S8], 'PAY-126': [S9], 'PAY-127': [S9], 'PAY-128': [S9], 'PAY-129': [S9, S10], 'PAY-130': [S10], 'PAY-131': [S10], 'PAY-125': [S10],
+                'PAY-132': [S11], 'PAY-133': [S11], 'PAY-134': [S11]}
+        for k, l in hist.items(): get(k)['fields']['customfield_10020'] = l
+        get('PAY-106')['fields']['customfield_10016'] = None
+        get('PAY-124')['fields']['fixVersions'] = [{"name": "R3"}, {"name": "<b>R4</b>"}]
+        R0 = {"name": "R0", "releaseDate": day(-20)}
+        get('PAY-129')['fields']['fixVersions'] = [R0]; get('PAY-134')['fields']['fixVersions'] = [R0]
     if name != 'modifie': return
     get('PAY-106')['fields']['status'] = st('done')
     f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13; f['customfield_10020'] = [SP12]

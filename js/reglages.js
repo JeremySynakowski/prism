@@ -33,6 +33,7 @@ function viewSettings() {
       <div><label class="f">Ticket reporté : encore ouvert après (sprints terminés)</label>
       <input type="number" min="1" class="f-input" data-hsprints="1" value="${esc(minSprints())}"></div></div>
   </section>
+  ${fcSettingsHTML()}
   ${viewPostes()}
   <section class="panel">
     <h2>Données</h2>

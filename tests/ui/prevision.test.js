@@ -1,0 +1,136 @@
+// Prévision de release (onglet Roadmap) : pour chaque version Jira et chaque tranche de la story map,
+// points restants / terminés, tickets non estimés, date probable en fourchette (vélocité basse / haute)
+// comparée à la date prévue, voyant vert / orange / rouge. Vélocité tirée de l'historique des sprints
+// (variante « prevision » du faux serveur) ou saisie dans Réglages. Aucune écriture vers Jira.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const S = __dirname, SHOT = S + '/captures/prevision', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
+fs.mkdirSync(SHOT, { recursive: true });
+const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+(async () => {
+  // Jira simulé : sprints datés, stories terminées dans les sprints 8 à 11, versions datées par rapport à aujourd'hui
+  await fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.stringify({ variant: 'prevision' }), headers: { 'Content-Type': 'application/json' } });
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1500, height: 1000 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
+  p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
+  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  // Ligne du tableau de prévision : cellules par nom de colonne (data-c)
+  const row = async id => p.evaluate(id => {
+    const tr = document.querySelector(`#forecast tr[data-fc="${CSS.escape(id)}"]`);
+    if (!tr) return null;
+    const o = { light: tr.dataset.light };
+    tr.querySelectorAll('td[data-c]').forEach(td => { o[td.dataset.c] = td.textContent.replace(/\s+/g, ' ').trim(); });
+    return o;
+  }, id);
+  const day = k => p.evaluate(k => frDate(addDays(todayS(), k)), k);
+  const setFc = async (k, v) => { const el = p.locator(`[data-fc="${k}"]`); if (await el.evaluate(e => e.tagName) === 'SELECT') await el.selectOption(v); else { await el.fill(String(v)); await el.blur(); } };
+
+  // 1. Connexion, champs (story points, sprint) et lecture du backlog
+  await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
+  await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
+  await p.fill('[data-j="email"]', 'po@entreprise.com');
+  await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('.okbox:has-text("Connecté à")');
+  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
+  const sp9 = await p.evaluate(() => S.issues['PAY-129'].sprints);
+  ok('Dates des sprints lues avec l’historique (même champ, aucune requête de plus)', sp9.length === 2 && sp9.every(s => /^\d{4}-\d{2}-\d{2}$/.test(s.start) && /^\d{4}-\d{2}-\d{2}$/.test(s.end)), JSON.stringify(sp9));
+
+  // 2. Onglet Roadmap : panneau masqué par défaut, ouvert par le bouton
+  await tab('roadmap');
+  ok('Panneau de prévision masqué par défaut', await p.locator('#forecast').count() === 0 && await p.getAttribute('[data-act="fc-toggle"]', 'aria-pressed') === 'false');
+  await p.click('[data-act="fc-toggle"]');
+  ok('Bouton « Prévision de release » : panneau affiché, choix mémorisé', await p.locator('#forecast').count() === 1 && (await p.evaluate(() => S.settings.forecast.show)) === true
+    && await p.getAttribute('[data-act="fc-toggle"]', 'aria-pressed') === 'true');
+  const vel = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  ok('Vélocité calculée sur les 3 derniers sprints terminés (le sprint 8 est écarté)', vel.includes('10 à 16 points par sprint') && vel.includes('3 derniers sprints terminés')
+    && vel.includes('Sprint 9 : 10') && vel.includes('Sprint 10 : 12') && vel.includes('Sprint 11 : 16') && !vel.includes('Sprint 8'), vel);
+  ok('Durée des sprints tirée de leurs dates Jira (14 jours)', vel.includes('sprints de 14 jours') && vel.includes('dates des sprints Jira'), vel);
+
+  // R1 : 8 stories ouvertes (une sans estimation), 10 points restants, 9 terminés ; 1 sprint ; prévue dans 10 jours → rouge
+  let r = await row('v:R1');
+  ok('Version R1 : points restants, terminés, non estimés', r && r.open === '8' && r.done === '9' && r.left === '10' && r.unest.startsWith('1 / 8') && r.unest.includes('13 %'), JSON.stringify(r));
+  ok('Version R1 : 1 sprint, date probable dans 14 jours, après la date Jira → rouge', r.sprints === '1 sprint' && r.date === await day(14) && r.target.includes(await day(10)) && r.target.includes('Jira') && r.light === 'late'
+    && r.state.includes('En retard'), JSON.stringify(r));
+  // R2 : 37 points restants → 3 sprints (16 / sprint) à 4 sprints (10 / sprint) ; prévue dans 50 jours → orange
+  r = await row('v:R2');
+  ok('Version R2 : fourchette 3 à 4 sprints, entre les deux dates → orange', r && r.left === '37' && r.done === '19' && r.sprints === '3 à 4 sprints'
+    && r.date.includes(await day(42)) && r.date.includes(await day(56)) && r.light === 'risk' && r.state.includes('À risque'), JSON.stringify(r));
+  // R3 : sans date dans Jira → date saisissable dans Prism
+  r = await row('v:R3');
+  ok('Version sans date Jira : voyant neutre et date à saisir', r && r.light === 'nodate' && r.left === '8' && await p.locator('#forecast [data-fcdate="v:R3"]').count() === 1, JSON.stringify(r));
+  await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addDays(todayS(), 30)));
+  await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
+  r = await row('v:R3');
+  ok('Date prévue saisie dans Prism : enregistrée, voyant vert', r.light === 'ok' && r.state.includes('Dans les temps')
+    && await p.evaluate(() => S.settings.forecast.targets['v:R3'] === addDays(todayS(), 30)), JSON.stringify(r));
+  ok('Version entièrement terminée masquée (R0)', !(await row('v:R0')) && (await p.textContent('#forecast')).includes('1 version terminée masquée'));
+  const escHtml = await p.innerHTML('#forecast');
+  ok('Nom de version venu de Jira échappé', escHtml.includes('&lt;b&gt;R4&lt;/b&gt;') && !(await p.locator('#forecast td b:text-is("R4")').count()));
+
+  // Tranches de la story map : stories rattachées à « MVP »
+  await p.evaluate(() => { const mvp = S.slices[0].id; ['PAY-117', 'PAY-118', 'PAY-200'].forEach(k => { L(k).slice = mvp; }); save(); render(); });
+  const mvpId = await p.evaluate(() => 's:' + S.slices[0].id);
+  r = await row(mvpId);
+  ok('Tranche MVP : 2 estimées (8 points) et 1 non estimée, date à saisir', r && r.left === '8' && r.unest.startsWith('1 / 3') && r.light === 'nodate' && r.name.includes('MVP'), JSON.stringify(r));
+  ok('Tranches vides non affichées', !(await row(await p.evaluate(() => 's:' + S.slices[1].id))));
+  await p.locator('#forecast').screenshot({ path: SHOT + '/01-prevision.png' });
+
+  // 3. Réglages : nombre de sprints pris en compte
+  await tab('settings');
+  ok('Réglages : section « Prévision de release »', (await p.textContent('#view')).includes('Prévision de release') && await p.locator('[data-fc="sprints"]').count() === 1);
+  await setFc('sprints', 2);
+  await tab('roadmap');
+  let v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  ok('2 derniers sprints : vélocité 12 à 16', v.includes('12 à 16 points par sprint') && v.includes('2 derniers sprints terminés') && !v.includes('Sprint 9'), v);
+  await tab('settings'); await setFc('sprints', 4);
+  await tab('roadmap');
+  v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  ok('4 derniers sprints : le sprint 8 (3 points) compte', v.includes('3 à 16 points par sprint') && v.includes('Sprint 8 : 3'), v);
+  await tab('settings'); await setFc('sprints', 3);
+
+  // 4. Vélocité saisie : au choix du PO
+  await setFc('source', 'manual');
+  await tab('roadmap');
+  v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  ok('Vélocité saisie choisie mais vide : vélocité inconnue', v.includes('Vélocité inconnue') && (await row('v:R2')).light === 'unknown', v);
+  await tab('settings');
+  await setFc('low', 5); await setFc('high', 8);
+  await tab('roadmap');
+  v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  r = await row('v:R2');
+  ok('Vélocité saisie dans Réglages : 5 à 8 points, source indiquée', v.includes('5 à 8 points par sprint') && v.includes('saisie dans Réglages') && !v.includes('Sprint 9'), v);
+  ok('R2 avec 5 à 8 points : 5 à 8 sprints', r.sprints === '5 à 8 sprints' && r.date.includes(await day(70)) && r.date.includes(await day(112)) && r.light === 'late', JSON.stringify(r));
+  await tab('settings'); await setFc('weeks', 3); await setFc('source', 'auto');
+  await tab('roadmap');
+  v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  ok('Retour à l’historique : durée des sprints Jira prioritaire sur la durée saisie', v.includes('10 à 16 points par sprint') && v.includes('sprints de 14 jours'), v);
+
+  // 5. Données anciennes : tickets lus sans historique de sprint (avant cette version)
+  await p.evaluate(() => { Object.values(S.issues).forEach(i => { delete i.sprints; }); jiraDirty = true; save(); render(); });
+  v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  r = await row('v:R2');
+  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 21 jours') && r.sprints === '5 à 8 sprints'
+    && r.date.includes(await day(105)) && r.date.includes(await day(168)), v + ' ' + JSON.stringify(r));
+  await tab('settings'); await setFc('low', ''); await setFc('high', '');
+  await tab('roadmap');
+  v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  r = await row('v:R1');
+  ok('Ni historique ni vélocité saisie : vélocité inconnue, points toujours affichés', v.includes('Vélocité inconnue') && r.light === 'unknown' && r.left === '10' && r.sprints === '–', v + ' ' + JSON.stringify(r));
+  await p.click('[data-act="fc-toggle"]');
+  ok('Bouton de nouveau : panneau masqué', await p.locator('#forecast').count() === 0 && (await p.evaluate(() => S.settings.forecast.show)) === false);
+
+  // 6. Lecture seule
+  const log = (await readLog()).filter(l => l.p.startsWith('/jira/') || l.p === '/api/jira/wsjf');
+  ok('Aucune écriture vers Jira', log.length > 0 && log.every(l => l.m === 'GET' && l.p.startsWith('/jira/')), JSON.stringify(log.filter(l => l.m !== 'GET')));
+  ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });

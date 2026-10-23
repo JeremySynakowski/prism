@@ -52,7 +52,7 @@ run_ui() {
   ( cd "$DIR/ui" && { [ -d node_modules ] || npm install --silent; } && npx playwright install chromium >/dev/null ) \
     || { record "Interface" 1 "installation de Playwright impossible"; return; }
   local t tmp; tmp="$(mktemp -d)"
-  local -a suites=(po invest discovery refinement entretiens libelle synchro)
+  local -a suites=(po invest discovery refinement entretiens libelle synchro prevision)
   # Suites lancées en même temps, chacune avec son faux serveur sur un port libre ; résultats affichés
   # ensuite dans l'ordre. Une après l'autre si PRISM_TEST_PORT impose un port, ou avec PRISM_TESTS_UN_PAR_UN=1.
   for t in "${suites[@]}"; do

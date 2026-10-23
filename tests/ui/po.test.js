@@ -492,7 +492,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Fin d’une Feature après celle de son epic', await hGroup('dates') === 'PAY-11' && (await p.textContent('#health [data-rule="dates"]')).includes('31/12/2026'), await hGroup('dates'));
   ok('Version dont la date est passée, ticket non terminé', (await hGroup('version')).split(',').includes('PAY-105') && (await p.textContent('#health [data-rule="version"]')).includes('R0'), await hGroup('version'));
   ok('Ticket ancien (plus de 90 jours)', await hGroup('old') === 'PAY-201', await hGroup('old'));
-  ok('Historique des sprints lu (objets et ancien format texte)', JSON.stringify(s.issues['PAY-106'].sprints) === JSON.stringify([{ name: 'Sprint 10', state: 'closed' }, { name: 'Sprint 11', state: 'closed' }, { name: 'Sprint 12', state: 'active' }])
+  // Ancien format texte : date de début reprise (startDate) ; ni fin ni date de clôture dans la chaîne
+  ok('Historique des sprints lu (objets et ancien format texte)', JSON.stringify(s.issues['PAY-106'].sprints) === JSON.stringify([{ name: 'Sprint 10', state: 'closed', start: '2026-01-01' }, { name: 'Sprint 11', state: 'closed', start: '2026-01-01' }, { name: 'Sprint 12', state: 'active', start: '2026-01-01' }])
     && s.issues['PAY-106'].sprint === 'Sprint 12', JSON.stringify(s.issues['PAY-106'].sprints));
   ok('Reportés de sprint en sprint (2 sprints clos ou plus, terminés exclus)', await hGroup('carried') === 'PAY-105,PAY-106'
     && (await p.textContent('#health [data-rule="carried"] summary')).includes('Reportés (2 sprints ou plus)')
