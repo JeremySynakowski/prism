@@ -360,7 +360,8 @@ function forecastHTML() {
   const th = (t, tip = '', isNum = false) => `<th${isNum ? ' class="num"' : ''}${tip ? ` title="${esc(tip)}"` : ''}>${t}</th>`;
   const lg = (l, t) => `<li><span class="fc-light ${l}">${esc(FC_LIGHTS[l])}</span> ${t}</li>`;
   return `<section class="panel" id="forecast">${head}
-    <p class="sub">Rattachez vos Epics / Features à une release (MVP, Release 2…) : pour chacune, le travail qui reste, les sprints qu’il faut à l’équipe à son rythme actuel et la date de fin probable, comparée à la date prévue.</p>
+    <p class="sub">Rattachez vos Epics / Features à une release (MVP, Release 2…) : Prism estime leur date de fin probable au rythme de l’équipe et la compare à la date prévue.
+      <button class="btn small" data-act="sm-slices">Gérer les releases</button></p>
     <ul class="fc-legend">
       ${lg('ok', 'finie à temps, même au rythme le plus lent de l’équipe')}
       ${lg('risk', 'finie à temps seulement au rythme le plus rapide')}
@@ -369,12 +370,16 @@ function forecastHTML() {
     </ul>
     <p class="muted fc-note">* Des tickets ouverts n’ont pas de story points : ils ne sont pas comptés, la date est donc trop optimiste.</p>
     <div class="hint fc-vel">${fcVelHTML(v)}</div>
-    <div class="fc-origin muted">
-      <p>Une release compte les stories de ses Epics / Features rattachées (ici, dans le détail d’un ticket ou sur la frise). Une Epic rattachée emmène ses Features : elles la suivent, sauf celles rattachées à une autre release.
-        <button class="btn small" data-act="sm-slices">Gérer les releases</button></p>
-      <p>Les chiffres sont donnés par Epic / Feature ; la ligne de la release garde sa date probable (fin de toutes ses Epics / Features), sa date prévue et son voyant. Date prévue d’une release : celle saisie, sinon celle de la version Jira du même nom ; elle s’affiche en jalon sur la roadmap. Une Epic / Feature peut avoir la sienne, sinon elle reprend celle de sa release.</p>
-      <p>Une date probable n’apparaît qu’une fois les travaux démarrés (au moins une story en cours ou terminée) ; sinon : « Travaux non démarrés », et pas de barre estimée sur la frise. Les Epics / Features s’enchaînent, releases dans l’ordre puis ordre du backlog : la date probable de l’une compte aussi le travail restant de celles qui la précèdent, même non démarrées, car il occupera l’équipe. Les versions Jira (champ fixVersion des tickets) suivent, pour information, chacune comptée depuis aujourd’hui.</p>
-    </div>
+    <details class="fc-origin muted"><summary>Comment c’est calculé ?</summary>
+      <ul>
+        <li>Rattachement : ici, dans le détail d’un ticket ou sur la frise. Une Epic rattachée emmène ses Features : elles la suivent, sauf celles rattachées à une autre release.</li>
+        <li>Chiffres par Epic / Feature. La release ne garde que sa date probable (fin de toutes ses Epics / Features), sa date prévue et son voyant.</li>
+        <li>Date prévue : celle saisie, sinon celle de la version Jira du même nom (jalon sur la roadmap). Une Epic / Feature peut avoir la sienne, sinon elle reprend celle de sa release.</li>
+        <li>Date probable : seulement une fois les travaux démarrés (au moins une story en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.</li>
+        <li>Les Epics / Features s’enchaînent (releases dans l’ordre, puis ordre du backlog) : chacune attend le travail restant de celles qui la précèdent, même non démarrées.</li>
+        <li>Versions Jira (champ fixVersion des tickets) : pour information, chacune comptée depuis aujourd’hui.</li>
+      </ul>
+    </details>
     <div class="tablewrap"><table class="grid fc-table">
       <thead><tr>${th('Périmètre')}${th('Ouverts', 'Stories, bugs et tâches non terminés (Epic / Feature : ouverts / total)', true)}${th('Points terminés', '', true)}${th('Points restants', '', true)}${th('Non estimés', 'Tickets ouverts sans story points', true)}
         ${th('Sprints restants', 'Depuis aujourd’hui, avec le travail restant des Epics / Features qui précèdent')}${th('Date probable')}${th('Date prévue')}${th('Voyant')}</tr></thead>

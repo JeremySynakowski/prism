@@ -90,6 +90,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && legend[2].startsWith('En retard') && legend[3].includes('Sans date prévue'), JSON.stringify(legend));
   const origin = (await p.textContent('#forecast .fc-origin')).replace(/\s+/g, ' ');
   ok('Origine des lignes expliquée (releases rattachées, versions Jira)', origin.includes('fixVersion') && origin.includes('rattachées') && origin.includes('release'), origin);
+  ok('Détail du calcul replié par défaut (« Comment c’est calculé ? »), « Gérer les releases » visible',
+    await p.$eval('#forecast details.fc-origin', d => !d.open && d.querySelector('summary').textContent.includes('Comment c’est calculé'))
+    && await p.locator('#forecast .sub [data-act="sm-slices"]').isVisible());
 
   // Releases (tranches) : seul le rattachement explicite d'Epics / Features compte (voir releases.test.js) ;
   // une story posée dans une tranche de la story map ne fait plus entrer sa feature dans la release

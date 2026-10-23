@@ -169,8 +169,10 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .fc-note { margin: 0 0 12px; font-size: 13px; }
 .fc-vel .muted { font-size: 13px; margin-top: 2px; }
 .fc-origin { font-size: 13px; margin-bottom: 10px; }
-.fc-origin p { margin: 0 0 6px; }
-.fc-origin .btn { margin-left: 6px; }
+.fc-origin summary { cursor: pointer; font-weight: 600; }
+.fc-origin ul { margin: 6px 0 0; padding-left: 18px; }
+.fc-origin li { margin-bottom: 4px; }
+#forecast .sub .btn { margin-left: 6px; }
 .fc-from { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .fc-from summary { cursor: pointer; }
 .fc-from ul { margin: 4px 0 0; padding-left: 18px; }
