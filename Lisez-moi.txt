@@ -112,7 +112,7 @@ En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
 Roadmap, Story map et Découpage INVEST ; « Discovery » regroupe les
-fiches de cadrage, le Refinement et les Entretiens. Survolez le menu (ou cliquez dessus) puis choisissez ;
+fiches de cadrage, les Entretiens et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
 
