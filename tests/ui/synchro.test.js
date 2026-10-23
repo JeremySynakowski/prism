@@ -30,6 +30,9 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   const blur = () => p.evaluate(() => document.activeElement && document.activeElement.blur());
   const tick = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   const note = async (k, f, v) => { await tab('wsjf'); await p.locator('tr', { has: p.locator('button.key', { hasText: new RegExp(`^${k}$`) }) }).locator(`select[data-wsjf="${f}"]`).selectOption(v); await blur(); };
+  // Plusieurs notes saisies d'un coup dans la page : sous charge, des saisies une à une peuvent dépasser le délai d'écriture
+  const notes = async (k, vals) => { await tab('wsjf'); await p.evaluate(([k, vals]) => { for (const [f, v] of Object.entries(vals)) {
+    const el = document.querySelector(`select[data-wsjf="${f}"][data-key="${k}"]`); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } }, [k, vals]); await blur(); };
   const dialog = () => p.locator('.modal-back', { has: p.locator('#pc-conflict') });
   const toastHas = t => p.waitForSelector(`#toast div:has-text("${t}")`, { timeout: 10000 }).then(() => true, () => false);
 
@@ -72,7 +75,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
 
   // 3. Une modification : une seule écriture, après un court délai, à partir de la version connue
   const rev1 = f.rev;
-  await note('PAY-13', 'bv', '20'); await note('PAY-13', 'tc', '8');
+  await notes('PAY-13', { bv: '20', tc: '8' });
   ok('Écriture différée (pas immédiate)', (await writes()).length === 1);
   await until(async () => (await writes()).length === 2); await wait(1200);
   w = await writes(); f = (await remote()).file;
