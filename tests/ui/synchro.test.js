@@ -31,8 +31,9 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   const tick = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   const note = async (k, f, v) => { await tab('wsjf'); await p.locator('tr', { has: p.locator('button.key', { hasText: new RegExp(`^${k}$`) }) }).locator(`select[data-wsjf="${f}"]`).selectOption(v); await blur(); };
   // Plusieurs notes saisies d'un coup dans la page : sous charge, des saisies une à une peuvent dépasser le délai d'écriture
-  const notes = async (k, vals) => { await tab('wsjf'); await p.evaluate(([k, vals]) => { for (const [f, v] of Object.entries(vals)) {
-    const el = document.querySelector(`select[data-wsjf="${f}"][data-key="${k}"]`); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } }, [k, vals]); await blur(); };
+  // Renvoie l'heure de la saisie, prise dans la page
+  const notes = async (k, vals) => { await tab('wsjf'); return p.evaluate(([k, vals]) => { for (const [f, v] of Object.entries(vals)) {
+    const el = document.querySelector(`select[data-wsjf="${f}"][data-key="${k}"]`); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } return Date.now(); }, [k, vals]).then(async t => { await blur(); return t; }); };
   const dialog = () => p.locator('.modal-back', { has: p.locator('#pc-conflict') });
   const toastHas = t => p.waitForSelector(`#toast div:has-text("${t}")`, { timeout: 10000 }).then(() => true, () => false);
 
@@ -74,10 +75,19 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   await p.screenshot({ path: SHOT + '/01-reglages.png', fullPage: true });
 
   // 3. Une modification : une seule écriture, après un court délai, à partir de la version connue
+  // Mesuré dans la page, indépendamment de la charge de la machine : heure de la saisie et heure de chaque
+  // écriture. Le contrôle périodique (30 s) est suspendu : tombant entre la saisie et la fin de
+  // l'enregistrement, il écrirait aussitôt les données modifiées. Délai attendu : 3 s (PC_DELAY).
   const rev1 = f.rev;
-  await notes('PAY-13', { bv: '20', tc: '8' });
-  ok('Écriture différée (pas immédiate)', (await writes()).length === 1);
+  await p.evaluate(() => {
+    window.pcTickSuspendu = pcTick; pcTick = () => {};
+    window.pcEcritures = []; window.fetchOrigine = window.fetch;
+    window.fetch = (u, o) => { if (String(u).includes('/api/sync/state') && o && o.method === 'POST') pcEcritures.push(Date.now()); return fetchOrigine(u, o); };
+  });
+  const tSaisie = await notes('PAY-13', { bv: '20', tc: '8' });
   await until(async () => (await writes()).length === 2); await wait(1200);
+  const ecritures = await p.evaluate(() => { pcTick = pcTickSuspendu; window.fetch = fetchOrigine; return pcEcritures; });
+  ok('Écriture différée (pas immédiate)', ecritures.length === 1 && ecritures[0] - tSaisie >= 3000, ecritures.map(t => t - tSaisie + ' ms').join(', '));
   w = await writes(); f = (await remote()).file;
   ok('Deux notes saisies : une seule écriture', w.length === 2, w.length + ' écritures');
   ok('Écriture conditionnelle : version attendue = version connue', w[1].expect === rev1 && f.parentRev === rev1 && f.state.local['PAY-13'].bv === 20 && f.state.local['PAY-13'].tc === 8);
