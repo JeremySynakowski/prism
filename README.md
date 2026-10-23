@@ -91,7 +91,7 @@ Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts PowerShe
 
 [![Tests](https://github.com/JeremySynakowski/prism/actions/workflows/tests.yml/badge.svg)](https://github.com/JeremySynakowski/prism/actions/workflows/tests.yml)
 
-Tout lancer depuis WSL (ou Linux pour l'interface seule) : `tests/run-all.sh`, ou `tests/run-all.sh serveur` / `tests/run-all.sh ui`. Le script installe Playwright au besoin, lance les suites de l'interface en même temps (environ une minute en tout) et affiche un résumé ; il sort en erreur si un test échoue. `PRISM_TESTS_UN_PAR_UN=1 tests/run-all.sh ui` les lance une après l'autre.
+Tout lancer depuis WSL (ou Linux pour l'interface seule) : `tests/run-all.sh`, ou `tests/run-all.sh serveur` / `tests/run-all.sh ui`. Le script installe Playwright au besoin, lance les suites de l'interface en même temps, autant que de cœurs du processeur (`PRISM_TESTS_EN_MEME_TEMPS=n` pour choisir) et affiche un résumé ; il sort en erreur si un test échoue. `PRISM_TESTS_UN_PAR_UN=1 tests/run-all.sh ui` les lance une après l'autre.
 
 - Moteur INVEST : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\Template.Tests.ps1`
 - Serveur de bout en bout (faux Jira, fausse IA, Windows) : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1`
