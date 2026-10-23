@@ -101,7 +101,7 @@ En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
 Roadmap, Story map et Découpage INVEST ; « Discovery » regroupe les
-fiches de cadrage et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
+fiches de cadrage, le Refinement et les Entretiens. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
 
@@ -316,6 +316,32 @@ REFINEMENT (menu Discovery)
   les règles déjà saisies sur une fiche restent dans vos données et vos
   sauvegardes, mais ne sont plus affichées.
 
+ENTRETIENS (menu Discovery)
+- Une synthèse d'une page par entretien utilisateur : participant sous
+  pseudonyme (« P7 » ; « + Nouvel entretien » propose le numéro
+  suivant), date, segment (ex. « Client particulier, panier > 300 € »),
+  citations marquantes, douleurs, besoins et opportunités repérées (une
+  par ligne). La liste de gauche, de la plus récente à la plus ancienne,
+  ouvre un entretien.
+- IMPORTANT : utilisez un pseudonyme et un segment, jamais le nom,
+  l'adresse e-mail ou l'entreprise du participant. Les entretiens
+  partent dans les sauvegardes et la synchronisation entre postes.
+  Rien n'est envoyé à Jira ni au fournisseur d'IA.
+- « Fiches de cadrage » : cochez les fiches que l'entretien nourrit.
+  La fiche affiche alors le nombre d'entretiens (dans la liste des
+  fiches) et leur liste (section « Entretiens », avec « + Nouvel
+  entretien pour cette fiche », rattaché d'office).
+- Preuve d'une hypothèse : sur une hypothèse de la fiche, « + Citer un
+  entretien » ; l'hypothèse affiche « Étayée par P3, P7 ». Citer un
+  entretien le rattache aussi à la fiche ; un clic sur un pseudonyme
+  le retire des preuves. L'entretien liste les hypothèses qu'il étaye
+  (« Preuve des hypothèses »).
+- Décocher une fiche retire l'entretien des preuves de ses hypothèses ;
+  supprimer un entretien le retire de toutes les preuves. Supprimer une
+  fiche ne touche pas aux entretiens.
+- « Exporter la fiche » n'emporte pas les entretiens (ils restent sur
+  vos postes) : une fiche importée arrive sans preuves citées.
+
 DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
 - Transforme une Feature Jira (ou une description libre) en User Stories
   au format du template de l'équipe : contexte, objectif (En tant que / Je
@@ -387,7 +413,7 @@ PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
   le MÊME dossier synchronisé par OneDrive (Prism propose le dossier Prism
   de votre OneDrive), puis « Activer la synchronisation ».
 - Prism y recopie vos notes WSJF, dates, jalons, tranches, fiches
-  Discovery, analyses INVEST et réglages, quelques secondes après chaque
+  Discovery, entretiens, analyses INVEST et réglages, quelques secondes après chaque
   modification. Le bouton « ⇄ Postes » du bandeau montre où il en est.
 - Ce qui ne voyage pas : les tickets (relus dans Jira sur chaque poste),
   le token Jira, la clé IA, et le contenu des documents (ils restent sur

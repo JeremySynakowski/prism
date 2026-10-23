@@ -37,7 +37,7 @@ async function pcHash(part) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon(part)));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-const pcEmpty = () => !Object.keys(S.local).length && !S.milestones.length && !S.discovery.length && !S.refinement.sessions.length && !Object.keys(S.refinement.maps).length && !S.docs.length && !Object.keys(S.analyses).length;
+const pcEmpty = () => !Object.keys(S.local).length && !S.milestones.length && !S.discovery.length && !S.refinement.sessions.length && !Object.keys(S.refinement.maps).length && !S.interviews.length && !S.docs.length && !Object.keys(S.analyses).length;
 // En-tête d'abord, « state » en dernier : le serveur lit l'en-tête sans analyser tout le fichier.
 // « exported » : date lue par « Restaurer une sauvegarde », qui accepte aussi ce fichier.
 function pcFile(part, parentRev) {
@@ -155,6 +155,7 @@ function pcDiff(a, b) {
     [n(byId(a.discovery), byId(b.discovery)), 'fiche(s) Discovery'],
     [n(byId(obj(a.refinement).sessions), byId(obj(b.refinement).sessions)), 'séance(s) de refinement'],
     [n(obj(obj(a.refinement).maps), obj(obj(b.refinement).maps)), 'Story(s) à l’Example Mapping différent'],
+    [n(byId(a.interviews), byId(b.interviews)), 'entretien(s)'],
     [n(byId(a.milestones), byId(b.milestones)), 'jalon(s)'],
     [n(byId(a.slices), byId(b.slices)), 'tranche(s) de story map'],
     [n(obj(a.smSteps), obj(b.smSteps)), 'activité(s) aux étapes de story map différentes'],

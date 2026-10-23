@@ -40,6 +40,6 @@ function viewSettings() {
       <button class="btn" data-act="restore">Restaurer une sauvegarde</button>
       <button class="btn danger" data-act="wipe">Effacer toutes les données</button>
     </div>
-    <p class="muted">${S.order.length} ticket(s) Jira · ${Object.keys(S.local).length} ticket(s) annoté(s) · ${S.milestones.length} jalon(s) · ${S.discovery.length} fiche(s) Discovery · ${S.docs.length} document(s)</p>
+    <p class="muted">${S.order.length} ticket(s) Jira · ${Object.keys(S.local).length} ticket(s) annoté(s) · ${S.milestones.length} jalon(s) · ${S.discovery.length} fiche(s) Discovery · ${S.interviews.length} entretien(s) · ${S.docs.length} document(s)</p>
   </section>`;
 }
