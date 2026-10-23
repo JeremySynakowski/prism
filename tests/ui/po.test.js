@@ -408,7 +408,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 7. Re-synchro conserve les données locales
   await tab('wsjf'); await syncTop();
   s = await st();
-  ok('Re-synchronisation : vos données locales sont conservées', s.local['PAY-104'].tc === 20 && s.local['PAY-11'].start === '2026-12-01' && s.milestones.length === 3, JSON.stringify([s.local['PAY-104'], s.local['PAY-11'], s.milestones.length]));
+  // Jalons R1 et R2 (versions Jira) repris par les releases R1 et R2 créées depuis les versions : reste « PI Planning PI 7 »
+  ok('Re-synchronisation : vos données locales sont conservées', s.local['PAY-104'].tc === 20 && s.local['PAY-11'].start === '2026-12-01' && s.milestones.map(m => m.label).join() === 'PI Planning PI 7'
+    && s.slices.some(x => x.name === 'R1'), JSON.stringify([s.local['PAY-104'], s.local['PAY-11'], s.milestones]));
   ok('Re-synchronisation sans changement dans Jira', (await p.textContent('#sync-status')).includes('aucun changement'));
 
   // 7 bis. Changements depuis la lecture précédente

@@ -56,6 +56,8 @@ const ACT = {
   'ms-new': () => msModal(null),
   'ms-edit': a => msModal(S.milestones.find(m => m.id === a.dataset.ms)),
   'ms-versions': () => versionsToMilestones(),
+  'rel-edit': a => relModal(a.dataset.id),
+  'rel-del': a => relSet(a.dataset.key, ''),
   'sm-slices': () => slicesModal(),
   'sm-versions': () => slicesFromVersions(),
   'sm-auto': () => { Object.assign(S.settings.storymap, { act: null, step: null, levels: null }); save(); render(); },
@@ -226,6 +228,11 @@ document.addEventListener('change', async e => {
   }
   if (d.fc) { fcSet(d.fc, el.value); return; }
   if (d.fcdate) { fcSetTarget(d.fcdate, el.value); return; }
+  // Releases : rattacher une Epic / Feature (tableau de prévision, frise, détail du ticket), date prévue
+  if (d.fcadd) { if (el.value) relSet(el.value, d.fcadd); return; }
+  if (d.fcrel || d.rmrel) { relSet(d.fcrel || d.rmrel, el.value); return; }
+  if (d.lrel) { relSet(drawerKey, el.value); return; }
+  if (d.reldate) { relSetDate(d.reldate, el.value); return; }
   if (d.rmrank) { S.settings.roadmap.rank[d.rmrank] = el.checked; save(); render(); return; }
   if (d.rmopt) { S.settings.roadmap[d.rmopt] = el.checked; save(); render(); return; }
   if (d.rmsel) { S.settings.roadmap[d.rmsel] = el.value; if (d.rmsel !== 'group') tlScroll = null; save(); render(); return; }

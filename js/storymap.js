@@ -141,12 +141,15 @@ function bindStorymap(v) {
 function storymapExport() { return exportDoc('Story map', smHTML(smModel(), false)); }
 function slicesModal() {
   const rows = () => S.slices.map((s, n) => `<div class="slice-row" data-sid="${s.id}"><input type="text" class="f-input" value="${esc(s.name)}" data-slicename="${s.id}">
+    <input type="date" class="f-input sl-date" value="${esc(s.date || '')}" data-slicedate="${s.id}" aria-label="${esc('Date prévue : ' + s.name)}" title="Date prévue (vide : celle de la version Jira du même nom)">
     <button class="btn small" data-sl="up" ${n === 0 ? 'disabled' : ''}>▲</button><button class="btn small" data-sl="down" ${n === S.slices.length - 1 ? 'disabled' : ''}>▼</button>
     <button class="btn small danger" data-sl="del">Supprimer</button></div>`).join('');
-  const m = modal('Tranches de release', `<p class="muted">De haut en bas : de la plus prioritaire (MVP) à la plus lointaine. Les stories d’une tranche supprimée retournent dans « À découper ».</p>
+  const m = modal('Tranches de release', `<p class="muted">De haut en bas : de la plus prioritaire (MVP) à la plus lointaine. Les stories d’une tranche supprimée retournent dans « À découper ».
+    Date prévue : jalon de la roadmap et date cible de la prévision de release (vide : celle de la version Jira du même nom, s’il y en a une).</p>
     <div id="sl-list">${rows()}</div><button class="btn small" id="sl-add">+ Ajouter une tranche</button>`, [{ label: 'Fermer', cls: 'primary' }], () => { save(); render(); });
   const refresh = () => { $('#sl-list', m).innerHTML = rows(); };
-  $('#sl-add', m).onclick = () => { S.slices.push({ id: uid(), name: `Release ${S.slices.length + 1}` }); refresh(); };
+  $('#sl-add', m).onclick = () => { S.slices.push({ id: uid(), name: `Release ${S.slices.length + 1}`, date: '' }); refresh(); };
+  m.addEventListener('change', e => { const id = e.target.dataset.slicedate; if (id) S.slices.find(s => s.id === id).date = isDate(e.target.value) ? e.target.value : ''; });
   m.addEventListener('input', e => { const id = e.target.dataset.slicename; if (id) S.slices.find(s => s.id === id).name = e.target.value; });
   m.addEventListener('click', e => {
     const b = e.target.closest('[data-sl]'); if (!b) return;
