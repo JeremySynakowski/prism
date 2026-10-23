@@ -395,3 +395,15 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .home-ok { color: var(--ok); margin: 4px 0; }
 .home-on { color: var(--ok); }
 .home-warn { color: var(--warn); }
+/* Entretiens (entretiens.js) */
+.itw-seg { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.itw-seg:empty { display: none; }
+.itw-fiches { display: flex; flex-direction: column; gap: 4px; }
+.itw-f { font-size: 13px; }
+.itw-of { margin: 0; padding-left: 18px; }
+.itw-of li { margin: 2px 0; }
+.itw-cite { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
+.itw-cite select { width: auto; max-width: 240px; padding: 3px 6px; font-size: 12px; }
+.itw-chip { border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; padding: 1px 8px; cursor: pointer; }
+.itw-chip::after { content: ' ×'; font-weight: 400; }
+.itw-chip:hover { background: var(--danger-soft); color: var(--danger); }

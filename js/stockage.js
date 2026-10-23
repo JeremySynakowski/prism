@@ -38,12 +38,13 @@ const DB = {
     S.smSteps : étapes de story map propres à Prism, par activité (étape d'une story : S.local[clé].step)
     S.discovery : fiches de cadrage de l'onglet Discovery (avant Jira)
     S.refinement : séances de refinement (ordre du jour par clé Jira) et Example Mapping par clé de Story (refinement.js)
+    S.interviews : synthèses d'entretien sous pseudonyme, rattachées aux fiches de cadrage (entretiens.js)
     Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
     rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -58,6 +59,7 @@ function loadState(st) {
     Object.assign(S, st);
     if (!Array.isArray(S.discovery)) S.discovery = [];
     S.refinement = refClean(S.refinement);
+    S.interviews = itwClean(S.interviews);
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     return;
@@ -78,6 +80,13 @@ function loadState(st) {
 function refClean(r) {
   const o = v => v && typeof v === 'object' && !Array.isArray(v);
   return { sessions: o(r) && Array.isArray(r.sessions) ? r.sessions.filter(o) : [], maps: o(r) && o(r.maps) ? r.maps : {} };
+}
+// Entretiens : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés)
+function itwClean(v) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), s = x => typeof x === 'string' || typeof x === 'number' ? String(x) : '';
+  return (Array.isArray(v) ? v : []).filter(x => o(x) && typeof x.id === 'string').map(x => Object.assign({}, x,
+    { date: isDate(x.date) ? x.date : '', fiches: Array.isArray(x.fiches) ? x.fiches.filter(i => typeof i === 'string') : [] },
+    Object.fromEntries(['who', 'segment', 'quotes', 'pains', 'needs', 'opps'].map(k => [k, s(x[k])]))));
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est

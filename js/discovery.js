@@ -4,7 +4,7 @@
 /* =====================================================================
    Fiches de cadrage (S.discovery) : problème, persona, job à accomplir,
    résultat visé, solution, comportements attendus, hors périmètre, critères de succès, statut,
-   hypothèses (test cards) et journal des décisions go/no-go.
+   hypothèses (test cards), entretiens cités en preuve (entretiens.js) et journal des décisions go/no-go.
    L'Example Mapping se fait par User Story, en séance de refinement (onglet Refinement, refinement.js).
    Rien n'est écrit dans Jira : la Feature se crée à la main (« Copier pour Jira »).
    ===================================================================== */
@@ -210,6 +210,7 @@ function discHypChange(el) {
   const h = discHypOf(el.dataset.id), k = el.dataset.hyp; if (!h) return;
   const lists = { type: DISC_HYP_TYPES, importance: DISC_IMP, evidence: DISC_EVI, verdict: DISC_VERDICTS };
   if (lists[k]) { h[k] = discOneOf(lists[k], el.value); discCur().updated = Date.now(); save(); render(); return; }
+  if (k === 'cite') { if (el.value) itwCite(discCur(), h, el.value); return; }   // entretien cité en preuve (entretiens.js)
   if (DISC_HYP_TEXT.includes(k)) { h[k] = el.value; save(); }
 }
 const discOpts = (list, v) => list.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
@@ -223,7 +224,7 @@ function discHypHTML(f) {
       <textarea class="f-input" rows="2" id="${id}-text" aria-label="Hypothèse H${i + 1}" data-hyp="text" data-id="${esc(h.id)}" placeholder="Nous pensons que…">${esc(h.text || '')}</textarea>
       <button class="btn small danger" data-act="disc-hyp-del" data-id="${esc(h.id)}" title="Supprimer cette hypothèse">Supprimer</button></div>
       <div class="grid4">${sel('type', 'Type', DISC_HYP_TYPES)}${sel('importance', 'Importance', DISC_IMP)}${sel('evidence', 'Preuve actuelle', DISC_EVI)}${sel('verdict', 'Verdict', DISC_VERDICTS)}</div>
-      <div class="grid3">${inp('method', 'Expérience', 'ex. Smoke test, prototype, entretiens')}${inp('criterion', 'Critère de succès (défini avant)', 'ex. Au moins 3 % de clics')}${inp('result', 'Résultat observé', 'ex. 4,2 % de clics')}</div></div>`;
+      <div class="grid3">${inp('method', 'Expérience', 'ex. Smoke test, prototype, entretiens')}${inp('criterion', 'Critère de succès (défini avant)', 'ex. Au moins 3 % de clics')}${inp('result', 'Résultat observé', 'ex. 4,2 % de clics')}</div>${itwHypHTML(h, i)}</div>`;
   }).join('');
 }
 function discMatrixHTML(f) {
@@ -297,7 +298,9 @@ function discPathHTML(f) {
     : `<p class="disc-end" id="disc-end">Découpage fait ; reste à compléter : ${esc(miss.join(', '))}.</p>`;
   return `<div class="disc-path-wrap"><ol class="disc-path">${DISC_STEPS.map(([t, d], i) => `<li class="${st[i]}"><b>${st[i] === 'done' ? '✓' : '①②③④'[i]}</b> ${esc(t)}<small>${esc(st[i] === 'todo' ? 'À compléter : ' + d.charAt(0).toLowerCase() + d.slice(1) : d)}</small></li>`).join('')}</ol>${end}</div>`;
 }
-const discChipsHTML = x => `<span class="disc-st ${esc(x.status)}">${esc(discStatus(x.status))}</span>${discDone(x) ? `<span class="disc-st done" title="Validée, ticket ${esc(lvl1Label())} créé dans Jira et découpé en User Stories">Discovery terminée</span>` : ''}${x.jiraKey ? `<span class="chip">${esc(x.jiraKey)}</span>` : ''}`;
+const discChipsHTML = x => `<span class="disc-st ${esc(x.status)}">${esc(discStatus(x.status))}</span>${discDone(x) ? `<span class="disc-st done" title="Validée, ticket ${esc(lvl1Label())} créé dans Jira et découpé en User Stories">Discovery terminée</span>` : ''}${x.jiraKey ? `<span class="chip">${esc(x.jiraKey)}</span>` : ''}${discItwChip(x)}`;
+// Nombre d'entretiens rattachés à la fiche (onglet Entretiens)
+const discItwChip = x => { const n = itwOfFiche(x).length; return n ? `<span class="chip itw-n" title="Entretiens rattachés à cette fiche">${n} entretien${n > 1 ? 's' : ''}</span>` : ''; };
 
 /* ---- Rendu de l'onglet ---- */
 function viewDiscovery() {
@@ -326,8 +329,10 @@ function viewDiscovery() {
       ${txt(...DISC_TEXT[6])}
       <p class="muted" style="margin:4px 0 0">Un comportement par ligne, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… ») : le découpage INVEST en fait des User Stories, même sans IA.</p>
       <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
+      <h4>Entretiens</h4>
+      ${itwFicheHTML(f)}
       <h4>Hypothèses et expériences</h4>
-      <p class="muted" style="margin:0 0 8px">Ce qui doit être vrai pour que la solution marche. Pour chacune : son importance, la preuve dont vous disposez, puis l’expérience et son critère de succès, fixé avant de la lancer. Les hypothèses confirmées sont reprises dans « Copier pour Jira ».</p>
+      <p class="muted" style="margin:0 0 8px">Ce qui doit être vrai pour que la solution marche. Pour chacune : son importance, la preuve dont vous disposez, puis l’expérience et son critère de succès, fixé avant de la lancer. Citez les entretiens qui les étayent (onglet Entretiens). Les hypothèses confirmées sont reprises dans « Copier pour Jira ».</p>
       <div id="disc-hyps">${discHypHTML(f)}</div>
       <div class="toolbar" style="margin-top:8px"><button class="btn" data-act="disc-hyp-add">+ Hypothèse</button></div>
       ${discMatrixHTML(f)}${discRiskHTML(f)}

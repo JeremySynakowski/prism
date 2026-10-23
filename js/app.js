@@ -99,6 +99,11 @@ const ACT = {
   'disc-hyp-add': () => discHypAdd(),
   'disc-hyp-del': a => discHypDel(a.dataset.id),
   'disc-learn': () => { DISC.learn = !DISC.learn; render(); },
+  'itw-new': a => itwNew(a.dataset.fiche),
+  'itw-sel': a => { ITW.sel = a.dataset.id; render(); },
+  'itw-del': () => itwDelete(),
+  'itw-open': a => itwOpen(a.dataset.id),
+  'itw-uncite': a => itwUnciteOne(a.dataset.hid, a.dataset.id),
   'ref-new': () => refNew(),
   'ref-sel': a => { REF.sel = a.dataset.id; REF.cur = null; REF.q = ''; render(); },
   'ref-del': () => refDelete(),
@@ -129,7 +134,7 @@ const ACT = {
   'pc-now': () => pcCheck(true),
   'pc-off': () => pcSetFolder(''),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, séances de refinement, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, entretiens, séances de refinement, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
       + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
     await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },
@@ -153,6 +158,7 @@ document.addEventListener('input', e => {
   if (d.disc) { discInput(el); return; }
   if (d.hyp) { discHypInput(el); return; }
   if (d.ref) { refInput(el); return; }
+  if (d.itw) { itwInput(el); return; }
   if (d.map) { mapInput(el); return; }
   if (el.id === 'iv-aikey') { try { localStorage.setItem(AI_KEY_STORE, el.value.trim()); } catch {} return; }
   if (d.ivai === 'endpoint' || d.ivai === 'model') { S.settings.ai[d.ivai] = el.value; saveSoon(); return; }
@@ -185,6 +191,7 @@ document.addEventListener('change', async e => {
   if (d.disc) { discChange(el); return; }
   if (d.hyp) { discHypChange(el); return; }
   if (d.ref) { refChange(el); return; }
+  if (d.itw || d.itwf) { itwChange(el); return; }
   if (d.map) { mapChange(el); return; }
   if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
   if (d.ivdoc) { IV.picked[d.ivdoc] = el.checked; return; }
@@ -281,7 +288,7 @@ document.addEventListener('keydown', e => {
 // Plein écran quitté par le navigateur (Échap, F11) : le mode présentation de la séance se ferme aussi
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, refinement: viewRefinement, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, refinement: viewRefinement, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */
