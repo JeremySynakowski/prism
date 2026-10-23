@@ -46,6 +46,8 @@ const ACT = {
   'wsjf-csv': () => wsjfCSV(),
   'wsjf-push': () => wsjfPush(),
   'rm-set': a => { S.settings.roadmap[a.dataset.k] = a.dataset.v; if (a.dataset.k === 'scale') tlScroll = null; save(); render(); },
+  'fc-toggle': () => { const f = S.settings.forecast; f.show = !f.show; save(); render(); },
+  'fc-settings': () => { go('settings'); const el = $('#fc-settings'); if (el) el.scrollIntoView(); },
   'rm-rank': () => { const r = S.settings.roadmap.rank; r.show = !r.show; save(); render(); },
   'rm-rank-set': a => { S.settings.roadmap.rank[a.dataset.k] = a.dataset.k === 'level' ? +a.dataset.v : a.dataset.v; save(); render(); },
   'rm-export': () => download(new Blob([roadmapExport()], { type: 'text/html' }), `roadmap-${todayS()}.html`),
@@ -222,6 +224,8 @@ document.addEventListener('change', async e => {
     let t = rmTypes().slice(); if (el.checked) t.push(d.rmtype); else t = t.filter(x => x !== d.rmtype);
     S.settings.roadmap.types = t; save(); render(); return;
   }
+  if (d.fc) { fcSet(d.fc, el.value); return; }
+  if (d.fcdate) { fcSetTarget(d.fcdate, el.value); return; }
   if (d.rmrank) { S.settings.roadmap.rank[d.rmrank] = el.checked; save(); render(); return; }
   if (d.rmopt) { S.settings.roadmap[d.rmopt] = el.checked; save(); render(); return; }
   if (d.rmsel) { S.settings.roadmap[d.rmsel] = el.value; if (d.rmsel !== 'group') tlScroll = null; save(); render(); return; }

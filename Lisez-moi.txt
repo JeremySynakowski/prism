@@ -189,6 +189,31 @@ ROADMAP
   classement suit. Ces choix sont mémorisés ; le classement ne figure ni
   dans l'export ni à l'impression, et l'ordre du backlog Jira n'est
   jamais modifié.
+- Bouton « Prévision de release » : « tient-on la version ? ». Un tableau
+  sous la roadmap reprend chaque version Jira et chaque tranche de la
+  story map qui a encore des tickets ouverts (versions terminées
+  masquées) : points terminés, points restants, tickets non estimés
+  (nombre et part : ils ne sont pas comptés, la prévision est donc
+  optimiste, signalé par *), sprints restants et date probable en
+  fourchette, à partir d'aujourd'hui : date au rythme haut, puis au
+  rythme bas. Elle est comparée à la date prévue : celle de la version
+  Jira, sinon une date que vous saisissez dans le tableau (gardée dans
+  Prism). Voyant vert : tenu même au rythme bas ; orange : tenu
+  seulement au rythme haut ; rouge : en retard même au rythme haut.
+  Comptés : stories, bugs et tâches (une epic ou une feature rattachée à
+  une version ou à une tranche apporte ses stories). Il faut le champ
+  « Story points » associé (onglet Jira).
+- Vélocité de la prévision : par défaut, tirée de l'historique des
+  sprints lu dans Jira (champ « Sprint » associé) : points des tickets
+  terminés, comptés dans leur dernier sprint, sur les 3 derniers sprints
+  terminés (nombre réglable) ; la fourchette va du sprint le plus faible
+  au plus fort. La durée d'un sprint vient des dates des sprints Jira.
+  Sans historique exploitable (tickets lus avant cette version de Prism,
+  champ Sprint non associé, tickets terminés hors de la requête), ou si
+  vous le choisissez, Prism prend la vélocité saisie dans Réglages,
+  section « Prévision de release » (basse et haute, en points par
+  sprint ; durée d'un sprint en semaines). La source utilisée est
+  toujours écrite au-dessus du tableau. Rien n'est écrit dans Jira.
 - « Exporter en HTML » : fichier autonome à partager ; « Imprimer / PDF ».
 
 STORY MAP

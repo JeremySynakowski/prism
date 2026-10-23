@@ -267,6 +267,7 @@ function viewRoadmap() {
       <span class="grow"></span>
       <button class="btn" data-act="ms-new">+ Jalon</button>
       <button class="btn" data-act="ms-versions" title="Créer un jalon pour chaque version Jira ayant une date de livraison">Versions Jira → jalons</button>
+      <button class="btn" data-act="fc-toggle" aria-pressed="${S.settings.forecast.show ? 'true' : 'false'}" title="Date probable de chaque version Jira et tranche de la story map, d’après la vélocité (cliquez de nouveau pour la masquer)">${S.settings.forecast.show ? '✓ ' : ''}Prévision de release</button>
       <button class="btn" data-act="rm-export">Exporter en HTML</button>
       <button class="btn primary" data-act="rm-print">Imprimer / PDF</button>
     </div>
@@ -289,7 +290,8 @@ function viewRoadmap() {
       <button class="btn" data-act="rm-rank" aria-pressed="${rm.rank.show ? 'true' : 'false'}" title="Classe les epics ou les stories, dans l’ordre Jira ou WSJF, à côté de la roadmap (cliquez de nouveau pour le masquer)">${rm.rank.show ? '✓ ' : ''}Classement</button>
     </div>
     ${rm.rank.show ? `<div class="rm-split"><div class="rm-main">${body}</div>${rankHTML()}</div>` : body}
-  </section>`;
+  </section>
+  ${S.settings.forecast.show ? forecastHTML() : ''}`;
 }
 function bindRoadmap(v) {
   const sc = $('#tl-scroll', v);
