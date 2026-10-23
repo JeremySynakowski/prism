@@ -170,14 +170,35 @@ ROADMAP
   dans Réglages), repère « Aujourd'hui ».
 - Dates reprises de Jira (date de début, échéance, ou date de la version).
   Un epic sans dates prend l'enveloppe de ses features.
+- Releases (MVP, Release 2… : les tranches de « Gérer les releases ») :
+  rattachez-y vos Epics / Features (une release chacune), au choix dans
+  le tableau « Prévision de release », dans le détail du ticket (champ
+  « Release ») ou sur la frise (menu « Release » au bout de chaque
+  ligne ; « ↳ MVP » : release héritée de l'Epic). Une Epic rattachée
+  emmène ses Features, sauf celles rattachées à une autre release (le
+  rattachement le plus précis l'emporte). Rien n'est écrit dans Jira.
+- La frise est regroupée par release (« Regrouper par : Release », par
+  défaut) : un bandeau par release, dans leur ordre, puis « Sans
+  release » ; la date prévue de chaque release s'affiche en jalon (clic :
+  nom et date de la release).
+- Barres estimées (hachurées) : une Epic / Feature sans dates dans Jira
+  mais rattachée à une release est placée d'après la vélocité de la
+  prévision et ses points restants. Les releases s'enchaînent dans leur
+  ordre, et dans une release les Epics / Features dans l'ordre du
+  backlog. Il faut des stories estimées et une vélocité connue ; sinon
+  elle reste dans « Sans dates ». Les barres datées dans Jira gardent
+  leurs dates.
 - Glissez une barre pour la déplacer, tirez ses bords pour changer les
   dates (ajustements gardés dans l'outil ; « Revenir aux dates Jira » dans
   le détail). Le symbole ✎ signale une date ajustée.
 - Avancement : % des stories terminées sous chaque epic / feature.
-- Jalons : « + Jalon » ou « Versions Jira → jalons ».
+- Jalons : « + Jalon » ou « Versions Jira → jalons ». Un jalon au nom
+  d'une release devient sa date prévue (pas de doublon) ; les anciens
+  jalons du même nom qu'une tranche ont été repris ainsi.
 - Dépendances : liens « bloque » de Jira (trait plein) et dépendances
   ajoutées dans l'outil (pointillés). En rouge : conflit de dates.
-- « Regrouper par » : epic parent, équipe, composant, label, objectif…
+- « Regrouper par » : release, epic parent, équipe, composant, label,
+  objectif…
 - « Vue parties prenantes » : masque clés, avancement et scores.
 - Vue « Maintenant / Ensuite / Plus tard » : colonnes à glisser-déposer.
 - Bouton « Classement » : tableau à côté de la frise (ou des colonnes),
@@ -189,36 +210,35 @@ ROADMAP
   classement suit. Ces choix sont mémorisés ; le classement ne figure ni
   dans l'export ni à l'impression, et l'ordre du backlog Jira n'est
   jamais modifié.
-- Bouton « Prévision de release » : « tient-on la version ? ». Un tableau
-  sous la roadmap reprend chaque version Jira et chaque tranche de la
-  story map qui a encore des tickets ouverts (versions terminées
-  masquées) : points terminés, points restants, tickets non estimés
-  (nombre et part : ils ne sont pas comptés, la prévision est donc
-  optimiste, signalé par *), sprints restants et date probable en
-  fourchette, à partir d'aujourd'hui : date au rythme haut, puis au
-  rythme bas. Elle est comparée à la date prévue : celle de la version
-  Jira, sinon une date que vous saisissez dans le tableau (gardée dans
-  Prism). Voyant vert : tenu même au rythme bas ; orange : tenu
-  seulement au rythme haut ; rouge : en retard même au rythme haut ;
-  gris : pas de date prévue, vélocité inconnue ou rien d'estimé (la
-  légende est rappelée en haut du panneau). Il faut le champ « Story
-  points » associé (onglet Jira).
-- D'où viennent les lignes : elles s'ajoutent seules. Une ligne par
-  version Jira (champ fixVersion des tickets lus) et une par tranche de
-  la story map (MVP, Release 2… : bouton « Gérer les tranches » du
-  panneau ou de l'onglet Story map) qui ont des tickets ouverts. Pour
-  faire apparaître une ligne : renseignez une version sur des tickets
-  dans Jira puis relisez le backlog, ou posez des stories dans une
-  tranche de la story map (ou dans la fiche du ticket).
-- Ce qui est compté : stories, bugs et tâches. Une epic ou une feature
-  rattachée à une version apporte ses stories. Une tranche compte les
-  stories qui y sont posées et toutes les stories restantes de leurs
-  features, même pas encore posées sur la story map. Feature répartie
-  sur plusieurs tranches : ses stories non posées comptent dans la plus
-  prioritaire (la plus haute dans « Gérer les tranches ») ; une story
-  posée compte toujours dans sa tranche, jamais deux fois. Sous le nom
-  de chaque ligne, un dépliant liste les features d'où viennent les
-  tickets ouverts (et combien ne sont pas encore posés).
+- Bouton « Prévision de release » : « tient-on la release ? ». Un tableau
+  sous la roadmap reprend toutes vos releases, même vides, dans leur
+  ordre : points terminés, points restants, tickets non estimés (nombre
+  et part : ils ne sont pas comptés, la prévision est donc optimiste,
+  signalé par *), sprints restants et date probable en fourchette, à
+  partir d'aujourd'hui : date au rythme haut, puis au rythme bas. Les
+  releases s'enchaînent : la date probable de Release 2 compte aussi le
+  travail restant de MVP. Elle est comparée à la date prévue de la
+  release : celle saisie dans le tableau (ou dans « Gérer les
+  releases »), sinon celle de la version Jira du même nom. Voyant vert :
+  tenu même au rythme bas ; orange : tenu seulement au rythme haut ;
+  rouge : en retard même au rythme haut ; gris : pas de date prévue,
+  vélocité inconnue, rien d'estimé ou rien de rattaché (la légende est
+  rappelée en haut du panneau). Il faut le champ « Story points »
+  associé (onglet Jira).
+- Sous chaque release, une ligne par Epic / Feature rattachée : clé,
+  titre, US ouvertes / total, points restants, non estimés ; menu pour
+  la changer de release, bouton « Retirer ». « + Ajouter une Epic /
+  Feature » propose celles qui ne sont pas encore rattachées (dans un
+  Jira à deux niveaux, Epic → Story : « + Ajouter une Epic »).
+- Ce qui est compté : stories, bugs et tâches. Une story compte dans la
+  release de son Epic / Feature rattachée la plus proche. Poser des
+  stories dans une tranche de la story map ne change pas la prévision.
+- Versions Jira : en dessous des releases, pour information, une ligne
+  par version (champ fixVersion des tickets lus) qui a encore des
+  tickets ouverts, chacune comptée depuis aujourd'hui ; date prévue :
+  celle de la version, sinon une date saisie dans le tableau. Une epic
+  ou une feature rattachée à une version apporte ses stories ; sous le
+  nom, un dépliant liste les features d'où viennent les tickets.
 - Vélocité de la prévision : par défaut, tirée de l'historique des
   sprints lu dans Jira (champ « Sprint » associé) : points des tickets
   terminés, comptés dans leur dernier sprint, sur les 3 derniers sprints
@@ -248,8 +268,8 @@ STORY MAP
   « Structure… (modifier) » si besoin.
 - Glissez une story d'une tranche à l'autre (MVP, Release 2…). Le
   rattachement à une feature ou à un epic, lui, se change dans Jira.
-- « Gérer les tranches », « Tranches depuis les versions Jira »,
-  export HTML et impression.
+- « Gérer les tranches » (nom, ordre et date prévue de chaque release),
+  « Tranches depuis les versions Jira », export HTML et impression.
 
 DISCOVERY
 - Fiches de cadrage d'une opportunité, avant qu'elle n'existe dans Jira :
@@ -448,7 +468,9 @@ DOCUMENTS
 
 DÉTAIL D'UN TICKET (clic sur une clé, une barre ou une carte)
 - Infos Jira (lecture seule) + vos données : WSJF, dates de roadmap,
-  objectif, tranche, dépendances, notes, documents, lien « Ouvrir dans Jira »,
+  objectif, tranche, release (Epic / Feature ; pour une story, sa release
+  et l'Epic / Feature qui la lui donne), dépendances, notes, documents,
+  lien « Ouvrir dans Jira »,
   et lien « Cadrage Discovery » si une fiche Discovery porte sa clé.
 
 
