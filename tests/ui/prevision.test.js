@@ -96,10 +96,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { const [mvp] = S.slices; L('PAY-117').slice = mvp.id; L('PAY-200').slice = mvp.id; save(); render(); });
   const [mvpId] = await p.evaluate(() => S.slices.map(s => 's:' + s.id));
   r = await row(mvpId);
-  ok('Release sans Epic rattachée : affichée, vide, malgré des stories posées sur la story map', r && r.light === 'empty' && r.left === '0' && r.name.includes('MVP'), JSON.stringify(r));
+  ok('Release sans Epic rattachée : affichée, vide, malgré des stories posées sur la story map', r && r.light === 'empty' && r.left === '' && r.date === '' && r.name.includes('MVP'), JSON.stringify(r));
   await p.evaluate(() => { L('PAY-13').release = S.slices[0].id; save(); render(); });
   r = await row(mvpId);
-  ok('Feature rattachée : ses stories comptent (19 points, 5 ouvertes)', r.left === '19' && r.open === '5' && r.light === 'nodate', JSON.stringify(r));
+  const it = await p.evaluate(() => { const o = {}; document.querySelectorAll('#forecast tr[data-fcitem="PAY-13"] td[data-c]').forEach(td => { o[td.dataset.c] = td.textContent.replace(/\s+/g, ' ').trim(); }); return o; });
+  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.left === '19' && it.open === '5 / 5' && it.sprints === '2 sprints' && it.date === await day(28), JSON.stringify(it));
+  ok('Ligne de la release : date probable et voyant, sans autre chiffre', r.left === '' && r.open === '' && r.sprints === '' && r.date === await day(28) && r.light === 'nodate', JSON.stringify(r));
   await p.locator('#forecast').screenshot({ path: SHOT + '/01-prevision.png' });
 
   // Bouton « Gérer les releases » : la fenêtre des tranches de la story map, le tableau suit

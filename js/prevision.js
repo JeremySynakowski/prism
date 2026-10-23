@@ -33,7 +33,7 @@ function relModel() {
   if (relCache) return relCache;
   const of = new Map();
   ordered().forEach(i => { if (!i.subtask) { const r = relOf(i); if (r) of.set(i.key, r); } });
-  return (relCache = { of, vd: relVersionDates(S.issues), est: null });
+  return (relCache = { of, vd: relVersionDates(S.issues), est: null, plan: null });
 }
 // Epics / Features rattachées explicitement à une release, dans l'ordre du backlog
 const relItems = id => ordered().filter(i => !i.subtask && i.level >= 1 && relOwn(i.key) === id);
@@ -77,34 +77,65 @@ function relModal(id) {
     } },
   ]);
 }
-/* Barres estimées de la frise : les stories ouvertes des releases consomment la vélocité moyenne de la prévision, à
-   partir d'aujourd'hui, release après release (ordre des releases), puis par Epic / Feature rattachée dans l'ordre du
-   backlog. Une Epic / Feature s'étend sur ses stories estimées de la même release (les stories sans points n'avancent
-   pas le calendrier). Map clé → { s, e } ; vide si la vélocité est inconnue. */
+// Epics / Features d'une story dans sa release (parents de niveau Feature ou au-dessus, rattachés à la même release)
+function relUps(i, f) {
+  const of = relModel().of, id = (of.get(i.key) || {}).id, seen = new Set([i.key]);
+  for (let x = iss(i.parent); x && !seen.has(x.key); x = iss(x.parent)) {
+    seen.add(x.key);
+    if (x.level >= 1 && (of.get(x.key) || {}).id === id) f(x);
+  }
+}
+/* Enchaînement, un seul calcul pour le tableau de prévision et les barres estimées de la frise : les stories ouvertes et
+   estimées des releases sont mises bout à bout, release après release (ordre des releases), puis par Epic / Feature
+   rattachée dans l'ordre du backlog ; chacune a ses points cumulés depuis aujourd'hui (from → to). Les stories sans
+   points n'avancent pas le calendrier. Une Epic / Feature est démarrée si au moins une de ses stories de la release est
+   en cours ou terminée (catégorie de statut Jira « indeterminate » ou « done ») ; le travail restant des non démarrées
+   compte quand même (il occupera l'équipe), seule leur date n'est pas donnée.
+   { steps : [{ i, from, to }], started : Set des clés démarrées, end : Map clé (rattachée ou release « s:id ») → points cumulés à sa fin } */
+function relPlan() {
+  const m = relModel();
+  if (m.plan) return m.plan;
+  const pos = new Map(S.order.map((k, n) => [k, n])), rank = new Map(S.slices.map((s, n) => [s.id, n]));
+  const unit = i => (fcFeat(i) || i).key, of = k => m.of.get(k);
+  const all = ordered().filter(i => !i.subtask && i.level <= 0 && of(i.key)), started = new Set(), end = new Map();
+  all.forEach(i => { if (i.cat === 'indeterminate' || i.cat === 'done') relUps(i, x => started.add(x.key)); });
+  const list = all.filter(i => i.cat !== 'done' && num(i.sp) > 0);
+  list.sort((a, b) => rank.get(of(a.key).id) - rank.get(of(b.key).id) || pos.get(of(a.key).by.key) - pos.get(of(b.key).by.key)
+    || pos.get(unit(a)) - pos.get(unit(b)) || pos.get(a.key) - pos.get(b.key));
+  let cum = 0;
+  const steps = list.map(i => {
+    const from = cum; cum += num(i.sp);
+    end.set(of(i.key).by.key, cum); end.set('s:' + of(i.key).id, cum);
+    return { i, from, to: cum };
+  });
+  return (m.plan = { steps, started, end });
+}
+/* Barres estimées de la frise, d'après relPlan et la vélocité moyenne de la prévision : une Epic / Feature démarrée
+   s'étend sur ses stories estimées de la même release. Map clé → { s, e }, ou { ns: true } si ses travaux n'ont pas
+   démarré (pas de barre) ; vide si la vélocité est inconnue. */
 function relEstimates() {
   const m = relModel();
   if (m.est) return m.est;
   const est = m.est = new Map(), v = fcVelocity();
   const speed = v.src === 'history' ? v.avg : (v.low + v.high) / 2;
   if (!v.src || !(speed > 0)) return est;
-  const pos = new Map(S.order.map((k, n) => [k, n])), rank = new Map(S.slices.map((s, n) => [s.id, n]));
-  const unit = i => (fcFeat(i) || i).key, of = k => m.of.get(k);
-  const list = ordered().filter(i => !i.subtask && i.level <= 0 && i.cat !== 'done' && of(i.key) && num(i.sp) > 0);
-  list.sort((a, b) => rank.get(of(a.key).id) - rank.get(of(b.key).id) || pos.get(of(a.key).by.key) - pos.get(of(b.key).by.key)
-    || pos.get(unit(a)) - pos.get(unit(b)) || pos.get(a.key) - pos.get(b.key));
-  const today = todayS(), days = p => p / speed * v.days.n;
-  let cum = 0;
-  list.forEach(i => {
-    const from = Math.floor(days(cum)); cum += num(i.sp);
-    const s = addDays(today, from), e = addDays(today, Math.max(from, Math.ceil(days(cum)) - 1)), id = of(i.key).id, seen = new Set([i.key]);
-    for (let x = iss(i.parent); x && !seen.has(x.key); x = iss(x.parent)) {
-      seen.add(x.key);
-      if (x.level < 1 || (of(x.key) || {}).id !== id) continue;
+  const plan = relPlan(), today = todayS(), days = p => p / speed * v.days.n;
+  plan.steps.forEach(({ i, from: p0, to }) => {
+    const from = Math.floor(days(p0));
+    const s = addDays(today, from), e = addDays(today, Math.max(from, Math.ceil(days(to)) - 1));
+    relUps(i, x => {
+      if (!plan.started.has(x.key)) { est.set(x.key, { ns: true }); return; }
       const r = est.get(x.key);
       est.set(x.key, r ? { s: r.s < s ? r.s : s, e: r.e > e ? r.e : e } : { s, e });
-    }
+    });
   });
   return est;
+}
+// Date prévue propre à une Epic / Feature (annotation de Prism, jamais écrite dans Jira) ; vide : celle de sa release
+function relSetTarget(k, value) {
+  const l = L(k);
+  if (isDate(value)) l.relTarget = value; else delete l.relTarget;
+  save(); render();
 }
 /* Reprise des données (loadState : base, sauvegarde, synchronisation entre postes) : forme des releases contrôlée ;
    date saisie dans l'ancienne prévision (targets « s:… ») et jalon du même nom qu'une release repris comme date de la
@@ -131,13 +162,14 @@ function relLoad() {
 /* ------------------------- Prévision de release ------------------------- */
 // Calculée sur les tickets déjà lus (story points, versions, historique des sprints) : aucune requête ni écriture Jira.
 // Travail compté : stories, bugs, tâches (niveau 0, hors sous-tâches). Une release compte les stories de ses Epics /
-// Features rattachées (relModel) ; les releases s'enchaînent : sa date probable compte aussi le travail restant des
-// releases précédentes. Versions Jira à part, chacune depuis aujourd'hui ; une epic ou une feature rattachée à une
+// Features rattachées (relModel) ; les chiffres sont donnés par Epic / Feature, qui s'enchaînent (relPlan) : leur date
+// probable compte aussi le travail restant de celles qui précèdent, et n'est donnée qu'une fois leurs travaux démarrés.
+// Versions Jira à part, chacune depuis aujourd'hui ; une epic ou une feature rattachée à une
 // version apporte ses stories. Date probable = aujourd'hui + sprints restants × durée d'un sprint, en fourchette :
 // vélocité haute (date optimiste) et basse (date pessimiste).
 const FC = () => S.settings.forecast;
 const FC_LIGHTS = { ok: 'Dans les temps', risk: 'À risque', late: 'En retard', nodate: 'Sans date prévue', unknown: 'Vélocité inconnue', noest: 'Rien d’estimé',
-  empty: 'Rien de rattaché', done: 'Terminée' };
+  empty: 'Rien de rattaché', done: 'Terminée', notstarted: 'Non démarrée' };
 const fcNum = v => { const n = num(v); return n !== null && n > 0 ? n : null; };
 const fcPts = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const fcSprintWord = n => `${n} sprint${n > 1 ? 's' : ''}`;
@@ -219,18 +251,27 @@ function fcRow(sc, v, today) {
   const r = Object.assign({ sc, target: sc.jira || (isDate(FC().targets[sc.id]) ? FC().targets[sc.id] : '') }, fcCount(fcWork(sc.items)));
   return fcDates(r, r.left, v, today);
 }
-// Une ligne par release, dans l'ordre (points cumulés), et ses Epics / Features rattachées (items)
+// Date probable (points cumulés de relPlan) d'une release ou d'une Epic / Feature : rien si tout est terminé ou si
+// les travaux n'ont pas démarré (aucune story en cours ou terminée)
+function relDates(r, id, started, v, today) {
+  if (r.n && !r.open) return Object.assign(r, { light: 'done' });
+  if (!started) return Object.assign(r, { light: 'notstarted' });
+  return fcDates(r, r.left ? relPlan().end.get(id) || 0 : 0, v, today);
+}
+// Une ligne par release, dans l'ordre, et ses Epics / Features rattachées (items) : chacune avec sa date probable,
+// comparée à sa date prévue (saisie sur elle, sinon celle de la release)
 function relRows(v, today) {
-  const of = relModel().of, all = ordered().filter(i => !i.subtask && i.level <= 0);
-  let cum = 0;
+  const of = relModel().of, plan = relPlan(), all = ordered().filter(i => !i.subtask && i.level <= 0);
   return S.slices.map(s => {
-    const work = all.filter(i => (of.get(i.key) || {}).id === s.id);
-    const items = relItems(s.id).map(i => Object.assign({ i }, fcCount(work.filter(x => of.get(x.key).by.key === i.key))));
-    const r = Object.assign({ sc: { id: 's:' + s.id, kind: 'release', name: s.name, rel: s }, items, target: relDate(s) }, fcCount(work));
+    const work = all.filter(i => (of.get(i.key) || {}).id === s.id), target = relDate(s);
+    const items = relItems(s.id).map(i => {
+      const own = isDate(LV(i.key).relTarget) ? LV(i.key).relTarget : '';
+      const x = Object.assign({ i, own, target: own || target }, fcCount(work.filter(w => of.get(w.key).by.key === i.key)));
+      return relDates(x, i.key, plan.started.has(i.key), v, today);
+    });
+    const r = Object.assign({ sc: { id: 's:' + s.id, kind: 'release', name: s.name, rel: s }, items, target }, fcCount(work));
     if (!items.length) return Object.assign(r, { light: 'empty' });
-    if (r.n && !r.open) return Object.assign(r, { light: 'done' });
-    cum += r.left;
-    return fcDates(r, r.left ? cum : 0, v, today);
+    return relDates(r, r.sc.id, items.some(x => plan.started.has(x.i.key)), v, today);
   });
 }
 function fcVelHTML(v) {
@@ -284,26 +325,35 @@ function forecastHTML() {
     const s = r.sc.rel, jira = !isDate(s.date) && relJiraDate(s);
     return `<input type="date" class="f-input" data-reldate="${esc(s.id)}" value="${esc(s.date)}" aria-label="${esc('Date prévue : ' + s.name)}">${jira ? `<div class="muted fc-jira">(Jira : ${dd(jira)})</div>` : ''}`;
   };
-  const tr = r => {
-    const sprints = r.optN === undefined ? '–' : r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
-    const date = r.opt === undefined ? '<span class="muted">–</span>' : r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)} – ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
+  const sprintsTxt = r => r.optN === undefined ? '–' : r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
+  const dateTxt = r => r.light === 'notstarted' ? '<span class="muted fc-ns">Travaux non démarrés</span>' : r.opt === undefined ? '<span class="muted">–</span>'
+    : r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)} – ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
+  const light = r => {
     const tip = r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '';
-    const rel = r.sc.kind === 'release';
-    return `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}"${rel ? ' class="fc-rel"' : ''}>
-      ${cell('name', rel ? `<b>${esc(r.sc.name)}</b>` : `Version <b>${esc(r.sc.name)}</b>${fcFromHTML(r)}`)}
-      ${cell('open', r.open, 'num')}${cell('done', fcPts(r.done), 'num')}${cell('left', fcPts(r.left), 'num')}${unestCell(r.unest, r.open)}
-      ${cell('sprints', sprints)}${cell('date', date)}${cell('target', target(r))}
-      ${cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>`)}
-    </tr>`;
+    return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>`);
   };
-  // Sous-ligne d'une Epic / Feature rattachée : US ouvertes / total, points, changer de release ou retirer
-  const itemTr = (x, s) => `<tr class="fc-sub" data-fcitem="${esc(x.i.key)}">
+  const figures = (r, open) => `${cell('open', open, 'num')}${cell('done', fcPts(r.done), 'num')}${cell('left', fcPts(r.left), 'num')}${unestCell(r.unest, r.open)}
+      ${cell('sprints', r.light === 'notstarted' ? '<span class="muted">–</span>' : sprintsTxt(r))}`;
+  // Version Jira : tous ses chiffres
+  const tr = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}">
+      ${cell('name', `Version <b>${esc(r.sc.name)}</b>${fcFromHTML(r)}`)}
+      ${figures(r, r.open)}${cell('date', dateTxt(r))}${cell('target', target(r))}${light(r)}
+    </tr>`;
+  // Release : pas un ticket, donc pas de chiffres ; sa date probable (fin de ses Epics / Features), sa date prévue, son voyant
+  const relHead = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}" class="fc-rel">
+      ${cell('name', `<b>${esc(r.sc.name)}</b>`)}${['open', 'done', 'left', 'unest'].map(c => cell(c, '', 'num')).join('')}${cell('sprints', '')}
+      ${cell('date', r.items.length ? dateTxt(r) : '')}${cell('target', target(r))}${light(r)}
+    </tr>`;
+  // Sous-ligne d'une Epic / Feature rattachée : US ouvertes / total, points, sprints, date probable, date prévue (saisie,
+  // sinon celle de la release), voyant ; changer de release ou retirer
+  const itemTr = (x, s) => `<tr class="fc-sub" data-fcitem="${esc(x.i.key)}" data-light="${x.light}">
       ${cell('name', `<div class="fc-item">${typeBadge(x.i)} <button class="link" data-act="open" data-key="${esc(x.i.key)}">${esc(x.i.key)}</button> <span class="fc-title" title="${esc(x.i.summary)}">${esc(short(x.i.summary, 60))}</span></div>
         <div class="fc-acts"><select data-fcrel="${esc(x.i.key)}" aria-label="${esc('Release de ' + x.i.key)}">${relOptions(s.id, 'Sans release')}</select>
         <button class="btn small" data-act="rel-del" data-key="${esc(x.i.key)}">Retirer</button></div>`)}
-      ${cell('open', `${x.open} / ${x.n}`, 'num')}${cell('done', fcPts(x.done), 'num')}${cell('left', fcPts(x.left), 'num')}
-      ${cell('unest', x.unest ? x.unest : '<span class="muted">0</span>', `num${x.unest ? ' fc-warn' : ''}`)}<td colspan="4"></td></tr>`;
-  const relTr = r => `${tr(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}
+      ${figures(x, `${x.open} / ${x.n}`)}${cell('date', dateTxt(x))}
+      ${cell('target', `<input type="date" class="f-input" data-fcitemdate="${esc(x.i.key)}" value="${esc(x.own)}" aria-label="${esc('Date prévue : ' + x.i.key)}">${!x.own && x.target ? `<div class="muted fc-jira" title="Date prévue de la release, faute de date saisie ici">(release : ${dd(x.target)})</div>` : ''}`)}
+      ${light(x)}</tr>`;
+  const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}
     <tr class="fc-add" data-rel="${esc(r.sc.rel.id)}"><td colspan="9">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée.</span> `}${relAddHTML(r.sc.rel)}</td></tr>`;
   const grp = t => `<tr class="grp"><td colspan="9"><b>${t}</b></td></tr>`;
   const rows = (rels.length ? grp('Releases') + rels.map(relTr).join('') : '') + (vers.length ? grp('Versions Jira') + vers.map(tr).join('') : '');
@@ -315,18 +365,19 @@ function forecastHTML() {
       ${lg('ok', 'finie à temps, même au rythme le plus lent de l’équipe')}
       ${lg('risk', 'finie à temps seulement au rythme le plus rapide')}
       ${lg('late', 'en retard, même au rythme le plus rapide')}
-      ${lg('nodate', '(gris) pas de date prévue, vélocité inconnue, rien d’estimé ou rien de rattaché')}
+      ${lg('nodate', '(gris) pas de date prévue, travaux non démarrés, vélocité inconnue, rien d’estimé ou rien de rattaché')}
     </ul>
     <p class="muted fc-note">* Des tickets ouverts n’ont pas de story points : ils ne sont pas comptés, la date est donc trop optimiste.</p>
     <div class="hint fc-vel">${fcVelHTML(v)}</div>
     <div class="fc-origin muted">
       <p>Une release compte les stories de ses Epics / Features rattachées (ici, dans le détail d’un ticket ou sur la frise). Une Epic rattachée emmène ses Features : elles la suivent, sauf celles rattachées à une autre release.
         <button class="btn small" data-act="sm-slices">Gérer les releases</button></p>
-      <p>Les releases s’enchaînent dans l’ordre : la date probable de Release 2 compte aussi le travail restant de MVP. Date prévue : celle saisie, sinon celle de la version Jira du même nom ; elle s’affiche en jalon sur la roadmap. Les versions Jira (champ fixVersion des tickets) suivent, pour information, chacune comptée depuis aujourd’hui.</p>
+      <p>Les chiffres sont donnés par Epic / Feature ; la ligne de la release garde sa date probable (fin de toutes ses Epics / Features), sa date prévue et son voyant. Date prévue d’une release : celle saisie, sinon celle de la version Jira du même nom ; elle s’affiche en jalon sur la roadmap. Une Epic / Feature peut avoir la sienne, sinon elle reprend celle de sa release.</p>
+      <p>Une date probable n’apparaît qu’une fois les travaux démarrés (au moins une story en cours ou terminée) ; sinon : « Travaux non démarrés », et pas de barre estimée sur la frise. Les Epics / Features s’enchaînent, releases dans l’ordre puis ordre du backlog : la date probable de l’une compte aussi le travail restant de celles qui la précèdent, même non démarrées, car il occupera l’équipe. Les versions Jira (champ fixVersion des tickets) suivent, pour information, chacune comptée depuis aujourd’hui.</p>
     </div>
     <div class="tablewrap"><table class="grid fc-table">
-      <thead><tr>${th('Périmètre')}${th('Ouverts', 'Stories, bugs et tâches non terminés (sous-ligne : ouverts / total)', true)}${th('Points terminés', '', true)}${th('Points restants', '', true)}${th('Non estimés', 'Tickets ouverts sans story points', true)}
-        ${th('Sprints restants', 'Depuis aujourd’hui ; pour une release, avec le travail restant des releases précédentes')}${th('Date probable')}${th('Date prévue')}${th('Voyant')}</tr></thead>
+      <thead><tr>${th('Périmètre')}${th('Ouverts', 'Stories, bugs et tâches non terminés (Epic / Feature : ouverts / total)', true)}${th('Points terminés', '', true)}${th('Points restants', '', true)}${th('Non estimés', 'Tickets ouverts sans story points', true)}
+        ${th('Sprints restants', 'Depuis aujourd’hui, avec le travail restant des Epics / Features qui précèdent')}${th('Date probable')}${th('Date prévue')}${th('Voyant')}</tr></thead>
       <tbody>${rows || `<tr><td colspan="9" class="empty">Aucune release à prévoir pour l’instant.<br>Créez vos releases (MVP, Release 2…) avec « Gérer les releases » puis rattachez-y vos Epics / Features ;
         ou, dans Jira, renseignez une version (fixVersion) sur des tickets puis relisez le backlog.</td></tr>`}</tbody>
     </table></div>

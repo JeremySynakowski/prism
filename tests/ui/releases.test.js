@@ -1,7 +1,11 @@
 // Releases (onglet Roadmap) : le PO rattache ses Epics / Features à une release (les tranches MVP, Release 2…),
 // la release a une date prévue (saisie, ou celle de la version Jira du même nom) et devient un jalon de la frise.
-// Prévision : une ligne par release (toutes, même vides) et une sous-ligne par Epic / Feature rattachée ; les releases
-// s'enchaînent dans l'ordre. Frise regroupée par release, barres estimées pour les Features sans dates Jira.
+// Prévision : une ligne par release (toutes, même vides : nom, date probable, date prévue et voyant, sans autre chiffre) et une
+// sous-ligne par Epic / Feature rattachée, qui porte les chiffres, sa date probable, sa date prévue (saisie, sinon celle
+// de sa release) et son voyant ; les Epics / Features
+// s'enchaînent (releases dans l'ordre, puis ordre du backlog). Pas de date tant que les travaux n'ont pas démarré
+// (aucune story en cours ou terminée) : « Travaux non démarrés » dans le tableau, pas de barre estimée sur la frise.
+// Frise regroupée par release, barres estimées pour les Features démarrées sans dates Jira.
 // Rattachement depuis le tableau, le détail du ticket et la frise ; hiérarchie SAFe (Epic > Feature > Story) et
 // Scrum (Epic > Story) ; reprise des anciennes données (jalon de même nom qu'une tranche). Aucune écriture vers Jira.
 const { chromium } = require('playwright');
@@ -63,31 +67,38 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Ajout depuis le tableau : rattachement enregistré dans Prism', (await st()).local['PAY-1'].release === mvp);
   r = await rel(mvp);
   let it = await item('PAY-1');
-  ok('Release MVP : points de toute l’Epic', r.left === '49' && r.open === '12' && r.done === '6' && r.unest.startsWith('1 / 12') && r.sprints === '4 à 5 sprints'
-    && r.date.includes(await day(56)) && r.date.includes(await day(70)) && r.light === 'nodate', JSON.stringify(r));
-  ok('Sous-ligne de l’Epic : clé, titre, US ouvertes / total, points restants, non estimés', it && it.text.includes('PAY-1') && it.text.includes('Payer avec son mobile')
-    && it.open === '12 / 15' && it.left === '49' && it.unest === '1', JSON.stringify(it));
-  // Feature rattachée à une autre release : le rattachement le plus précis l'emporte ; les releases s'enchaînent
+  const noFigures = x => ['open', 'done', 'left', 'unest', 'sprints'].every(c => x[c] === '');
+  ok('Ligne de release : ni ouverts, ni points, ni sprints ; date probable (fin de ses Epics / Features) et voyant', noFigures(r) && r.date.includes(await day(56)) && r.date.includes(await day(70))
+    && r.light === 'nodate' && r.state.includes('Sans date prévue'), JSON.stringify(r));
+  ok('Sous-ligne de l’Epic : clé, titre, US ouvertes / total, points, non estimés', it && it.text.includes('PAY-1') && it.text.includes('Payer avec son mobile')
+    && it.open === '12 / 15' && it.left === '49' && it.done === '6' && it.unest.startsWith('1 / 12'), JSON.stringify(it));
+  ok('Sous-ligne de l’Epic démarrée : sprints, date probable et voyant propres', it.sprints === '4 à 5 sprints' && it.date.includes(await day(56)) && it.date.includes(await day(70))
+    && it.light === 'nodate', JSON.stringify(it));
+  // Feature rattachée à une autre release : le rattachement le plus précis l'emporte ; les Epics / Features s'enchaînent
   await pick(`#forecast select[data-fcadd="${r2}"]`, 'PAY-12');
   r = await rel(mvp); it = await item('PAY-1');
-  ok('Feature rattachée ailleurs : retirée de la release de son Epic', r.left === '30' && r.open === '7' && it.open === '7 / 10' && r.sprints === '2 à 3 sprints', JSON.stringify([r, it]));
-  r = await rel(r2);
-  ok('Release 2 après MVP : date probable cumulée (49 points depuis aujourd’hui)', r.left === '19' && r.sprints === '4 à 5 sprints' && r.date.includes(await day(56)) && (await item('PAY-12')).open === '5 / 5', JSON.stringify(r));
+  ok('Feature rattachée ailleurs : retirée de la release de son Epic', noFigures(r) && it.open === '7 / 10' && it.left === '30' && it.sprints === '2 à 3 sprints'
+    && r.date.includes(await day(28)) && r.date.includes(await day(42)), JSON.stringify([r, it]));
+  it = await item('PAY-12'); r = await rel(r2);
+  ok('Release 2 après MVP : date probable de la Feature et de la release cumulées (49 points depuis aujourd’hui)', noFigures(r) && r.date.includes(await day(56)) && it.left === '19'
+    && it.sprints === '4 à 5 sprints' && it.date.includes(await day(56)) && it.open === '5 / 5', JSON.stringify([r, it]));
   // Changer de release, retirer
   await pick('#forecast select[data-fcrel="PAY-12"]', r3);
-  ok('Changer de release depuis le tableau', (await st()).local['PAY-12'].release === r3 && (await rel(r3)).left === '19' && (await rel(r2)).light === 'empty');
+  ok('Changer de release depuis le tableau', (await st()).local['PAY-12'].release === r3 && (await item('PAY-12')).left === '19' && (await rel(r3)).light === 'nodate' && (await rel(r2)).light === 'empty');
   await p.click('#forecast [data-act="rel-del"][data-key="PAY-12"]');
-  ok('Retirer : la Feature revient dans la release de son Epic', !(await st()).local['PAY-12'].release && (await rel(mvp)).left === '49' && (await rel(r3)).light === 'empty');
+  ok('Retirer : la Feature revient dans la release de son Epic', !(await st()).local['PAY-12'].release && (await item('PAY-1')).left === '49' && (await rel(r3)).light === 'empty');
   await pick(`#forecast select[data-fcadd="${r2}"]`, 'PAY-12');
   const sub = (await p.textContent('#forecast .sub')).replace(/\s+/g, ' ');
   ok('Explication : rattacher ses Epics à une release', sub.includes('Rattachez vos Epics') && sub.length < 300, sub);
   const origin = (await p.textContent('#forecast .fc-origin')).replace(/\s+/g, ' ');
   ok('Explication : héritage, enchaînement des releases, versions Jira à part', origin.includes('suivent') && origin.includes('enchaînent') && origin.includes('fixVersion'), origin);
+  ok('Explication : chiffres par Epic / Feature, date seulement une fois les travaux démarrés, travail des non démarrées compté',
+    origin.includes('par Epic / Feature') && origin.includes('Travaux non démarrés') && origin.includes('en cours ou terminée') && origin.includes('même non démarrées'), origin);
 
   // 3. Détail du ticket : champ « Release »
   await p.evaluate(() => openDrawer('PAY-13'));
   await pick('.drawer select[data-lrel]', r2);
-  ok('Détail d’une Feature : champ Release', (await st()).local['PAY-13'].release === r2 && (await rel(r2)).left === '38');
+  ok('Détail d’une Feature : champ Release', (await st()).local['PAY-13'].release === r2 && (await item('PAY-13')).left === '19' && (await item('PAY-13')).sprints === '5 à 7 sprints');
   await p.evaluate(() => openDrawer('PAY-10'));
   const inh = (await p.locator('.drawer select[data-lrel] option').first().textContent()).replace(/\s+/g, ' ');
   ok('Feature sans rattachement propre : release héritée de son Epic indiquée', await p.inputValue('.drawer select[data-lrel]') === '' && inh.includes('PAY-1') && inh.includes('MVP'), inh);
@@ -114,11 +125,48 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Plus dans « Sans dates » une fois estimée', await p.locator('[data-act="tl-place"][data-key="PAY-14"]').count() === 0 && await p.locator('[data-act="tl-place"][data-key="PAY-16"]').count() === 1);
   ok('Légende : barre estimée', (await p.textContent('.tl-legend')).includes('Estimée'));
 
+  // Travaux non démarrés : PAY-13 (sa seule story en cours repasse « à faire ») n'a plus de date, mais son travail restant
+  // occupe toujours l'équipe : PAY-14, après elle, garde sa place (87 points cumulés)
+  const setCat = (keys, cat) => p.evaluate(([keys, cat]) => { keys.forEach(k => { S.issues[k].cat = cat; }); jiraDirty = true; save(); render(); }, [keys, cat]);
+  await setCat(['PAY-115'], 'new');
+  it = await item('PAY-13');
+  ok('Feature non démarrée : « Travaux non démarrés » à la place de la date probable, ni sprints, voyant gris', it.date === 'Travaux non démarrés' && it.sprints === '–'
+    && it.light === 'notstarted' && it.state === 'Non démarrée' && it.left === '19' && it.open === '5 / 5', JSON.stringify(it));
+  it = await item('PAY-14');
+  ok('Enchaînement : le travail restant d’une Feature non démarrée qui précède compte (87 points : 6 à 9 sprints)', it.sprints === '6 à 9 sprints'
+    && it.date.includes(await day(84)) && it.date.includes(await day(126)) && it.light === 'nodate', JSON.stringify(it));
+  const est2 = await p.evaluate(() => itemDates(iss('PAY-14')));
+  ok('Frise : barre estimée de la Feature suivante inchangée (même calcul que le tableau)', est2.est === true && est2.s === await iso(75) && est2.e === await iso(96), JSON.stringify(est2));
+  ok('Frise : barre aux dates Jira d’une Feature non démarrée inchangée', await p.locator('.bar[data-bar="PAY-13"]:not(.est)').count() === 1);
+  // PAY-14 non démarrée à son tour : plus de barre estimée, sa ligne reste dans le groupe de sa release
+  await setCat(['PAY-120'], 'new');
+  it = await item('PAY-14');
+  const ns = p.locator('.tl-canvas .tl-ns[data-ns="PAY-14"]');
+  ok('Feature non démarrée sans dates Jira : pas de barre estimée', await p.locator('.bar[data-bar="PAY-14"]').count() === 0 && (await p.evaluate(() => itemDates(iss('PAY-14')))).ns === true
+    && it.date === 'Travaux non démarrés', JSON.stringify(it));
+  const keys2 = await p.$$eval('.tl-left .r', l => l.map(x => x.classList.contains('g') ? '|' : (x.querySelector('.key') || {}).textContent).filter(Boolean).join(' '));
+  ok('Frise : ligne gardée dans son groupe de release, mention « Travaux non démarrés »', await ns.count() === 1 && (await ns.textContent()).trim() === 'Travaux non démarrés'
+    && keys2.startsWith('| PAY-1 PAY-10 PAY-11 | PAY-12 PAY-13 PAY-14 |') && await p.locator('[data-act="tl-place"][data-key="PAY-14"]').count() === 0, keys2);
+  r = await rel(r2);
+  ok('Release en partie démarrée : date probable à la fin de toutes ses Epics / Features (87 points)', r.date.includes(await day(84)) && r.date.includes(await day(126)) && r.light === 'nodate', JSON.stringify(r));
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.screenshot({ path: SHOT + '/04-non-demarrees-frise.png' });
+  // Plus aucune Feature démarrée dans Release 2
+  await setCat(['PAY-110'], 'new');
+  r = await rel(r2);
+  ok('Release dont aucune Epic / Feature n’a démarré : « Travaux non démarrés » à la place de la date probable', r.light === 'notstarted' && r.date === 'Travaux non démarrés'
+    && r.state === 'Non démarrée' && noFigures(r), JSON.stringify(r));
+  await p.locator('#forecast').screenshot({ path: SHOT + '/05-non-demarrees-prevision.png' });
+  await setCat(['PAY-110', 'PAY-115', 'PAY-120'], 'indeterminate');
+
   // Date prévue de la release : jalon de la frise et voyant
   await p.fill(`#forecast [data-reldate="${mvp}"]`, await iso(35));
   await p.locator(`#forecast [data-reldate="${mvp}"]`).dispatchEvent('change');
-  r = await rel(mvp);
+  r = await rel(mvp); it = await item('PAY-1');
   ok('Date prévue saisie : enregistrée sur la release, voyant', (await st()).slices[0].date === await iso(35) && r.light === 'risk', JSON.stringify(r));
+  ok('Epic démarrée : date probable comparée à la date prévue de sa release (2 à 3 sprints → à risque)', it.light === 'risk' && it.state.includes('À risque')
+    && it.date.includes(await day(28)) && it.date.includes(await day(42)) && it.target.includes('release') && it.target.includes(await day(35))
+    && await p.inputValue('#forecast [data-fcitemdate="PAY-1"]') === '', JSON.stringify(it));
   ok('Release datée : jalon sur la frise et date dans son bandeau', await p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' }).count() === 1
     && (await p.locator('.tl-left .r.g').first().textContent()).includes(await day(35)));
   // Nom d'une version Jira : sa date sert de date prévue
@@ -128,6 +176,18 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('.modal footer .btn');
   r = await rel(r2);
   ok('Release du nom d’une version Jira : date de la version reprise', r.target.includes(await day(50)) && r.target.includes('Jira') && r.light === 'late', JSON.stringify(r));
+  it = await item('PAY-12');
+  ok('Feature sans date prévue propre : celle de sa release, reprise et comparée', it.light === 'late' && it.target.includes(await day(50)) && it.target.includes('release'), JSON.stringify(it));
+  // Date prévue propre à la Feature, saisie dans la sous-ligne : enregistrée dans Prism seulement
+  await p.fill('#forecast [data-fcitemdate="PAY-12"]', await iso(80));
+  await p.locator('#forecast [data-fcitemdate="PAY-12"]').dispatchEvent('change');
+  it = await item('PAY-12');
+  ok('Date prévue saisie sur la Feature : enregistrée, voyant comparé à elle', (await st()).local['PAY-12'].relTarget === await iso(80) && it.light === 'ok'
+    && await p.inputValue('#forecast [data-fcitemdate="PAY-12"]') === await iso(80) && !it.target.includes('release'), JSON.stringify(it));
+  ok('Date prévue d’une Feature sans effet sur la release', (await rel(r2)).light === 'late' && (await item('PAY-14')).light === 'late');
+  await p.fill('#forecast [data-fcitemdate="PAY-12"]', '');
+  await p.locator('#forecast [data-fcitemdate="PAY-12"]').dispatchEvent('change');
+  ok('Date prévue de la Feature effacée : celle de la release reprise', !(await st()).local['PAY-12'].relTarget && (await item('PAY-12')).light === 'late');
   ok('Jalon de la release R2 à la date de la version', await p.locator('.tl-canvas .ms.rel', { hasText: 'R2' }).count() === 1);
   await p.click('[data-act="ms-versions"]');
   ok('« Versions Jira → jalons » : pas de doublon de la release R2', !(await st()).milestones.some(m => m.label === 'R2') && (await st()).milestones.some(m => m.label === 'R1'));
@@ -171,13 +231,17 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => jiraSync()); await p.waitForFunction(() => !jiraBusy && S.order.length === 42, null, { timeout: 15000 });
   await tab('roadmap');
   r = await rel(mvp); it = await item('PAY-1');
-  ok('Scrum : l’Epic rattachée apporte ses stories', r.left === '49' && r.open === '12' && it.open === '12 / 15', JSON.stringify([r, it]));
+  ok('Scrum : l’Epic rattachée apporte ses stories', r.left === '' && it.left === '49' && it.open === '12 / 15' && it.sprints === '4 à 5 sprints', JSON.stringify([r, it]));
   const label = (await p.locator(`#forecast select[data-fcadd="${r3}"] option`).first().textContent()).trim();
   ok('Scrum : libellé du niveau au-dessus des stories (« Epic »)', label === '+ Ajouter une Epic' && await p.locator(`#forecast select[data-fcadd="${r3}"] optgroup`).count() === 1, label);
   await pick(`#forecast select[data-fcadd="${r3}"]`, 'PAY-2');
-  ok('Scrum : rattacher une autre Epic', (await rel(r3)).left === '38' && (await item('PAY-2')).open === '10 / 10');
+  ok('Scrum : rattacher une autre Epic', (await item('PAY-2')).left === '38' && (await item('PAY-2')).open === '10 / 10');
   const sEst = await p.evaluate(() => itemDates(iss('PAY-2')));
   ok('Scrum : Epic sans dates Jira estimée', sEst.est === true && /^\d{4}-\d{2}-\d{2}$/.test(sEst.s), JSON.stringify(sEst));
+  await setCat(['PAY-115', 'PAY-120'], 'new');
+  it = await item('PAY-2');
+  ok('Scrum : Epic non démarrée, « Travaux non démarrés » et pas de barre estimée', it.date === 'Travaux non démarrés' && it.light === 'notstarted' && (await rel(r3)).light === 'notstarted'
+    && (await p.evaluate(() => itemDates(iss('PAY-2')))).ns === true && await p.locator('.bar[data-bar="PAY-2"]').count() === 0 && await p.locator('.tl-ns[data-ns="PAY-2"]').count() === 1, JSON.stringify(it));
   // Nom de release échappé
   await p.evaluate(() => { S.slices[0].name = '<b>MVP</b>'; save(); render(); });
   ok('Nom de release échappé', (await p.innerHTML('#forecast')).includes('&lt;b&gt;MVP&lt;/b&gt;') && await p.locator('#view b:text-is("MVP")').count() === 0);
