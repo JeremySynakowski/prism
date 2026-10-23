@@ -34,6 +34,9 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   // Renvoie l'heure de la saisie, prise dans la page
   const notes = async (k, vals) => { await tab('wsjf'); return p.evaluate(([k, vals]) => { for (const [f, v] of Object.entries(vals)) {
     const el = document.querySelector(`select[data-wsjf="${f}"][data-key="${k}"]`); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } return Date.now(); }, [k, vals]).then(async t => { await blur(); return t; }); };
+  // Contrôle périodique (30 s) suspendu là où un contrôle de plus fausserait le scénario
+  const tickOff = () => p.evaluate(() => { window.pcTickSuspendu = pcTick; pcTick = () => {}; });
+  const tickOn = () => p.evaluate(() => { pcTick = pcTickSuspendu; });
   const dialog = () => p.locator('.modal-back', { has: p.locator('#pc-conflict') });
   const toastHas = t => p.waitForSelector(`#toast div:has-text("${t}")`, { timeout: 10000 }).then(() => true, () => false);
 
@@ -79,14 +82,14 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   // écriture. Le contrôle périodique (30 s) est suspendu : tombant entre la saisie et la fin de
   // l'enregistrement, il écrirait aussitôt les données modifiées. Délai attendu : 3 s (PC_DELAY).
   const rev1 = f.rev;
+  await tickOff();
   await p.evaluate(() => {
-    window.pcTickSuspendu = pcTick; pcTick = () => {};
     window.pcEcritures = []; window.fetchOrigine = window.fetch;
     window.fetch = (u, o) => { if (String(u).includes('/api/sync/state') && o && o.method === 'POST') pcEcritures.push(Date.now()); return fetchOrigine(u, o); };
   });
   const tSaisie = await notes('PAY-13', { bv: '20', tc: '8' });
   await until(async () => (await writes()).length === 2); await wait(1200);
-  const ecritures = await p.evaluate(() => { pcTick = pcTickSuspendu; window.fetch = fetchOrigine; return pcEcritures; });
+  const ecritures = await p.evaluate(() => { window.fetch = fetchOrigine; return pcEcritures; }); await tickOn();
   ok('Écriture différée (pas immédiate)', ecritures.length === 1 && ecritures[0] - tSaisie >= 3000, ecritures.map(t => t - tSaisie + ' ms').join(', '));
   w = await writes(); f = (await remote()).file;
   ok('Deux notes saisies : une seule écriture', w.length === 2, w.length + ' écritures');
@@ -151,7 +154,10 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   ok('Prendre l’autre poste : données reprises, tickets conservés', s.discovery[0].title === 'Version A-3' && s.local['PAY-13'].bv === 13 && s.order.length === 49 && (await base()).rev === 'rev-a-3');
 
   // 8. Le fichier change entre la lecture de son en-tête et l'écriture (409) : dialogue de choix
+  // L'en-tête périmé n'est servi qu'une fois : il doit l'être au contrôle déclenché par la saisie. Contrôle
+  // périodique suspendu, et contrôle différé de l'étape 7 (après la reprise) terminé avant de le préparer.
   f = r.file;
+  await tickOff(); await p.waitForFunction(() => !PC.timer && !PC.busy, null, { timeout: 10000 });
   await setRemote(fromA(Object.assign({}, f.state, { discovery: [Object.assign({}, fiche, { title: 'Version A-4' })] }), 'rev-a-4', 'rev-a-3'), true);
   const n409 = (await writes()).length;
   await note('PAY-13', 'bv', '8');
@@ -161,6 +167,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   await dialog().locator('button', { hasText: 'Prendre la version de POSTE-A' }).click();
   await until(async () => (await st()).discovery[0].title === 'Version A-4');
   ok('Après le 409 : version du poste A reprise, la mienne copiée', (await remote()).conflicts.length === 3 && (await base()).rev === 'rev-a-4');
+  await tickOn();
 
   // 9. Nom de poste piégé et document ajouté sur l'autre poste : texte échappé, document « absent sur ce poste »
   f = (await remote()).file;
