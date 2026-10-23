@@ -199,10 +199,26 @@ ROADMAP
   rythme bas. Elle est comparée à la date prévue : celle de la version
   Jira, sinon une date que vous saisissez dans le tableau (gardée dans
   Prism). Voyant vert : tenu même au rythme bas ; orange : tenu
-  seulement au rythme haut ; rouge : en retard même au rythme haut.
-  Comptés : stories, bugs et tâches (une epic ou une feature rattachée à
-  une version ou à une tranche apporte ses stories). Il faut le champ
-  « Story points » associé (onglet Jira).
+  seulement au rythme haut ; rouge : en retard même au rythme haut ;
+  gris : pas de date prévue, vélocité inconnue ou rien d'estimé (la
+  légende est rappelée en haut du panneau). Il faut le champ « Story
+  points » associé (onglet Jira).
+- D'où viennent les lignes : elles s'ajoutent seules. Une ligne par
+  version Jira (champ fixVersion des tickets lus) et une par tranche de
+  la story map (MVP, Release 2… : bouton « Gérer les tranches » du
+  panneau ou de l'onglet Story map) qui ont des tickets ouverts. Pour
+  faire apparaître une ligne : renseignez une version sur des tickets
+  dans Jira puis relisez le backlog, ou posez des stories dans une
+  tranche de la story map (ou dans la fiche du ticket).
+- Ce qui est compté : stories, bugs et tâches. Une epic ou une feature
+  rattachée à une version apporte ses stories. Une tranche compte les
+  stories qui y sont posées et toutes les stories restantes de leurs
+  features, même pas encore posées sur la story map. Feature répartie
+  sur plusieurs tranches : ses stories non posées comptent dans la plus
+  prioritaire (la plus haute dans « Gérer les tranches ») ; une story
+  posée compte toujours dans sa tranche, jamais deux fois. Sous le nom
+  de chaque ligne, un dépliant liste les features d'où viennent les
+  tickets ouverts (et combien ne sont pas encore posés).
 - Vélocité de la prévision : par défaut, tirée de l'historique des
   sprints lu dans Jira (champ « Sprint » associé) : points des tickets
   terminés, comptés dans leur dernier sprint, sur les 3 derniers sprints
