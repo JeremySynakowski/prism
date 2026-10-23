@@ -51,14 +51,23 @@ run_ui() {
   chromium_deps || { record "Interface" 1 "bibliothèques système de Chromium manquantes"; return; }
   ( cd "$DIR/ui" && { [ -d node_modules ] || npm install --silent; } && npx playwright install chromium >/dev/null ) \
     || { record "Interface" 1 "installation de Playwright impossible"; return; }
-  local t log code
-  for t in po invest discovery refinement libelle synchro; do
-    log="$(mktemp)"
-    bash "$DIR/ui/run-tests.sh" "$t.test.js" 2>&1 | grep -v '^Skipping host' | tee "$log" | grep -v '^PASS'
-    code=${PIPESTATUS[0]}
-    record "Interface ($t)" "$code" "$(grep -E 'réussis|CRASH' "$log" | tail -1)"
-    rm -f "$log"
+  local t tmp; tmp="$(mktemp -d)"
+  local -a suites=(po invest discovery refinement libelle synchro)
+  # Suites lancées en même temps, chacune avec son faux serveur sur un port libre ; résultats affichés
+  # ensuite dans l'ordre. Une après l'autre si PRISM_TEST_PORT impose un port, ou avec PRISM_TESTS_UN_PAR_UN=1.
+  for t in "${suites[@]}"; do
+    if [ -n "${PRISM_TEST_PORT:-}" ] || [ -n "${PRISM_TESTS_UN_PAR_UN:-}" ]; then
+      bash "$DIR/ui/run-tests.sh" "$t.test.js" > "$tmp/$t.log" 2>&1; echo $? > "$tmp/$t.code"
+    else
+      { bash "$DIR/ui/run-tests.sh" "$t.test.js" > "$tmp/$t.log" 2>&1; echo $? > "$tmp/$t.code"; } &
+    fi
   done
+  wait
+  for t in "${suites[@]}"; do
+    grep -v -e '^Skipping host' -e '^PASS' "$tmp/$t.log"
+    record "Interface ($t)" "$(cat "$tmp/$t.code" 2>/dev/null || echo 1)" "$(grep -E 'réussis|CRASH' "$tmp/$t.log" | tail -1)"
+  done
+  rm -rf "$tmp"
 }
 
 if [ "$WHAT" = tout ] || [ "$WHAT" = serveur ]; then
