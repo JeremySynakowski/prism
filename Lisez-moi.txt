@@ -221,7 +221,8 @@ ROADMAP
   Voyant vert : tenu même au rythme bas ; orange : tenu seulement au
   rythme haut ; rouge : en retard même au rythme haut ; gris : pas de
   date prévue, travaux non démarrés, vélocité inconnue, rien d'estimé ou
-  rien de rattaché (la légende est rappelée en haut du panneau). Il faut
+  rien de rattaché (la légende est rappelée en haut du panneau). Le
+  détail du calcul est replié sous « Comment c'est calculé ? ». Il faut
   le champ « Story points » associé (onglet Jira).
 - Sous chaque release, une ligne par Epic / Feature rattachée, qui porte
   les chiffres : clé, titre, US ouvertes / total, points terminés et
