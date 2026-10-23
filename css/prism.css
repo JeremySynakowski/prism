@@ -212,6 +212,7 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 /* Releases sur la frise : barre estimée (sans dates Jira) hachurée, jalon d'une release, menu « Release » d'une ligne */
 .tl-canvas .bar.est, .tl-legend i.lg-est { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.4) 0 5px, transparent 5px 10px); outline: 1px dashed var(--muted); outline-offset: -1px; }
 .tl-legend i.lg-est { background-color: var(--st-new); }
+.tl-canvas .tl-ns { position: absolute; display: flex; align-items: center; padding: 0 8px; border: 1px dashed var(--line); border-radius: 7px; font-size: 12px; font-style: italic; color: var(--muted); white-space: nowrap; }
 .tl-canvas .ms.rel { color: var(--accent); }
 .tl-canvas .ms.rel::before { background: var(--accent); }
 .tl-canvas .msl.rel { border-left-color: var(--accent); }

@@ -186,8 +186,10 @@ ROADMAP
   prévision et ses points restants. Les releases s'enchaînent dans leur
   ordre, et dans une release les Epics / Features dans l'ordre du
   backlog. Il faut des stories estimées et une vélocité connue ; sinon
-  elle reste dans « Sans dates ». Les barres datées dans Jira gardent
-  leurs dates.
+  elle reste dans « Sans dates ». Tant qu'aucune de ses stories n'est en
+  cours ou terminée, pas de barre : sa ligne reste dans le groupe de sa
+  release avec la mention « Travaux non démarrés ». Les barres datées
+  dans Jira gardent leurs dates.
 - Glissez une barre pour la déplacer, tirez ses bords pour changer les
   dates (ajustements gardés dans l'outil ; « Revenir aux dates Jira » dans
   le détail). Le symbole ✎ signale une date ajustée.
@@ -212,24 +214,36 @@ ROADMAP
   jamais modifié.
 - Bouton « Prévision de release » : « tient-on la release ? ». Un tableau
   sous la roadmap reprend toutes vos releases, même vides, dans leur
-  ordre : points terminés, points restants, tickets non estimés (nombre
-  et part : ils ne sont pas comptés, la prévision est donc optimiste,
-  signalé par *), sprints restants et date probable en fourchette, à
-  partir d'aujourd'hui : date au rythme haut, puis au rythme bas. Les
-  releases s'enchaînent : la date probable de Release 2 compte aussi le
-  travail restant de MVP. Elle est comparée à la date prévue de la
-  release : celle saisie dans le tableau (ou dans « Gérer les
-  releases »), sinon celle de la version Jira du même nom. Voyant vert :
-  tenu même au rythme bas ; orange : tenu seulement au rythme haut ;
-  rouge : en retard même au rythme haut ; gris : pas de date prévue,
-  vélocité inconnue, rien d'estimé ou rien de rattaché (la légende est
-  rappelée en haut du panneau). Il faut le champ « Story points »
-  associé (onglet Jira).
-- Sous chaque release, une ligne par Epic / Feature rattachée : clé,
-  titre, US ouvertes / total, points restants, non estimés ; menu pour
-  la changer de release, bouton « Retirer ». « + Ajouter une Epic /
-  Feature » propose celles qui ne sont pas encore rattachées (dans un
-  Jira à deux niveaux, Epic → Story : « + Ajouter une Epic »).
+  ordre. Une release n'est pas un ticket : sa ligne ne montre que sa
+  date probable (la fin de toutes ses Epics / Features), sa date prévue
+  et son voyant. Date prévue : celle saisie dans le tableau (ou dans
+  « Gérer les releases »), sinon celle de la version Jira du même nom.
+  Voyant vert : tenu même au rythme bas ; orange : tenu seulement au
+  rythme haut ; rouge : en retard même au rythme haut ; gris : pas de
+  date prévue, travaux non démarrés, vélocité inconnue, rien d'estimé ou
+  rien de rattaché (la légende est rappelée en haut du panneau). Il faut
+  le champ « Story points » associé (onglet Jira).
+- Sous chaque release, une ligne par Epic / Feature rattachée, qui porte
+  les chiffres : clé, titre, US ouvertes / total, points terminés et
+  restants, tickets non estimés (nombre et part : ils ne sont pas
+  comptés, la prévision est donc optimiste, signalé par *), sprints
+  restants et date probable en fourchette, à partir d'aujourd'hui : date
+  au rythme haut, puis au rythme bas. Sa date prévue : celle saisie sur
+  la ligne (gardée dans Prism, jamais envoyée à Jira), sinon celle de sa
+  release, rappelée en gris « (release : …) » ; son voyant compare les
+  deux. Menu pour la changer de release, bouton « Retirer ».
+  « + Ajouter une Epic / Feature » propose celles qui ne sont pas encore
+  rattachées (dans un Jira à deux niveaux, Epic → Story : « + Ajouter
+  une Epic »).
+- Travaux non démarrés : tant qu'aucune story d'une Epic / Feature n'est
+  en cours ou terminée (dans Jira), pas de date probable ni de sprints
+  restants : « Travaux non démarrés », voyant gris « Non démarrée ».
+  Idem pour une release dont aucune Epic / Feature n'a démarré.
+- Enchaînement : les Epics / Features se suivent, releases dans l'ordre
+  puis ordre du backlog ; la date probable de l'une compte aussi le
+  travail restant de celles qui la précèdent, même non démarrées (ce
+  travail occupera l'équipe), et la date de Release 2 compte celui de
+  MVP. Le même calcul place les barres estimées de la frise.
 - Ce qui est compté : stories, bugs et tâches. Une story compte dans la
   release de son Epic / Feature rattachée la plus proche. Poser des
   stories dans une tranche de la story map ne change pas la prévision.

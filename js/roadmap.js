@@ -12,7 +12,7 @@ function roadmapIssues() {
 function itemDates(i, seen = new Set()) {
   const l = LV(i.key);
   const vd = (i.fixVersions || []).map(v => v.date).filter(isDate).sort().pop() || '';
-  let s = l.start || i.start || '', e = l.end || i.due || vd || '', rollup = false, est = false;
+  let s = l.start || i.start || '', e = l.end || i.due || vd || '', rollup = false, est = false, ns = false;
   // Sans dates propres : on reprend l'enveloppe des enfants datés (ex. un epic d'après ses features) ;
   // estimée si tous ces enfants le sont
   if (!s && !e && i.level >= 1 && !seen.has(i.key)) {
@@ -20,12 +20,13 @@ function itemDates(i, seen = new Set()) {
     const kids = (children()[i.key] || []).filter(c => !c.subtask && c.level >= 1).map(c => itemDates(c, seen)).filter(d => d.s && d.e);
     if (kids.length) { s = kids.map(d => d.s).sort()[0]; e = kids.map(d => d.e).sort().pop(); rollup = true; est = kids.every(d => d.est); }
   }
-  // Toujours sans dates : position estimée d'après sa release et la vélocité (relEstimates, prevision.js)
-  if (!s && !e) { const x = relEstimates().get(i.key); if (x) { s = x.s; e = x.e; est = true; } }
+  // Toujours sans dates : position estimée d'après sa release et la vélocité (relEstimates, prevision.js), sauf si ses
+  // travaux n'ont pas démarré (ns : pas de barre, mention « Travaux non démarrés » sur sa ligne)
+  if (!s && !e) { const x = relEstimates().get(i.key); if (x && x.ns) ns = true; else if (x) { s = x.s; e = x.e; est = true; } }
   if (s && !e) e = addDays(s, 27);
   if (e && !s) s = addDays(e, -27);
   if (s && e && e < s) e = s;
-  return { s, e, ovr: !!(l.start || l.end), rollup, est };
+  return { s, e, ovr: !!(l.start || l.end), rollup, est, ns };
 }
 const parentLabel = k => iss(k) ? `${k} · ${iss(k).summary}` : k;
 function groupOf(i, shown) {
@@ -95,7 +96,8 @@ function msLayout(lo, hi, X) {
 function tlModel() {
   const rm = S.settings.roadmap, ppd = PPD[rm.scale] || 4;
   const dated = [], undated = [];
-  roadmapIssues().forEach(i => { const d = itemDates(i); (d.s && d.e ? dated : undated).push({ i, ...d }); });
+  // Travaux non démarrés (ns) : la ligne reste sur la frise, sans barre
+  roadmapIssues().forEach(i => { const d = itemDates(i); (d.s && d.e || d.ns ? dated : undated).push({ i, ...d }); });
   const pts = [...dated.flatMap(r => [r.s, r.e]), ...S.milestones.map(m => m.date), ...S.slices.map(relDate)].filter(isDate).sort();
   let lo = isDate(rm.from + '-01') ? rm.from + '-01' : (pts[0] || addDays(todayS(), -30));
   let hi = isDate(rm.to + '-01') ? monthEnd(rm.to + '-01') : (pts[pts.length - 1] || addDays(todayS(), 300));
@@ -105,7 +107,7 @@ function tlModel() {
   if (d2n(hi) - d2n(lo) > 1900) hi = addDays(lo, 1900);
   const n0 = d2n(lo), W = Math.round((d2n(hi) - n0 + 1) * ppd);
   const X = s => (d2n(s) - n0) * ppd;
-  const inRange = dated.filter(r => r.e >= lo && r.s <= hi);
+  const inRange = dated.filter(r => r.ns || (r.e >= lo && r.s <= hi));
   const parents = new Set(inRange.map(r => r.i.parent).filter(Boolean));
   const gmap = new Map();
   inRange.forEach(r => { const g = groupOf(r.i, parents) || '￿'; if (!gmap.has(g)) gmap.set(g, []); gmap.get(g).push(r); });
@@ -122,7 +124,7 @@ function tlModel() {
       .forEach(r => { rows.push({ ...r, y }); y += ROW_H; });
   });
   const pos = new Map(rows.map(r => [r.i.key, r]));
-  const edges = rm.deps ? edgesAll().filter(e => pos.has(e.from) && pos.has(e.to)).map(e => ({ ...e, a: pos.get(e.from), b: pos.get(e.to) })) : [];
+  const edges = rm.deps ? edgesAll().filter(e => pos.has(e.from) && pos.has(e.to) && !pos.get(e.from).ns && !pos.get(e.to).ns).map(e => ({ ...e, a: pos.get(e.from), b: pos.get(e.to) })) : [];
   return { lo, hi, n0, ppd, W, H: y + 10, X, rows, groups, undated, edges, outside: dated.length - inRange.length, marks, msH };
 }
 function tlHTML(m, interactive) {
@@ -149,7 +151,14 @@ function tlHTML(m, interactive) {
     c += `<div class="msl" style="left:${x}px;top:${top + 4}px;height:${m.H - 4}px"></div>`;
     c += `<${interactive ? 'button' : 'div'} class="ms" ${interactive ? `data-act="ms-edit" data-ms="${ms.id}"` : ''} style="left:${mk.x0}px;top:${top + laneY(mk.lane)}px" title="${esc(ms.kind + ' · ' + frDate(ms.date))}">${esc(ms.label)}</${interactive ? 'button' : 'div'}>`;
   });
+  // Travaux non démarrés : mention discrète à la place de la barre, à partir d'aujourd'hui (bornée à la période)
+  const t = todayS(), nsX = m.X(t < m.lo ? m.lo : t > m.hi ? m.hi : t);
   m.rows.forEach(r => {
+    if (r.ns) {
+      c += `<div class="tl-ns" data-ns="${esc(r.i.key)}" style="left:${Math.max(0, Math.min(nsX + 6, m.W - 170))}px;top:${top + r.y + 6}px;height:${ROW_H - 12}px"
+        title="${esc(`${r.i.key} · ${r.i.summary}\nAucune story en cours ou terminée : pas de date estimée tant que les travaux n’ont pas démarré`)}">Travaux non démarrés</div>`;
+      return;
+    }
     const p = progress(r.i.key), w = Math.max(wOf(r.s, r.e), 8);
     const label = esc(simple ? r.i.summary : `${r.i.summary}`);
     const rel = r.est && relModel().of.get(r.i.key), estTip = r.est ? `\nDates estimées${rel ? ` (release ${relById(rel.id).name})` : ''} : pas de dates dans Jira, position d’après la vélocité de la prévision` : '';
@@ -181,7 +190,7 @@ function tlHTML(m, interactive) {
 }
 function legendHTML() {
   return `<div class="tl-legend"><span><i style="background:var(--st-new)"></i>À faire</span><span><i style="background:var(--st-ind)"></i>En cours</span><span><i style="background:var(--st-done)"></i>Terminé</span>
-    <span><i class="lg-est"></i>Estimée (sans dates Jira)</span>
+    <span><i class="lg-est"></i>Estimée (sans dates Jira, travaux démarrés)</span>
     <span><i style="background:var(--ms);width:10px;height:10px;transform:rotate(45deg)"></i>Jalon</span><span><i style="background:var(--accent);width:10px;height:10px;transform:rotate(45deg)"></i>Release</span><span><i style="background:var(--today);width:3px"></i>Aujourd’hui</span>
     ${S.settings.roadmap.deps ? '<span>→ Dépendance (pointillés : ajoutée dans l’outil, rouge : conflit de dates)</span>' : ''}</div>`;
 }
@@ -272,7 +281,7 @@ function viewRoadmap() {
       (m.outside ? `<p class="muted">${m.outside} élément(s) hors de la période affichée.</p>` : '') +
       (m.undated.length ? `<h3 style="margin-top:18px">Sans dates <span class="muted">(${m.undated.length})</span></h3>
         <p class="sub">Ni date de début ni échéance dans Jira : placez-les sur la frise (vous pourrez ensuite déplacer et étirer les barres), ou rattachez-les à une release :
-          une barre estimée (hachurée) les place alors d’après la vélocité, dès que leurs stories sont estimées.</p>
+          une barre estimée (hachurée) les place alors d’après la vélocité, dès que leurs stories sont estimées et qu’une d’elles est en cours ou terminée.</p>
         <div class="tablewrap"><table class="grid"><tbody>${m.undated.map(r => `<tr><td>${typeBadge(r.i)}</td><td class="key">${esc(r.i.key)}</td>
           <td><button class="link" data-act="open" data-key="${esc(r.i.key)}">${esc(r.i.summary)}</button></td><td>${stBadge(r.i)}</td>
           <td>${r.i.level >= 1 ? relSelectHTML(r.i, `class="rm-rel" data-rmrel="${esc(r.i.key)}"`, true) : ''}</td>
