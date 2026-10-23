@@ -110,6 +110,8 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .chip { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 999px; font-size: 11px; padding: 1px 8px; font-weight: 600; white-space: nowrap; }
 .chip.chg-new { background: var(--ok-soft); color: var(--ok); }
 .chip.chg-mod { background: var(--warn-soft); color: var(--warn); }
+.chip.carried { background: var(--danger-soft); color: var(--danger); white-space: nowrap; }
+.sprint-sum { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
 .sync-status { font-size: 13px; color: var(--muted); }
 .chg-item { padding: 7px 0; border-bottom: 1px solid var(--line); }
 .chg-item .muted { margin-top: 2px; font-size: 13px; }

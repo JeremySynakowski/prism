@@ -9,6 +9,15 @@ const HEALTH = '#health';
 const isOpen = i => i.cat !== 'done';
 // Fin propre d'un ticket (dates de l'outil, échéance ou date de version), sans l'enveloppe déduite des enfants
 const ownEnd = i => LV(i.key).end || i.due || (i.fixVersions || []).map(v => v.date).filter(isDate).sort().pop() || '';
+// Tickets reportés : sprints terminés traversés par un ticket encore ouvert (0 sans historique, ex. ticket lu avant cette version)
+const closedSprints = i => isOpen(i) && Array.isArray(i.sprints) ? i.sprints.filter(s => s.state === 'closed') : [];
+const minSprints = () => Math.max(1, +S.settings.health.sprints || 2);
+const SPRINT_STATES = { active: 'en cours', closed: 'terminé', future: 'à venir' };
+// Pastille « ↻ N sprints » (liste WSJF, tiroir), à partir du seuil réglé
+function carriedChip(i) {
+  const n = closedSprints(i).length;
+  return n >= minSprints() ? ` <span class="chip carried" title="${esc(`Encore ouvert après ${n} sprints terminés : story trop grosse ou bloquée ?`)}">↻ ${n} sprints</span>` : '';
+}
 const keyList = l => l.slice(0, 3).map(x => x.key).join(', ') + (l.length > 3 ? '…' : '');
 const HEALTH_RULES = [
   { id: 'orphan', label: 'Sans parent', hint: 'rattachez-les à une feature ou un epic',
@@ -38,6 +47,10 @@ const HEALTH_RULES = [
       const n = isDate(i.created) ? d2n(c.today) - d2n(i.created) : 0;
       return isOpen(i) && n > c.oldDays ? `créé le ${frDate(i.created)} (il y a ${n} jours)` : '';
     } },
+  { id: 'carried', get label() { return `Reportés (${minSprints()} sprints ou plus)`; }, hint: 'encore ouverts après plusieurs sprints terminés : trop gros ou bloqués ?',
+    need: () => !J().fields.sprint ? 'Associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») pour repérer les tickets reportés de sprint en sprint.'
+      : Object.values(S.issues).some(i => Array.isArray(i.sprints)) ? '' : 'Relisez le backlog (↻ Synchroniser) pour connaître l’historique des sprints des tickets.',
+    test: (i, c) => { const l = closedSprints(i); return l.length >= c.minSprints ? `${l.length} sprints terminés sans être fini : ${l.map(x => x.name).join(', ')}` : ''; } },
 ];
 const healthOff = () => S.settings.health.off || [];
 // Recalculé à chaque appel (bandeau, panneau) : quelques tests simples par ticket
@@ -45,7 +58,7 @@ function healthReport() {
   const kids = children(), list = ordered().filter(i => !i.subtask), blockers = {};
   edgesAll().forEach(e => { const b = iss(e.from); if (b && isOpen(b)) (blockers[e.to] = blockers[e.to] || []).push(e); });
   const c = { top: Math.max(0, ...list.map(i => i.level)), wtypes: new Set(wsjfTypes()), blockers, today: todayS(),
-    oldDays: Math.max(1, +S.settings.health.oldDays || 90), kids: i => (kids[i.key] || []).filter(x => !x.subtask) };
+    oldDays: Math.max(1, +S.settings.health.oldDays || 90), minSprints: minSprints(), kids: i => (kids[i.key] || []).filter(x => !x.subtask) };
   const keys = new Set(), groups = [], notes = [];
   HEALTH_RULES.filter(r => !healthOff().includes(r.id)).forEach(r => {
     const need = r.need ? r.need() : '';
