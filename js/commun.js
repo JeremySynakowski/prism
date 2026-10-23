@@ -18,7 +18,7 @@ const WSJF_FIELDS = [
 const FAMS = { big: 'Epics / Features', work: 'Stories / Tâches' };
 const WSJF_JD = ['jd', 'Taille (jours)', 'Taille (j)', 'Taille de l’epic ou de la feature, en jours (demi-journées acceptées)'];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-const GROUPS = [['none', 'Aucun regroupement'], ['parent', 'Parent (epic)'], ['team', 'Équipe'], ['component', 'Composant'], ['label', 'Label'], ['objective', 'Objectif (outil)'], ['type', 'Type de ticket']];
+const GROUPS = [['release', 'Release'], ['none', 'Aucun regroupement'], ['parent', 'Parent (epic)'], ['team', 'Équipe'], ['component', 'Composant'], ['label', 'Label'], ['objective', 'Objectif (outil)'], ['type', 'Type de ticket']];
 const MS_KINDS = ['Release', 'Démo', 'Échéance', 'PI Planning', 'Autre'];
 const DEFAULT_SETTINGS = {
   jira: { site: '', email: '', project: '', jql: '', autoSync: false, fields: { start: '', team: '', sp: '', sprint: '', bv: '', tc: '', rr: '', js: '', jd: '', ws: '' }, allFields: [] },
@@ -26,7 +26,7 @@ const DEFAULT_SETTINGS = {
   changes: { scope: 'all' },   // panneau des changements : all, sprint (sprint actif) ou backlog   // rafraîchissement automatique, en minutes (0 : désactivé)
   health: { off: [], oldDays: 90, sprints: 2 },   // santé du backlog : règles désactivées, ancienneté (jours) d'un ticket « ancien », sprints terminés d'un ticket « reporté »
   wsjf: { types: null, showDone: false, sort: 'jira', family: 'big', famTypes: {} },   // famTypes : famille choisie par type (sinon selon le niveau)
-  roadmap: { title: 'Roadmap produit', view: 'timeline', scale: 'month', group: 'parent', types: null, showDone: true, simple: false, deps: true,
+  roadmap: { title: 'Roadmap produit', view: 'timeline', scale: 'month', group: 'release', types: null, showDone: true, simple: false, deps: true,
              from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'],
              rank: { show: false, level: null, sort: 'jira', showDone: false } },   // classement à côté de la roadmap (level : niveau de hiérarchie, null = le plus haut)
   pi: { start: '', weeks: 10, first: 1 },
@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
   storymap: { act: null, step: null, levels: null, filter: '', showDone: true, simple: false },   // levels : 2 ou 3 niveaux (null = selon la hiérarchie Jira)
   ai: { enabled: false, provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free' },
 };
-const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP' }, { id: uid(), name: 'Release 2' }, { id: uid(), name: 'Release 3' }];
+const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP', date: '' }, { id: uid(), name: 'Release 2', date: '' }, { id: uid(), name: 'Release 3', date: '' }];
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

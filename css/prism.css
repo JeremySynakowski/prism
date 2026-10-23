@@ -209,6 +209,26 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .tl-canvas svg.deps path { fill: none; stroke-width: 1.6; }
 .tl-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 10px; align-items: center; }
 .tl-legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: middle; margin-right: 4px; }
+/* Releases sur la frise : barre estimée (sans dates Jira) hachurée, jalon d'une release, menu « Release » d'une ligne */
+.tl-canvas .bar.est, .tl-legend i.lg-est { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.4) 0 5px, transparent 5px 10px); outline: 1px dashed var(--muted); outline-offset: -1px; }
+.tl-legend i.lg-est { background-color: var(--st-new); }
+.tl-canvas .ms.rel { color: var(--accent); }
+.tl-canvas .ms.rel::before { background: var(--accent); }
+.tl-canvas .msl.rel { border-left-color: var(--accent); }
+.tl-left .rm-rel { flex: none; width: 84px; margin-left: 6px; padding: 1px 2px; font-size: 11px; color: var(--muted); }
+.tl-left .r > .link + .rm-rel { margin-left: auto; }
+.slice-row .sl-date { flex: none; width: 150px; }
+.fc-table tr.fc-rel td { border-top: 2px solid var(--line); }
+.fc-table tr.fc-sub td { font-size: 13px; background: var(--panel); }
+.fc-table tr.fc-sub td[data-c="name"] { padding-left: 22px; }
+.fc-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fc-item .fc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-item .link, .fc-item .type { flex: none; white-space: nowrap; }
+.fc-jira { font-size: 12px; margin-top: 2px; white-space: nowrap; }
+.fc-acts { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
+.fc-acts select { font-size: 12px; padding: 1px 4px; }
+.fc-table tr.fc-add td { padding-left: 22px; font-size: 13px; }
+.fc-addsel { font-size: 12px; padding: 2px 4px; max-width: 420px; }
 
 /* Vue colonnes */
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 12px; overflow-x: auto; align-items: start; }

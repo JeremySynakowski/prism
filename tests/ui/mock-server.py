@@ -69,7 +69,7 @@ def variant(name):
         get('PAY-105')['fields']['customfield_10020'] = [SP9, SP10, SP11, SP12]
         get('PAY-106')['fields']['customfield_10020'] = [f"com.atlassian.greenhopper.service.sprint.Sprint@1a[id={x['id']},rapidViewId=1,state={x['state'].upper()},name={x['name']},startDate=2026-01-01]" for x in (SP10, SP11, SP12)]
         f = get('PAY-108')['fields']; f['customfield_10020'] = [SP9, SP10, SP11]; f['status'] = st('done')
-    if name == 'prevision':
+    if name in ('prevision', 'scrum'):
         # Prévision de release : sprints datés (14 jours), stories terminées dans les sprints clos 8 à 11
         # (vélocité 3, 10, 12, 16), versions datées par rapport à aujourd'hui, une version sans date (R3),
         # une au nom à échapper, une entièrement terminée (R0), une story de R1 sans estimation
@@ -91,6 +91,15 @@ def variant(name):
         get('PAY-124')['fields']['fixVersions'] = [{"name": "R3"}, {"name": "<b>R4</b>"}]
         R0 = {"name": "R0", "releaseDate": day(-20)}
         get('PAY-129')['fields']['fixVersions'] = [R0]; get('PAY-134')['fields']['fixVersions'] = [R0]
+    if name == 'scrum':
+        # Jira Scrum à deux niveaux (Epic → Story) : les Features disparaissent, leurs stories passent sous l'Epic,
+        # qui devient le niveau juste au-dessus des stories (hierarchyLevel 1)
+        feat = {x['key']: x['fields']['parent']['key'] for x in I if x['fields']['issuetype']['name'] == 'Feature'}
+        I[:] = [x for x in I if x['key'] not in feat]
+        for x in I:
+            f = x['fields']
+            if f['issuetype']['name'] == 'Epic': f['issuetype'] = dict(f['issuetype'], hierarchyLevel=1)
+            if f.get('parent') and f['parent']['key'] in feat: f['parent'] = {'key': feat[f['parent']['key']]}
     if name != 'modifie': return
     get('PAY-106')['fields']['status'] = st('done')
     f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13; f['customfield_10020'] = [SP12]

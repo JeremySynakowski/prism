@@ -64,7 +64,8 @@ function renderDrawer() {
         <div><label class="f">Début sur la roadmap</label><input type="date" class="f-input" data-ld="start" value="${esc(d.s)}"></div>
         <div><label class="f">Fin sur la roadmap</label><input type="date" class="f-input" data-ld="end" value="${esc(d.e)}"></div>
       </div>
-      <p class="muted" style="margin:4px 0">${d.ovr ? 'Dates ajustées dans l’outil. <button class="btn small" data-act="dates-reset">Revenir aux dates Jira</button>' : 'Dates issues de Jira (début, échéance ou date de version).'}</p>
+      <p class="muted" style="margin:4px 0">${d.ovr ? 'Dates ajustées dans l’outil. <button class="btn small" data-act="dates-reset">Revenir aux dates Jira</button>' : d.est ? 'Dates estimées : pas de dates dans Jira, position d’après sa release et la vélocité de la prévision.' : 'Dates issues de Jira (début, échéance ou date de version).'}</p>
+      ${relDrawerHTML(i)}
       <div class="grid2">
         <div><label class="f">Objectif / thème</label><input type="text" class="f-input" data-lf="objective" value="${esc(l.objective || '')}" placeholder="ex. Réduire le churn"></div>
         <div><label class="f">Colonne (vue Maintenant / Ensuite)</label><select class="f-input" data-lh="horizon"><option value="">À planifier</option>${S.settings.roadmap.columns.map((c, n) => `<option value="${n}" ${l.horizon === n ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>

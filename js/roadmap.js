@@ -2,7 +2,7 @@
 'use strict';
 
 /* ------------------------------ Roadmap ------------------------------ */
-const SIDE = 290, HEAD_H = 48, MS_H = 34, GROUP_H = 30, ROW_H = 36;
+const SIDE = 330, HEAD_H = 48, MS_H = 34, GROUP_H = 30, ROW_H = 36;
 const PPD = { month: 4, quarter: 1.6, pi: 2.4 };
 function rmTypes() { const t = S.settings.roadmap.types; return t || typesPresent().filter(x => x.level >= 1).map(x => x.name); }
 function roadmapIssues() {
@@ -12,17 +12,20 @@ function roadmapIssues() {
 function itemDates(i, seen = new Set()) {
   const l = LV(i.key);
   const vd = (i.fixVersions || []).map(v => v.date).filter(isDate).sort().pop() || '';
-  let s = l.start || i.start || '', e = l.end || i.due || vd || '', rollup = false;
-  // Sans dates propres : on reprend l'enveloppe des enfants datés (ex. un epic d'après ses features)
+  let s = l.start || i.start || '', e = l.end || i.due || vd || '', rollup = false, est = false;
+  // Sans dates propres : on reprend l'enveloppe des enfants datés (ex. un epic d'après ses features) ;
+  // estimée si tous ces enfants le sont
   if (!s && !e && i.level >= 1 && !seen.has(i.key)) {
     seen.add(i.key);
     const kids = (children()[i.key] || []).filter(c => !c.subtask && c.level >= 1).map(c => itemDates(c, seen)).filter(d => d.s && d.e);
-    if (kids.length) { s = kids.map(d => d.s).sort()[0]; e = kids.map(d => d.e).sort().pop(); rollup = true; }
+    if (kids.length) { s = kids.map(d => d.s).sort()[0]; e = kids.map(d => d.e).sort().pop(); rollup = true; est = kids.every(d => d.est); }
   }
+  // Toujours sans dates : position estimée d'après sa release et la vélocité (relEstimates, prevision.js)
+  if (!s && !e) { const x = relEstimates().get(i.key); if (x) { s = x.s; e = x.e; est = true; } }
   if (s && !e) e = addDays(s, 27);
   if (e && !s) s = addDays(e, -27);
   if (s && e && e < s) e = s;
-  return { s, e, ovr: !!(l.start || l.end), rollup };
+  return { s, e, ovr: !!(l.start || l.end), rollup, est };
 }
 const parentLabel = k => iss(k) ? `${k} · ${iss(k).summary}` : k;
 function groupOf(i, shown) {
@@ -34,9 +37,10 @@ function groupOf(i, shown) {
   if (g === 'label') return (i.labels || [])[0] || '';
   if (g === 'objective') return LV(i.key).objective || '';
   if (g === 'type') return i.type;
+  if (g === 'release') { const r = relModel().of.get(i.key); return r ? r.id : ''; }
   return 'all';
 }
-const NONE_LABEL = { parent: '(sans parent)', team: '(sans équipe)', component: '(sans composant)', label: '(sans label)', objective: '(sans objectif)' };
+const NONE_LABEL = { release: 'Sans release', parent: '(sans parent)', team: '(sans équipe)', component: '(sans composant)', label: '(sans label)', objective: '(sans objectif)' };
 function segments(lo, hi, kind) {
   const out = [];
   if (kind === 'pi') {
@@ -76,6 +80,8 @@ function msLayout(lo, hi, X) {
   const t = todayS();
   const marks = S.milestones.filter(ms => isDate(ms.date) && ms.date >= lo && ms.date <= hi)
     .map(ms => ({ ms, x0: X(ms.date) - 5, w: 15 + labelWidth(ms.label) }));   // losange (11 px) + écart, puis le texte
+  // Release datée : son jalon, à sa date prévue
+  S.slices.forEach(r => { const d = relDate(r); if (isDate(d) && d >= lo && d <= hi) marks.push({ rel: r, date: d, x0: X(d) - 5, w: 15 + labelWidth(r.name) }); });
   if (t >= lo && t <= hi) marks.push({ today: true, x0: X(t), w: 11 + labelWidth('Aujourd’hui') * 10 / 11 });
   marks.sort((a, b) => a.x0 - b.x0 || (a.today ? -1 : 1));
   const ends = [];
@@ -90,7 +96,7 @@ function tlModel() {
   const rm = S.settings.roadmap, ppd = PPD[rm.scale] || 4;
   const dated = [], undated = [];
   roadmapIssues().forEach(i => { const d = itemDates(i); (d.s && d.e ? dated : undated).push({ i, ...d }); });
-  const pts = [...dated.flatMap(r => [r.s, r.e]), ...S.milestones.map(m => m.date)].filter(isDate).sort();
+  const pts = [...dated.flatMap(r => [r.s, r.e]), ...S.milestones.map(m => m.date), ...S.slices.map(relDate)].filter(isDate).sort();
   let lo = isDate(rm.from + '-01') ? rm.from + '-01' : (pts[0] || addDays(todayS(), -30));
   let hi = isDate(rm.to + '-01') ? monthEnd(rm.to + '-01') : (pts[pts.length - 1] || addDays(todayS(), 300));
   if (!rm.from) lo = monthStart(addDays(lo, -12));
@@ -103,12 +109,17 @@ function tlModel() {
   const parents = new Set(inRange.map(r => r.i.parent).filter(Boolean));
   const gmap = new Map();
   inRange.forEach(r => { const g = groupOf(r.i, parents) || '￿'; if (!gmap.has(g)) gmap.set(g, []); gmap.get(g).push(r); });
-  const names = [...gmap.keys()].sort((a, b) => a.localeCompare(b, 'fr'));
+  // Par release : dans l'ordre des releases, « Sans release » à la fin, lignes dans l'ordre du backlog
+  const byRel = rm.group === 'release', rank = new Map(S.slices.map((s, n) => [s.id, n])), bpos = new Map(S.order.map((k, n) => [k, n]));
+  const names = [...gmap.keys()].sort(byRel ? (a, b) => (rank.has(a) ? rank.get(a) : 1e9) - (rank.has(b) ? rank.get(b) : 1e9) : (a, b) => a.localeCompare(b, 'fr'));
+  const relName = r => r.name + (relDate(r) ? ` · ${frDate(relDate(r))}` : '');
+  const gName = g => g === '￿' ? NONE_LABEL[rm.group] || '—' : byRel && relById(g) ? relName(relById(g)) : g;
   const { marks, msH } = msLayout(lo, hi, X);
   let y = msH; const rows = [], groups = [];
   names.forEach(g => {
-    if (rm.group !== 'none') { groups.push({ name: g === '￿' ? NONE_LABEL[rm.group] || '—' : g, y }); y += GROUP_H; }
-    gmap.get(g).sort((a, b) => (parentLabel(b.i.key) === g) - (parentLabel(a.i.key) === g) || a.s.localeCompare(b.s)).forEach(r => { rows.push({ ...r, y }); y += ROW_H; });
+    if (rm.group !== 'none') { groups.push({ name: gName(g), y }); y += GROUP_H; }
+    gmap.get(g).sort(byRel ? (a, b) => bpos.get(a.i.key) - bpos.get(b.i.key) : (a, b) => (parentLabel(b.i.key) === g) - (parentLabel(a.i.key) === g) || a.s.localeCompare(b.s))
+      .forEach(r => { rows.push({ ...r, y }); y += ROW_H; });
   });
   const pos = new Map(rows.map(r => [r.i.key, r]));
   const edges = rm.deps ? edgesAll().filter(e => pos.has(e.from) && pos.has(e.to)).map(e => ({ ...e, a: pos.get(e.from), b: pos.get(e.to) })) : [];
@@ -128,6 +139,12 @@ function tlHTML(m, interactive) {
   const laneY = lane => 4 + lane * MS_LANE;
   m.marks.forEach(mk => {
     if (mk.today) { c += `<div class="today" style="left:${mk.x0}px;top:${top}px;height:${m.H}px"><span style="top:${laneY(mk.lane) + 1}px">Aujourd’hui</span></div>`; return; }
+    if (mk.rel) {
+      const tag = interactive ? 'button' : 'div';
+      c += `<div class="msl rel" style="left:${mk.x0 + 5}px;top:${top + 4}px;height:${m.H - 4}px"></div>`;
+      c += `<${tag} class="ms rel" ${interactive ? `data-act="rel-edit" data-id="${esc(mk.rel.id)}"` : ''} style="left:${mk.x0}px;top:${top + laneY(mk.lane)}px" title="${esc('Release · ' + frDate(mk.date))}">${esc(mk.rel.name)}</${tag}>`;
+      return;
+    }
     const ms = mk.ms, x = mk.x0 + 5;
     c += `<div class="msl" style="left:${x}px;top:${top + 4}px;height:${m.H - 4}px"></div>`;
     c += `<${interactive ? 'button' : 'div'} class="ms" ${interactive ? `data-act="ms-edit" data-ms="${ms.id}"` : ''} style="left:${mk.x0}px;top:${top + laneY(mk.lane)}px" title="${esc(ms.kind + ' · ' + frDate(ms.date))}">${esc(ms.label)}</${interactive ? 'button' : 'div'}>`;
@@ -135,8 +152,9 @@ function tlHTML(m, interactive) {
   m.rows.forEach(r => {
     const p = progress(r.i.key), w = Math.max(wOf(r.s, r.e), 8);
     const label = esc(simple ? r.i.summary : `${r.i.summary}`);
-    c += `<div class="bar ${esc(r.i.cat)} ${w < 90 ? 'narrow' : ''} ${interactive ? 'edit' : ''} ${interactive && r.ovr ? 'ovr' : ''}" ${interactive ? `data-bar="${esc(r.i.key)}"` : ''}
-      style="left:${m.X(r.s)}px;top:${top + r.y + 6}px;width:${w}px;height:${ROW_H - 12}px" title="${esc(`${r.i.key} · ${r.i.summary}\n${frDate(r.s)} → ${frDate(r.e)}${p ? `\nAvancement : ${p.done}/${p.total} (${p.pct} %)` : ''}`)}">
+    const rel = r.est && relModel().of.get(r.i.key), estTip = r.est ? `\nDates estimées${rel ? ` (release ${relById(rel.id).name})` : ''} : pas de dates dans Jira, position d’après la vélocité de la prévision` : '';
+    c += `<div class="bar ${esc(r.i.cat)} ${w < 90 ? 'narrow' : ''} ${r.est ? 'est' : ''} ${interactive ? 'edit' : ''} ${interactive && r.ovr ? 'ovr' : ''}" ${interactive ? `data-bar="${esc(r.i.key)}"` : ''}
+      style="left:${m.X(r.s)}px;top:${top + r.y + 6}px;width:${w}px;height:${ROW_H - 12}px" title="${esc(`${r.i.key} · ${r.i.summary}\n${frDate(r.s)} → ${frDate(r.e)}${estTip}${p ? `\nAvancement : ${p.done}/${p.total} (${p.pct} %)` : ''}`)}">
       ${p && !simple ? `<i style="width:${p.pct}%"></i>` : ''}<span>${label}</span>${interactive ? '<b class="h l"></b><b class="h r"></b>' : ''}</div>`;
   });
   if (m.edges.length) {
@@ -155,14 +173,16 @@ function tlHTML(m, interactive) {
     if (g) { left += `<div class="r g" style="height:${GROUP_H}px" title="${esc(g.name)}"><span class="lbl">${esc(g.name)}</span></div>`; return; }
     const p = progress(r.i.key);
     const txt = `${simple ? '' : `<span class="key">${esc(r.i.key)}</span>`}<span class="lbl">${esc(r.i.summary)}</span>`;
-    left += `<div class="r" style="height:${ROW_H}px" title="${esc(r.i.key + ' · ' + r.i.summary)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(r.i.key)}" style="display:flex;gap:6px;overflow:hidden;min-width:0">${txt}</button>` : txt}${p && !simple ? `<span class="pct">${p.pct} %</span>` : ''}</div>`;
+    const menu = interactive && !simple && r.i.level >= 1 ? relSelectHTML(r.i, `class="rm-rel" data-rmrel="${esc(r.i.key)}"`, true) : '';
+    left += `<div class="r" style="height:${ROW_H}px" title="${esc(r.i.key + ' · ' + r.i.summary)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(r.i.key)}" style="display:flex;gap:6px;overflow:hidden;min-width:0">${txt}</button>` : txt}${p && !simple ? `<span class="pct">${p.pct} %</span>` : ''}${menu}</div>`;
   });
   return `<div class="tl-wrap"><div class="tl-left" style="width:${SIDE}px">${left}</div>
     <div class="tl-scroll" ${interactive ? 'id="tl-scroll"' : ''}><div class="tl-canvas" style="width:${m.W}px;height:${H}px">${c}</div></div></div>`;
 }
 function legendHTML() {
   return `<div class="tl-legend"><span><i style="background:var(--st-new)"></i>À faire</span><span><i style="background:var(--st-ind)"></i>En cours</span><span><i style="background:var(--st-done)"></i>Terminé</span>
-    <span><i style="background:var(--ms);width:10px;height:10px;transform:rotate(45deg)"></i>Jalon</span><span><i style="background:var(--today);width:3px"></i>Aujourd’hui</span>
+    <span><i class="lg-est"></i>Estimée (sans dates Jira)</span>
+    <span><i style="background:var(--ms);width:10px;height:10px;transform:rotate(45deg)"></i>Jalon</span><span><i style="background:var(--accent);width:10px;height:10px;transform:rotate(45deg)"></i>Release</span><span><i style="background:var(--today);width:3px"></i>Aujourd’hui</span>
     ${S.settings.roadmap.deps ? '<span>→ Dépendance (pointillés : ajoutée dans l’outil, rouge : conflit de dates)</span>' : ''}</div>`;
 }
 function boardHTML() {
@@ -209,7 +229,7 @@ function rankHTML() {
   const prog = level >= 1, cols = prog ? 7 : 6;
   const rows = groups.map(g => (g.grp === null ? '' : grpHead(g.grp, g.list.length, cols)) + g.list.map(i => {
     const jr = g.jiraRank.get(i.key), d = itemDates(i), p = prog ? progress(i.key) : null;
-    const dates = d.s && d.e ? `<span ${d.rollup ? 'class="muted" title="Dates déduites des enfants"' : ''}>${dShort(d.s)} → ${dShort(d.e)}</span>` : '<span class="muted" title="Sans dates">–</span>';
+    const dates = d.s && d.e ? `<span ${d.est ? 'class="muted" title="Dates estimées d’après la release et la vélocité"' : d.rollup ? 'class="muted" title="Dates déduites des enfants"' : ''}>${dShort(d.s)} → ${dShort(d.e)}</span>` : '<span class="muted" title="Sans dates">–</span>';
     // Type visible d'un coup d'œil : badge coloré et liseré de la même couleur à gauche de la ligne
     return `<tr data-tc="${typeClass(i)}"${grpAttr(g)}>
       <td>${wsjfOrder ? wRankHTML(jr, g.wRank.get(i.key)) : `<span class="muted">${jr}</span>`}</td>
@@ -251,9 +271,11 @@ function viewRoadmap() {
     body = (m.rows.length ? tlHTML(m, true) : `<div class="empty">Aucun élément daté dans la période.${m.undated.length ? ' Planifiez les éléments ci-dessous.' : ''}</div>`) + legendHTML() +
       (m.outside ? `<p class="muted">${m.outside} élément(s) hors de la période affichée.</p>` : '') +
       (m.undated.length ? `<h3 style="margin-top:18px">Sans dates <span class="muted">(${m.undated.length})</span></h3>
-        <p class="sub">Ni date de début ni échéance dans Jira : placez-les sur la frise (vous pourrez ensuite déplacer et étirer les barres).</p>
+        <p class="sub">Ni date de début ni échéance dans Jira : placez-les sur la frise (vous pourrez ensuite déplacer et étirer les barres), ou rattachez-les à une release :
+          une barre estimée (hachurée) les place alors d’après la vélocité, dès que leurs stories sont estimées.</p>
         <div class="tablewrap"><table class="grid"><tbody>${m.undated.map(r => `<tr><td>${typeBadge(r.i)}</td><td class="key">${esc(r.i.key)}</td>
           <td><button class="link" data-act="open" data-key="${esc(r.i.key)}">${esc(r.i.summary)}</button></td><td>${stBadge(r.i)}</td>
+          <td>${r.i.level >= 1 ? relSelectHTML(r.i, `class="rm-rel" data-rmrel="${esc(r.i.key)}"`, true) : ''}</td>
           <td style="text-align:right"><button class="btn small" data-act="tl-place" data-key="${esc(r.i.key)}">Placer sur la frise</button></td></tr>`).join('')}</tbody></table></div>` : '');
   } else body = boardHTML();
   return `
@@ -267,7 +289,7 @@ function viewRoadmap() {
       <span class="grow"></span>
       <button class="btn" data-act="ms-new">+ Jalon</button>
       <button class="btn" data-act="ms-versions" title="Créer un jalon pour chaque version Jira ayant une date de livraison">Versions Jira → jalons</button>
-      <button class="btn" data-act="fc-toggle" aria-pressed="${S.settings.forecast.show ? 'true' : 'false'}" title="Date probable de chaque version Jira et tranche de la story map, d’après la vélocité (cliquez de nouveau pour la masquer)">${S.settings.forecast.show ? '✓ ' : ''}Prévision de release</button>
+      <button class="btn" data-act="fc-toggle" aria-pressed="${S.settings.forecast.show ? 'true' : 'false'}" title="Date probable de chaque release et version Jira, d’après la vélocité (cliquez de nouveau pour la masquer)">${S.settings.forecast.show ? '✓ ' : ''}Prévision de release</button>
       <button class="btn" data-act="rm-export">Exporter en HTML</button>
       <button class="btn primary" data-act="rm-print">Imprimer / PDF</button>
     </div>
@@ -357,6 +379,12 @@ function msModal(ms) {
     { label: 'Enregistrer', cls: 'primary', act: () => {
       const date = $('#ms-date', m).value, label = $('#ms-label', m).value.trim();
       if (!isDate(date) || !label) { toast('Indiquez une date et un libellé', 'err'); return false; }
+      // Nom d'une release : c'est sa date prévue (pas de jalon en double)
+      const rel = relByName(label);
+      if (rel) {
+        rel.date = date; S.milestones = S.milestones.filter(x => x.id !== ms.id);
+        save(); render(); toast(`Date prévue de la release ${rel.name} : ${frDate(date)}`, 'ok'); return;
+      }
       Object.assign(ms, { date, label, kind: $('#ms-kind', m).value });
       if (isNew) S.milestones.push(ms);
       save(); render();
@@ -368,6 +396,7 @@ function versionsToMilestones() {
   Object.values(S.issues).forEach(i => (i.fixVersions || []).forEach(v => { if (isDate(v.date)) vs.set(v.name, v.date); }));
   let n = 0;
   vs.forEach((date, name) => {
+    if (relByName(name)) return;   // release du même nom : la date de la version est déjà son jalon
     const ex = S.milestones.find(m => m.fromVersion === name);
     if (ex) { ex.date = date; return; }
     S.milestones.push({ id: uid(), date, label: name, kind: 'Release', fromVersion: name }); n++;

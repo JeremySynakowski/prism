@@ -78,7 +78,7 @@ const typeBadge = i => `<span class="type ${typeClass(i)}">${esc(i.type)}</span>
 const stBadge = i => `<span class="st ${esc(i.cat)}">${esc(i.status)}</span>`;
 // Hiérarchie et avancement recalculés une fois par rendu (invalidateModel)
 let childrenCache = null, progressCache = new Map();
-function invalidateModel() { childrenCache = null; progressCache = new Map(); scaleCache = null; lvl1Cache = null; }
+function invalidateModel() { childrenCache = null; progressCache = new Map(); scaleCache = null; lvl1Cache = null; relCache = null; }
 function children() {
   if (childrenCache) return childrenCache;
   const m = {};

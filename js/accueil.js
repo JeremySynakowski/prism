@@ -49,7 +49,8 @@ function homeWsjf() {
 }
 // ④ Prochains jalons de la roadmap (aujourd'hui compris)
 function homeMilestones() {
-  const t = todayS(), list = S.milestones.filter(m => isDate(m.date) && m.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, HOME_MS);
+  const t = todayS(), rels = S.slices.map(r => ({ label: r.name, date: relDate(r), kind: 'Release' }));   // une release datée est un jalon
+  const list = [...S.milestones, ...rels].filter(m => isDate(m.date) && m.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, HOME_MS);
   const when = d => { const k = d2n(d) - d2n(t); return k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : `dans ${k} j`; };
   const body = list.length ? `<ul class="home-list">${list.map(m => `<li><b>${esc(m.label)}</b> <span class="muted">${esc(m.kind || '')}</span><span class="home-right">${frDate(m.date)} · ${when(m.date)}</span></li>`).join('')}</ul>`
     : '<p class="muted">Aucun jalon à venir : ajoutez-en dans la Roadmap.</p>';
