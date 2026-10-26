@@ -85,10 +85,11 @@ function relUps(i, f) {
     if (x.level >= 1 && (of.get(x.key) || {}).id === id) f(x);
   }
 }
-/* Enchaînement, un seul calcul pour le tableau de prévision et les barres estimées de la frise : les stories ouvertes et
-   estimées des releases sont mises bout à bout, release après release (ordre des releases), puis par Epic / Feature
-   rattachée dans l'ordre du backlog ; chacune a ses points cumulés depuis aujourd'hui (from → to). Les stories sans
-   points n'avancent pas le calendrier. Une Epic / Feature est démarrée si au moins une des stories comptées sur sa ligne
+/* Enchaînement, un seul calcul pour le tableau de prévision et les barres estimées de la frise : les releases se suivent
+   (ordre des releases), chacune démarrant après tout le travail restant de celles qui la précèdent. Dans une release, les
+   Epics / Features rattachées sont indépendantes : chacune part du début de sa release et n'avance que de ses propres
+   stories ouvertes et estimées (from → to : points cumulés depuis aujourd'hui) ; la release finit avec tout son travail
+   (somme de ses Epics / Features). Les stories sans points n'avancent pas le calendrier. Une Epic / Feature est démarrée si au moins une des stories comptées sur sa ligne
    (pas celles d'une Feature rattachée à part) est en cours ou terminée (catégorie de statut Jira « indeterminate » ou
    « done ») ; le travail restant des non démarrées compte quand même (il occupera l'équipe), seule leur date n'est pas donnée.
    { steps : [{ i, from, to }], started : Set des clés démarrées, end : Map clé (rattachée ou release « s:id ») → points cumulés à sa fin } */
@@ -102,11 +103,13 @@ function relPlan() {
   const list = all.filter(i => i.cat !== 'done' && num(i.sp) > 0);
   list.sort((a, b) => rank.get(of(a.key).id) - rank.get(of(b.key).id) || pos.get(of(a.key).by.key) - pos.get(of(b.key).by.key)
     || pos.get(unit(a)) - pos.get(unit(b)) || pos.get(a.key) - pos.get(b.key));
-  let cum = 0;
+  let cum = 0, base = 0, rel = null;
   const steps = list.map(i => {
-    const from = cum; cum += num(i.sp);
-    end.set(of(i.key).by.key, cum); end.set('s:' + of(i.key).id, cum);
-    return { i, from, to: cum };
+    const r = of(i.key), k = r.by.key;
+    if (r.id !== rel) { rel = r.id; base = cum; }
+    const from = end.has(k) ? end.get(k) : base, to = from + num(i.sp);
+    cum += num(i.sp); end.set(k, to); end.set('s:' + r.id, cum);
+    return { i, from, to };
   });
   return (m.plan = { steps, started, end });
 }
@@ -379,13 +382,13 @@ function forecastHTML() {
         <li>Date prévue : celle saisie, sinon celle de la version Jira du même nom (jalon sur la roadmap). Une Epic / Feature peut avoir la sienne, sinon elle reprend celle de sa release.</li>
         <li>Date probable : seulement une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.
           Une release dont une Epic / Feature n’a pas démarré n’a pas de date probable non plus.</li>
-        <li>Les Epics / Features s’enchaînent (releases dans l’ordre, puis ordre du backlog) : chacune attend le travail restant de celles qui la précèdent, même non démarrées.</li>
+        <li>Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent, même non démarré. Dans une release, les Epics / Features sont indépendantes : chacune part du début de sa release avec son seul travail ; la release finit avec tout son travail.</li>
         <li>Versions Jira (champ fixVersion des tickets) : pour information, chacune comptée depuis aujourd’hui.</li>
       </ul>
     </details>
     <div class="tablewrap"><table class="grid fc-table">
       <thead><tr>${th('Périmètre')}${th('Ouverts', 'Stories, bugs et tâches non terminés (Epic / Feature : ouverts / total)', true)}${th('Points terminés', '', true)}${th('Points restants', '', true)}${th('Non estimés', 'Tickets ouverts sans story points', true)}
-        ${th('Sprints restants', 'Depuis aujourd’hui, avec le travail restant des Epics / Features qui précèdent')}${th('Date probable')}${th('Date prévue')}${th('Voyant')}</tr></thead>
+        ${th('Sprints restants', 'Depuis aujourd’hui, avec le travail restant des releases qui précèdent')}${th('Date probable')}${th('Date prévue')}${th('Voyant')}</tr></thead>
       <tbody>${rows || `<tr><td colspan="9" class="empty">Aucune release à prévoir pour l’instant.<br>Créez vos releases (MVP, Release 2…) avec « Gérer les releases » puis rattachez-y vos Epics / Features ;
         ou, dans Jira, renseignez une version (fixVersion) sur des tickets puis relisez le backlog.</td></tr>`}</tbody>
     </table></div>

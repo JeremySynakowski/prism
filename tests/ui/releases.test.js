@@ -92,13 +92,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Explication : rattacher ses Epics à une release', sub.includes('Rattachez vos Epics') && sub.length < 300, sub);
   const origin = (await p.textContent('#forecast .fc-origin')).replace(/\s+/g, ' ');
   ok('Explication : héritage, enchaînement des releases, versions Jira à part', origin.includes('suivent') && origin.includes('enchaînent') && origin.includes('fixVersion'), origin);
-  ok('Explication : chiffres par Epic / Feature, date seulement une fois les travaux démarrés, travail des non démarrées compté',
-    origin.includes('par Epic / Feature') && origin.includes('Travaux non démarrés') && origin.includes('en cours ou terminée') && origin.includes('même non démarrées'), origin);
+  ok('Explication : chiffres par Epic / Feature, date seulement une fois les travaux démarrés, releases enchaînées, Epics / Features d’une release indépendantes',
+    origin.includes('par Epic / Feature') && origin.includes('Travaux non démarrés') && origin.includes('en cours ou terminée') && origin.includes('même non démarré')
+    && origin.includes('Epics / Features sont indépendantes'), origin);
 
   // 3. Détail du ticket : champ « Release »
   await p.evaluate(() => openDrawer('PAY-13'));
   await pick('.drawer select[data-lrel]', r2);
-  ok('Détail d’une Feature : champ Release', (await st()).local['PAY-13'].release === r2 && (await item('PAY-13')).left === '19' && (await item('PAY-13')).sprints === '5 à 7 sprints');
+  ok('Détail d’une Feature : champ Release', (await st()).local['PAY-13'].release === r2 && (await item('PAY-13')).left === '19' && (await item('PAY-13')).sprints === '4 à 5 sprints');
   await p.evaluate(() => openDrawer('PAY-10'));
   const inh = (await p.locator('.drawer select[data-lrel] option').first().textContent()).replace(/\s+/g, ' ');
   ok('Feature sans rattachement propre : release héritée de son Epic indiquée', await p.inputValue('.drawer select[data-lrel]') === '' && inh.includes('PAY-1') && inh.includes('MVP'), inh);
@@ -117,7 +118,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const keys = await p.$$eval('.tl-left .r', l => l.map(x => x.classList.contains('g') ? '|' : (x.querySelector('.key') || {}).textContent).filter(Boolean).join(' '));
   ok('Lignes rangées sous leur release, dans l’ordre chronologique (début, puis ordre du backlog)', keys.startsWith('| PAY-1 PAY-10 PAY-11 | PAY-12 PAY-14 PAY-13 | PAY-'), keys);
   const est = await p.evaluate(() => itemDates(iss('PAY-14')));
-  ok('Feature sans dates Jira : barre estimée après le travail qui la précède (68 à 87 points, 12,7 points par sprint de 14 jours)', est.est === true && est.s === await iso(75) && est.e === await iso(96), JSON.stringify(est));
+  ok('Feature sans dates Jira : barre estimée après la release qui précède, indépendamment des autres Features de sa release (30 à 49 points, 12,7 points par sprint de 14 jours)',
+    est.est === true && est.s === await iso(33) && est.e === await iso(54), JSON.stringify(est));
   const estBar = p.locator('.bar.est[data-bar="PAY-14"]');
   ok('Barre estimée visible, hachurée, infobulle « estimée »', await estBar.count() === 1 && (await estBar.getAttribute('title')).includes('estimée')
     && (await estBar.evaluate(e => getComputedStyle(e).backgroundImage)).includes('gradient') && await p.locator('.bar.est').count() === 1);
@@ -125,18 +127,18 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Plus dans « Sans dates » une fois estimée', await p.locator('[data-act="tl-place"][data-key="PAY-14"]').count() === 0 && await p.locator('[data-act="tl-place"][data-key="PAY-16"]').count() === 1);
   ok('Légende : barre estimée', (await p.textContent('.tl-legend')).includes('Estimée'));
 
-  // Travaux non démarrés : PAY-13 (sa seule story en cours repasse « à faire ») n'a plus de date, mais son travail restant
-  // occupe toujours l'équipe : PAY-14, après elle, garde sa place (87 points cumulés)
+  // Travaux non démarrés : PAY-13 (sa seule story en cours repasse « à faire ») n'a plus de date ; son travail restant
+  // ne retarde pas les autres Features de la release : PAY-14 garde ses dates (30 + 19 points)
   const setCat = (keys, cat) => p.evaluate(([keys, cat]) => { keys.forEach(k => { S.issues[k].cat = cat; }); jiraDirty = true; save(); render(); }, [keys, cat]);
   await setCat(['PAY-115'], 'new');
   it = await item('PAY-13');
   ok('Feature non démarrée : « Travaux non démarrés » à la place de la date probable, ni sprints, voyant gris', it.date === 'Travaux non démarrés' && it.sprints === '–'
     && it.light === 'notstarted' && it.state === 'Non démarrée' && it.left === '19' && it.open === '5 / 5', JSON.stringify(it));
   it = await item('PAY-14');
-  ok('Enchaînement : le travail restant d’une Feature non démarrée qui précède compte (87 points : 6 à 9 sprints)', it.sprints === '6 à 9 sprints'
-    && it.date.includes(await day(84)) && it.date.includes(await day(126)) && it.light === 'nodate', JSON.stringify(it));
+  ok('Indépendance : une Feature de la même release, même non démarrée, ne retarde pas les autres (49 points : 4 à 5 sprints)', it.sprints === '4 à 5 sprints'
+    && it.date.includes(await day(56)) && it.date.includes(await day(70)) && it.light === 'nodate', JSON.stringify(it));
   const est2 = await p.evaluate(() => itemDates(iss('PAY-14')));
-  ok('Frise : barre estimée de la Feature suivante inchangée (même calcul que le tableau)', est2.est === true && est2.s === await iso(75) && est2.e === await iso(96), JSON.stringify(est2));
+  ok('Frise : barre estimée de la Feature suivante inchangée (même calcul que le tableau)', est2.est === true && est2.s === await iso(33) && est2.e === await iso(54), JSON.stringify(est2));
   ok('Frise : barre aux dates Jira d’une Feature non démarrée inchangée', await p.locator('.bar[data-bar="PAY-13"]:not(.est)').count() === 1);
   // PAY-14 non démarrée à son tour : plus de barre estimée, sa ligne reste dans le groupe de sa release
   await setCat(['PAY-120'], 'new');
@@ -160,7 +162,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('#forecast').screenshot({ path: SHOT + '/05-non-demarrees-prevision.png' });
   await setCat(['PAY-110', 'PAY-115', 'PAY-120'], 'indeterminate');
   r = await rel(r2);
-  ok('Toutes ses Epics / Features démarrées : date probable de la release à la fin de la dernière (87 points)', r.date.includes(await day(84)) && r.date.includes(await day(126)) && r.light === 'nodate', JSON.stringify(r));
+  const d56 = await day(56), indep = await Promise.all(['PAY-12', 'PAY-13', 'PAY-14'].map(item));
+  ok('Epics / Features d’une même release indépendantes : chacune part du début de la release (30 + 19 points : 4 à 5 sprints)',
+    indep.every(x => x.sprints === '4 à 5 sprints' && x.date.includes(d56)), JSON.stringify(indep));
+  ok('Toutes ses Epics / Features démarrées : date probable de la release à la fin de tout son travail (30 + 3 × 19 = 87 points)', r.date.includes(await day(84)) && r.date.includes(await day(126)) && r.light === 'nodate', JSON.stringify(r));
 
   // Epic dont seule une Feature rattachée à part (même release) a démarré : ses propres stories sont à faire, elle n'a
   // donc pas démarré, et sa release non plus
