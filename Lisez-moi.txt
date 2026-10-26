@@ -64,7 +64,8 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    pour ouvrir le ticket, puis « ← Changements » pour revenir à la liste.
    Dans l'onglet WSJF, une pastille « nouveau » ou « modifié » signale ces
    tickets jusqu'à la lecture suivante. Si vous changez la clé du projet
-   ou la requête, la comparaison est sautée pour cette lecture.
+   ou la requête, la comparaison est sautée pour cette lecture : le
+   bandeau affiche « requête Jira modifiée » (détail dans l'infobulle).
    Si le champ Sprint est associé, les boutons « Tous », « Sprint actif »
    et « Backlog général » du panneau séparent les changements des tickets
    du sprint en cours de ceux du reste du backlog (sprints clos ou futurs
@@ -76,7 +77,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    lectures : relisez Jira régulièrement pendant le sprint).
 7. Juste après, la pastille « ⚕ 12 » donne la santé du backlog : le
    nombre de tickets à corriger (99+ au-delà de 99 ; le nombre exact est
-   dans l'infobulle). Cliquez dessus : un panneau les regroupe par règle :
+   dans l'infobulle, « Santé du backlog : 12 tickets à corriger »). Cliquez dessus : un panneau les regroupe par règle :
    sans parent, sans estimation (story points, si le champ est associé),
    WSJF non noté, bloqués par un ticket encore ouvert, parent terminé
    avec des enfants ouverts, enfants tous terminés mais parent ouvert,
@@ -116,6 +117,11 @@ fiches de cadrage, les Entretiens et le Refinement. Survolez le menu (ou cliquez
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
 
+Les messages de Prism (lecture terminée, erreur…) s'affichent en bas à
+droite, trois au plus ; un même message n'est pas répété. Les messages
+de réussite disparaissent vite ; les erreurs, en rouge, restent plus
+longtemps : cliquez dessus (ou sur ×) pour les fermer.
+
 ACCUEIL
 - Ce qui demande votre attention, sans rien lire de plus dans Jira :
   « Depuis la dernière lecture » (tickets nouveaux, terminés, modifiés,
@@ -129,7 +135,8 @@ ACCUEIL
 - Cliquez sur une clé pour ouvrir le détail du ticket, sur une fiche
   pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
   l'onglet correspondant. Raccourcis : nouvelle fiche de cadrage,
-  découpage d'une Feature, synchronisation.
+  découpage d'une Feature (et « Connecter Jira » tant que Jira n'est pas
+  connecté ; pour relire Jira, « ↻ Synchroniser » est dans le bandeau).
 - « Prochain sprint » : le premier sprint à venir (champ « Sprint »
   associé dans l'onglet Jira), son nombre de tickets et ses points
   comparés à la vélocité de l'équipe : « Trop chargé », « Dans la
@@ -147,6 +154,12 @@ ACCUEIL
   sprint dans Jira, puis relisez le backlog : Prism n'écrit rien.
 
 WSJF (PRIORISATION)
+- « ? Comment ça marche », en haut de l'onglet, ouvre une aide pas à
+  pas : principe et formule, les deux familles, les notes en Fibonacci,
+  la taille, ordre Jira et ordre WSJF, envoi vers Jira, export CSV, un
+  exemple chiffré et les erreurs courantes. Échap la ferme.
+- Survolez un en-tête du tableau (VM, Urg., RR|OE, Taille, WSJF, Rang
+  Jira, Rang WSJF) : son nom complet et la question à se poser.
 - Deux familles, deux classements : basculez entre « Epics / Features »
   et « Stories / Tâches » (choix mémorisé). Les scores ne se comparent
   qu'au sein d'une famille ; leurs couleurs aussi (vert : tiers
@@ -583,10 +596,12 @@ DÉTAIL D'UN TICKET (clic sur une clé, une barre ou une carte)
 
 VOS DONNÉES
 -----------
-- Tout est stocké dans le navigateur de ce poste.
-- Sauvegardez régulièrement : bouton « Sauvegarder » (fichier .json,
-  documents inclus). « Restaurer une sauvegarde » (onglet Réglages)
-  recharge une sauvegarde, y compris sur un autre poste.
+- Tout est enregistré automatiquement dans le navigateur de ce poste :
+  rien à faire pour enregistrer votre travail.
+- Pour en garder une copie, exportez une sauvegarde : bouton « ⤓ » en
+  haut à droite, ou « Exporter une sauvegarde » (onglet Réglages)
+  (fichier .json, documents inclus). « Restaurer une sauvegarde »
+  (onglet Réglages) recharge une sauvegarde, y compris sur un autre poste.
 - Vider les données du navigateur efface aussi les données de l'outil.
 
 PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES

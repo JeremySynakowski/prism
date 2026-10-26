@@ -37,9 +37,9 @@ function viewSettings() {
   ${viewPostes()}
   <section class="panel">
     <h2>Données</h2>
-    <p class="sub">Vos notes WSJF, dates, jalons, tranches, fiches Discovery et documents sont enregistrés dans le navigateur de ce poste (http://localhost:47815). Les tickets sont relus depuis Jira à chaque synchronisation.</p>
+    <p class="sub">Vos notes WSJF, dates, jalons, tranches, fiches Discovery et documents sont enregistrés automatiquement dans le navigateur de ce poste (http://localhost:47815) : rien à faire pour enregistrer. Exportez une sauvegarde pour en garder une copie ou les reprendre sur un autre poste. Les tickets sont relus depuis Jira à chaque synchronisation.</p>
     <div class="toolbar">
-      <button class="btn" data-act="backup">Télécharger une sauvegarde</button>
+      <button class="btn" data-act="backup" title="Fichier JSON de toutes vos données, à garder ou à restaurer sur un autre poste">Exporter une sauvegarde</button>
       <button class="btn" data-act="restore">Restaurer une sauvegarde</button>
       <button class="btn danger" data-act="wipe">Effacer toutes les données</button>
     </div>

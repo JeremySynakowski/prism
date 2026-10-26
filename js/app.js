@@ -46,6 +46,7 @@ const ACT = {
   'wsjf-family': a => { S.settings.wsjf.family = a.dataset.v; save(); render(); },
   'wsjf-csv': () => wsjfCSV(),
   'wsjf-push': () => wsjfPush(),
+  'wsjf-help': () => wsjfHelp(),
   'rm-set': a => { S.settings.roadmap[a.dataset.k] = a.dataset.v; if (a.dataset.k === 'scale') tlScroll = null; save(); render(); },
   'fc-toggle': () => { const f = S.settings.forecast; f.show = !f.show; save(); render(); },
   'fc-settings': () => { go('settings'); const el = $('#fc-settings'); if (el) el.scrollIntoView(); },

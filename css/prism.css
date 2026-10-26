@@ -35,6 +35,7 @@ nav.tabs button.on { background: var(--accent-soft); color: var(--accent); }
 nav.tabs .tab-menu button { text-align: left; width: 100%; }
 .top .spacer { flex: 1; }
 header.top { gap: 8px; } header.top > .btn { padding: 5px 10px; font-size: 13px; }
+header.top > .btn.icon-btn { font-size: 16px; line-height: 1.15; padding: 4px 10px; }
 .sync { font-size: 12px; color: var(--muted); }
 main { padding: 20px; max-width: 1600px; margin: 0 auto; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
@@ -338,10 +339,16 @@ textarea.iv-sc { font-family: Consolas, monospace; font-size: 12px; }
 .modal footer { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .slice-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
 pre.text { white-space: pre-wrap; background: var(--panel2); padding: 12px; border-radius: 8px; max-height: 60vh; overflow: auto; font: 13px/1.5 Consolas, monospace; }
-#toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
-#toast div { background: #1f2937; color: #fff; padding: 9px 14px; border-radius: 10px; box-shadow: var(--shadow); max-width: 90vw; }
-#toast div.err { background: var(--danger); }
+/* Notifications : en bas à droite, 3 au plus (toast(), commun.js) ; en bas au centre, pleine largeur, sur petit écran */
+#toast { position: fixed; bottom: 18px; right: 18px; z-index: 80; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; max-width: min(460px, calc(100vw - 32px)); }
+#toast div { display: flex; align-items: flex-start; gap: 10px; background: #1f2937; color: #fff; padding: 9px 14px; border-radius: 10px; box-shadow: var(--shadow); overflow-wrap: anywhere; }
+#toast div.err { background: var(--danger); pointer-events: auto; cursor: pointer; }
 #toast div.ok { background: #2b8a3e; }
+#toast .toast-close { flex: none; background: none; border: 0; color: inherit; font-size: 18px; line-height: 1; padding: 0 2px; cursor: pointer; opacity: .85; }
+#toast .toast-close:hover, #toast .toast-close:focus-visible { opacity: 1; }
+@media (max-width: 600px) { #toast { left: 16px; right: 16px; bottom: 12px; max-width: none; align-items: stretch; } }
+/* WSJF : en-têtes expliqués par une infobulle */
+table.grid th.th-help { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
 /* Discovery : fiches de cadrage */
 .disc-grid { display: grid; grid-template-columns: minmax(220px, .55fr) minmax(0, 1.45fr); gap: 16px; align-items: start; }
 @media (max-width: 950px) { .disc-grid { grid-template-columns: 1fr; } }

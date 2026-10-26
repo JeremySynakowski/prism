@@ -8,15 +8,15 @@ const KEY = window.OUTIL_PO_KEY;
 const HAS_PROXY = typeof KEY === 'string' && !KEY.startsWith('__');
 const FIB = [1, 2, 3, 5, 8, 13, 20];
 const WSJF_FIELDS = [
-  ['bv', 'Valeur métier', 'VM', 'Valeur pour l’utilisateur ou le métier'],
-  ['tc', 'Urgence', 'Urg.', 'Criticité temporelle : la valeur baisse-t-elle si on attend ?'],
-  ['rr', 'Réduction de risque / opportunité', 'RR|OE', 'Réduit un risque ou ouvre une opportunité'],
-  ['js', 'Taille', 'Taille', 'Taille du travail (durée)'],
+  ['bv', 'Valeur métier', 'VM', 'quelle valeur pour l’utilisateur ou l’entreprise ?'],
+  ['tc', 'Urgence', 'Urg.', 'la valeur baisse-t-elle si on attend ? Y a-t-il une échéance ?'],
+  ['rr', 'Réduction de risque / opportunité', 'RR|OE', 'réduit-il un risque, ou ouvre-t-il une opportunité (technique, commerciale, réglementaire) ?'],
+  ['js', 'Taille', 'Taille', 'quel effort, comparé aux autres tickets du même parent ? (Fibonacci)'],
 ];
 // Deux familles de tickets pour le WSJF : les gros éléments, dont la taille est en jours (clé « jd »),
 // et les éléments de travail, en Fibonacci (clé « js »). Les deux unités ne sont jamais mélangées.
 const FAMS = { big: 'Epics / Features', work: 'Stories / Tâches' };
-const WSJF_JD = ['jd', 'Taille (jours)', 'Taille (j)', 'Taille de l’epic ou de la feature, en jours (demi-journées acceptées)'];
+const WSJF_JD = ['jd', 'Taille (jours)', 'Taille (j)', 'combien de jours de travail pour l’epic ou la feature ? (demi-journées acceptées)'];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const GROUPS = [['release', 'Release'], ['none', 'Aucun regroupement'], ['parent', 'Parent (epic)'], ['team', 'Équipe'], ['component', 'Composant'], ['label', 'Label'], ['objective', 'Objectif (outil)'], ['type', 'Type de ticket']];
 const MS_KINDS = ['Release', 'Démo', 'Échéance', 'PI Planning', 'Autre'];
@@ -60,11 +60,33 @@ const addMonths = (s, k) => { let [y, m] = s.split('-').map(Number); m += k; y +
 const monthEnd = s => addDays(addMonths(monthStart(s), 1), -1);
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 
+/* Notifications en bas à droite : TOAST_MAX au plus (les succès les plus anciens partent d'abord) ;
+   un message identique déjà affiché est relancé (durée, place du plus récent) au lieu d'être répété ;
+   les erreurs restent plus longtemps et se ferment au clic. */
+const TOAST_MAX = 3, TOAST_MS = { ok: 3000, '': 4000, err: 10000 };
 function toast(msg, cls = '') {
-  const d = document.createElement('div');
-  d.textContent = msg; if (cls) d.className = cls;
-  $('#toast').appendChild(d);
-  setTimeout(() => d.remove(), cls === 'err' ? 6000 : 3000);
+  const box = $('#toast'); msg = String(msg);
+  let d = [...box.children].find(x => x._msg === msg && x._cls === cls);
+  if (!d) {
+    d = document.createElement('div');
+    d._msg = msg; d._cls = cls; if (cls) d.className = cls;
+    const t = document.createElement('span'); t.className = 'toast-msg'; t.textContent = msg; d.appendChild(t);
+    if (cls === 'err') {
+      d.setAttribute('role', 'alert');
+      const x = document.createElement('button');
+      x.type = 'button'; x.className = 'toast-close'; x.textContent = '×'; x.title = 'Fermer ce message';
+      x.setAttribute('aria-label', 'Fermer ce message');
+      d.appendChild(x);
+      d.addEventListener('click', () => d.remove());
+    }
+  }
+  clearTimeout(d._t);
+  box.appendChild(d);   // le plus récent en bas
+  d._t = setTimeout(() => d.remove(), TOAST_MS[cls] || TOAST_MS['']);
+  while (box.children.length > TOAST_MAX) {
+    const old = [...box.children].filter(x => x !== d);
+    (old.find(x => x._cls !== 'err') || old[0]).remove();
+  }
 }
 // Ouvre un export HTML dans un nouvel onglet, qui lance l'impression
 function printDoc(html) {

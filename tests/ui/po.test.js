@@ -52,7 +52,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Backlog Jira enregistré à part des données de l’outil', !stored.mainIssues && stored.jira === 49, JSON.stringify(stored));
   await p.fill('[data-j="jql"]', ''); await syncTop();
   s = await st();
-  ok('Requête modifiée : pas de comparaison avec la lecture précédente', s.changes.queryChanged === true && (await p.textContent('#sync-status')).includes('nouvelle requête'));
+  ok('Requête modifiée : pas de comparaison avec la lecture précédente', s.changes.queryChanged === true && (await p.textContent('#sync-status')).includes('requête Jira modifiée'));
   const i10 = s.issues['PAY-10'];
   ok('Ticket lu : dates, équipe, liens, hiérarchie', i10.start === '2026-09-01' && i10.due === '2026-11-30' && i10.team === 'Alpha' && i10.blocks.includes('PAY-12') && s.issues['PAY-11'].blocks.includes('PAY-13') && s.issues['PAY-100'].parent === 'PAY-10' && s.issues['PAY-100'].sp === 1);
   ok('WSJF pré-rempli depuis Jira sans écraser vos notes', s.local['PAY-100'].bv === 13 && s.local['PAY-100'].js === 2 && s.local['PAY-101'].bv === 5 && s.local['PAY-101'].js === 2);
