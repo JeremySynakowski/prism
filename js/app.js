@@ -161,6 +161,7 @@ document.addEventListener('input', e => {
   if (d.iv === 'input') { IV.input = el.value; return; }
   if (d.disc) { discInput(el); return; }
   if (d.hyp) { discHypInput(el); return; }
+  if (d.bil) { discRevInput(el); return; }
   if (d.ref) { refInput(el); return; }
   if (d.itw) { itwInput(el); return; }
   if (d.map) { mapInput(el); return; }
@@ -194,6 +195,7 @@ document.addEventListener('change', async e => {
   if (d.iv === 'input') { paintInvest(); return; }
   if (d.disc) { discChange(el); return; }
   if (d.hyp) { discHypChange(el); return; }
+  if (d.bil) { discRevChange(el); return; }
   if (d.ref) { refChange(el); return; }
   if (d.itw || d.itwf) { itwChange(el); return; }
   if (d.map) { mapChange(el); return; }

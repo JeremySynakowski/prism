@@ -123,7 +123,9 @@ ACCUEIL
   santé du backlog), « Top 5 WSJF » (epics / features ouverts les mieux
   notés), « Prochains jalons » (roadmap) et « Discovery » (fiches par
   statut, et fiches en attente : Feature à créer dans Jira, à découper
-  en User Stories, à compléter).
+  en User Stories, à compléter ; et la ligne « tickets livrés sans
+  bilan » : fiches dont la Feature est terminée dans Jira mais dont le
+  bilan n'est pas fait).
 - Cliquez sur une clé pour ouvrir le détail du ticket, sur une fiche
   pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
   l'onglet correspondant. Raccourcis : nouvelle fiche de cadrage,
@@ -324,6 +326,19 @@ DISCOVERY
   frise et le message de fin du découpage disent ce qui manque. La fiche
   reste terminée même si son analyse est retirée plus tard des analyses
   enregistrées (30 au plus).
+- 5 Mesurer (bilan après livraison) : quand la Feature (ou l'Epic) dont
+  la clé est saisie sur la fiche est terminée dans le backlog lu, une
+  cinquième étape apparaît sur la frise, et la section « Mesurer : bilan
+  après livraison » sous la clé Jira. Pour chaque critère de succès de
+  la fiche : la valeur mesurée, le verdict (atteint, partiel, non
+  atteint) et la date (celle du jour est proposée au premier verdict).
+  Quand chaque critère a son verdict, la fiche porte la pastille « Bilan
+  fait ». Le bilan suit le texte des critères : un critère ajouté ou
+  réécrit est à mesurer, un critère retiré garde sa mesure s'il revient.
+  Sans clé Jira, ou si le ticket n'est pas (encore) terminé dans le
+  backlog lu, rien n'apparaît : pas de bilan à la main. Un bilan déjà
+  commencé reste affiché si le ticket n'est plus lu. Rien n'est écrit
+  dans Jira ; « Discovery terminée » ne change pas.
 - Hypothèses et expériences : « + Hypothèse » ajoute une hypothèse
   (« Nous pensons que… ») avec son type (désirabilité, viabilité,
   faisabilité, utilisabilité), son importance, la preuve dont vous
@@ -354,8 +369,9 @@ DISCOVERY
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
   la partager ; « Importer une fiche » ajoute une fiche exportée depuis
   Prism (jamais d'écrasement : un réimport crée une copie). Le lien vers
-  un découpage, propre à votre poste, ne voyage pas. Les hypothèses et
-  le journal des décisions voyagent avec la fiche.
+  un découpage, propre à votre poste, ne voyage pas. Les hypothèses, le
+  journal des décisions et le bilan après livraison voyagent avec la
+  fiche.
 - Exemple prêt à importer : exemples\fiche-cadrage-paiement-fractionne.json
   (opportunité « Paiement fractionné », statut Validée). Importez-la, puis
   suivez le parcours : Copier pour Jira, clé de la Feature, découpage

@@ -337,8 +337,10 @@ pre.text { white-space: pre-wrap; background: var(--panel2); padding: 12px; bord
 .disc-st.valid { background: var(--ok-soft); color: var(--ok); }
 .disc-st.drop { background: var(--danger-soft); color: var(--danger); }
 .disc-st.done { background: var(--ok); color: var(--panel); }
+.disc-st.bilan { background: var(--accent); color: var(--panel); }
 .disc-path { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
-@media (max-width: 700px) { .disc-path { grid-template-columns: 1fr 1fr; } }
+.disc-path.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 700px) { .disc-path, .disc-path.n5 { grid-template-columns: 1fr 1fr; } }
 .disc-path li { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: var(--muted); background: var(--panel); }
 .disc-path li small { display: block; font-size: 11px; margin-top: 2px; font-weight: 400; }
 .disc-path li.done { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
@@ -372,6 +374,14 @@ pre.text { white-space: pre-wrap; background: var(--panel2); padding: 12px; bord
 .disc-dec-r { white-space: pre-wrap; }
 .disc-dec-h { display: block; margin: 4px 0; font-size: 13px; }
 .disc-learn { font-size: 12px; color: var(--muted); }
+/* ⑤ Mesurer : bilan après livraison, une ligne par critère de succès */
+.disc-bil, .disc-bil-h { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 130px 150px; gap: 8px; align-items: center; padding: 4px 0 4px 8px; border-left: 4px solid var(--line); margin-bottom: 4px; }
+.disc-bil-c { overflow-wrap: anywhere; }
+.disc-bil-h { border-left-color: transparent; font-size: 11px; color: var(--muted); font-weight: 600; margin-bottom: 0; }
+.disc-bil.v-met { border-left-color: var(--ok); }
+.disc-bil.v-partial { border-left-color: var(--warn); }
+.disc-bil.v-missed { border-left-color: var(--danger); }
+@media (max-width: 700px) { .disc-bil { grid-template-columns: 1fr 1fr; } .disc-bil-c { grid-column: 1 / -1; } .disc-bil-h { display: none; } }
 /* ---- Refinement : séances, ordre du jour, Example Mapping par Story (composant .ex-map) ---- */
 .ref-agenda { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .ref-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--panel); }
