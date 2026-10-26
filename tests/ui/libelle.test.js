@@ -26,7 +26,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     return { intro, label, help, copyTip, head, miss, h2, h3, ph, warn };
   };
   const all = (l, w) => [
-    ['intro Discovery', l.intro.includes(`sa sortie est un ticket ${w} dans Jira`)], ['clé Jira', l.label.trim() === `Clé Jira du ticket ${w}`],
+    ['intro Discovery', l.intro.includes(`avant d’en faire un ticket ${w} dans Jira`)], ['clé Jira', l.label.trim() === `Clé Jira du ticket ${w}`],
     ['passage à la Delivery', l.help.includes(`Cette fiche deviendra un ticket ${w} dans Jira`) && l.help.includes(`à coller dans un nouveau ticket ${w} (Prism ne le crée pas)`)],
     ['info-bulle « Copier pour Jira »', l.copyTip.includes(`description de ticket ${w}`)], ['texte envoyé au découpage', l.head.startsWith(`${w} : Paiement fractionné`)],
     ['ce qui manque', l.miss.includes(`clé Jira du ticket ${w}`)], ['titre du découpage', l.h2.trim() === `Découpage INVEST d’un ticket ${w}`],

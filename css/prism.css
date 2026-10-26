@@ -373,6 +373,29 @@ table.grid th.th-help { text-decoration: underline dotted; text-underline-offset
 .disc-path li.todo { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); border-style: dashed; }
 .disc-end { margin: 8px 0 0; font-size: 13px; color: var(--warn); }
 .disc-end.ok { color: var(--ok); font-weight: 600; }
+/* Étape de la frise cliquable (fiche affichée) : mène à sa partie de la fiche, sans changer l'apparence de la carte */
+.disc-step { all: unset; display: block; box-sizing: border-box; width: 100%; cursor: pointer; }
+.disc-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.disc-path li:has(> .disc-step):hover { border-color: var(--accent); }
+/* Repères de la fiche : barre collante sous le bandeau (top posé par discSpy), parties et actions principales */
+.disc-nav { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px 8px; margin: -16px -16px 12px; padding: 8px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; }
+/* Parties : si la fiche est étroite, elles passent à la ligne plutôt que d'être coupées sous les actions */
+.disc-nav-links { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px; }
+.disc-nav-a { border: 0; background: transparent; color: var(--muted); padding: 3px 7px; border-radius: 999px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.disc-nav-a:hover { color: var(--text); background: var(--panel2); }
+.disc-nav-a.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.disc-nav-acts { flex: none; display: flex; gap: 6px; margin-left: auto; }
+.disc-nav-tog { display: none; }
+.disc-anchor { display: block; height: 0; }
+@media (max-width: 1600px) { .disc-nav-long { display: none; } }
+@media (max-width: 700px) {
+  .disc-nav { flex-wrap: wrap; }
+  .disc-nav-tog { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; white-space: nowrap; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+  .disc-nav-cur { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .disc-nav-links { display: none; order: 3; flex-basis: 100%; flex-wrap: wrap; padding-top: 4px; }
+  .disc-nav.open .disc-nav-links { display: flex; }
+}
 .disc-hyp { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: var(--panel); }
 .disc-hyp.v-confirmed { border-left-color: var(--ok); }
 .disc-hyp.v-refuted { border-left-color: var(--danger); }

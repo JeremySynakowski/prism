@@ -49,9 +49,11 @@ const log = readLog;
   ok('Bandeau sur une seule ligne (1 500 px) avec l’onglet Discovery', topH < 70, topH + ' px');
   await tab('discovery');
   const pathTxt = await p.locator('.disc-path li').allTextContents();
-  ok('Parcours en 4 étapes et explication de l’onglet', (await p.locator('.disc-path li').count()) === 4
+  const accroche = (await p.textContent('#view .sub')).trim();
+  ok('Parcours en 4 étapes et accroche courte de l’onglet', (await p.locator('.disc-path li').count()) === 4
     && ['Cadrer', 'Valider', 'Créer dans Jira', 'Découper en User Stories'].every((t, i) => pathTxt[i].includes(t))
-    && (await p.textContent('#view')).includes('sa sortie est un ticket Feature dans Jira'), pathTxt.join(' | '));
+    && accroche === 'Cadrez une opportunité et prouvez-la avant d’en faire un ticket Feature dans Jira.', pathTxt.join(' | ') + ' / ' + accroche);
+  ok('Aucune fiche : étapes non cliquables, pas de barre de repères', await p.locator('.disc-path [data-act="disc-go"]').count() === 0 && await p.locator('.disc-nav').count() === 0);
   ok('Aucune fiche : aucune étape en évidence', await p.locator('.disc-path li.on').count() === 0);
   ok('Aucune fiche : message et bouton de création', (await p.textContent('#view')).includes('Aucune fiche de cadrage') && await p.locator('[data-act="disc-new"]').count() >= 1);
   await p.locator('[data-act="disc-new"]').first().click();
@@ -86,6 +88,80 @@ const log = readLog;
   s = await st();
   ok('Fiche conservée après rechargement (frappe enregistrée)', s.discovery.length === 1 && s.discovery[0].persona === 'Client particulier, achat ponctuel en ligne' && (await p.inputValue('[data-disc="problem"]')).includes('300 €'), JSON.stringify(s.discovery).slice(0, 300));
   await p.screenshot({ path: SHOT + '/01-fiche.png', fullPage: true });
+
+  // 2 bis. Repères de la fiche : étapes cliquables, barre collante (parties et actions principales)
+  const navTxt = (await p.locator('.disc-nav [data-act="disc-go"]').allTextContents()).map(t => t.trim());
+  ok('Barre de repères : une entrée par partie de la fiche (pas de bilan sans ticket livré)',
+    navTxt.join('|') === 'Problème|Job|Résultat|Solution|Comportements|Critères|Entretiens|Hypothèses|Décisions|Delivery', navTxt.join('|'));
+  ok('Barre de repères : actions principales, sans doublon', await p.locator('.disc-nav [data-act="disc-copy"]').count() === 1 && await p.locator('.disc-nav [data-act="disc-cut"]').count() === 1
+    && await p.locator('[data-act="disc-copy"]').count() === 1 && await p.locator('[data-act="disc-cut"]').count() === 1);
+  // Position d'une partie : son haut doit arriver juste sous la barre collante (elle-même sous le bandeau)
+  // (ou aussi haut que possible quand la page est au bout de son défilement : gap renvoie alors 0)
+  // Chaque partie entièrement visible dans la barre, jamais sous les actions, même dans une fiche étroite
+  const navAllVisible = () => p.evaluate(() => { const box = $('.disc-nav-links').getBoundingClientRect(), acts = $('.disc-nav-acts').getBoundingClientRect();
+    return $$('.disc-nav-a').every(a => { const r = a.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1 && r.right <= acts.left + 1; }); });
+  const vp0 = p.viewportSize();
+  for (const w of [1500, 1280, 1100]) { await p.setViewportSize({ width: w, height: vp0.height }); ok(`Barre de repères à ${w} px : toutes les parties visibles, aucune sous « Copier pour Jira »`, await navAllVisible()); }
+  await p.setViewportSize(vp0);
+  const partGap = k => p.evaluate(k => { const a = $(`.disc-edit [data-anchor="${k}"]`).getBoundingClientRect().top, n = $('.disc-nav').getBoundingClientRect().bottom;
+    const end = Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) <= 2; return end && a >= n - 1 && a < innerHeight ? 0 : Math.round(a - n); }, k);
+  const navOn = async () => (await p.locator('.disc-nav [data-act="disc-go"].on').allTextContents()).map(t => t.trim()).join(',');
+  const navStuck = () => p.evaluate(() => { const n = $('.disc-nav').getBoundingClientRect(), h = $('header.top').getBoundingClientRect(); return Math.abs(n.top - h.bottom) <= 2 && n.bottom <= innerHeight; });
+  const inView = sel => p.evaluate(sel => { const r = $(sel).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.width > 0; }, sel);
+  ok('Étapes du parcours cliquables (fiche affichée)', await p.locator('.disc-path li [data-act="disc-go"]').count() === 4);
+  await p.locator('.disc-path li').nth(1).locator('[data-act="disc-go"]').click();
+  let gap = await partGap('hyp');
+  ok('Clic sur ② Valider : défile jusqu’aux hypothèses, mises en évidence dans la barre', gap >= 0 && gap <= 16 && await navOn() === 'Hypothèses' && await p.evaluate(() => scrollY > 300), `écart ${gap} px, ${await navOn()}`);
+  ok('Après défilement : la barre reste visible sous le bandeau', await navStuck());
+  ok('Après défilement : « Copier pour Jira » et « Découper » atteignables sans redescendre', await inView('[data-act="disc-copy"]') && await inView('[data-act="disc-cut"]'));
+  await p.locator('.disc-path li').nth(2).locator('[data-act="disc-go"]').click();
+  gap = await partGap('delivery');
+  ok('Clic sur ③ Créer dans Jira : défile jusqu’au passage à la Delivery', (await p.evaluate(() => { const r = $('.disc-edit [data-anchor="delivery"]').getBoundingClientRect(); return r.top >= $('.disc-nav').getBoundingClientRect().bottom - 1 && r.top < innerHeight; }))
+    && await navOn() === 'Delivery', `écart ${gap} px, ${await navOn()}`);
+  await p.locator('.disc-path li').nth(0).locator('[data-act="disc-go"]').click();
+  gap = await partGap('problem');
+  ok('Clic sur ① Cadrer : défile jusqu’au problème', gap >= 0 && gap <= 16 && await navOn() === 'Problème', `écart ${gap} px, ${await navOn()}`);
+  await p.locator('.disc-nav [data-act="disc-go"]', { hasText: 'Décisions' }).click();
+  gap = await partGap('dec');
+  ok('Barre : clic sur « Décisions » mène à la partie', gap >= 0 && gap <= 16 && await navOn() === 'Décisions', `écart ${gap} px, ${await navOn()}`);
+  // Défilement à la main : la partie visible est mise en évidence
+  await p.evaluate(() => { const n = $('.disc-nav'); scrollTo(0, $('.disc-edit [data-anchor="outcome"]').getBoundingClientRect().top + scrollY - $('header.top').offsetHeight - n.offsetHeight - 4); });
+  await p.waitForFunction(() => { const a = $('.disc-nav .on'); return a && a.textContent.trim() === 'Résultat'; }, null, { timeout: 2000 }).catch(() => {});
+  ok('Défilement à la main : la partie visible est mise en évidence', await navOn() === 'Résultat' && await navStuck(), await navOn());
+  await p.mouse.wheel(0, 250); await p.waitForTimeout(300);
+  const onAfter = await navOn();
+  ok('Défilement à la main : la mise en évidence suit', onAfter && onAfter !== 'Résultat' && ['Solution', 'Comportements'].includes(onAfter), onAfter);
+  await p.click('.disc-nav [data-act="disc-copy"]');
+  ok('« Copier pour Jira » depuis la barre : description copiée', (await clip()).startsWith('Paiement fractionné\n\nProblème\n'));
+  await p.evaluate(() => { $('#toast').innerHTML = ''; });
+  await p.locator('.disc-nav [data-act="disc-go"]', { hasText: 'Hypothèses' }).click();
+  await p.screenshot({ path: SHOT + '/01-fiche-reperes.png' });
+  await p.emulateMedia({ colorScheme: 'dark' });
+  const navBg = await p.evaluate(() => getComputedStyle($('.disc-nav')).backgroundColor);
+  ok('Barre de repères : thème sombre (variables du thème)', navBg === 'rgb(26, 32, 41)', navBg);
+  await p.screenshot({ path: SHOT + '/01-fiche-reperes-sombre.png' });
+  await p.emulateMedia({ colorScheme: 'light' });
+  // Petit écran : pas de sommaire latéral, barre repliable
+  await p.setViewportSize({ width: 390, height: 640 });
+  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(100);
+  const mob = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, nav: $('.disc-nav').getBoundingClientRect().width, links: getComputedStyle($('.disc-nav-links')).display, tog: getComputedStyle($('.disc-nav-tog')).display }));
+  ok('Petit écran : barre repliée, sans débordement de la page', mob.page <= 390 && mob.nav <= 390 && mob.links === 'none' && mob.tog !== 'none', JSON.stringify(mob));
+  await p.click('.disc-nav-tog');
+  ok('Petit écran : le bouton déplie la liste des parties', await p.locator('.disc-nav-links').isVisible() && (await p.getAttribute('.disc-nav-tog', 'aria-expanded')) === 'true');
+  await p.screenshot({ path: SHOT + '/01-fiche-reperes-mobile-ouvert.png' });
+  await p.locator('.disc-nav [data-act="disc-go"]', { hasText: 'Critères' }).click();
+  gap = await partGap('success');
+  ok('Petit écran : un choix mène à la partie et replie la liste', gap >= 0 && gap <= 16 && !(await p.locator('.disc-nav-links').isVisible()) && await navStuck()
+    && (await p.textContent('.disc-nav-tog')).includes('Critères'), `écart ${gap} px`);
+  ok('Petit écran : actions atteignables, sans débordement', await inView('.disc-nav [data-act="disc-copy"]') && await inView('.disc-nav [data-act="disc-cut"]')
+    && await p.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await p.screenshot({ path: SHOT + '/01-fiche-reperes-mobile.png' });
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await p.screenshot({ path: SHOT + '/01-fiche-reperes-mobile-sombre.png' });
+  await p.emulateMedia({ colorScheme: 'light' });
+  await p.setViewportSize({ width: 1500, height: 1000 });
+  await p.evaluate(() => scrollTo(0, 0));
+  ok('Repères : rien n’a changé dans la fiche', JSON.stringify((await st()).discovery[0]) === JSON.stringify(s.discovery[0]));
 
   // 3. Copier pour Jira
   await p.click('[data-act="disc-copy"]');
@@ -299,6 +375,9 @@ const log = readLog;
     && await p.locator('#disc-guide [role="tabpanel"]').count() === 16 && gGroups.join('|') === 'Démarrer|Cadrer|Valider|Passer à Jira|Repères', gTabs.join(' | ') + ' / ' + gGroups.join(' | '));
   const gVis = () => p.$$eval('#disc-guide [role="tabpanel"]', l => l.filter(x => !x.hidden).map(x => x.dataset.sec).join(','));
   ok('Mode d’emploi : s’ouvre sur le parcours (① à ⑤)', await gVis() === 'path' && /①[\s\S]*②[\s\S]*③[\s\S]*④[\s\S]*⑤/.test(await p.textContent('#disc-guide [role="tabpanel"][data-sec="path"]')), await gVis());
+  const gPath = await p.textContent('#disc-guide [role="tabpanel"][data-sec="path"]');
+  ok('Mode d’emploi : reprend ce que disait l’ancienne introduction, et explique les repères', ['avant qu’elle n’existe dans Jira', 'reste dans ce navigateur et dans vos sauvegardes', 'rien ne part vers Jira',
+    'un clic sur une étape', 'reste visible pendant le défilement'].every(t => gPath.includes(t)) && (await p.textContent('#disc-guide [role="tabpanel"][data-sec="jira"]')).includes('Prism ne crée aucun ticket'), gPath.slice(0, 300));
   const gPanels = await p.$$eval('#disc-guide [role="tabpanel"]', l => l.map(x => ({ k: x.dataset.sec, h: !!x.querySelector('h3'), len: x.textContent.trim().length, next: !!x.querySelector('[data-act="disc-help-sec"]') })));
   ok('Mode d’emploi : chaque section a un titre, un contenu et « Suivant » (sauf la dernière)', gPanels.every((x, i) => x.h && x.len > 150 && x.next === (i < gPanels.length - 1)), JSON.stringify(gPanels.filter(x => !x.h || x.len <= 150)));
   const gEx = await p.$$eval('#disc-guide [role="tabpanel"]', l => l.filter(x => x.querySelector('.disc-help-ex.good') && x.querySelector('.disc-help-ex.bad')).map(x => x.dataset.sec));

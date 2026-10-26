@@ -108,6 +108,8 @@ const ACT = {
   'disc-hyp-help': () => discHelp(),
   'disc-help-sec': a => helpShow(a.closest('.disc-help-root'), a.dataset.sec),
   'disc-guide': a => discGuide(a.dataset.sec),
+  'disc-go': a => discGo(a.dataset.part),
+  'disc-nav-tog': () => discNavOpen(!DISC_NAV.open),
   'disc-learn': () => { DISC.learn = !DISC.learn; render(); },
   'itw-new': a => itwNew(a.dataset.fiche),
   'itw-sel': a => { ITW.sel = a.dataset.id; render(); },
@@ -312,7 +314,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
 const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, refinement: viewRefinement, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
-const BIND = { roadmap: bindRoadmap, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
+const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */
 (async () => {
