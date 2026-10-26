@@ -12,6 +12,8 @@ const SPRINT = '#sprint';
 // Règles de santé retenues : estimation, parent, blocage ; WSJF seulement si au moins une Story / Tâche est déjà notée
 // (sinon le WSJF sert aux Epics / Features et la règle signalerait toutes les stories)
 const DOR_RULES = ['estimate', 'orphan', 'blocked', 'wsjf'];
+// Ticket prêt, dit en positif (règle de santé non signalée)
+const DOR_OK = { estimate: 'estimé', orphan: 'rattaché à un parent', wsjf: 'noté en WSJF', blocked: 'non bloqué par un ticket ouvert' };
 const SPR_VERDICT = { over: 'Trop chargé', ok: 'Dans la fourchette', under: 'De la marge' };
 const sprWork = i => !i.subtask && i.level <= 0;
 const sprPts = l => l.reduce((a, i) => a + (num(i.sp) || 0), 0);
@@ -71,10 +73,15 @@ function sprintHTML() {
   const r = sprintReport();
   if (r.need) return `<div class="hint">${esc(r.need)}</div>`;
   const v = r.vel;
-  const cap = v.src ? `La capacité est une <b>estimation</b> tirée de la vélocité (${sprVelSrc(v)} : ${sprVel(v)} points par sprint), pas un engagement : confirmez-la avec l’équipe (absences, congés).`
-    : 'Vélocité inconnue : la capacité ne peut pas être estimée (prévision de release, onglet Roadmap, ou Réglages).';
-  const dor = r.rules.length ? `Ticket prêt (Definition of Ready) : ${r.rules.map(x => `« ${esc(x.label)} »`).join(', ')} non signalés.` : 'Aucune règle de Definition of Ready active (Réglages, santé du backlog).';
-  const head = `<p class="muted">${cap} ${dor} Calculé sur le backlog lu, sans requête Jira. Préparez le sprint dans Jira, puis relisez le backlog.</p>`;
+  const cap = v.src ? `<b>Capacité estimée : ${sprVel(v)} points par sprint</b> <span class="muted">(${sprVelSrc(v)})</span>. C’est un repère tiré de la vélocité, pas un engagement : ajustez-le avec l’équipe (absences, congés).`
+    : '<b>Capacité inconnue</b> : sans vélocité, la charge ne peut pas être comparée. Saisissez-la dans Réglages (prévision de release).';
+  const ok = r.rules.map(x => DOR_OK[x.id] || `sans « ${esc(x.label)} »`), last = ok.pop();
+  const dor = last ? `<b>Ticket prêt</b> (Definition of Ready) : ${ok.length ? `${ok.join(', ')} et ${last}` : last}.` : '<b>Ticket prêt</b> : aucune règle active (Réglages, santé du backlog).';
+  const head = `<ul class="spr-help">
+    <li>${cap}</li>
+    <li>${dor}</li>
+    <li><b>Mise à jour</b> : calculé sur le dernier backlog lu, sans requête Jira. Après avoir modifié le sprint dans Jira, relisez le backlog.</li>
+  </ul>`;
   const fut = r.future.map(x => {
     const nr = x.notReady.length ? `<details class="spr-nr" open><summary><b>Pas prêts (${x.notReady.length})</b></summary>${x.notReady.map(y => sprItem(y.i, y.why.map(w => `${esc(w.r.label)} : ${esc(w.d)}`).join(' · '))).join('')}</details>` : '<p class="home-ok">✓ Tous les tickets sont prêts</p>';
     const ready = x.items.filter(i => !x.notReady.some(y => y.i === i));

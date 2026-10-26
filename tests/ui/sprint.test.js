@@ -45,8 +45,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 3. Panneau du tiroir
   await p.click('#home-sprint [data-act="sprint"]');
   await p.waitForSelector('#sprint');
-  const head = await txt('#sprint .body > p');
-  ok('Panneau : capacité estimée d’après la vélocité, à confirmer avec l’équipe', head.includes('estimation') && head.includes('vélocité') && head.includes('historique des sprints Jira'), head);
+  const head = await txt('#sprint .spr-help');
+  ok('Panneau : capacité estimée d’après la vélocité, à confirmer avec l’équipe', head.includes('Capacité estimée') && head.includes('vélocité') && head.includes('historique des sprints Jira') && head.includes('pas un engagement'), head);
+  ok('Panneau : aide en trois points courts (capacité, ticket prêt, mise à jour)', await p.locator('#sprint .spr-help li').count() === 3
+    && head.includes('Ticket prêt') && head.includes('estimé') && head.includes('rattaché à un parent') && head.includes('non bloqué par un ticket ouvert') && head.includes('relisez le backlog'), head);
   const names = await p.$$eval('#sprint [data-sprint]', l => l.map(x => x.dataset.sprint));
   ok('Sprints à venir dans l’ordre (dates Jira)', JSON.stringify(names) === '["Sprint 13","Sprint 14"]', JSON.stringify(names));
   const s13 = await txt('#sprint [data-sprint="Sprint 13"]');
@@ -80,13 +82,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const local0 = await p.evaluate(() => JSON.stringify(S.local));
   await p.evaluate(() => { Object.keys(S.local).forEach(k => { const i = iss(k); if (i && famOf(i) === 'work') ['bv', 'tc', 'rr', 'js'].forEach(f => delete S.local[k][f]); }); renderDrawer(); });
   const nw13 = await txt('#sprint [data-sprint="Sprint 13"]');
-  ok('Aucune Story notée en WSJF : règle WSJF ignorée', !nw13.includes('WSJF') && (await txt('#sprint .body > p')).includes('« Sans estimation »') && !(await txt('#sprint .body > p')).includes('WSJF'), nw13);
+  ok('Aucune Story notée en WSJF : règle WSJF ignorée', !nw13.includes('WSJF') && (await txt('#sprint .spr-help')).includes('estimé') && !(await txt('#sprint .spr-help')).includes('WSJF'), nw13);
   await p.evaluate(l => { S.local = JSON.parse(l); renderDrawer(); }, local0);
 
   // 5. Vélocité saisie : « de la marge » ; inconnue : pas de verdict
   await p.evaluate(() => { Object.assign(S.settings.forecast, { source: 'manual', low: 30, high: 40 }); save(); renderDrawer(); });
   const m13 = await txt('#sprint [data-sprint="Sprint 13"]');
-  ok('Vélocité saisie de 30 à 40 : de la marge', m13.includes('17 pts pour une vélocité de 30 à 40') && m13.includes('De la marge') && (await txt('#sprint .body > p')).includes('vélocité saisie'), m13);
+  ok('Vélocité saisie de 30 à 40 : de la marge', m13.includes('17 pts pour une vélocité de 30 à 40') && m13.includes('De la marge') && (await txt('#sprint .spr-help')).includes('vélocité saisie'), m13);
   await p.evaluate(() => { Object.assign(S.settings.forecast, { low: null, high: null }); save(); renderDrawer(); });
   const u13 = await txt('#sprint [data-sprint="Sprint 13"]');
   ok('Vélocité inconnue : points affichés, sans verdict', u13.includes('17 pts') && u13.includes('Vélocité inconnue') && await p.locator('#sprint .spr-v').count() === 0, u13);

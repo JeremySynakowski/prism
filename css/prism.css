@@ -512,6 +512,8 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 #sprint .spr { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px; }
 #sprint .spr h4 { margin: 0 0 6px; }
 #sprint details { margin-top: 8px; }
+.spr-help { margin: 0 0 4px; padding: 8px 12px 8px 28px; background: var(--panel2); border-radius: 10px; font-size: 13px; }
+.spr-help li + li { margin-top: 4px; }
 .spr-v { display: inline-block; border-radius: 999px; font-size: 12px; padding: 1px 8px; font-weight: 600; white-space: nowrap; }
 .spr-v.over { background: var(--danger-soft); color: var(--danger); }
 .spr-v.ok { background: var(--ok-soft); color: var(--ok); }
