@@ -172,6 +172,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && (await item('PAY-10')).light !== 'notstarted' && r.light === 'notstarted' && r.date === 'Travaux non démarrés', JSON.stringify([it, r]));
   const bg = await p.evaluate(() => ['tr.fc-rel', 'tr.fc-sub'].map(t => getComputedStyle(document.querySelector(`#forecast ${t} td`)).backgroundColor));
   ok('Ligne de release d’une autre couleur que ses Epics / Features', bg[0] !== bg[1] && !/rgba\(0, 0, 0, 0\)/.test(bg[0]), JSON.stringify(bg));
+  await p.locator(`#forecast tr[data-fc="s:${mvp}"]`).hover();
+  const bgHover = await p.evaluate(() => getComputedStyle(document.querySelector('#forecast tr.fc-rel td')).backgroundColor);
+  ok('Couleur de la ligne de release gardée au survol', bgHover === bg[0], bgHover);
+  const why = await p.evaluate(() => { const d = document.querySelector('#forecast tr[data-fcitem="PAY-10"] [data-started]'); return d && [d.dataset.started, S.issues[d.dataset.started].parent, d.textContent, S.issues[d.dataset.started].status]; });
+  ok('Date probable : story qui fait démarrer l’Epic / Feature indiquée', why && why[1] === 'PAY-10' && why[2] === `Démarrée : ${why[0]} (${why[3]})`
+    && await p.locator('#forecast tr[data-fcitem="PAY-1"] [data-started]').count() === 0, JSON.stringify(why));
   await setCat(own11, 'indeterminate');
   await p.click('#forecast [data-act="rel-del"][data-key="PAY-10"]');
 

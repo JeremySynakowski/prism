@@ -103,7 +103,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { L('PAY-13').release = S.slices[0].id; save(); render(); });
   r = await row(mvpId);
   const it = await p.evaluate(() => { const o = {}; document.querySelectorAll('#forecast tr[data-fcitem="PAY-13"] td[data-c]').forEach(td => { o[td.dataset.c] = td.textContent.replace(/\s+/g, ' ').trim(); }); return o; });
-  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.left === '19' && it.open === '5 / 5' && it.sprints === '2 sprints' && it.date === await day(28), JSON.stringify(it));
+  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.left === '19' && it.open === '5 / 5' && it.sprints === '2 sprints' && it.date === await day(28) + 'Démarrée : PAY-115 (En cours)', JSON.stringify(it));
   ok('Ligne de la release : date probable et voyant, sans autre chiffre', r.left === '' && r.open === '' && r.sprints === '' && r.date === await day(28) && r.light === 'nodate', JSON.stringify(r));
   await p.locator('#forecast').screenshot({ path: SHOT + '/01-prevision.png' });
 

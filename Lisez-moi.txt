@@ -242,6 +242,9 @@ ROADMAP
   « Non démarrée ». Une Feature rattachée à part ne fait pas démarrer son
   Epic. Idem pour une release dès qu'une de ses Epics / Features (avec du
   travail ouvert) n'a pas démarré.
+  Sous la date probable d'une Epic / Feature démarrée, « Démarrée :
+  SCRUM-xx (statut) » indique la story qui la fait démarrer (en cours ou
+  terminée dans Jira, lors de la dernière lecture du backlog).
 - La ligne de chaque release est sur fond coloré, pour la distinguer de
   ses Epics / Features.
 - Enchaînement : les Epics / Features se suivent, releases dans l'ordre

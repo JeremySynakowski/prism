@@ -91,14 +91,14 @@ function relUps(i, f) {
    points n'avancent pas le calendrier. Une Epic / Feature est démarrée si au moins une des stories comptées sur sa ligne
    (pas celles d'une Feature rattachée à part) est en cours ou terminée (catégorie de statut Jira « indeterminate » ou
    « done ») ; le travail restant des non démarrées compte quand même (il occupera l'équipe), seule leur date n'est pas donnée.
-   { steps : [{ i, from, to }], started : Set des clés démarrées, end : Map clé (rattachée ou release « s:id ») → points cumulés à sa fin } */
+   { steps : [{ i, from, to }], started : Map clé démarrée → première story en cours ou terminée, end : Map clé (rattachée ou release « s:id ») → points cumulés à sa fin } */
 function relPlan() {
   const m = relModel();
   if (m.plan) return m.plan;
   const pos = new Map(S.order.map((k, n) => [k, n])), rank = new Map(S.slices.map((s, n) => [s.id, n]));
   const unit = i => (fcFeat(i) || i).key, of = k => m.of.get(k);
-  const all = ordered().filter(i => !i.subtask && i.level <= 0 && of(i.key)), started = new Set(), end = new Map();
-  all.forEach(i => { if (i.cat === 'indeterminate' || i.cat === 'done') started.add(of(i.key).by.key); });
+  const all = ordered().filter(i => !i.subtask && i.level <= 0 && of(i.key)), started = new Map(), end = new Map();
+  all.forEach(i => { const k = of(i.key).by.key; if ((i.cat === 'indeterminate' || i.cat === 'done') && !started.has(k)) started.set(k, i); });
   const list = all.filter(i => i.cat !== 'done' && num(i.sp) > 0);
   list.sort((a, b) => rank.get(of(a.key).id) - rank.get(of(b.key).id) || pos.get(of(a.key).by.key) - pos.get(of(b.key).by.key)
     || pos.get(unit(a)) - pos.get(unit(b)) || pos.get(a.key) - pos.get(b.key));
@@ -345,13 +345,15 @@ function forecastHTML() {
       ${cell('name', `<b>${esc(r.sc.name)}</b>`)}${['open', 'done', 'left', 'unest'].map(c => cell(c, '', 'num')).join('')}${cell('sprints', '')}
       ${cell('date', r.items.length ? dateTxt(r) : '')}${cell('target', target(r))}${light(r)}
     </tr>`;
+  // Story qui fait démarrer une Epic / Feature (en cours ou terminée dans Jira), pour comprendre sa date probable
+  const startedTip = i => { const w = relPlan().started.get(i.key); return w ? `<div class="muted fc-jira" data-started="${esc(w.key)}">Démarrée : ${esc(w.key)} (${esc(w.status)})</div>` : ''; };
   // Sous-ligne d'une Epic / Feature rattachée : US ouvertes / total, points, sprints, date probable, date prévue (saisie,
   // sinon celle de la release), voyant ; changer de release ou retirer
   const itemTr = (x, s) => `<tr class="fc-sub" data-fcitem="${esc(x.i.key)}" data-light="${x.light}">
       ${cell('name', `<div class="fc-item">${typeBadge(x.i)} <button class="link" data-act="open" data-key="${esc(x.i.key)}">${esc(x.i.key)}</button> <span class="fc-title" title="${esc(x.i.summary)}">${esc(short(x.i.summary, 60))}</span></div>
         <div class="fc-acts"><select data-fcrel="${esc(x.i.key)}" aria-label="${esc('Release de ' + x.i.key)}">${relOptions(s.id, 'Sans release')}</select>
         <button class="btn small" data-act="rel-del" data-key="${esc(x.i.key)}">Retirer</button></div>`)}
-      ${figures(x, `${x.open} / ${x.n}`)}${cell('date', dateTxt(x))}
+      ${figures(x, `${x.open} / ${x.n}`)}${cell('date', dateTxt(x) + startedTip(x.i))}
       ${cell('target', `<input type="date" class="f-input" data-fcitemdate="${esc(x.i.key)}" value="${esc(x.own)}" aria-label="${esc('Date prévue : ' + x.i.key)}">${!x.own && x.target ? `<div class="muted fc-jira" title="Date prévue de la release, faute de date saisie ici">(release : ${dd(x.target)})</div>` : ''}`)}
       ${light(x)}</tr>`;
   const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}

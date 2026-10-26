@@ -221,7 +221,7 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .tl-left .rm-rel { flex: none; width: 84px; margin-left: 6px; padding: 1px 2px; font-size: 11px; color: var(--muted); }
 .tl-left .r > .link + .rm-rel { margin-left: auto; }
 .slice-row .sl-date { flex: none; width: 150px; }
-.fc-table tr.fc-rel td { border-top: 2px solid var(--line); background: var(--accent-soft); }
+.fc-table tr.fc-rel td, table.grid.fc-table tr.fc-rel:hover td { border-top: 2px solid var(--line); background: var(--accent-soft); }
 .fc-table tr.fc-sub td { font-size: 13px; background: var(--panel); }
 .fc-table tr.fc-sub td[data-c="name"] { padding-left: 22px; }
 .fc-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
