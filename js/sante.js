@@ -80,7 +80,9 @@ function paintHealth() {
   const n = healthReport().keys.size;
   el.textContent = `⚕︎ ${n > 99 ? '99+' : n}`;   // bandeau sur une ligne : au plus 3 caractères ; le nombre exact est dans l'infobulle
   el.classList.toggle('bad', n > 0);
-  el.title = n ? `Santé du backlog : ${n} ticket${n > 1 ? 's' : ''} à corriger` : 'Santé du backlog : rien à signaler';
+  const what = n ? `${n} ticket${n > 1 ? 's' : ''} à corriger` : 'rien à signaler';
+  el.title = `Santé du backlog : ${what}. Cliquez pour voir le détail (tickets sans parent, sans estimation, bloqués…).`;
+  el.setAttribute('aria-label', `${n ? what : 'Rien à signaler'} (santé du backlog)`);
 }
 function openHealth() { drawerKey = HEALTH; drawerFrom = null; renderDrawer(); }
 function healthHTML() {

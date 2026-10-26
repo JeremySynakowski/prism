@@ -155,7 +155,7 @@ function syncLabel() {
     : d.toDateString() === new Date(Date.now() - DAY).toDateString() ? `Lu hier à ${t}` : `Lu le ${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}`;
   const c = S.changes, n = chgCount(c);
   if (!c) return day;
-  if (c.queryChanged) return `${day} · <span title="Requête ou projet modifié : pas de comparaison avec la lecture précédente">nouvelle requête</span>`;
+  if (c.queryChanged) return `${day} · <span data-qchanged title="La requête JQL ou le projet a changé depuis la lecture précédente : pas de comparaison des tickets cette fois. La comparaison reprendra à la prochaine lecture.">requête Jira modifiée</span>`;
   return `${day} · ${n ? `<button class="link" data-act="changes" title="Voir les changements depuis la lecture précédente">${n} changement${n > 1 ? 's' : ''} ▸</button>` : 'aucun changement'}`;
 }
 function paintSync() {
