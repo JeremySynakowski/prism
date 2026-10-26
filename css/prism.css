@@ -355,8 +355,8 @@ pre.text { white-space: pre-wrap; background: var(--panel2); padding: 12px; bord
 /* Repères de la fiche : barre collante sous le bandeau (top posé par discSpy), parties et actions principales */
 .disc-nav { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px 8px; margin: -16px -16px 12px; padding: 8px 16px;
   background: var(--panel); border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; }
-/* Parties sur une seule ligne : si la fiche est étroite, elles défilent dans la barre au lieu de la doubler */
-.disc-nav-links { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+/* Parties : si la fiche est étroite, elles passent à la ligne plutôt que d'être coupées sous les actions */
+.disc-nav-links { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px; }
 .disc-nav-a { border: 0; background: transparent; color: var(--muted); padding: 3px 7px; border-radius: 999px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .disc-nav-a:hover { color: var(--text); background: var(--panel2); }
 .disc-nav-a.on { color: var(--accent); background: var(--accent-soft); font-weight: 600; }

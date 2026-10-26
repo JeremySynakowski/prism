@@ -97,6 +97,12 @@ const log = readLog;
     && await p.locator('[data-act="disc-copy"]').count() === 1 && await p.locator('[data-act="disc-cut"]').count() === 1);
   // Position d'une partie : son haut doit arriver juste sous la barre collante (elle-même sous le bandeau)
   // (ou aussi haut que possible quand la page est au bout de son défilement : gap renvoie alors 0)
+  // Chaque partie entièrement visible dans la barre, jamais sous les actions, même dans une fiche étroite
+  const navAllVisible = () => p.evaluate(() => { const box = $('.disc-nav-links').getBoundingClientRect(), acts = $('.disc-nav-acts').getBoundingClientRect();
+    return $$('.disc-nav-a').every(a => { const r = a.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1 && r.right <= acts.left + 1; }); });
+  const vp0 = p.viewportSize();
+  for (const w of [1500, 1280, 1100]) { await p.setViewportSize({ width: w, height: vp0.height }); ok(`Barre de repères à ${w} px : toutes les parties visibles, aucune sous « Copier pour Jira »`, await navAllVisible()); }
+  await p.setViewportSize(vp0);
   const partGap = k => p.evaluate(k => { const a = $(`.disc-edit [data-anchor="${k}"]`).getBoundingClientRect().top, n = $('.disc-nav').getBoundingClientRect().bottom;
     const end = Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) <= 2; return end && a >= n - 1 && a < innerHeight ? 0 : Math.round(a - n); }, k);
   const navOn = async () => (await p.locator('.disc-nav [data-act="disc-go"].on').allTextContents()).map(t => t.trim()).join(',');
