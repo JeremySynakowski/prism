@@ -53,12 +53,16 @@ const HEALTH_RULES = [
     test: (i, c) => { const l = closedSprints(i); return l.length >= c.minSprints ? `${l.length} sprints terminés sans être fini : ${l.map(x => x.name).join(', ')}` : ''; } },
 ];
 const healthOff = () => S.settings.health.off || [];
-// Recalculé à chaque appel (bandeau, panneau) : quelques tests simples par ticket
-function healthReport() {
+// Contexte des règles (aussi utilisé par la Definition of Ready du prochain sprint, sprint.js)
+function healthCtx() {
   const kids = children(), list = ordered().filter(i => !i.subtask), blockers = {};
   edgesAll().forEach(e => { const b = iss(e.from); if (b && isOpen(b)) (blockers[e.to] = blockers[e.to] || []).push(e); });
-  const c = { top: Math.max(0, ...list.map(i => i.level)), wtypes: new Set(wsjfTypes()), blockers, today: todayS(),
+  return { list, top: Math.max(0, ...list.map(i => i.level)), wtypes: new Set(wsjfTypes()), blockers, today: todayS(),
     oldDays: Math.max(1, +S.settings.health.oldDays || 90), minSprints: minSprints(), kids: i => (kids[i.key] || []).filter(x => !x.subtask) };
+}
+// Recalculé à chaque appel (bandeau, panneau) : quelques tests simples par ticket
+function healthReport() {
+  const c = healthCtx(), list = c.list;
   const keys = new Set(), groups = [], notes = [];
   HEALTH_RULES.filter(r => !healthOff().includes(r.id)).forEach(r => {
     const need = r.need ? r.need() : '';

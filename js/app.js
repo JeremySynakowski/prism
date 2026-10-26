@@ -38,6 +38,7 @@ const ACT = {
   'changes': () => openChanges(),
   'chg-scope': a => { S.settings.changes.scope = a.dataset.v; save(); renderDrawer(); },
   'health': () => openHealth(),
+  'sprint': () => openSprint(),
   'health-settings': () => { closeDrawer(); go('settings'); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),

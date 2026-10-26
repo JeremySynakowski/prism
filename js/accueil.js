@@ -3,7 +3,7 @@
 
 /* =====================================================================
    Page d'arrivée : changements depuis la lecture précédente, santé du backlog,
-   top WSJF, prochains jalons, Discovery. Uniquement des données déjà lues ou saisies :
+   prochain sprint, top WSJF, prochains jalons, Discovery. Uniquement des données déjà lues ou saisies :
    aucun appel à Jira, rien n'est enregistré.
    ===================================================================== */
 const HOME_TOP = 5, HOME_MS = 4, HOME_CHG = 5;
@@ -39,7 +39,22 @@ function homeHealth() {
     : homeOk('Rien à signaler selon les règles activées');
   return homeCard('health', `À traiter <span class="muted">(${plural(n, 'ticket')} à corriger)</span>`, body, '<button class="btn small" data-act="health">Ouvrir la santé du backlog →</button>');
 }
-// ③ Meilleurs scores WSJF parmi les Epics / Features ouverts (types retenus dans l'onglet WSJF)
+// ③ Prochain sprint (voir sprint.js) : le premier sprint à venir, le nombre d'autres, le risque de débordement du sprint en cours
+function homeSprint() {
+  const more = '<button class="btn small" data-act="sprint">Le sprint est-il prêt ? →</button>', r = sprintReport();
+  if (r.need) return homeCard('sprint', 'Prochain sprint', `<p class="muted">${esc(r.need)}</p>`);
+  const x = r.future[0], v = r.vel, risky = r.active.reduce((a, s) => a + s.risky.length, 0), n = r.future.length - 1;
+  const head = x ? `<p><b>${esc(x.name)}</b>${x.start ? ` <span class="muted">· début le ${frDate(x.start)}</span>` : ''}<br>${plural(x.items.length, 'ticket')} · ${sprVerdictHTML(x, v)}</p>`
+    : `<p class="muted">${esc(sprNoFuture)}</p>`;
+  const list = [
+    x ? (x.notReady.length ? `<span class="home-warn">⚠</span> ${plural(x.notReady.length, 'ticket')} pas prêt${x.notReady.length > 1 ? 's' : ''}` : '<span class="home-ok">✓ Tous les tickets sont prêts</span>') : '',
+    n > 0 ? `<span class="muted">${n} autre${n > 1 ? 's' : ''} sprint${n > 1 ? 's' : ''} à venir</span>` : '',
+    r.active.length ? `Sprint en cours : ${r.active.map(s => esc(s.name)).join(', ')} · ${risky ? `<span class="home-warn">${plural(risky, 'ticket')} risque${risky > 1 ? 'nt' : ''} de déborder</span>` : 'rien ne semble déborder'}` : '',
+  ].filter(Boolean).map(t => `<li>${t}</li>`).join('');
+  const note = x && v.src ? '<p class="muted">Capacité estimée d’après la vélocité.</p>' : '';
+  return homeCard('sprint', 'Prochain sprint', head + (list ? `<ul class="home-list">${list}</ul>` : '') + note, more);
+}
+// ④ Meilleurs scores WSJF parmi les Epics / Features ouverts (types retenus dans l'onglet WSJF)
 function homeWsjf() {
   const types = wsjfTypes(), list = ordered().filter(i => !i.subtask && i.cat !== 'done' && famOf(i) === 'big' && types.includes(i.type) && wsjf(i.key) !== null)
     .sort((a, b) => wsjf(b.key) - wsjf(a.key)).slice(0, HOME_TOP);
@@ -47,7 +62,7 @@ function homeWsjf() {
     : '<p class="muted">Aucun epic ni feature ouvert n’est encore noté.</p>';
   return homeCard('wsjf', `Top ${HOME_TOP} WSJF <span class="muted">· ${FAMS.big}</span>`, body, '<button class="btn small" data-act="goto" data-tab="wsjf">Prioriser →</button>');
 }
-// ④ Prochains jalons de la roadmap (aujourd'hui compris)
+// ⑤ Prochains jalons de la roadmap (aujourd'hui compris)
 function homeMilestones() {
   const t = todayS(), rels = S.slices.map(r => ({ label: r.name, date: relDate(r), kind: 'Release' }));   // une release datée est un jalon
   const list = [...S.milestones, ...rels].filter(m => isDate(m.date) && m.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, HOME_MS);
@@ -56,7 +71,7 @@ function homeMilestones() {
     : '<p class="muted">Aucun jalon à venir : ajoutez-en dans la Roadmap.</p>';
   return homeCard('milestones', 'Prochains jalons', body, '<button class="btn small" data-act="goto" data-tab="roadmap">Roadmap →</button>');
 }
-// ⑤ Discovery : fiches par statut et fiches en attente d'une étape (voir discovery.js)
+// ⑥ Discovery : fiches par statut et fiches en attente d'une étape (voir discovery.js)
 function homeDiscovery() {
   const all = S.discovery, by = v => all.filter(f => f.status === v).length;
   const more = '<button class="btn small" data-act="goto" data-tab="discovery">Fiches de cadrage →</button> <button class="btn small" data-act="home-disc-new">+ Nouvelle fiche</button>';
@@ -82,7 +97,7 @@ function viewHome() {
     `<button class="btn" data-act="goto" data-tab="invest">✂ Découper un ticket ${esc(lvl1Label())}</button>`,
     jiraSess.authenticated ? '<button class="btn" data-act="jira-sync">↻ Synchroniser</button>' : '<button class="btn" data-act="goto" data-tab="jira">Connecter Jira</button>',
   ].join('');
-  const backlog = S.order.length ? `<div class="home-grid">${homeChanges()}${homeHealth()}${homeWsjf()}${homeMilestones()}</div>`
+  const backlog = S.order.length ? `<div class="home-grid">${homeChanges()}${homeHealth()}${homeSprint()}${homeWsjf()}${homeMilestones()}</div>`
     : `<section class="panel">${needJira()}</section>`;
   return `
   <section class="panel home-head"><h2>Bonjour</h2><p class="sub" id="home-state">${homeState()}</p>
