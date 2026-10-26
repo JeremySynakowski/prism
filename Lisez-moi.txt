@@ -219,7 +219,8 @@ ROADMAP
   date probable (la fin de toutes ses Epics / Features), sa date prévue
   et son voyant. Date prévue : celle saisie dans le tableau (ou dans
   « Gérer les releases »), sinon celle de la version Jira du même nom.
-  Voyant vert : tenu même au rythme bas ; orange : tenu seulement au
+  Voyant « En avance » (vert plein) : fini avant la date prévue, même au
+  rythme bas ; vert : fini pile à la date prévue au rythme bas ; orange : tenu seulement au
   rythme haut ; rouge : en retard même au rythme haut ; gris : pas de
   date prévue, travaux non démarrés, vélocité inconnue, rien d'estimé ou
   rien de rattaché (la légende est rappelée en haut du panneau). Le

@@ -1,6 +1,6 @@
 // Prévision de release (onglet Roadmap) : pour chaque release (Epics / Features rattachées) et chaque version Jira,
 // points restants / terminés, tickets non estimés, date probable en fourchette (vélocité basse / haute)
-// comparée à la date prévue, voyant vert / orange / rouge. Vélocité tirée de l'historique des sprints
+// comparée à la date prévue, voyant en avance / vert / orange / rouge. Vélocité tirée de l'historique des sprints
 // (variante « prevision » du faux serveur) ou saisie dans Réglages. Aucune écriture vers Jira.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -68,8 +68,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addDays(todayS(), 30)));
   await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
   r = await row('v:R3');
-  ok('Date prévue saisie dans Prism : enregistrée, voyant vert', r.light === 'ok' && r.state.includes('Dans les temps')
+  ok('Date prévue saisie dans Prism : enregistrée ; date probable (dans 14 jours) avant elle → « En avance »', r.light === 'ahead' && r.state.includes('En avance')
     && await p.evaluate(() => S.settings.forecast.targets['v:R3'] === addDays(todayS(), 30)), JSON.stringify(r));
+  ok('Voyant « En avance » d’une autre couleur que « Dans les temps »', await p.evaluate(() => { const c = l => { const e = document.createElement('span'); e.className = 'fc-light ' + l;
+    document.body.appendChild(e); const v = getComputedStyle(e).backgroundColor; e.remove(); return v; }; return c('ahead') !== c('ok'); }));
+  await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addDays(todayS(), 14)));
+  await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
+  r = await row('v:R3');
+  ok('Date probable pile à la date prévue → « Dans les temps »', r.light === 'ok' && r.state.includes('Dans les temps'), JSON.stringify(r));
+  await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addDays(todayS(), 30)));
+  await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
   ok('Version entièrement terminée masquée (R0)', !(await row('v:R0')) && (await p.textContent('#forecast')).includes('1 version terminée masquée'));
   const escHtml = await p.innerHTML('#forecast');
   ok('Nom de version venu de Jira échappé', escHtml.includes('&lt;b&gt;R4&lt;/b&gt;') && !(await p.locator('#forecast td b:text-is("R4")').count()));
@@ -86,8 +94,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const sub = (await p.textContent('#forecast .sub')).replace(/\s+/g, ' ');
   ok('Explication courte de ce que montre le tableau', sub.includes('date de fin probable') && sub.includes('Rattachez') && sub.length < 260, sub);
   const legend = await p.$$eval('#forecast .fc-legend li', l => l.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('Légende des voyants : vert, orange, rouge, gris', legend.length === 4 && legend[0].startsWith('Dans les temps') && legend[1].startsWith('À risque')
-    && legend[2].startsWith('En retard') && legend[3].includes('Sans date prévue'), JSON.stringify(legend));
+  ok('Légende des voyants : en avance, vert, orange, rouge, gris', legend.length === 5 && legend[0].startsWith('En avance') && legend[1].startsWith('Dans les temps')
+    && legend[2].startsWith('À risque') && legend[3].startsWith('En retard') && legend[4].includes('Sans date prévue'), JSON.stringify(legend));
   const origin = (await p.textContent('#forecast .fc-origin')).replace(/\s+/g, ' ');
   ok('Origine des lignes expliquée (releases rattachées, versions Jira)', origin.includes('fixVersion') && origin.includes('rattachées') && origin.includes('release'), origin);
   ok('Détail du calcul replié par défaut (« Comment c’est calculé ? »), « Gérer les releases » visible',
