@@ -286,6 +286,78 @@ const log = readLog;
   await p.locator('#disc-hyps [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
   await p.mouse.click(5, 500);
   ok('Aide : un clic à l’extérieur ferme la fenêtre ; rien n’est enregistré', await p.locator('#disc-help').count() === 0 && (await st()).discovery[0].hypotheses.length === 0);
+  // Mode d'emploi global de la fiche de cadrage : sommaire en groupes, une section à la fois, « ? » par partie
+  ok('Mode d’emploi : bouton visible en haut de l’onglet', await p.locator('section.panel .toolbar [data-act="disc-guide"]:not([data-sec])').count() === 1
+    && (await p.textContent('.toolbar [data-act="disc-guide"]:not([data-sec])')).includes('Mode d’emploi'));
+  await p.locator('.toolbar [data-act="disc-guide"]:not([data-sec])').click();
+  await p.waitForSelector('#disc-guide');
+  const gTabs = (await p.locator('#disc-guide [role="tab"]').allTextContents()).map(t => t.trim());
+  const gWant = ['Parcours', 'Problème et persona', 'Job à accomplir', 'Résultat visé', 'Solution retenue', 'Comportements et hors périmètre', 'Critères de succès',
+    'Entretiens', 'Hypothèses', 'Statut et décisions', 'Copier pour Jira', 'Découpage INVEST', 'Bilan après livraison', 'Export et import', 'Exemple complet', 'Erreurs courantes'];
+  const gGroups = (await p.locator('#disc-guide .disc-help-gt').allTextContents()).map(t => t.trim());
+  ok('Mode d’emploi : fenêtre ouverte, 16 sections rangées en 5 groupes', await p.locator('.modal-back #disc-guide').count() === 1 && gTabs.join('|') === gWant.join('|')
+    && await p.locator('#disc-guide [role="tabpanel"]').count() === 16 && gGroups.join('|') === 'Démarrer|Cadrer|Valider|Passer à Jira|Repères', gTabs.join(' | ') + ' / ' + gGroups.join(' | '));
+  const gVis = () => p.$$eval('#disc-guide [role="tabpanel"]', l => l.filter(x => !x.hidden).map(x => x.dataset.sec).join(','));
+  ok('Mode d’emploi : s’ouvre sur le parcours (① à ⑤)', await gVis() === 'path' && /①[\s\S]*②[\s\S]*③[\s\S]*④[\s\S]*⑤/.test(await p.textContent('#disc-guide [role="tabpanel"][data-sec="path"]')), await gVis());
+  const gPanels = await p.$$eval('#disc-guide [role="tabpanel"]', l => l.map(x => ({ k: x.dataset.sec, h: !!x.querySelector('h3'), len: x.textContent.trim().length, next: !!x.querySelector('[data-act="disc-help-sec"]') })));
+  ok('Mode d’emploi : chaque section a un titre, un contenu et « Suivant » (sauf la dernière)', gPanels.every((x, i) => x.h && x.len > 150 && x.next === (i < gPanels.length - 1)), JSON.stringify(gPanels.filter(x => !x.h || x.len <= 150)));
+  const gEx = await p.$$eval('#disc-guide [role="tabpanel"]', l => l.filter(x => x.querySelector('.disc-help-ex.good') && x.querySelector('.disc-help-ex.bad')).map(x => x.dataset.sec));
+  ok('Mode d’emploi : exemples « ✓ Bon / ✗ À éviter » dans les parties à remplir', ['problem', 'job', 'outcome', 'behaviors', 'success'].every(k => gEx.includes(k)), gEx.join(','));
+  await p.locator('#disc-guide [role="tabpanel"][data-sec="path"] [data-act="disc-help-sec"]').click();
+  ok('Mode d’emploi : « Suivant » passe d’un groupe à l’autre', await gVis() === 'problem', await gVis());
+  await p.locator('#disc-guide [role="tab"]', { hasText: 'Critères de succès' }).click();
+  const gSucc = await p.textContent('#disc-guide [role="tabpanel"][data-sec="success"]');
+  ok('Mode d’emploi : critère de succès de la fiche distingué de celui d’une hypothèse', gSucc.includes('hypothèse') && gSucc.includes('après la livraison') && gSucc.includes('pendant la Discovery'), gSucc.slice(0, 200));
+  await p.evaluate(() => { $('#toast').innerHTML = ''; });
+  await p.screenshot({ path: SHOT + '/11-mode-emploi.png' });
+  await p.locator('#disc-guide [role="tab"]', { hasText: 'Exemple complet' }).click();
+  ok('Mode d’emploi : exemple complet du paiement fractionné', (await p.textContent('#disc-guide [data-sec="example"][role="tabpanel"]')).includes('Paiement fractionné'));
+  await p.screenshot({ path: SHOT + '/11-mode-emploi-exemple.png' });
+  await p.emulateMedia({ colorScheme: 'dark' });
+  const gBg = await p.evaluate(() => getComputedStyle($('.modal-back .modal')).backgroundColor);
+  ok('Mode d’emploi : thème sombre (variables du thème)', gBg === 'rgb(26, 32, 41)', gBg);
+  await p.locator('#disc-guide [role="tab"]', { hasText: 'Résultat visé' }).click();
+  await p.screenshot({ path: SHOT + '/11-mode-emploi-sombre.png' });
+  await p.emulateMedia({ colorScheme: 'light' });
+  await p.setViewportSize({ width: 390, height: 640 });
+  const gBox = await p.locator('.modal-back .modal').boundingBox();
+  const gFit = await p.evaluate(() => { const b = $('.modal-back .modal .body'); return b.scrollHeight > b.clientHeight && getComputedStyle(b).overflowY === 'auto'; });
+  ok('Mode d’emploi : sur un petit écran, la fenêtre tient dans la page et défile à l’intérieur', gBox.x >= 0 && gBox.x + gBox.width <= 390 && gBox.y >= 0 && gBox.y + gBox.height <= 640 && gFit, JSON.stringify(gBox));
+  await p.locator('#disc-guide [role="tab"]', { hasText: 'Critères de succès' }).click();
+  const gSee = await p.evaluate(() => { const b = $('.modal-back .modal .body').getBoundingClientRect(), h = $('#disc-guide [data-sec="success"][role="tabpanel"] h3').getBoundingClientRect(); return h.top >= b.top && h.bottom <= b.bottom; });
+  ok('Mode d’emploi : sur un petit écran, la section choisie s’affiche sous le sommaire', gSee && await gVis() === 'success');
+  await p.screenshot({ path: SHOT + '/11-mode-emploi-mobile.png' });
+  await p.setViewportSize({ width: 1500, height: 1000 });
+  await p.keyboard.press('Escape');
+  ok('Mode d’emploi : Échap ferme la fenêtre', await p.locator('#disc-guide').count() === 0 && await p.locator('.modal-back').count() === 0);
+  // « ? » à côté du titre de chaque partie : ouvre le mode d'emploi directement à la bonne section
+  const qs = await p.$$eval('.disc-edit [data-act="disc-guide"][data-sec]', l => l.map(x => x.dataset.sec));
+  ok('« ? » de partie : un par partie de la fiche', ['status', 'problem', 'job', 'outcome', 'solution', 'behaviors', 'success', 'itw', 'jira', 'cut'].every(k => qs.includes(k)) && qs.length >= 12, qs.join(','));
+  await p.locator('.disc-edit [data-act="disc-guide"][data-sec="job"]').click(); await p.waitForSelector('#disc-guide');
+  ok('« ? » du job : le mode d’emploi s’ouvre sur « Job à accomplir »', await gVis() === 'job' && (await p.getAttribute('#disc-guide [role="tab"][data-sec="job"]', 'aria-selected')) === 'true'
+    && (await p.getAttribute('#disc-guide [role="tab"][data-sec="path"]', 'aria-selected')) === 'false' && await p.evaluate(() => document.activeElement.id) === 'disc-guide-t-job', await gVis());
+  await p.keyboard.press('Escape');
+  let gAll = true;
+  for (const k of [...new Set(qs)]) {
+    await p.locator(`.disc-edit [data-act="disc-guide"][data-sec="${k}"]`).first().click(); await p.waitForSelector('#disc-guide');
+    if (await gVis() !== k) gAll = false;
+    await p.keyboard.press('Escape');
+  }
+  ok('« ? » de partie : chacun mène à sa section', gAll && await p.locator('.modal-back').count() === 0);
+  // Hypothèses : résumé dans le mode d'emploi, lien vers l'aide détaillée (et retour)
+  await p.locator('.disc-edit [data-act="disc-guide"][data-sec="itw"]').click(); await p.waitForSelector('#disc-guide');
+  await p.locator('#disc-guide [role="tab"]', { hasText: /^Hypothèses$/ }).click();
+  ok('Mode d’emploi : la section Hypothèses résume et propose l’aide détaillée', await gVis() === 'hyp' && await p.locator('#disc-guide [data-sec="hyp"][role="tabpanel"] [data-act="disc-hyp-help"]').count() === 1);
+  await p.locator('#disc-guide [data-sec="hyp"][role="tabpanel"] [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
+  ok('Lien vers l’aide des hypothèses : une seule fenêtre ouverte, la bonne', await p.locator('#disc-guide').count() === 0 && await p.locator('.modal-back').count() === 1
+    && await p.locator('#disc-help [role="tabpanel"]').count() === 9);
+  await p.locator('.modal-back footer button', { hasText: 'Mode d’emploi de la fiche' }).click(); await p.waitForSelector('#disc-guide');
+  ok('Aide des hypothèses : retour au mode d’emploi, sur la section Hypothèses', await p.locator('#disc-help').count() === 0 && await p.locator('.modal-back').count() === 1 && await gVis() === 'hyp', await gVis());
+  await p.keyboard.press('Escape');
+  // Infobulles : la question à se poser, sur chaque champ de la fiche
+  const dTips = await p.$$eval('.disc-edit [data-disc]', l => l.map(x => [x.dataset.disc, x.getAttribute('title') || '']));
+  ok('Infobulles sur les champs de la fiche (une question)', dTips.length >= 13 && dTips.every(([, t]) => t.trim().length > 15 && t.includes('?')), JSON.stringify(dTips.filter(([, t]) => !t.includes('?'))));
+  ok('Mode d’emploi : rien n’est enregistré', (await st()).discovery[0].hypotheses.length === 0 && (await st()).discovery[0].title === 'Livraison express');
   await p.click('[data-act="disc-hyp-add"]'); await p.click('[data-act="disc-hyp-add"]');
   const tip = async k => (await p.locator(`.disc-hyp [data-hyp="${k}"]`).first().getAttribute('title')) || '';
   ok('Infobulles : Importance, Preuve actuelle, Critère de succès', (await tip('importance')).includes('l’opportunité tombe') && (await tip('evidence')).includes('Faible')
