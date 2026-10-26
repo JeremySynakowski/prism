@@ -333,6 +333,15 @@ DISCOVERY
   la fenêtre. La section « Hypothèses » mène à l'aide détaillée des
   hypothèses, qui ramène au mode d'emploi. Laissez la souris sur un champ
   pour voir la question à vous poser.
+- Se repérer dans une fiche longue : un clic sur une étape du parcours
+  (1 Cadrer, 2 Valider, 3 Créer dans Jira, 4 Découper, 5 Mesurer) fait
+  défiler jusqu'à la partie concernée. En haut de la fiche, une barre
+  reste visible pendant le défilement : ses liens (Problème, Job,
+  Résultat, Solution, Comportements, Critères, Entretiens, Hypothèses,
+  Décisions, Delivery, Bilan) mènent à chaque partie, celle à l'écran est
+  mise en évidence, et « Copier pour Jira » et « Découper » y sont
+  toujours à portée de main. Sur un petit écran, la liste des parties se
+  déplie avec le bouton de gauche de la barre.
 - Comportements attendus : ce que l'utilisateur pourra faire, un par
   ligne, avec un acteur et une action (« Le client doit pouvoir choisir le
   nombre d'échéances », « Le système doit afficher l'échéancier »). C'est
@@ -387,13 +396,13 @@ DISCOVERY
   Les décisions forment un journal sur la fiche ; le bouton
   « Abandonnées : ce qu'on a appris » ne montre que les fiches
   abandonnées, avec la raison de l'abandon.
-- « Copier pour Jira » : copie le titre de la fiche (première ligne, pour
+- « Copier pour Jira » (barre en haut de la fiche) : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
   à coller dans Jira, avec les hypothèses confirmées et leur résultat.
   Prism ne crée pas la Feature : créez-la vous-même.
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
-- « Découper en User Stories » : ouvre le découpage INVEST avec le texte
+- « Découper » (barre en haut de la fiche) : ouvre le découpage INVEST avec le texte
   de la fiche. Le découpage obtenu reste attaché à la fiche : si vous la
   modifiez, le bouton le retrouve, avec le texte à jour pour le relancer.
 - « Clé Jira de la Feature » (ex. PAY-12), une fois la Feature créée : le

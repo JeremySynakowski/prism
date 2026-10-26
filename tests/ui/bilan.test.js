@@ -69,6 +69,12 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   ok('Section du bilan : ticket nommé par son type Jira, une ligne par critère', await p.locator('#disc-bilan').count() === 1
     && (await p.textContent('#disc-bilan')).includes('Feature PAY-15') && await p.locator('#disc-bilan .disc-bil').count() === 3, (await p.textContent('#disc-bilan')).replace(/\s+/g, ' ').slice(0, 200));
   ok('Critère échappé', await p.locator('#disc-bilan img').count() === 0 && !(await p.evaluate(() => window.__bil)) && (await p.textContent('#disc-bilan')).includes('<img src=x'));
+  ok('Barre de repères : partie « Bilan » ajoutée sans recharger', (await p.locator('.disc-nav [data-act="disc-go"]').last().textContent()).trim() === 'Bilan');
+  await p.locator('.disc-path li').nth(4).locator('[data-act="disc-go"]').click();
+  // Le bilan est en bas de la page : il arrive sous la barre, ou aussi haut que le défilement le permet
+  const bilGap = await p.evaluate(() => Math.round($('#disc-bilan').getBoundingClientRect().top - $('.disc-nav').getBoundingClientRect().bottom));
+  const bilEnd = await p.evaluate(() => Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) <= 2);
+  ok('Clic sur ⑤ Mesurer : défile jusqu’au bilan', bilGap >= 0 && (bilGap <= 16 || bilEnd) && (await p.textContent('.disc-nav .on')).trim() === 'Bilan', bilGap + ' px');
   ok('Pas encore de pastille « Bilan fait »', await pill('Tableau de bord des ventes').count() === 0);
   // Découpage et validation faits : ⑤ devient la prochaine étape
   await p.evaluate(() => { const f = discCur(); f.status = 'valid'; f.analysisKey = 'factice'; save(); render(); });
