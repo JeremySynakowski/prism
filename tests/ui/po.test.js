@@ -365,6 +365,42 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Étape supprimée : ses stories retournent dans « Sans étape »', s.smSteps['PAY-1'].length === 1 && s.local['PAY-104'].step === undefined);
   await p.click('.panel details summary'); await p.click('[data-act="sm-auto"]');
   ok('Détection automatique : 3 niveaux Jira', (await st()).settings.storymap.levels === null && await p.locator('.sm-step:not(.none)').count() === 7);
+  // Défilement automatique pendant le glisser : une carte tout en bas de la page, déposée dans la première tranche, hors de la vue.
+  // Vrai glisser-déposer HTML5 de Chromium (souris de Playwright) ; le pointeur reste près du bord haut, sous le bandeau collant.
+  await p.setViewportSize({ width: 1500, height: 600 });
+  const lane1 = (await st()).slices[0].id;
+  const low = await p.evaluate(lane => {
+    const cs = [...document.querySelectorAll('[data-story]')].filter(c => c.closest('[data-cell]').dataset.lane !== lane);
+    cs.sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
+    return { key: cs[0].dataset.story, ci: cs[0].dataset.ci };
+  }, lane1);
+  const dest = `[data-cell="${low.ci}"][data-lane="${lane1}"]`;
+  await p.evaluate(k => { window.scrollTo(0, document.documentElement.scrollHeight); document.querySelector(`[data-story="${k}"]`).scrollIntoView({ block: 'nearest', inline: 'center' }); }, low.key);
+  const headB = await p.evaluate(() => document.querySelector('header.top').getBoundingClientRect().bottom);
+  const yBottom = await p.evaluate(() => scrollY), hidden = await p.locator(dest).evaluate((td, h) => td.getBoundingClientRect().bottom < h, headB);
+  const cb = await p.locator(`[data-story="${low.key}"]`).boundingBox();
+  await p.mouse.move(cb.x + 20, cb.y + 10); await p.mouse.down();
+  await p.mouse.move(cb.x + 25, cb.y + 15);
+  // Chromium envoie dragover en continu pendant un vrai glisser ; ici, à chaque déplacement de la souris de Playwright
+  for (let i = 0; i < 60 && await p.evaluate(() => scrollY) > 0; i++) { await p.mouse.move(cb.x + 20 + i % 2, headB + 8); await p.waitForTimeout(40); }
+  const yTop = await p.evaluate(() => scrollY);
+  ok('Glisser près du bord haut : la page défile vers le haut', yBottom > 300 && hidden && yTop < yBottom - 300, `${yBottom} → ${yTop}, cible cachée : ${hidden}`);
+  const db = await p.locator(dest).boundingBox();
+  await p.mouse.move(db.x + db.width / 2, db.y + Math.min(db.height / 2, 20)); await p.waitForTimeout(40);
+  await p.mouse.move(db.x + db.width / 2 + 1, db.y + Math.min(db.height / 2, 20)); await p.mouse.up();
+  ok('Dépôt tout en haut après défilement', (await st()).local[low.key]?.slice === lane1, low.key + ' ' + JSON.stringify((await st()).local[low.key]));
+  const yAfter = await p.evaluate(() => scrollY); await p.waitForTimeout(200);
+  ok('Défilement arrêté après le dépôt', await p.evaluate(() => scrollY) === yAfter);
+  await p.screenshot({ path: SHOT + '/05c-storymap-defilement.png' });
+  // Bord gauche de la story map, qui défile horizontalement : elle revient vers les premières activités
+  const sl0 = await p.evaluate(k => { const c = document.querySelector(`[data-story="${k}"]`); c.scrollIntoView({ block: 'center', inline: 'center' }); return document.querySelector('.sm-scroll').scrollLeft; }, low.key);
+  const cb2 = await p.locator(`[data-story="${low.key}"]`).boundingBox(), smb = await p.locator('.sm-scroll').boundingBox();
+  await p.mouse.move(cb2.x + 20, cb2.y + 10); await p.mouse.down(); await p.mouse.move(cb2.x + 25, cb2.y + 15);
+  for (let i = 0; i < 30 && await p.evaluate(() => document.querySelector('.sm-scroll').scrollLeft) > 0; i++) { await p.mouse.move(smb.x + 6 + i % 2, cb2.y + 10); await p.waitForTimeout(40); }
+  const sl1 = await p.evaluate(() => document.querySelector('.sm-scroll').scrollLeft);
+  await p.keyboard.press('Escape'); await p.mouse.up();
+  ok('Glisser près du bord gauche : la story map défile horizontalement', sl0 > 100 && sl1 < sl0 - 100, `${sl0} → ${sl1}`);
+  await p.setViewportSize({ width: 1500, height: 950 });
 
   // 5. Tiroir : dépendance locale, notes, dates
   await tab('roadmap');

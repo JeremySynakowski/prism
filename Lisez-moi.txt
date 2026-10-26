@@ -291,6 +291,9 @@ STORY MAP
   « Structure… (modifier) » si besoin.
 - Glissez une story d'une tranche à l'autre (MVP, Release 2…). Le
   rattachement à une feature ou à un epic, lui, se change dans Jira.
+  Pendant le glisser, approchez le pointeur du haut ou du bas de la
+  fenêtre (ou d'un bord de la story map) : la vue défile toute seule,
+  d'autant plus vite que vous êtes près du bord.
 - « Gérer les tranches » (nom, ordre et date prévue de chaque release),
   « Tranches depuis les versions Jira », export HTML et impression.
 

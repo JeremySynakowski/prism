@@ -121,7 +121,7 @@ function viewStorymap() {
 }
 function bindStorymap(v) {
   let drag = null;
-  $$('[data-story]', v).forEach(c => c.addEventListener('dragstart', e => { drag = { key: c.dataset.story, ci: c.dataset.ci, akey: c.closest('[data-cell]').dataset.akey }; e.dataTransfer.setData('text/plain', drag.key); }));
+  $$('[data-story]', v).forEach(c => c.addEventListener('dragstart', e => { drag = { key: c.dataset.story, ci: c.dataset.ci, akey: c.closest('[data-cell]').dataset.akey }; e.dataTransfer.setData('text/plain', drag.key); dragScroll($('.sm-scroll', v)); }));
   $$('[data-cell]', v).forEach(td => {
     td.addEventListener('dragover', e => { e.preventDefault(); td.classList.add('drag-over'); });
     td.addEventListener('dragleave', () => td.classList.remove('drag-over'));

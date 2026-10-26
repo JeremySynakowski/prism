@@ -95,6 +95,44 @@ window.addEventListener('beforeprint',fit);if(location.hash==='#print'){window.a
 </body></html>`;
 }
 
+/* ------------------ Défilement pendant un glisser-déposer ------------------ */
+// Le glisser-déposer HTML5 ne fait pas défiler la page de lui-même : son bord haut est caché par le bandeau collant, et sous
+// Windows la molette reste sans effet pendant le glisser. dragScroll(box), appelée au dragstart, fait défiler la fenêtre quand
+// le pointeur approche du haut (sous le bandeau) ou du bas de la vue, et box (conteneur à défilement horizontal, facultatif)
+// près de ses bords gauche et droit, d'autant plus vite que le pointeur est près du bord. Le pointeur est suivi par dragover :
+// sans dragover depuis 0,3 s (pointeur hors de la fenêtre), rien ne défile. Arrêt au dépôt ou à l'abandon (dragend).
+const DRAG_EDGE = 80, DRAG_SPEED = 28;   // largeur de la zone sensible (px), défilement maximal par image (px)
+let dragScrollStop = null;
+function dragScroll(box) {
+  if (dragScrollStop) dragScrollStop();
+  let x = 0, y = 0, seen = false, last = Date.now(), raf = 0;   // seen : position connue (premier dragover reçu)
+  const speed = d => d >= DRAG_EDGE ? 0 : Math.ceil(DRAG_SPEED * ((DRAG_EDGE - Math.max(d, 0)) / DRAG_EDGE) ** 2);
+  const step = (lo, hi) => speed(lo) ? -speed(lo) : speed(hi);   // vers le début près du bord bas de la plage, sinon vers la fin
+  const over = e => { x = e.clientX; y = e.clientY; seen = true; last = Date.now(); };
+  const tick = () => {
+    const idle = Date.now() - last;
+    if (idle > 10000) return stop();   // sécurité : glisser perdu sans dragend
+    if (seen && idle < 300) {
+      const head = $('header.top'), top = head ? Math.max(0, head.getBoundingClientRect().bottom) : 0;
+      const dy = step(y - top, window.innerHeight - y);
+      if (dy) window.scrollBy(0, dy);
+      if (box && box.isConnected && box.scrollWidth > box.clientWidth) {
+        const r = box.getBoundingClientRect();
+        if (y >= r.top && y <= r.bottom) { const dx = step(x - r.left, r.right - x); if (dx) box.scrollLeft += dx; }
+      }
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  const stop = () => {
+    cancelAnimationFrame(raf); dragScrollStop = null;
+    document.removeEventListener('dragover', over, true);
+    ['drop', 'dragend'].forEach(ev => document.removeEventListener(ev, stop, true));
+  };
+  document.addEventListener('dragover', over, true);
+  ['drop', 'dragend'].forEach(ev => document.addEventListener(ev, stop, true));
+  dragScrollStop = stop; raf = requestAnimationFrame(tick);
+}
+
 /* ------------------------------- Modales ------------------------------- */
 function modal(title, html, buttons = [{ label: 'Fermer' }], onClose) {
   const root = document.createElement('div');
