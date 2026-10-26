@@ -108,6 +108,8 @@ const ACT = {
   'itw-del': () => itwDelete(),
   'itw-open': a => itwOpen(a.dataset.id),
   'itw-uncite': a => itwUnciteOne(a.dataset.hid, a.dataset.id),
+  'itw-synth': () => { ITW.synth = !ITW.synth; render(); window.scrollTo(0, 0); },
+  'itw-theme-fiche': a => itwThemeFiche(a.dataset.theme),
   'ref-new': () => refNew(),
   'ref-sel': a => { REF.sel = a.dataset.id; REF.cur = null; REF.q = ''; render(); },
   'ref-del': () => refDelete(),
@@ -197,7 +199,7 @@ document.addEventListener('change', async e => {
   if (d.hyp) { discHypChange(el); return; }
   if (d.bil) { discRevChange(el); return; }
   if (d.ref) { refChange(el); return; }
-  if (d.itw || d.itwf) { itwChange(el); return; }
+  if (d.itw || d.itwf || d.itwt) { itwChange(el); return; }
   if (d.map) { mapChange(el); return; }
   if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
   if (d.ivdoc) { IV.picked[d.ivdoc] = el.checked; return; }

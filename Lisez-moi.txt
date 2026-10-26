@@ -455,6 +455,23 @@ ENTRETIENS (menu Discovery)
   fiche ne touche pas aux entretiens.
 - « Exporter la fiche » n'emporte pas les entretiens (ils restent sur
   vos postes) : une fiche importée arrive sans preuves citées.
+- « Synthèse » (en haut de l'onglet) : toutes les douleurs, besoins et
+  opportunités repérées de tous vos entretiens, une ligne par ligne
+  saisie (les citations n'y sont pas). Donnez un thème à chaque ligne :
+  choisissez un thème déjà utilisé ou tapez-en un nouveau, puis Entrée
+  (effacez-le pour le retirer ; majuscules et espaces ne comptent pas).
+  En haut, les thèmes, de celui qui revient chez le plus de
+  participants à celui qui revient le moins, avec par exemple
+  « 3 participants / 2 segments : P2, P3, P5 » (un participant
+  interrogé deux fois sous le même pseudonyme compte une fois) et les
+  lignes classées. « Retour aux entretiens » revient à la saisie.
+- Le thème reste attaché au texte de sa ligne : ajouter, déplacer ou
+  supprimer d'autres lignes ne le fait pas perdre ; réécrire la ligne,
+  si (elle repasse « sans thème »).
+- « Créer une fiche de cadrage » (sur un thème) : nouvelle fiche dont le
+  titre est le thème, rattachée aux entretiens du thème. Aucun propos
+  de participant n'y est recopié : rien ne part dans l'export de la
+  fiche ni chez le fournisseur d'IA lors d'un découpage INVEST.
 
 DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
 - Transforme une Feature Jira (ou une description libre) en User Stories
