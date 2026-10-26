@@ -88,9 +88,9 @@ function relUps(i, f) {
 /* Enchaînement, un seul calcul pour le tableau de prévision et les barres estimées de la frise : les stories ouvertes et
    estimées des releases sont mises bout à bout, release après release (ordre des releases), puis par Epic / Feature
    rattachée dans l'ordre du backlog ; chacune a ses points cumulés depuis aujourd'hui (from → to). Les stories sans
-   points n'avancent pas le calendrier. Une Epic / Feature est démarrée si au moins une de ses stories de la release est
-   en cours ou terminée (catégorie de statut Jira « indeterminate » ou « done ») ; le travail restant des non démarrées
-   compte quand même (il occupera l'équipe), seule leur date n'est pas donnée.
+   points n'avancent pas le calendrier. Une Epic / Feature est démarrée si au moins une des stories comptées sur sa ligne
+   (pas celles d'une Feature rattachée à part) est en cours ou terminée (catégorie de statut Jira « indeterminate » ou
+   « done ») ; le travail restant des non démarrées compte quand même (il occupera l'équipe), seule leur date n'est pas donnée.
    { steps : [{ i, from, to }], started : Set des clés démarrées, end : Map clé (rattachée ou release « s:id ») → points cumulés à sa fin } */
 function relPlan() {
   const m = relModel();
@@ -98,7 +98,7 @@ function relPlan() {
   const pos = new Map(S.order.map((k, n) => [k, n])), rank = new Map(S.slices.map((s, n) => [s.id, n]));
   const unit = i => (fcFeat(i) || i).key, of = k => m.of.get(k);
   const all = ordered().filter(i => !i.subtask && i.level <= 0 && of(i.key)), started = new Set(), end = new Map();
-  all.forEach(i => { if (i.cat === 'indeterminate' || i.cat === 'done') relUps(i, x => started.add(x.key)); });
+  all.forEach(i => { if (i.cat === 'indeterminate' || i.cat === 'done') started.add(of(i.key).by.key); });
   const list = all.filter(i => i.cat !== 'done' && num(i.sp) > 0);
   list.sort((a, b) => rank.get(of(a.key).id) - rank.get(of(b.key).id) || pos.get(of(a.key).by.key) - pos.get(of(b.key).by.key)
     || pos.get(unit(a)) - pos.get(unit(b)) || pos.get(a.key) - pos.get(b.key));
@@ -259,7 +259,8 @@ function relDates(r, id, started, v, today) {
   return fcDates(r, r.left ? relPlan().end.get(id) || 0 : 0, v, today);
 }
 // Une ligne par release, dans l'ordre, et ses Epics / Features rattachées (items) : chacune avec sa date probable,
-// comparée à sa date prévue (saisie sur elle, sinon celle de la release)
+// comparée à sa date prévue (saisie sur elle, sinon celle de la release). La release n'a de date probable que si
+// toutes ses Epics / Features ayant du travail ouvert ont démarré.
 function relRows(v, today) {
   const of = relModel().of, plan = relPlan(), all = ordered().filter(i => !i.subtask && i.level <= 0);
   return S.slices.map(s => {
@@ -271,7 +272,7 @@ function relRows(v, today) {
     });
     const r = Object.assign({ sc: { id: 's:' + s.id, kind: 'release', name: s.name, rel: s }, items, target }, fcCount(work));
     if (!items.length) return Object.assign(r, { light: 'empty' });
-    return relDates(r, r.sc.id, items.some(x => plan.started.has(x.i.key)), v, today);
+    return relDates(r, r.sc.id, !items.some(x => x.open && x.light === 'notstarted'), v, today);
   });
 }
 function fcVelHTML(v) {
@@ -375,7 +376,8 @@ function forecastHTML() {
         <li>Rattachement : ici, dans le détail d’un ticket ou sur la frise. Une Epic rattachée emmène ses Features : elles la suivent, sauf celles rattachées à une autre release.</li>
         <li>Chiffres par Epic / Feature. La release ne garde que sa date probable (fin de toutes ses Epics / Features), sa date prévue et son voyant.</li>
         <li>Date prévue : celle saisie, sinon celle de la version Jira du même nom (jalon sur la roadmap). Une Epic / Feature peut avoir la sienne, sinon elle reprend celle de sa release.</li>
-        <li>Date probable : seulement une fois les travaux démarrés (au moins une story en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.</li>
+        <li>Date probable : seulement une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.
+          Une release dont une Epic / Feature n’a pas démarré n’a pas de date probable non plus.</li>
         <li>Les Epics / Features s’enchaînent (releases dans l’ordre, puis ordre du backlog) : chacune attend le travail restant de celles qui la précèdent, même non démarrées.</li>
         <li>Versions Jira (champ fixVersion des tickets) : pour information, chacune comptée depuis aujourd’hui.</li>
       </ul>

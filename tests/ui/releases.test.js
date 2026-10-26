@@ -148,7 +148,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Frise : ligne gardée dans son groupe de release, mention « Travaux non démarrés »', await ns.count() === 1 && (await ns.textContent()).trim() === 'Travaux non démarrés'
     && keys2.startsWith('| PAY-1 PAY-10 PAY-11 | PAY-12 PAY-13 PAY-14 |') && await p.locator('[data-act="tl-place"][data-key="PAY-14"]').count() === 0, keys2);
   r = await rel(r2);
-  ok('Release en partie démarrée : date probable à la fin de toutes ses Epics / Features (87 points)', r.date.includes(await day(84)) && r.date.includes(await day(126)) && r.light === 'nodate', JSON.stringify(r));
+  ok('Release dont une Epic / Feature n’a pas démarré : « Travaux non démarrés » à la place de la date probable', r.light === 'notstarted' && r.date === 'Travaux non démarrés'
+    && r.state === 'Non démarrée' && (await item('PAY-12')).light === 'nodate', JSON.stringify(r));
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.screenshot({ path: SHOT + '/04-non-demarrees-frise.png' });
   // Plus aucune Feature démarrée dans Release 2
@@ -158,6 +159,21 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && r.state === 'Non démarrée' && noFigures(r), JSON.stringify(r));
   await p.locator('#forecast').screenshot({ path: SHOT + '/05-non-demarrees-prevision.png' });
   await setCat(['PAY-110', 'PAY-115', 'PAY-120'], 'indeterminate');
+  r = await rel(r2);
+  ok('Toutes ses Epics / Features démarrées : date probable de la release à la fin de la dernière (87 points)', r.date.includes(await day(84)) && r.date.includes(await day(126)) && r.light === 'nodate', JSON.stringify(r));
+
+  // Epic dont seule une Feature rattachée à part (même release) a démarré : ses propres stories sont à faire, elle n'a
+  // donc pas démarré, et sa release non plus
+  await pick(`#forecast select[data-fcadd="${mvp}"]`, 'PAY-10');
+  const own11 = await p.evaluate(() => Object.values(S.issues).filter(i => i.parent === 'PAY-11' && i.cat !== 'new').map(i => i.key));
+  await setCat(own11, 'new');
+  it = await item('PAY-1'); r = await rel(mvp);
+  ok('Epic à faire, sa Feature rattachée à part en cours : Epic et release « Travaux non démarrés »', own11.length > 0 && it.light === 'notstarted' && it.date === 'Travaux non démarrés'
+    && (await item('PAY-10')).light !== 'notstarted' && r.light === 'notstarted' && r.date === 'Travaux non démarrés', JSON.stringify([it, r]));
+  const bg = await p.evaluate(() => ['tr.fc-rel', 'tr.fc-sub'].map(t => getComputedStyle(document.querySelector(`#forecast ${t} td`)).backgroundColor));
+  ok('Ligne de release d’une autre couleur que ses Epics / Features', bg[0] !== bg[1] && !/rgba\(0, 0, 0, 0\)/.test(bg[0]), JSON.stringify(bg));
+  await setCat(own11, 'indeterminate');
+  await p.click('#forecast [data-act="rel-del"][data-key="PAY-10"]');
 
   // Date prévue de la release : jalon de la frise et voyant
   await p.fill(`#forecast [data-reldate="${mvp}"]`, await iso(35));

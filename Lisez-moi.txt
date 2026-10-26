@@ -236,10 +236,14 @@ ROADMAP
   « + Ajouter une Epic / Feature » propose celles qui ne sont pas encore
   rattachées (dans un Jira à deux niveaux, Epic → Story : « + Ajouter
   une Epic »).
-- Travaux non démarrés : tant qu'aucune story d'une Epic / Feature n'est
-  en cours ou terminée (dans Jira), pas de date probable ni de sprints
-  restants : « Travaux non démarrés », voyant gris « Non démarrée ».
-  Idem pour une release dont aucune Epic / Feature n'a démarré.
+- Travaux non démarrés : tant qu'aucune story comptée sur la ligne d'une
+  Epic / Feature n'est en cours ou terminée (dans Jira), pas de date
+  probable ni de sprints restants : « Travaux non démarrés », voyant gris
+  « Non démarrée ». Une Feature rattachée à part ne fait pas démarrer son
+  Epic. Idem pour une release dès qu'une de ses Epics / Features (avec du
+  travail ouvert) n'a pas démarré.
+- La ligne de chaque release est sur fond coloré, pour la distinguer de
+  ses Epics / Features.
 - Enchaînement : les Epics / Features se suivent, releases dans l'ordre
   puis ordre du backlog ; la date probable de l'une compte aussi le
   travail restant de celles qui la précèdent, même non démarrées (ce
