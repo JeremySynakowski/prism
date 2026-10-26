@@ -95,7 +95,8 @@ function viewHome() {
   const shortcuts = [
     '<button class="btn" data-act="home-disc-new">+ Nouvelle fiche de cadrage</button>',
     `<button class="btn" data-act="goto" data-tab="invest">✂ Découper un ticket ${esc(lvl1Label())}</button>`,
-    jiraSess.authenticated ? '<button class="btn" data-act="jira-sync">↻ Synchroniser</button>' : '<button class="btn" data-act="goto" data-tab="jira">Connecter Jira</button>',
+    // « ↻ Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
+    jiraSess.authenticated ? '' : '<button class="btn" data-act="goto" data-tab="jira">Connecter Jira</button>',
   ].join('');
   const backlog = S.order.length ? `<div class="home-grid">${homeChanges()}${homeHealth()}${homeSprint()}${homeWsjf()}${homeMilestones()}</div>`
     : `<section class="panel">${needJira()}</section>`;

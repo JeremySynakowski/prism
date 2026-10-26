@@ -67,6 +67,63 @@ function parseDays(s) {
   const n = num(s);
   return n === null || n <= 0 ? { err: true } : { v: Math.max(0.5, Math.round(n * 2) / 2) };
 }
+// En-têtes du tableau : nom complet et question à se poser, en infobulle (soulignés en pointillé)
+const thHelp = (label, tip) => `<th class="th-help" title="${esc(tip)}">${esc(label)}</th>`;
+function wsjfTips(fam) {
+  const inP = fam === 'big' ? '' : ' au sein du parent';
+  return {
+    jira: `Rang Jira : position du ticket dans le backlog Jira${inP}. Où l’équipe le prendrait-elle aujourd’hui ?`,
+    score: 'Score WSJF (Weighted Shortest Job First) = (VM + Urg. + RR|OE) ÷ Taille. Quel ticket rapporte le plus pour l’effort ? Plus le score est élevé, plus tôt le faire.',
+    rank: `Rang WSJF : position selon le score WSJF${inP}, et écart avec le rang Jira (▲ plus haut, ▼ plus bas). Faut-il réordonner le backlog dans Jira ?`,
+  };
+}
+
+/* ---- Aide « Comment ça marche » de l'onglet : fenêtre à sommaire (helpModal, discovery.js), contenu statique ----
+   Les libellés repris ici sont ceux de l'onglet (boutons, FIB, WSJF_FIELDS, fenêtre d'envoi) : les garder alignés. */
+const WSJF_HELP_BTN = '<button class="btn small disc-help-btn" data-act="wsjf-help" title="Principe, familles, notes, ordre, envoi vers Jira, avec un exemple">? Comment ça marche</button>';
+const WSJF_HELP = () => [
+  ['principe', 'Le principe', `<p>Le WSJF (<i>Weighted Shortest Job First</i>) fait passer d’abord ce qui rapporte le plus pour le moins d’effort : un petit ticket très utile avant un gros ticket à peine plus utile.</p>
+    <p class="disc-help-tip"><b>WSJF = (Valeur métier + Urgence + Réduction de risque / opportunité) ÷ Taille</b></p>
+    <dl class="disc-help-dl">${WSJF_FIELDS.slice(0, 3).map(([, l, a, d]) => `<dt>${esc(l)} (${esc(a)})</dt><dd>${esc(d.charAt(0).toUpperCase() + d.slice(1))}</dd>`).join('')}
+    <dt>Taille</dt><dd>L’effort : plus il est grand, plus le score baisse.</dd></dl>
+    <p>Le numérateur est le <b>coût du délai</b> : ce que l’on perd à attendre. Plus le score est élevé, plus tôt faire le ticket.</p>`, 'Comprendre'],
+  ['familles', 'Deux familles', `<dl class="disc-help-dl"><dt>${esc(FAMS.big)}</dt><dd>Taille en jours. Un seul classement pour toute la famille.</dd>
+    <dt>${esc(FAMS.work)}</dt><dd>Taille en Fibonacci. Un classement à l’intérieur de chaque parent (feature, ou epic à défaut) ; les tickets sans parent sont regroupés à la fin.</dd></dl>
+    <p>Les tailles ne sont pas dans la même unité : un score de story (8,0) et un score de feature (0,36) ne se comparent pas. <b>Les scores ne se comparent qu’au sein d’une famille</b>, et pour les stories, au sein d’un même parent.</p>
+    <p class="disc-help-tip"><b>Un type mal rangé ?</b> Onglet Jira, « Familles WSJF » : déplacez-le dans l’autre famille.</p>`, 'Comprendre'],
+  ['notes', 'Notes en Fibonacci', `<p>Chaque note se choisit dans la suite ${FIB.join(', ')}. Les écarts grandissent avec les nombres : inutile de débattre entre 13 et 14, la précision n’existe pas à ce niveau.</p>
+    <ul class="disc-help-ul"><li><b>Notez en relatif</b>, colonne par colonne : repérez le ticket le moins important de la colonne, donnez-lui 1, puis placez les autres par rapport à lui.</li>
+    <li>Une note laissée vide compte pour 0. Il faut au moins une note et une taille pour obtenir un score.</li>
+    <li>Si Jira a déjà des valeurs dans les champs WSJF associés, elles servent de point de départ à vos notes.</li></ul>`, 'Comprendre'],
+  ['taille', 'La taille', `<dl class="disc-help-dl"><dt>${esc(FAMS.work)}</dt><dd>En Fibonacci, comme les autres notes : l’effort comparé aux autres tickets du même parent.</dd>
+    <dt>${esc(FAMS.big)}</dt><dd>En jours de travail, demi-journées acceptées (ex. 4,5) ; affichée « 4,5 j ».</dd></dl>
+    <p>Sans taille, pas de score : la colonne WSJF affiche « – » et le ticket n’a pas de rang WSJF.</p>`, 'Comprendre'],
+  ['ordre', 'Ordre Jira, ordre WSJF', `<ul class="disc-help-ul"><li><b>Ordre Jira</b> : les tickets dans l’ordre du backlog Jira, tel que l’équipe le voit.</li>
+    <li><b>Ordre WSJF</b> : du score le plus élevé au plus bas.</li>
+    <li>La colonne <b>Rang WSJF</b> montre l’écart : <b>▲2</b>, le ticket monterait de 2 places ; <b>▼1</b>, il descendrait d’une place.</li></ul>
+    <p>Prism ne modifie <b>jamais</b> l’ordre du backlog dans Jira. Le classement WSJF est une proposition : à vous de réordonner le backlog dans Jira si vous le décidez.</p>`, 'Utiliser'],
+  ['envoi', 'Envoyer vers Jira', `<p>Vos notes restent dans Prism tant que vous ne les envoyez pas.</p>
+    <ol class="disc-help-ul"><li>Une fois : onglet Jira, « Champs Jira utilisés », associez les champs WSJF de Jira (Valeur métier, Urgence, Réduction de risque, tailles, Score WSJF).</li>
+    <li>« Envoyer vers Jira » ouvre un <b>aperçu</b> : ticket par ticket, l’ancienne et la nouvelle valeur. Seules les valeurs qui diffèrent sont envoyées.</li>
+    <li>« Écrire dans Jira » confirme l’envoi ; « Annuler » n’écrit rien.</li></ol>
+    <p>Prism écrit <b>seulement vos notes</b>, la taille et le score WSJF, dans les champs associés : jamais l’ordre du backlog, jamais un autre champ.</p>
+    <p class="disc-help-tip"><b>Attention :</b> la taille des stories est souvent le champ des story points, c’est-à-dire l’estimation de l’équipe. L’aperçu le signale : vérifiez avec elle avant d’envoyer.</p>`, 'Utiliser'],
+  ['csv', 'Export CSV', `<p>« Exporter le classement (CSV) » télécharge la famille affichée, avec les filtres en cours (types, recherche, tickets terminés), triée par rang WSJF.</p>
+    <p>Colonnes : rang WSJF, rang Jira, clé, type, résumé, statut, les quatre notes, le score, l’objectif, et le parent pour les stories. Séparateur point-virgule : le fichier s’ouvre directement dans Excel.</p>`, 'Utiliser'],
+  ['exemple', 'Un exemple', `<div class="disc-help-case"><b>Feature A</b> · VM 13, Urg. 8, RR|OE 2, taille 20 j<br>(13 + 8 + 2) ÷ 20 = <b>1,15</b></div>
+    <div class="disc-help-case"><b>Feature B</b> · VM 8, Urg. 3, RR|OE 1, taille 5 j<br>(8 + 3 + 1) ÷ 5 = <b>2,40</b></div>
+    <p>A vaut plus que B, mais B passe devant : quatre fois plus petite, elle livre de la valeur bien plus tôt. Une fois B livrée, A garde le même score et passe en tête.</p>
+    <p class="disc-help-tip"><b>Et si…</b> on découpait A en deux Features de 10 j, la première gardant presque toute la valeur (VM 13, Urg. 8, RR|OE 2) ? Son score passerait à (13 + 8 + 2) ÷ 10 = 2,30 : elle rejoindrait B en tête. Le découpage améliore souvent le WSJF.</p>`, 'Pour aller plus loin'],
+  ['erreurs', 'Erreurs courantes', `<ul class="disc-help-ul"><li><b>Comparer des scores entre familles</b>, ou entre stories de parents différents.</li>
+    <li><b>Noter seul</b> : la valeur et l’urgence se discutent avec les parties prenantes, la taille avec l’équipe.</li>
+    <li><b>Noter dans l’absolu</b> plutôt qu’en comparant les tickets entre eux : tout finit à 8 ou 13 et le classement ne dit plus rien.</li>
+    <li><b>Oublier la taille</b> : pas de taille, pas de score.</li>
+    <li><b>Confondre urgence et valeur</b> : un ticket peut être précieux sans être pressé.</li>
+    <li><b>Envoyer la taille des stories vers Jira</b> sans l’accord de l’équipe, quand c’est le champ des story points.</li>
+    <li><b>Appliquer le classement à la lettre</b> : il éclaire la décision, les dépendances et la capacité comptent aussi.</li></ul>`, 'Pour aller plus loin'],
+];
+function wsjfHelp() { helpModal('wsjf-help', 'Priorisation WSJF : comment ça marche', WSJF_HELP(), null, [{ label: 'Fermer' }]); }
+
 function viewWsjf() {
   if (!S.order.length) return `<section class="panel"><h2>Priorisation WSJF</h2>${needJira()}</section>`;
   const w = S.settings.wsjf, types = wsjfTypes(), fam = wsjfFamily(), fields = famFields(fam);
@@ -85,13 +142,11 @@ function viewWsjf() {
       <td data-wrank="${esc(i.key)}">${wRankHTML(jr, wr)}</td>
     </tr>`;
   }).join('')).join('');
-  const famTypes = typesPresent().filter(t => famOfType(t.name, t.level) === fam);
+  const famTypes = typesPresent().filter(t => famOfType(t.name, t.level) === fam), tips = wsjfTips(fam);
   return `
   <section class="panel">
-    <h2>Priorisation WSJF du backlog Jira</h2>
-    <p class="sub">WSJF = (Valeur métier + Urgence + Réduction de risque / opportunité) ÷ Taille, notes en Fibonacci (1 à 20).
-      ${fam === 'big' ? 'Epics / Features : taille en jours, un seul classement pour toute la famille.' : 'Stories / Tâches : taille en Fibonacci, classement à l’intérieur de chaque parent (feature, ou epic à défaut).'}
-      Les scores ne se comparent qu’au sein d’une famille. Vos notes restent dans l’outil jusqu’à ce que vous les envoyiez vers Jira, après aperçu ; l’ordre du backlog Jira n’est jamais modifié.</p>
+    <div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Priorisation WSJF du backlog Jira</h2><span class="grow"></span>${WSJF_HELP_BTN}</div>
+    <p class="sub">Notez chaque ticket : Prism calcule son score et propose l’ordre qui livre le plus de valeur au plus tôt.</p>
     <div class="stats">
       <div class="stat"><b>${all.length}</b><span>tickets affichés</span></div>
       <div class="stat"><b>${scored}</b><span>notés</span></div>
@@ -115,8 +170,8 @@ function viewWsjf() {
       <button class="btn" data-act="wsjf-push" title="Écrit vos notes et le score WSJF dans les champs Jira associés, après aperçu">Envoyer vers Jira</button>
     </div>
     <div class="tablewrap"><table class="grid">
-      <thead><tr><th title="${fam === 'big' ? 'Rang dans le backlog Jira' : 'Rang dans le backlog Jira, au sein du parent'}">Rang Jira</th><th>Type</th><th>Clé</th><th>Résumé</th><th>Statut</th>
-        ${fields.map(([, l, a, d]) => `<th title="${esc(l + ' : ' + d)}">${a}</th>`).join('')}<th>WSJF</th><th title="Rang selon le score WSJF${fam === 'big' ? '' : ' au sein du parent'}, et écart avec le rang Jira">Rang WSJF</th></tr></thead>
+      <thead><tr>${thHelp('Rang Jira', tips.jira)}<th>Type</th><th>Clé</th><th>Résumé</th><th>Statut</th>
+        ${fields.map(([, l, a, d]) => thHelp(a, l + ' : ' + d)).join('')}${thHelp('WSJF', tips.score)}${thHelp('Rang WSJF', tips.rank)}</tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols}" class="empty">Aucun ticket ne correspond aux filtres.</td></tr>`}</tbody>
     </table></div>
   </section>`;
