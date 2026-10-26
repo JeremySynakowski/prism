@@ -7,6 +7,9 @@
    Une hypothèse d'une fiche cite des entretiens en preuve : h.interviews = [identifiants d'entretien].
    Citer un entretien le rattache à la fiche ; détacher une fiche ou supprimer un entretien retire ses citations.
    Rien n'est envoyé à Jira ni au fournisseur d'IA. Les liens vers une fiche ou un entretien disparus sont ignorés.
+   Synthèse par thème (carte d'affinité) : x.themes = { 'champ|ligne normalisée': libellé du thème }, champ absent
+   sans thème. La clé suit le texte de la ligne, pas son rang : ajouter, retirer ou déplacer d'autres lignes,
+   changer la casse ou les espaces ne fait pas perdre le thème ; réécrire la ligne, si (elle redevient « sans thème »).
    ===================================================================== */
 const ITW_TEXT = [
   ['quotes', 'Citations marquantes (une par ligne)', 'Les mots du participant, ex. « Au-delà de 300 €, je repousse l’achat »'],
@@ -14,7 +17,7 @@ const ITW_TEXT = [
   ['needs', 'Besoins (un par ligne)', 'Ce qu’il cherche à obtenir'],
   ['opps', 'Opportunités repérées (une par ligne)', 'Les pistes que cet entretien ouvre'],
 ];
-const ITW = { sel: null };   // entretien affiché
+const ITW = { sel: null, synth: false };   // entretien affiché ; vue « Synthèse » par thème
 const itwOf = id => S.interviews.find(x => x.id === id);
 const itwCur = () => itwOf(ITW.sel) || itwSorted()[0] || null;
 const itwName = x => String(x.who || '').trim() || 'Sans pseudonyme';
@@ -39,10 +42,10 @@ function itwNext() {
 function itwNew(ficheId) {
   const x = { id: uid(), date: todayS(), who: itwNext(), segment: '', quotes: '', pains: '', needs: '', opps: '',
     fiches: ficheId && S.discovery.some(f => f.id === ficheId) ? [ficheId] : [], created: Date.now(), updated: Date.now() };
-  S.interviews.unshift(x); ITW.sel = x.id; save(); go('interviews');
+  S.interviews.unshift(x); ITW.sel = x.id; ITW.synth = false; save(); go('interviews');
   const t = $('[data-itw="who"]'); if (t) { t.focus(); t.select(); }
 }
-function itwOpen(id) { ITW.sel = id; go('interviews'); }
+function itwOpen(id) { ITW.sel = id; ITW.synth = false; go('interviews'); }
 // Retire les citations d'un entretien dans les hypothèses (de toutes les fiches, ou d'une seule)
 function itwUncite(x, f) {
   (f ? [f] : S.discovery).forEach(g => discHyps(g).forEach(h => { if (Array.isArray(h.interviews)) h.interviews = h.interviews.filter(i => i !== x.id); }));
@@ -62,6 +65,7 @@ function itwInput(el) {
   if (k === 'segment') $('.itw-seg', it).textContent = x.segment;
 }
 function itwChange(el) {
+  if (el.dataset.itwt) { itwThemeSet(el); return; }
   const x = itwCur(); if (!x) return;
   if (el.dataset.itwf) {
     const id = el.dataset.itwf, f = S.discovery.find(g => g.id === id);
@@ -102,12 +106,93 @@ function itwFicheHTML(f) {
     <div class="toolbar" style="margin-top:8px"><button class="btn" data-act="itw-new" data-fiche="${esc(f.id)}">+ Nouvel entretien pour cette fiche</button></div></div>`;
 }
 
+/* ---- Synthèse par thème (carte d'affinité) ----
+   Toutes les douleurs, besoins et opportunités repérées de tous les entretiens (pas les citations) ; le PO donne
+   un thème à chaque ligne. Un thème se mesure en participants distincts (pseudonyme) et en segments. */
+const ITW_LINES = [['pains', 'Douleur'], ['needs', 'Besoin'], ['opps', 'Opportunité']];
+const itwNorm = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+const itwThemeOf = (x, key) => x.themes && typeof x.themes[key] === 'string' ? x.themes[key].trim() : '';
+// Lignes à classer d'un entretien : une seule fois par texte identique dans un même champ
+function itwLines(x) {
+  const seen = new Set();
+  return ITW_LINES.flatMap(([k, type]) => discLines(x[k]).map(text => ({ x, k, type, text, key: k + '|' + itwNorm(text) })))
+    .filter(l => !seen.has(l.key) && seen.add(l.key)).map(l => Object.assign(l, { theme: itwThemeOf(x, l.key) }));
+}
+const itwWho = x => itwNorm(x.who) || 'id:' + x.id;   // participant : même pseudonyme = même personne
+// Thèmes, du plus fréquent (participants distincts, puis segments) au moins fréquent
+function itwThemes() {
+  const m = new Map();
+  itwSorted().forEach(x => itwLines(x).forEach(l => {
+    if (!l.theme) return;
+    const id = itwNorm(l.theme);
+    if (!m.has(id)) m.set(id, { id, label: l.theme, lines: [] });
+    m.get(id).lines.push(l);
+  }));
+  return [...m.values()].map(t => {
+    const itws = [...new Set(t.lines.map(l => l.x))];
+    const who = [...new Map(itws.map(x => [itwWho(x), itwName(x)])).values()].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    return Object.assign(t, { itws, who, segs: new Set(itws.map(x => itwNorm(x.segment)).filter(Boolean)).size });
+  }).sort((a, b) => b.who.length - a.who.length || b.segs - a.segs || a.label.localeCompare(b.label, 'fr'));
+}
+const itwN = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+// Thème saisi pour une ligne : un thème existant (casse et espaces ignorés) garde son libellé ; vide = retiré
+function itwThemeSet(el) {
+  const x = itwOf(el.dataset.id), key = el.dataset.itwt; if (!x || !key) return;
+  const v = String(el.value || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const known = v && itwThemes().find(t => t.id === itwNorm(v)), label = known ? known.label : v;
+  const th = Object.assign({}, x.themes && typeof x.themes === 'object' ? x.themes : {});
+  if (label) th[key] = label; else delete th[key];
+  if (Object.keys(th).length) x.themes = th; else delete x.themes;
+  el.value = label; x.updated = Date.now(); save();
+  itwSynthPaint();   // sans redessiner les lignes : le curseur reste où le PO l'a mis
+}
+// Fiche de cadrage créée depuis un thème : seulement son libellé et les liens vers ses entretiens.
+// Aucun propos de participant n'est recopié : rien ne part dans l'export de la fiche ni chez l'IA (découpage INVEST).
+function itwThemeFiche(id) {
+  const t = itwThemes().find(y => y.id === id); if (!t) return;
+  discNew();
+  const f = discCur(); f.title = t.label;
+  t.itws.forEach(x => { if (!itwFicheIds(x).includes(f.id)) { x.fiches = itwFicheIds(x).concat(f.id); x.updated = Date.now(); } });
+  save(); go('discovery');
+  toast(`Fiche « ${t.label} » créée, ${itwN(t.itws.length, 'entretien')} rattaché${t.itws.length > 1 ? 's' : ''}`, 'ok');
+}
+function itwSumHTML() {
+  const ts = itwThemes(), left = S.interviews.reduce((n, x) => n + itwLines(x).filter(l => !l.theme).length, 0);
+  const cards = ts.map(t => `<div class="itw-theme"><div class="toolbar"><strong>${esc(t.label)}</strong><span class="grow"></span>
+      <button class="btn" data-act="itw-theme-fiche" data-theme="${esc(t.id)}" title="Nouvelle fiche au titre de ce thème, rattachée à ses entretiens (sans recopier leurs propos)">Créer une fiche de cadrage</button></div>
+    <p class="itw-count">${esc(`${itwN(t.who.length, 'participant')} / ${itwN(t.segs, 'segment')} : ${t.who.join(', ')}`)}</p>
+    <ul class="itw-of">${t.lines.map(l => `<li><span class="muted">${esc(itwName(l.x))} · ${esc(l.type)} :</span> ${esc(l.text)}</li>`).join('')}</ul></div>`).join('');
+  return (cards || '<p class="muted" style="margin:0">Aucun thème pour l’instant : donnez un thème aux lignes ci-dessous.</p>')
+    + `<p class="muted itw-left">${left ? esc(`${left} ligne${left > 1 ? 's' : ''} sans thème.`) : 'Toutes les lignes ont un thème.'}</p>`;
+}
+const itwThemeOpts = () => itwThemes().map(t => `<option value="${esc(t.label)}"></option>`).join('');
+function itwSynthPaint() {
+  const s = $('#itw-sum'), d = $('#itw-themes');
+  if (s) s.innerHTML = itwSumHTML();
+  if (d) d.innerHTML = itwThemeOpts();
+}
+function viewItwSynth(head) {
+  const list = itwSorted().filter(x => itwLines(x).length);
+  const rows = list.map(x => `<tr class="grp"><td colspan="3"><button class="link" data-act="itw-open" data-id="${esc(x.id)}">${esc(itwLabel(x))}</button>${x.segment ? ` <span class="muted">· ${esc(x.segment)}</span>` : ''}</td></tr>`
+    + itwLines(x).map(l => `<tr><td class="muted">${esc(l.type)}</td><td>${esc(l.text)}</td>
+      <td><input type="text" class="f-input" list="itw-themes" data-itwt="${esc(l.key)}" data-id="${esc(x.id)}" value="${esc(l.theme)}" placeholder="Thème…" aria-label="Thème de la ligne « ${esc(short(l.text, 60))} »"></td></tr>`).join('')).join('');
+  return `${head}
+  <section class="panel"><h3>Thèmes</h3><p class="sub">Les thèmes qui reviennent chez le plus de participants d’abord. « Créer une fiche de cadrage » reprend le libellé du thème et y rattache ses entretiens, sans recopier leurs propos.</p><div id="itw-sum">${itwSumHTML()}</div></section>
+  <section class="panel"><h3>Lignes à classer</h3>
+    <p class="sub">Douleurs, besoins et opportunités repérées de tous les entretiens. Choisissez un thème existant ou tapez-en un nouveau, puis Entrée. Effacez-le pour le retirer.</p>
+    <datalist id="itw-themes">${itwThemeOpts()}</datalist>
+    ${rows ? `<table class="grid" id="itw-lines"><thead><tr><th>Type</th><th>Ligne</th><th>Thème</th></tr></thead><tbody>${rows}</tbody></table>`
+      : '<div class="empty">Aucune ligne à classer : remplissez les douleurs, besoins et opportunités de vos entretiens.</div>'}
+  </section>`;
+}
+
 /* ---- Rendu de l'onglet ---- */
 function viewInterviews() {
   const x = itwCur(); if (x) ITW.sel = x.id;
   const intro = `<p class="sub">Une synthèse par entretien utilisateur : qui (sous pseudonyme), quand, ce qu’il a dit, ses douleurs, ses besoins et les opportunités repérées. Rattachez-la aux fiches de cadrage qu’elle nourrit, puis citez-la en preuve de leurs hypothèses (« H2 étayée par P3, P7 »). Les entretiens restent dans ce navigateur. Rien n’est envoyé à Jira ni au fournisseur d’IA.</p>
     <div class="warnbox" id="itw-warn">Utilisez un pseudonyme (P1, P2…) et un segment, jamais le nom, l’adresse e-mail ou l’entreprise du participant : pas de données personnelles. Les entretiens partent dans les sauvegardes et la synchronisation entre postes.</div>`;
-  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Entretiens</h2><span class="grow"></span><button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div>${intro}</section>`;
+  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Entretiens</h2><span class="grow"></span>${x ? `<button class="btn" data-act="itw-synth" title="${ITW.synth ? 'Revenir à la saisie des entretiens' : 'Regrouper par thème les douleurs, besoins et opportunités de tous les entretiens'}">${ITW.synth ? 'Retour aux entretiens' : 'Synthèse'}</button>` : ''}<button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div>${intro}</section>`;
+  if (x && ITW.synth) return viewItwSynth(head);
   if (!x) return head + '<section class="panel"><div class="empty">Aucun entretien pour l’instant.<br><br><button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div></section>';
   const txt = (k, label, ph) => `<label class="f" for="itw-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="itw-${k}" data-itw="${k}" placeholder="${esc(ph)}">${esc(x[k] || '')}</textarea>`;
   const fs = S.discovery, on = itwFicheIds(x), uses = itwUses(x);

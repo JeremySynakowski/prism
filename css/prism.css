@@ -453,3 +453,10 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .itw-chip { border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; padding: 1px 8px; cursor: pointer; }
 .itw-chip::after { content: ' ×'; font-weight: 400; }
 .itw-chip:hover { background: var(--danger-soft); color: var(--danger); }
+.itw-theme { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
+.itw-count { margin: 2px 0 6px; font-size: 13px; color: var(--accent); font-weight: 600; }
+.itw-theme .itw-of { font-size: 13px; }
+.itw-left { margin: 4px 0 0; }
+#itw-lines td:first-child { white-space: nowrap; width: 1%; }
+#itw-lines td:last-child { width: 32%; min-width: 180px; }
+#itw-lines input { padding: 3px 6px; }

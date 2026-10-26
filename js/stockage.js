@@ -89,9 +89,16 @@ function refClean(r) {
 // Entretiens : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés)
 function itwClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), s = x => typeof x === 'string' || typeof x === 'number' ? String(x) : '';
-  return (Array.isArray(v) ? v : []).filter(x => o(x) && typeof x.id === 'string').map(x => Object.assign({}, x,
-    { date: isDate(x.date) ? x.date : '', fiches: Array.isArray(x.fiches) ? x.fiches.filter(i => typeof i === 'string') : [] },
-    Object.fromEntries(['who', 'segment', 'quotes', 'pains', 'needs', 'opps'].map(k => [k, s(x[k])]))));
+  // Thèmes de la synthèse : { 'champ|ligne normalisée': libellé } ; absent tant qu'aucune ligne n'a de thème
+  const themes = x => Object.entries(o(x) ? x : {}).filter(([k, t]) => k.includes('|') && typeof t === 'string' && t.trim()).slice(0, 2000)
+    .map(([k, t]) => [k, t.replace(/\s+/g, ' ').trim().slice(0, 120)]);
+  return (Array.isArray(v) ? v : []).filter(x => o(x) && typeof x.id === 'string').map(x => {
+    const r = Object.assign({}, x, { date: isDate(x.date) ? x.date : '', fiches: Array.isArray(x.fiches) ? x.fiches.filter(i => typeof i === 'string') : [] },
+      Object.fromEntries(['who', 'segment', 'quotes', 'pains', 'needs', 'opps'].map(k => [k, s(x[k])])));
+    const t = themes(x.themes);
+    if (t.length) r.themes = Object.fromEntries(t); else delete r.themes;
+    return r;
+  });
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est

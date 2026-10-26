@@ -1,5 +1,5 @@
 // Onglet Entretiens (menu Discovery) : synthèses d'entretien sous pseudonyme, rattachées aux fiches de cadrage,
-// citées en preuve des hypothèses ; sauvegarde, synchronisation, état abîmé, aucune écriture vers Jira ni appel à l'IA.
+// citées en preuve des hypothèses, synthèse par thème ; sauvegarde, synchronisation, état abîmé, aucune écriture vers Jira ni appel à l'IA.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const S = __dirname, SHOT = S + '/captures/entretiens', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
@@ -162,6 +162,85 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('État abîmé : fiche affichée sans erreur', (await txt('.disc-hyp:nth-child(2) .itw-cite')).includes('Étayée par 5') && errors.length === 0, errors.join(' | '));
   await tab('interviews');
   ok('État abîmé : onglet Entretiens sans erreur', await p.locator('.itw-item').count() === 1 && errors.length === 0, errors.join(' | '));
+
+  // 13. Synthèse par thème (carte d'affinité)
+  await p.evaluate(() => { const st = clone(S); st.discovery = [];
+    st.interviews = [
+      { id: 'i2', who: 'P2', date: '2026-10-01', segment: 'Particulier', quotes: '', pains: 'Abandonne son panier\nDoit attendre la paie', needs: 'Étaler le paiement', opps: '', fiches: [] },
+      { id: 'i3', who: 'P3', date: '2026-10-02', segment: 'particulier ', quotes: '', pains: '  abandonne   son panier ', needs: '', opps: 'Paiement en trois fois', fiches: [] },
+      { id: 'i5', who: 'P5', date: '2026-10-03', segment: 'Professionnel', quotes: '« Citation secrète du participant »', pains: '', needs: 'Étaler le paiement', opps: '', fiches: [] },
+      { id: 'i5b', who: 'P5', date: '2026-10-20', segment: 'Professionnel', quotes: '', pains: 'Frais cachés au paiement', needs: '', opps: '', fiches: [] }];
+    loadState(st); ITW.sel = null; ITW.synth = false; DISC.sel = null; render(); });
+  await tab('interviews');
+  ok('Synthèse : bouton dans l’onglet Entretiens', await p.locator('[data-act="itw-synth"]').count() === 1);
+  await p.click('[data-act="itw-synth"]');
+  const rows = p.locator('[data-itwt]');
+  ok('Synthèse : douleurs, besoins et opportunités de tous les entretiens (sans les citations)', await rows.count() === 7 && !(await p.textContent('#view')).includes('Citation secrète'), String(await rows.count()));
+  ok('Synthèse : lignes sans thème comptées', (await txt('#itw-sum')).includes('7 lignes sans thème'), await txt('#itw-sum'));
+  const row = (id, t) => p.locator(`#itw-lines tr:has([data-id="${id}"][data-itwt]):has-text("${t}") [data-itwt]`);
+  // Entrée valide le thème ; la liste des thèmes proposés (datalist) se referme en quittant le champ
+  const setTheme = async (id, t, v) => { await row(id, t).fill(v); await row(id, t).press('Enter'); await row(id, t).blur(); };
+  await setTheme('i2', 'Abandonne son panier', 'Paiement trop lourd');
+  ok('Thème enregistré sur la ligne (clé fondée sur le texte normalisé)', await p.evaluate(() => S.interviews.find(x => x.id === 'i2').themes['pains|abandonne son panier'] === 'Paiement trop lourd'));
+  ok('Thème proposé pour les autres lignes', (await p.$$eval('#itw-themes option', o => o.map(x => x.value))).join() === 'Paiement trop lourd');
+  await setTheme('i3', 'abandonne', '  paiement   TROP lourd ');
+  ok('Thème existant repris avec son libellé (casse et espaces ignorés)', await p.evaluate(() => S.interviews.find(x => x.id === 'i3').themes['pains|abandonne son panier'] === 'Paiement trop lourd')
+    && await row('i3', 'abandonne').inputValue() === 'Paiement trop lourd');
+  await setTheme('i5', 'Étaler', 'Paiement trop lourd');
+  await setTheme('i2', 'Étaler', 'Paiement trop lourd');
+  await setTheme('i5b', 'Frais cachés', 'Frais');
+  await setTheme('i3', 'trois fois', 'Frais');
+  await setTheme('i2', 'Doit attendre', 'Trésorerie');
+  const cards = (await p.locator('#itw-sum .itw-theme').allTextContents()).map(c => c.replace(/\s+/g, ' '));
+  ok('Thèmes triés du plus fréquent au moins fréquent', cards.length === 3 && cards[0].includes('Paiement trop lourd') && cards[1].includes('Frais') && cards[2].includes('Trésorerie'), cards.map(c => c.slice(0, 60)).join(' | '));
+  ok('Thème : participants distincts et segments', cards[0].includes('3 participants / 2 segments : P2, P3, P5'), cards[0]);
+  ok('Thème : même participant interrogé deux fois compté une fois', cards[1].includes('2 participants / 2 segments : P3, P5') && cards[2].includes('1 participant / 1 segment : P2'), cards.join(' | '));
+  ok('Thème : lignes classées rappelées', cards[0].includes('Étaler le paiement') && cards[0].includes('Douleur'));
+  ok('Lignes sans thème : compteur à jour', (await txt('#itw-sum')).includes('Toutes les lignes ont un thème'), await txt('#itw-sum'));
+  await p.screenshot({ path: SHOT + '/3-synthese.png', fullPage: true });
+  // Le thème suit sa ligne quand le texte de l'entretien change autour d'elle
+  await p.click('#itw-lines [data-act="itw-open"]:has-text("P3")');
+  ok('Ouvrir un entretien depuis la synthèse', await p.inputValue('[data-itw="who"]') === 'P3');
+  await p.fill('[data-itw="pains"]', 'Nouvelle douleur\n- Abandonne son panier');
+  await p.click('[data-act="itw-synth"]');
+  ok('Ligne déplacée ou mise en forme : thème conservé', await row('i3', 'Abandonne').inputValue() === 'Paiement trop lourd' && await row('i3', 'Nouvelle douleur').inputValue() === '');
+  // Retirer un thème
+  await setTheme('i2', 'Doit attendre', '');
+  ok('Thème vidé : retiré de la ligne et de la synthèse', await p.evaluate(() => !('pains|doit attendre la paie' in S.interviews.find(x => x.id === 'i2').themes)) && await p.locator('#itw-sum .itw-theme').count() === 2);
+  await setTheme('i5b', 'Frais cachés', '');
+  ok('Plus aucun thème sur un entretien : champ retiré', await p.evaluate(() => !('themes' in S.interviews.find(x => x.id === 'i5b'))));
+  // Échappement
+  await setTheme('i2', 'Doit attendre', '<img src=x onerror="window.__xss=1">');
+  ok('Libellé de thème échappé', !(await p.evaluate(() => window.__xss)) && (await txt('#itw-sum')).includes('<img src=x'));
+  await setTheme('i2', 'Doit attendre', '');
+
+  // 14. Créer une fiche de cadrage depuis un thème : libellé et liens, aucun propos de participant
+  await p.click('#itw-sum .itw-theme:has-text("Paiement trop lourd") [data-act="itw-theme-fiche"]');
+  const nf = await p.evaluate(() => S.discovery[0]);
+  ok('Fiche créée depuis le thème : titre prérempli, onglet Fiches de cadrage', await p.evaluate(() => tab) === 'discovery' && nf.title === 'Paiement trop lourd' && await p.inputValue('[data-disc="title"]') === 'Paiement trop lourd');
+  const linked = await p.evaluate(id => S.interviews.filter(x => x.fiches.includes(id)).map(x => x.id).sort().join(), nf.id);
+  ok('Entretiens du thème rattachés à la fiche (et eux seuls)', linked === 'i2,i3,i5', linked);
+  const secT = await txt('#disc-itws');
+  ok('Fiche : section Entretiens avec P2, P3, P5', ['P2', 'P3', 'P5'].every(w => secT.includes(w)) && (await txt('.disc-item.on .chips')).includes('3 entretiens'), secT);
+  const words = ['panier', 'Étaler', 'paie', 'trois fois', 'Citation secrète', 'Frais cachés', 'Particulier', 'Professionnel'];
+  const blob = JSON.stringify(Object.assign({}, nf, { id: '', created: 0, updated: 0 }));
+  ok('Fiche : aucun texte d’entretien recopié', !words.some(w => blob.includes(w)) && !nf.problem && !nf.persona && !nf.hypotheses.length, blob);
+  const [ex] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="disc-export"]')]);
+  const exT = fs.readFileSync(await ex.path(), 'utf8');
+  ok('Export de la fiche : aucun propos de participant', exT.includes('Paiement trop lourd') && !words.some(w => exT.includes(w)));
+  await p.fill('[data-disc="problem"]', 'À préciser'); await p.locator('[data-disc="problem"]').blur();
+  await p.click('[data-act="disc-cut"]');
+  const ivIn = await p.evaluate(() => IV.input);
+  ok('Découpage INVEST (texte envoyé à l’IA) : aucun propos de participant', ivIn.includes('Paiement trop lourd') && !words.some(w => ivIn.includes(w)), ivIn);
+
+  // 15. Thèmes : sauvegarde, état ancien ou abîmé
+  const [bk2] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="backup"]')]);
+  ok('Sauvegarde : thèmes inclus', JSON.parse(fs.readFileSync(await bk2.path(), 'utf8')).state.interviews.find(x => x.id === 'i2').themes['needs|étaler le paiement'] === 'Paiement trop lourd');
+  const th = await p.evaluate(() => { const st = clone(S); st.interviews = [{ id: 'a', who: 'P1', pains: 'x' }, { id: 'b', who: 'P2', pains: 'y', themes: 'abîmé' },
+    { id: 'c', who: 'P3', pains: 'z', themes: { 'pains|z': '  Thème   Z ', 'pains|n': 5, 'pains|v': '  ', sansbarre: 'X', 'needs|w': ['a'] } }];
+    loadState(st); ITW.sel = null; ITW.synth = true; tab = 'interviews'; render(); return S.interviews.map(x => 'themes' in x ? JSON.stringify(x.themes) : '-').join(' ; '); });
+  ok('Thèmes : état ancien sans thèmes ou abîmé remis en forme', th === '- ; - ; {"pains|z":"Thème Z"}', th);
+  ok('Thèmes : état ancien affiché sans erreur', await p.locator('[data-itwt]').count() === 3 && (await txt('#itw-sum')).includes('Thème Z') && errors.length === 0, errors.join(' | '));
 
   const L = await log();
   ok('Aucune écriture vers Jira', !L.some(l => l.p === '/api/jira/wsjf') && L.filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
