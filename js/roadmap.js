@@ -111,7 +111,8 @@ function tlModel() {
   const parents = new Set(inRange.map(r => r.i.parent).filter(Boolean));
   const gmap = new Map();
   inRange.forEach(r => { const g = groupOf(r.i, parents) || '￿'; if (!gmap.has(g)) gmap.set(g, []); gmap.get(g).push(r); });
-  // Par release : dans l'ordre des releases, « Sans release » à la fin, lignes dans l'ordre du backlog
+  // Par release : dans l'ordre des releases, « Sans release » à la fin, lignes dans l'ordre chronologique (début, puis
+  // ordre du backlog ; travaux non démarrés sans dates à la fin)
   const byRel = rm.group === 'release', rank = new Map(S.slices.map((s, n) => [s.id, n])), bpos = new Map(S.order.map((k, n) => [k, n]));
   const names = [...gmap.keys()].sort(byRel ? (a, b) => (rank.has(a) ? rank.get(a) : 1e9) - (rank.has(b) ? rank.get(b) : 1e9) : (a, b) => a.localeCompare(b, 'fr'));
   const relName = r => r.name + (relDate(r) ? ` · ${frDate(relDate(r))}` : '');
@@ -120,7 +121,7 @@ function tlModel() {
   let y = msH; const rows = [], groups = [];
   names.forEach(g => {
     if (rm.group !== 'none') { groups.push({ name: gName(g), y }); y += GROUP_H; }
-    gmap.get(g).sort(byRel ? (a, b) => bpos.get(a.i.key) - bpos.get(b.i.key) : (a, b) => (parentLabel(b.i.key) === g) - (parentLabel(a.i.key) === g) || a.s.localeCompare(b.s))
+    gmap.get(g).sort(byRel ? (a, b) => (a.s || '9999').localeCompare(b.s || '9999') || bpos.get(a.i.key) - bpos.get(b.i.key) : (a, b) => (parentLabel(b.i.key) === g) - (parentLabel(a.i.key) === g) || a.s.localeCompare(b.s))
       .forEach(r => { rows.push({ ...r, y }); y += ROW_H; });
   });
   const pos = new Map(rows.map(r => [r.i.key, r]));
