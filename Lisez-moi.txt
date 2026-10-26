@@ -308,6 +308,16 @@ DISCOVERY
   hors périmètre, critères de succès (un par ligne) et statut (à explorer,
   en test, validée, abandonnée). « + Nouvelle fiche » ; la saisie est
   enregistrée au fil de la frappe.
+- Mode d'emploi : « ? Mode d'emploi », en haut de l'onglet, explique
+  chaque partie de la fiche (à quoi elle sert, comment la remplir, un
+  exemple « Bon / À éviter », ce qu'elle devient ensuite), avec un
+  sommaire rangé par étape (Démarrer, Cadrer, Valider, Passer à Jira,
+  Repères), un exemple complet (paiement fractionné) et les erreurs
+  courantes. Le petit « ? » à côté du titre d'une partie ouvre
+  directement sa section ; « Suivant » passe à la suivante ; Échap ferme
+  la fenêtre. La section « Hypothèses » mène à l'aide détaillée des
+  hypothèses, qui ramène au mode d'emploi. Laissez la souris sur un champ
+  pour voir la question à vous poser.
 - Comportements attendus : ce que l'utilisateur pourra faire, un par
   ligne, avec un acteur et une action (« Le client doit pouvoir choisir le
   nombre d'échéances », « Le système doit afficher l'échéancier »). C'est

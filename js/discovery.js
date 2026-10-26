@@ -21,6 +21,26 @@ const DISC_TEXT = [
   // (y compris le moteur local, sans IA) transforme en User Stories
   ['behaviors', 'Comportements attendus (un par ligne)', 'Ce que l’utilisateur pourra faire, ex. :\nLe client doit pouvoir choisir le nombre d’échéances\nLe système doit afficher l’échéancier avant la validation'],
 ];
+// Infobulle de chaque champ de la fiche : la question à se poser, en une phrase
+const DISC_FIELD_TIPS = {
+  title: 'En quelques mots, quelle opportunité cette fiche explore-t-elle ?',
+  status: 'Où en est la décision : à explorer, en test, validée (on construit) ou abandonnée (on garde ce qu’on a appris) ?',
+  problem: 'Que vivent les utilisateurs aujourd’hui, faits à l’appui, sans parler de solution ?',
+  persona: 'Pour qui, précisément : qui est concerné, et qui ne l’est pas ?',
+  when: 'Dans quelle situation la personne se trouve-t-elle ?',
+  want: 'Que cherche-t-elle à faire, indépendamment de votre produit ?',
+  so: 'Quel bénéfice en attend-elle ?',
+  outcome: 'Quel changement mesurable attendez-vous, chez les utilisateurs ou pour l’entreprise ?',
+  solution: 'Quelle piste retenez-vous pour atteindre le résultat visé, et pourquoi celle-ci ?',
+  behaviors: 'Qui pourra faire quoi ? Un comportement par ligne, avec un acteur et une action.',
+  outOfScope: 'Qu’est-ce que cette opportunité ne traitera pas, pour couper court aux discussions plus tard ?',
+  success: 'Quel chiffre, mesuré après la livraison, vous dira que le résultat visé est atteint ?',
+  jiraKey: 'Quelle est la clé du ticket créé dans Jira à partir de cette fiche (ex. PAY-12) ?',
+};
+// Section du mode d'emploi ouverte par le « ? » d'un champ : [clé, titre]
+const DISC_FIELD_HELP = { status: ['status', 'Statut et décisions'], problem: ['problem', 'Problème et persona'], persona: ['problem', 'Problème et persona'],
+  outcome: ['outcome', 'Résultat visé'], solution: ['solution', 'Solution retenue'], behaviors: ['behaviors', 'Comportements et hors périmètre'],
+  outOfScope: ['behaviors', 'Comportements et hors périmètre'], success: ['success', 'Critères de succès'] };
 const DISC = { sel: null, cut: null, learn: false };   // fiche affichée ; fiche envoyée au découpage INVEST ; filtre « ce qu'on a appris »
 const discStatus = v => (DISC_STATUS.find(s => s[0] === v) || DISC_STATUS[0])[1];
 const discCur = () => S.discovery.find(f => f.id === DISC.sel) || S.discovery[0] || null;
@@ -287,23 +307,144 @@ const DISC_HELP = [
     <li><b>Confondre deux critères</b> : celui d’une hypothèse se vérifie pendant la Discovery ; les « Critères de succès » de la fiche se mesurent après la livraison (étape ⑤ « Mesurer »).</li>
     <li><b>Valider la fiche</b> avec des hypothèses importantes encore « À tester ».</li></ul>`],
 ];
+// Aide détaillée des hypothèses ; « Mode d’emploi de la fiche » ramène au mode d'emploi global, sur sa section Hypothèses
 function discHelp() {
-  const nav = DISC_HELP.map(([k, t], i) => `<button type="button" role="tab" class="disc-help-tab" id="disc-help-t-${k}" data-act="disc-help-sec" data-sec="${k}" aria-controls="disc-help-p-${k}" aria-selected="${i === 0}">${esc(t)}</button>`).join('');
-  const panels = DISC_HELP.map(([k, t, html], i) => {
-    const next = DISC_HELP[i + 1];
-    return `<section role="tabpanel" class="disc-help-sec" id="disc-help-p-${k}" data-sec="${k}" aria-labelledby="disc-help-t-${k}"${i ? ' hidden' : ''}><h3>${esc(t)}</h3>${html}
+  helpModal('disc-help', 'Hypothèses : comment ça marche', DISC_HELP, null, [{ label: 'Mode d’emploi de la fiche', act: () => discGuide('hyp') }, { label: 'Fermer' }]);
+}
+
+/* ---- Fenêtre d'aide générique (aide des hypothèses, mode d'emploi de la fiche) ----
+   sections = [[clé, titre, html, groupe?]] : sommaire en pastilles (rangées par groupe s'il y en a), une section à la fois,
+   « Suivant », section de départ. Contenu statique ; une seule aide ouverte à la fois. */
+function helpModal(id, title, sections, start, buttons) {
+  $$('#modal-root .disc-help-root').forEach(r => { const b = r.closest('.modal-back'); if (b && b._close) b._close(); });
+  const cur = sections.some(s => s[0] === start) ? start : sections[0][0];
+  const tab = ([k, t]) => `<button type="button" role="tab" class="disc-help-tab" id="${id}-t-${k}" data-act="disc-help-sec" data-sec="${k}" aria-controls="${id}-p-${k}" aria-selected="${k === cur}">${esc(t)}</button>`;
+  const groups = [...new Set(sections.map(s => s[3]).filter(Boolean))];
+  const nav = groups.length ? groups.map(g => `<div class="disc-help-grp"><span class="disc-help-gt" aria-hidden="true">${esc(g)}</span><span class="disc-help-pills">${sections.filter(s => s[3] === g).map(tab).join('')}</span></div>`).join('')
+    : sections.map(tab).join('');
+  const panels = sections.map(([k, t, html], i) => {
+    const next = sections[i + 1];
+    return `<section role="tabpanel" class="disc-help-sec" id="${id}-p-${k}" data-sec="${k}" aria-labelledby="${id}-t-${k}"${k === cur ? '' : ' hidden'}><h3>${esc(t)}</h3>${html}
       ${next ? `<p class="disc-help-next"><button type="button" class="btn small" data-act="disc-help-sec" data-sec="${next[0]}">Suivant : ${esc(next[1])} →</button></p>` : ''}</section>`;
   }).join('');
-  const root = modal('Hypothèses : comment ça marche', `<div id="disc-help"><nav class="disc-help-nav" role="tablist" aria-label="Sommaire de l’aide">${nav}</nav>${panels}</div>`);
+  const root = modal(title, `<div id="${id}" class="disc-help-root"><nav class="disc-help-nav${groups.length ? ' grp' : ''}" role="tablist" aria-label="Sommaire de l’aide">${nav}</nav>${panels}</div>`, buttons);
   $('.modal', root).classList.add('disc-help-modal');
+  if (start) helpShow($('#' + id), cur);   // ouverte sur une section précise : son onglet du sommaire prend le focus
 }
-function discHelpShow(k) {
-  if (!DISC_HELP.some(s => s[0] === k)) return;
-  $$('#disc-help [role="tab"]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.sec === k)));
-  $$('#disc-help [role="tabpanel"]').forEach(s => { s.hidden = s.dataset.sec !== k; });
-  const body = $('#disc-help').closest('.body'); if (body) body.scrollTop = 0;
-  const t = $(`#disc-help-t-${k}`); if (t) t.focus();
+function helpShow(root, k) {
+  if (!root || !$$('[role="tabpanel"]', root).some(s => s.dataset.sec === k)) return;
+  $$('[role="tab"]', root).forEach(b => b.setAttribute('aria-selected', String(b.dataset.sec === k)));
+  $$('[role="tabpanel"]', root).forEach(s => { s.hidden = s.dataset.sec !== k; });
+  const t = $$('[role="tab"]', root).find(b => b.dataset.sec === k); if (t) t.focus({ preventScroll: true });
+  // Haut de la section : en haut de la fenêtre si le sommaire reste affiché (collant), sinon juste sous le sommaire (petit écran)
+  const body = root.closest('.body'), nav = $('[role="tablist"]', root), sec = $$('[role="tabpanel"]', root).find(s => !s.hidden);
+  if (body) body.scrollTop = nav && getComputedStyle(nav).position !== 'sticky' ? sec.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop - 8 : 0;
 }
+
+/* ---- Mode d'emploi de la fiche de cadrage : une section par partie, rangées par étape du parcours ----
+   Contenu statique (rien vers Jira ni vers l'IA) ; les libellés repris sont ceux de la fiche : les garder alignés.
+   Ouvert par « ? Mode d’emploi » (en haut de l'onglet) ou par le « ? » d'une partie (discQm), directement sur sa section.
+   Les hypothèses n'y ont qu'un résumé : leur aide détaillée (DISC_HELP) reste une fenêtre à part, reliée dans les deux sens. */
+const discQm = (sec, what) => `<button type="button" class="disc-qm" data-act="disc-guide" data-sec="${sec}" title="Mode d’emploi : ${esc(what)}" aria-label="Mode d’emploi : ${esc(what)}">?</button>`;
+const DISC_GUIDE_BTN = '<button class="btn disc-help-btn" data-act="disc-guide" title="Comprendre chaque partie de la fiche de cadrage, avec des exemples">? Mode d’emploi</button>';
+function discGuideSections() {
+  const T = esc(lvl1Label()), ex = discHelpEx, tip = html => `<p class="disc-help-tip">${html}</p>`, next = html => `<p><b>Et ensuite ?</b> ${html}</p>`;
+  return [
+    ['path', 'Parcours', `<p>Une fiche de cadrage décrit une opportunité <b>avant qu’elle n’existe dans Jira</b> : le problème, pour qui, le résultat visé, et ce qu’il faut prouver avant de construire. Elle reste dans ce navigateur et dans vos sauvegardes ; rien ne part vers Jira.</p>
+      <p>La frise, en haut de l’onglet, montre où en est la fiche :</p>
+      <ol class="disc-help-ul"><li><b>① Cadrer</b> : problème, persona, job, résultat visé, solution, critères de succès.</li>
+      <li><b>② Valider</b> : tester les hypothèses, puis passer la fiche au statut « Validée ».</li>
+      <li><b>③ Créer dans Jira</b> : « Copier pour Jira », coller dans un nouveau ticket ${T}, puis saisir sa clé.</li>
+      <li><b>④ Découper en User Stories</b> : le découpage INVEST rattaché à la fiche.</li>
+      <li><b>⑤ Mesurer</b> : apparaît quand le ticket est terminé dans Jira ; c’est le bilan des critères de succès.</li></ol>
+      <p>Une étape faite est verte ; une étape sautée est orange (« À compléter »), sans rien bloquer. Validée, clé Jira et découpage : la fiche porte la pastille « Discovery terminée ».</p>
+      ${tip('<b>Quand ouvrir une fiche ?</b> Quand une idée, une demande ou un retour d’entretien représente plus que quelques jours de travail et que vous n’êtes pas sûr qu’il en vaille la peine. Une petite correction évidente va directement dans le backlog.')}`, 'Démarrer'],
+    ['problem', 'Problème et persona', `<p><b>Énoncé du problème</b> : ce que vivent les utilisateurs aujourd’hui, constaté et chiffré si possible. Pas de solution dedans.</p>
+      ${ex(true, '« Au-delà de 150 € de panier, 38 % des clients abandonnent sur la page de paiement ; 6 clients interrogés sur 8 citent le montant à régler en une fois. »')}
+      ${ex(false, '« Il manque le paiement en 3 fois. » C’est une solution, pas un problème : elle ferme la porte aux autres pistes.')}
+      <p><b>Persona</b> : pour qui, en une ligne, assez précis pour exclure quelqu’un : « Client particulier, achat ponctuel entre 150 € et 1 500 € » plutôt que « les clients ».</p>
+      ${next('Problème et persona ouvrent la description copiée pour Jira et le texte envoyé au découpage INVEST.')}`, 'Cadrer'],
+    ['job', 'Job à accomplir', `<p>Ce que la personne cherche à faire dans sa situation, indépendamment de votre produit. Trois champs : <b>Quand…</b> (la situation), <b>je veux…</b> (la motivation), <b>afin de…</b> (le bénéfice attendu). Prism assemble la phrase sous les champs, sans doubler « quand » ou « je veux » si vous les avez tapés.</p>
+      ${ex(true, '« Quand je valide un panier important en fin de mois, je veux étaler mon paiement sans frais cachés, afin d’acheter maintenant sans déséquilibrer mon budget. »')}
+      ${ex(false, '« Quand je suis sur la page de paiement, je veux cliquer sur « Payer en 3 fois »… » La solution est déjà dans le job : il n’y a plus rien à découvrir.')}
+      ${next('Le job guide les hypothèses de désirabilité ; il figure dans la copie pour Jira et dans le découpage.')}`, 'Cadrer'],
+    ['outcome', 'Résultat visé', `<p>Le changement <b>mesurable</b> attendu chez les utilisateurs ou pour l’entreprise, pas la livraison d’une fonctionnalité. Plusieurs solutions peuvent viser le même résultat.</p>
+      ${ex(true, '« Réduire l’abandon au paiement des paniers de plus de 150 € de 38 % à 25 % en 3 mois. »')}
+      ${ex(false, '« Livrer le paiement en 3 fois d’ici juin. » C’est un livrable : il peut être livré sans que rien ne change.')}
+      ${next('Les critères de succès chiffrent ce résultat, et le bilan après livraison dira s’il est atteint.')}`, 'Cadrer'],
+    ['solution', 'Solution retenue', `<p>La piste choisie pour atteindre le résultat visé, en une ou deux phrases. Elle peut changer tant que la fiche n’est pas validée : si une hypothèse est infirmée, revenez ici.</p>
+      ${ex(true, '« Proposer le paiement en 3 ou 4 fois sans frais à l’étape de paiement, pour les paniers de 100 € à 2 000 €, via un partenaire de financement. »')}
+      ${ex(false, '« Améliorer le tunnel de paiement. » Trop vague pour être testée ou découpée.')}
+      ${tip('<b>Astuce :</b> comparez au moins deux pistes avant d’en retenir une. La fiche n’en garde qu’une ; les autres peuvent faire l’objet d’autres fiches.')}
+      ${next('La solution se détaille en comportements attendus.')}`, 'Cadrer'],
+    ['behaviors', 'Comportements et hors périmètre', `<p><b>Comportements attendus (un par ligne)</b> : ce que l’utilisateur ou le système pourra faire, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… »). Le découpage INVEST en fait des User Stories, même avec le moteur local, sans IA.</p>
+      ${ex(true, '« Le système doit afficher l’échéancier, avec la date et le montant de chaque échéance, avant que le client valide sa commande. »')}
+      ${ex(false, '« Échéancier, rappels, CGV. » Sans acteur ni action, le découpage n’en tire pas de User Story.')}
+      <p><b>Hors périmètre (un point par ligne)</b> : ce que l’opportunité ne traite pas, pour couper court aux discussions plus tard. Par exemple « Paiement fractionné en magasin », « Paniers de moins de 100 € ».</p>
+      ${next('Les deux listes partent dans la copie pour Jira et dans le texte du découpage.')}`, 'Cadrer'],
+    ['success', 'Critères de succès', `<p>Un critère par ligne, chiffré et écrit <b>avant</b> de construire : comment saurez-vous, après la livraison, que le résultat visé est atteint ?</p>
+      ${ex(true, '« Taux d’abandon au paiement des paniers de plus de 150 € inférieur à 25 % après 3 mois. »')}
+      ${ex(false, '« Les clients sont satisfaits. » Aucun chiffre : n’importe quel bilan passera pour un succès.')}
+      <dl class="disc-help-dl"><dt>À ne pas confondre avec le critère d’une hypothèse</dt>
+      <dd>Le critère d’une hypothèse se vérifie <b>pendant la Discovery</b>, sur un test (« au moins 3 % de clics sur un bouton factice ») : il dit si l’hypothèse est confirmée.</dd>
+      <dd>Les critères de succès de la fiche se mesurent <b>après la livraison</b>, sur le vrai produit : ils servent au bilan (⑤ Mesurer).</dd></dl>
+      ${next('Chaque ligne devient une ligne du bilan. Un critère réécrit repart vide dans le bilan.')}`, 'Cadrer'],
+    ['itw', 'Entretiens', `<p>La liste des entretiens rattachés à la fiche. Un entretien est une synthèse d’une page sous pseudonyme (« P7 »), saisie dans l’onglet Entretiens (menu Discovery). « + Nouvel entretien pour cette fiche » en crée un déjà rattaché ; un clic sur un entretien l’ouvre.</p>
+      <p>Citer un entretien en preuve d’une hypothèse (« + Citer un entretien ») le rattache aussi à la fiche ; la liste des fiches affiche leur nombre. La « Synthèse » de l’onglet Entretiens peut aussi créer une fiche à partir d’un thème.</p>
+      ${tip('<b>Données personnelles :</b> un pseudonyme, ni nom ni coordonnées. Les entretiens restent dans le navigateur, les sauvegardes et la synchronisation entre postes ; ils ne partent jamais vers Jira ni vers l’IA, ni dans l’export de la fiche.')}`, 'Valider'],
+    ['hyp', 'Hypothèses', `<p>Ce qui doit être vrai pour que la solution marche, formulé « Nous pensons que… ». Chaque hypothèse a un type, une importance et une preuve actuelle, qui la placent dans la matrice, puis sa <i>test card</i> : expérience, critère de succès défini avant, résultat observé, verdict.</p>
+      <p>Testez d’abord la case « À tester d’abord » : les hypothèses importantes et peu prouvées. Les hypothèses confirmées partent dans « Copier pour Jira », pas dans le découpage.</p>
+      <p><button type="button" class="btn small disc-help-btn" data-act="disc-hyp-help">Ouvrir l’aide détaillée des hypothèses →</button></p>
+      <p class="muted">Pourquoi, types, bien écrire, matrice, test card, entretiens, effet sur la fiche, exemple, erreurs courantes.</p>`, 'Valider'],
+    ['status', 'Statut et décisions', `<dl class="disc-help-dl"><dt>À explorer</dt><dd>L’idée est cadrée ; rien n’est encore testé.</dd><dt>En test</dt><dd>Des expériences sont en cours.</dd>
+      <dt>Validée</dt><dd>On construit : la fiche peut devenir un ticket ${T}.</dd><dt>Abandonnée</dt><dd>On ne construit pas, et on garde ce qu’on a appris.</dd></dl>
+      <p>Passer à « Validée » ou « Abandonnée » ouvre la fenêtre « Décision » : raison obligatoire, date, et les hypothèses qui la justifient (cochées d’office). « Annuler » remet l’ancien statut. Une hypothèse importante non confirmée déclenche un avertissement, sans rien bloquer.</p>
+      ${ex(true, '« Smoke test concluant : 4,2 % de clics pour 3 % attendus ; impayés à 1,1 % chez le prestataire. »')}
+      ${ex(false, '« OK. » Dans trois mois, personne ne saura pourquoi la décision a été prise.')}
+      ${next('Les décisions forment le journal « Décisions ». « Abandonnées : ce qu’on a appris », au-dessus de la liste des fiches, ne montre que les abandons et leur raison.')}`, 'Valider'],
+    ['jira', 'Copier pour Jira', `<p>Prism ne crée aucun ticket : c’est vous qui le créez. « Copier pour Jira » copie le titre de la fiche (première ligne : le résumé du ticket) puis une description mise en forme : problème, persona, job, résultat visé, solution, comportements, hors périmètre, critères de succès et hypothèses confirmées avec leur résultat.</p>
+      <ol class="disc-help-ul"><li>Créez un ticket ${T} dans Jira et collez.</li>
+      <li>Saisissez sa clé dans « Clé Jira du ticket ${T} » (ex. PAY-12) : la fiche affiche le ticket et son statut, et le détail du ticket dans Prism affiche un lien « Cadrage Discovery ».</li></ol>
+      <p>Tant que la fiche n’est pas « Validée », un avertissement le rappelle, sans empêcher la copie. Le nom du ticket (${T}) suit la hiérarchie lue dans Jira : le type juste au-dessus des Stories.</p>
+      ${next('La clé fait l’étape ③ de la frise et, une fois le ticket terminé, ouvre le bilan ⑤.')}`, 'Passer à Jira'],
+    ['cut', 'Découpage INVEST', `<p>« ✂ Découper en User Stories » ouvre le Découpage INVEST avec le texte de la fiche en description libre (sans les hypothèses ni les entretiens). Lancez « Générer les User Stories », avec l’IA configurée ou le moteur local.</p>
+      <p>Une analyse menée à son terme est rattachée à la fiche : le bouton la retrouve et, si la fiche a changé, reprend le texte à jour pour relancer. À côté du bouton : « Découpage du … : n US, dont n acceptée(s) ».</p>
+      ${tip('<b>IA :</b> avec l’IA, le texte de la fiche part chez le fournisseur d’IA configuré : n’y mettez pas de données personnelles. Le moteur local, lui, reste sur votre poste.')}
+      ${next('Validée, clé Jira et découpage : « Discovery terminée ». Les User Stories se copient, ou s’exportent en CSV pour Jira, depuis le Découpage INVEST.')}`, 'Passer à Jira'],
+    ['review', 'Bilan après livraison', `<p>Quand le ticket dont la clé est saisie est <b>terminé</b> dans le backlog lu, l’étape ⑤ « Mesurer » apparaît sur la frise, et la section « ⑤ Mesurer : bilan après livraison » sous la clé Jira. Pour chaque critère de succès : la valeur mesurée, le verdict (Atteint, Partiel, Non atteint) et la date, celle du jour étant proposée au premier verdict.</p>
+      ${ex(true, 'Valeur mesurée « 27 % sur les 3 mois suivant la mise en ligne », verdict Partiel pour un objectif sous 25 %.')}
+      ${ex(false, 'Verdict « Atteint » sans valeur mesurée : personne ne pourra vérifier sur quoi il repose.')}
+      <p>Quand chaque critère a son verdict, la fiche porte la pastille « Bilan fait ». Sans clé, ou si le ticket n’est pas terminé, rien n’apparaît : le bilan n’a de sens qu’après la livraison. Rien n’est écrit dans Jira.</p>
+      ${tip('<b>Non atteint ?</b> Ce n’est pas un échec de la fiche : c’est le point de départ d’une nouvelle opportunité, donc d’une nouvelle fiche.')}`, 'Passer à Jira'],
+    ['export', 'Export et import', `<p>« Exporter la fiche » télécharge la fiche affichée (fichier .json), avec ses hypothèses, son journal des décisions et son bilan, pour la partager. « Importer une fiche » ajoute une fiche exportée depuis Prism : jamais d’écrasement (un réimport crée une copie), et le contenu est contrôlé.</p>
+      <p>Ne voyagent pas : le lien vers le découpage, propre à votre poste, et les entretiens.</p>
+      <p>Un exemple prêt à importer est fourni : <code>exemples\\fiche-cadrage-paiement-fractionne.json</code>.</p>
+      ${tip('<b>Sauvegardes :</b> les fiches sont aussi dans les sauvegardes de Prism et dans la synchronisation entre postes, avec tout le reste.')}`, 'Repères'],
+    ['example', 'Exemple complet', `<p>Fiche « Paiement fractionné », de bout en bout :</p>
+      <div class="disc-help-case"><b>Problème</b> Au-delà de 150 € de panier, 38 % des clients abandonnent au paiement, contre 21 % en dessous ; 6 clients interrogés sur 8 citent le montant à régler en une fois.<br>
+      <b>Persona</b> Client particulier, achat ponctuel d’équipement entre 150 € et 1 500 €, attentif à son budget mensuel.<br>
+      <b>Job</b> Quand je valide un panier important en fin de mois, je veux étaler mon paiement sans frais cachés, afin d’acheter maintenant sans déséquilibrer mon budget.<br>
+      <b>Résultat visé</b> Abandon au paiement des paniers de plus de 150 € de 38 % à 25 % en 3 mois, impayés sous 1,5 %.<br>
+      <b>Solution retenue</b> Paiement en 3 ou 4 fois sans frais, via un partenaire de financement.<br>
+      <b>Comportements</b> Le client doit pouvoir choisir de payer en 3 ou 4 fois… ; Le système doit afficher l’échéancier avant la validation…<br>
+      <b>Hors périmètre</b> Paiement fractionné en magasin ; paniers de moins de 100 €.<br>
+      <b>Critères de succès</b> Abandon inférieur à 25 % après 3 mois ; au moins 15 % des paniers éligibles payés en plusieurs fois ; impayés inférieurs à 1,5 %.</div>
+      <ol class="disc-help-ul"><li>Entretiens P2 et P5 rattachés ; H1 (désirabilité) testée par un smoke test : 4,2 % de clics pour 3 % attendus, <span class="disc-hc v-confirmed">Confirmée</span>.</li>
+      <li>Décision « Validée », raison et hypothèses notées.</li>
+      <li>« Copier pour Jira », ticket ${T} créé, clé PAY-12 saisie ; « ✂ Découper en User Stories » : 6 US.</li>
+      <li>Trois mois après la livraison de PAY-12 : bilan des trois critères, par exemple abandon à 27 %, Partiel.</li></ol>
+      ${tip('<b>Pour l’essayer :</b> « Importer une fiche », puis <code>exemples\\fiche-cadrage-paiement-fractionne.json</code> (les champs de cadrage ; les hypothèses sont à ajouter).')}`, 'Repères'],
+    ['errors', 'Erreurs courantes', `<ul class="disc-help-ul"><li><b>Écrire la solution dans le problème</b> : « Il manque le paiement en 3 fois » empêche d’explorer d’autres pistes.</li>
+      <li><b>Un résultat visé qui est un livrable</b> : « Livrer X » au lieu de « Faire baisser Y ».</li>
+      <li><b>Des critères de succès sans chiffre</b>, ou écrits après la livraison.</li>
+      <li><b>Confondre les deux critères</b> : celui d’une hypothèse (pendant la Discovery) et ceux de la fiche (après la livraison).</li>
+      <li><b>Des comportements sans acteur ni action</b> : le découpage en tire peu de User Stories.</li>
+      <li><b>Valider sans raison</b>, ou avec des hypothèses importantes encore « À tester ».</li>
+      <li><b>Oublier la clé Jira</b> : pas de lien vers la fiche, pas de bilan ⑤.</li>
+      <li><b>Des noms de clients dans la fiche</b> : un découpage avec l’IA les enverrait au fournisseur d’IA.</li></ul>`, 'Repères'],
+  ];
+}
+function discGuide(start) { helpModal('disc-guide', 'Fiche de cadrage : mode d’emploi', discGuideSections(), start); }
 function discMatrixHTML(f) {
   const hs = discHyps(f); if (!hs.length) return '';
   const cell = ([q, t, d]) => `<div class="disc-q q-${q}" data-q="${q}"><b>${esc(t)}</b><small>${esc(d)}</small><span>${hs.map((h, i) => discQuad(h) === q
@@ -439,7 +580,7 @@ function discRevHTML(f) {
   if (!discMeasure(f)) return '';
   const i = iss(f.jiraKey), what = `${i ? i.type : lvl1Label()} ${f.jiraKey}`, crits = discLines(f.success);
   const state = !i ? 'n’est pas dans le backlog lu' : i.cat === 'done' ? 'est terminé dans Jira' : 'n’est plus terminé dans Jira';
-  const head = `<h4>⑤ Mesurer : bilan après livraison</h4><p class="muted" style="margin:0 0 8px">Le ticket ${esc(what)} ${state}. Pour chaque critère de succès fixé pendant la Discovery, notez la valeur mesurée et votre verdict. Le bilan reste dans Prism : rien n’est écrit dans Jira.</p>`;
+  const head = `<h4 class="disc-h4">⑤ Mesurer : bilan après livraison ${discQm('review', 'Bilan après livraison')}</h4><p class="muted" style="margin:0 0 8px">Le ticket ${esc(what)} ${state}. Pour chaque critère de succès fixé pendant la Discovery, notez la valeur mesurée et votre verdict. Le bilan reste dans Prism : rien n’est écrit dans Jira.</p>`;
   if (!crits.length) return `<div id="disc-bilan">${head}<p class="muted" style="margin:0">Aucun critère de succès sur cette fiche : ajoutez-en ci-dessus (un par ligne) pour faire le bilan.</p></div>`;
   const rows = crits.map((c, n) => {
     const r = discRevOf(f, c), a = `data-crit="${esc(c)}"`;
@@ -458,12 +599,15 @@ const discItwChip = x => { const n = itwOfFiche(x).length; return n ? `<span cla
 function viewDiscovery() {
   const f = discCur(); if (f) DISC.sel = f.id;
   const intro = `<p class="sub">Une fiche cadre une opportunité avant d’en faire un ticket : problème, persona, job à accomplir, résultat visé et critères de succès. Une fois l’opportunité validée, sa sortie est un ticket ${esc(lvl1Label())} dans Jira, que vous créez vous-même par copier-coller, puis son découpage en User Stories. Les fiches restent dans ce navigateur (et dans les sauvegardes) ; rien n’est envoyé à Jira.</p>${discPathHTML(f)}`;
-  if (!f) return `<section class="panel"><h2>Discovery</h2>${intro}<div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import">Importer une fiche</button></div></section>`;
+  if (!f) return `<section class="panel"><h2>Discovery</h2>${intro}<div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import">Importer une fiche</button> ${DISC_GUIDE_BTN}</div></section>`;
   const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {}, list = DISC.learn ? S.discovery.filter(x => x.status === 'drop') : S.discovery;
-  const txt = (k, label, ph) => `<label class="f" for="disc-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="disc-${k}" data-disc="${k}" placeholder="${esc(ph)}">${esc(f[k] || '')}</textarea>`;
-  const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}">${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"></div>`;
+  // Libellé d'un champ : infobulle (la question à se poser) et, pour une partie de la fiche, son « ? » vers le mode d'emploi
+  const tt = k => DISC_FIELD_TIPS[k] ? ` title="${esc(DISC_FIELD_TIPS[k])}"` : '';
+  const lab = (k, label) => `<div class="disc-lab"><label class="f" for="disc-${k}"${tt(k)}>${label}</label>${DISC_FIELD_HELP[k] ? discQm(...DISC_FIELD_HELP[k]) : ''}</div>`;
+  const txt = (k, label, ph) => `${lab(k, esc(label))}<textarea class="f-input" rows="3" id="disc-${k}" data-disc="${k}" placeholder="${esc(ph)}"${tt(k)}>${esc(f[k] || '')}</textarea>`;
+  const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}"${tt(k)}>${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"${tt(k)}></div>`;
   return `
-  <section class="panel"><div class="toolbar" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">Discovery</h2><span class="grow"></span><button class="btn" data-act="disc-import" title="Ajouter une fiche exportée depuis Prism (fichier .json)">Importer une fiche</button><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button></div>${intro}</section>
+  <section class="panel"><div class="toolbar" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">Discovery</h2><span class="grow"></span>${DISC_GUIDE_BTN}<button class="btn" data-act="disc-import" title="Ajouter une fiche exportée depuis Prism (fichier .json)">Importer une fiche</button><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button></div>${intro}</section>
   <div class="disc-grid">
     <section class="panel disc-list"><h3>Fiches <span class="muted">(${S.discovery.length})</span></h3>
       <button class="btn small" data-act="disc-learn" aria-pressed="${DISC.learn}" title="N’afficher que les fiches abandonnées, avec la raison de l’abandon" style="margin-bottom:8px">Abandonnées : ce qu’on a appris</button>
@@ -471,33 +615,33 @@ function viewDiscovery() {
         <span class="chips">${discChipsHTML(x)}</span>${DISC.learn ? `<small class="disc-learn">Appris : ${esc(short(discLearned(x), 200))}</small>` : ''}</button>`).join('') : '<p class="muted">Aucune fiche abandonnée.</p>'}
     </section>
     <section class="panel disc-edit">
-      <div class="grid2"><div><label class="f" for="disc-title">Titre de l’opportunité</label><input type="text" class="f-input" id="disc-title" data-disc="title" value="${esc(f.title)}" placeholder="ex. Paiement fractionné"></div>
-        <div><label class="f" for="disc-status">Statut</label><select class="f-input" id="disc-status" data-disc="status">${DISC_STATUS.map(([v, l]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div class="grid2"><div>${lab('title', 'Titre de l’opportunité')}<input type="text" class="f-input" id="disc-title" data-disc="title" value="${esc(f.title)}" placeholder="ex. Paiement fractionné"${tt('title')}></div>
+        <div>${lab('status', 'Statut')}<select class="f-input" id="disc-status" data-disc="status"${tt('status')}>${DISC_STATUS.map(([v, l]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       ${txt(...DISC_TEXT[0])}${txt(...DISC_TEXT[1])}
-      <h4>Job à accomplir</h4>
+      <h4 class="disc-h4">Job à accomplir ${discQm('job', 'Job à accomplir')}</h4>
       <div class="grid3">${jobIn('when', 'Quand…', 'la situation')}${jobIn('want', 'je veux…', 'la motivation')}${jobIn('so', 'afin de…', 'le bénéfice attendu')}</div>
       <p class="muted" style="margin:6px 0 0" id="disc-job">${esc(discJob(j) || '—')}</p>
       ${txt(...DISC_TEXT[2])}${txt(...DISC_TEXT[3])}
       ${txt(...DISC_TEXT[6])}
       <p class="muted" style="margin:4px 0 0">Un comportement par ligne, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… ») : le découpage INVEST en fait des User Stories, même sans IA.</p>
       <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
-      <h4>Entretiens</h4>
+      <h4 class="disc-h4">Entretiens ${discQm('itw', 'Entretiens')}</h4>
       ${itwFicheHTML(f)}
       <h4 class="disc-h4">Hypothèses et expériences ${DISC_HELP_BTN}</h4>
       <p class="muted" style="margin:0 0 8px">Ce qui doit être vrai pour que la solution marche. Pour chacune : son importance, la preuve dont vous disposez, puis l’expérience et son critère de succès, fixé avant de la lancer. Citez les entretiens qui les étayent (onglet Entretiens). Les hypothèses confirmées sont reprises dans « Copier pour Jira ».</p>
       <div id="disc-hyps">${discHypHTML(f)}</div>
       <div class="toolbar" style="margin-top:8px"><button class="btn" data-act="disc-hyp-add">+ Hypothèse</button></div>
       ${discMatrixHTML(f)}${discRiskHTML(f)}
-      <h4>Décisions</h4>
+      <h4 class="disc-h4">Décisions ${discQm('status', 'Statut et décisions')}</h4>
       ${discDecHTML(f)}
-      <h4>Passage à la Delivery</h4>
+      <h4 class="disc-h4">Passage à la Delivery ${discQm('jira', 'Copier pour Jira')}</h4>
       <p class="muted" style="margin:0 0 8px">Cette fiche deviendra un ticket ${esc(lvl1Label())} dans Jira : « Copier pour Jira » copie son titre et sa description, à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas), puis saisissez ci-dessous la clé de ce ticket.</p>
       ${f.status !== 'valid' ? `<div class="warnbox" id="disc-warn">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}). Vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</div>` : ''}
       <div class="toolbar"><button class="btn primary" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button>
-        <button class="btn" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">✂ Découper en User Stories</button>
+        <button class="btn" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">✂ Découper en User Stories</button>${discQm('cut', 'Découpage INVEST')}
         ${an ? `<span class="muted">Découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s)</span>` : ''}
         <span class="grow"></span><button class="btn" data-act="disc-export" title="Télécharger la fiche (fichier .json) pour la partager ou l’importer ailleurs">Exporter la fiche</button><button class="btn danger" data-act="disc-del">Supprimer la fiche</button></div>
-      <div class="grid2" style="margin-top:8px"><div><label class="f" for="disc-jiraKey">Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12"></div>
+      <div class="grid2" style="margin-top:8px"><div><label class="f" for="disc-jiraKey"${tt('jiraKey')}>Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12"${tt('jiraKey')}></div>
         <div id="disc-jira" style="align-self:end">${discJiraHTML(f)}</div></div>
       <div id="disc-rev">${discRevHTML(f)}</div>
     </section>

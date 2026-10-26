@@ -397,6 +397,20 @@ pre.text { white-space: pre-wrap; background: var(--panel2); padding: 12px; bord
 .disc-help-tip { background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
 .disc-help-case { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
 .disc-help-next { text-align: right; margin: 12px 0 0 !important; }
+/* Mode d'emploi de la fiche : sommaire en deux niveaux (étape du parcours, puis ses sections) ; « ? » discret d'une partie */
+.disc-help-nav.grp { flex-direction: column; flex-wrap: nowrap; gap: 5px; }
+.disc-help-grp { display: flex; align-items: baseline; gap: 4px; }
+.disc-help-gt { flex: 0 0 100px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+.disc-help-pills { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 600px) {
+  .disc-help-nav.grp { position: static; }   /* petit écran : le sommaire défile avec le texte au lieu d'en cacher la moitié */
+  .disc-help-grp { flex-direction: column; align-items: stretch; }
+}
+.disc-lab { display: flex; align-items: center; gap: 6px; }
+.disc-lab label.f { margin-right: 0; }
+.disc-qm { flex: none; width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; cursor: pointer; vertical-align: middle; }
+.disc-lab .disc-qm { margin-top: 6px; }
+.disc-qm:hover, .disc-qm:focus-visible { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 .disc-learn { font-size: 12px; color: var(--muted); }
 /* ⑤ Mesurer : bilan après livraison, une ligne par critère de succès */
 .disc-bil, .disc-bil-h { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 130px 150px; gap: 8px; align-items: center; padding: 4px 0 4px 8px; border-left: 4px solid var(--line); margin-bottom: 4px; }
