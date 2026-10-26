@@ -69,8 +69,12 @@ function homeDiscovery() {
   ];
   const list = todo.slice(0, 4).map(([f, w]) => `<li><button class="link" data-act="disc-open" data-id="${esc(f.id)}">${esc(f.title || 'Sans titre')}</button> <span class="muted">· ${esc(w)}</span></li>`).join('');
   const done = all.filter(discDone).length;
+  // Tickets livrés (terminés dans le backlog lu) dont le bilan n'est pas fait : étape ⑤ « Mesurer »
+  const ship = all.filter(f => f.status !== 'drop' && discShipped(f) && !discRevDone(f)), k = ship.length;
+  const bilan = k ? `<p id="home-bilan"><span class="home-warn">⚠</span> ${plural(k, 'ticket')} ${esc(lvl1Label())} livré${k > 1 ? 's' : ''} sans bilan : ${ship.map(f =>
+    `<button class="link" data-act="disc-open" data-id="${esc(f.id)}">${esc(f.title || 'Sans titre')}</button>`).join(', ')}</p>` : '';
   return homeCard('discovery', `Discovery <span class="muted">(${plural(all.length, 'fiche')})</span>`,
-    `<p>${counts}${done ? ` <span class="disc-st done">${done} Discovery terminée${done > 1 ? 's' : ''}</span>` : ''}</p>${list ? `<ul class="home-list">${list}</ul>` : homeOk('Aucune fiche en attente d’une étape')}`, more);
+    `<p>${counts}${done ? ` <span class="disc-st done">${done} Discovery terminée${done > 1 ? 's' : ''}</span>` : ''}</p>${list ? `<ul class="home-list">${list}</ul>` : homeOk('Aucune fiche en attente d’une étape')}${bilan}`, more);
 }
 function viewHome() {
   const shortcuts = [
