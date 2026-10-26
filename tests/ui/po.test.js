@@ -246,6 +246,30 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('[data-act="rm-set"][data-k="view"][data-v="board"]');
   await p.locator('[data-col="pool"] [data-card="PAY-13"]').dragTo(p.locator('.board [data-col="1"]'));
   ok('Vue Maintenant / Ensuite : glisser une carte', (await st()).local['PAY-13'].horizon === 1);
+  // Défilement pendant le glisser : la carte la plus basse, déposée en haut d'une autre colonne, cachée sous le bandeau
+  await p.setViewportSize({ width: 1500, height: 450 });
+  const lowC = await p.evaluate(() => {
+    const cs = [...document.querySelectorAll('.board [data-card]')].sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
+    const col = cs[0].closest('[data-col]').dataset.col;
+    return { key: cs[0].dataset.card, to: col === 'pool' ? '0' : 'pool' };
+  });
+  const destC = `.board [data-col="${lowC.to}"] h3`;
+  await p.evaluate(k => { window.scrollTo(0, document.documentElement.scrollHeight); document.querySelector(`[data-card="${k}"]`).scrollIntoView({ block: 'nearest' }); }, lowC.key);
+  const headC = await p.evaluate(() => document.querySelector('header.top').getBoundingClientRect().bottom);
+  const yB = await p.evaluate(() => scrollY), hidC = await p.locator(destC).evaluate((h, top) => h.getBoundingClientRect().bottom < top, headC);
+  const ccb = await p.locator(`[data-card="${lowC.key}"]`).boundingBox();
+  await p.mouse.move(ccb.x + 20, ccb.y + 10); await p.mouse.down();
+  await p.mouse.move(ccb.x + 25, ccb.y + 15);
+  for (let i = 0; i < 60 && await p.evaluate(() => scrollY) > 0; i++) { await p.mouse.move(ccb.x + 20 + i % 2, headC + 8); await p.waitForTimeout(40); }
+  const yT = await p.evaluate(() => scrollY);
+  ok('Maintenant / Ensuite : glisser près du bord haut fait défiler la page', yB > 150 && hidC && yT < yB - 150, `${yB} → ${yT}, cible cachée : ${hidC}`);
+  const dcb = await p.locator(destC).boundingBox();
+  await p.mouse.move(dcb.x + dcb.width / 2, dcb.y + dcb.height / 2); await p.waitForTimeout(40);
+  await p.mouse.move(dcb.x + dcb.width / 2 + 1, dcb.y + dcb.height / 2); await p.mouse.up();
+  const hz = (await st()).local[lowC.key]?.horizon;
+  ok('Maintenant / Ensuite : dépôt en haut après défilement', lowC.to === 'pool' ? hz === null || hz === undefined : hz === 0, lowC.key + ' → ' + lowC.to + ' : ' + hz);
+  await p.screenshot({ path: SHOT + '/04d-roadmap-colonnes-defilement.png' });
+  await p.setViewportSize({ width: 1500, height: 950 });
   await p.click('[data-act="rm-set"][data-k="view"][data-v="timeline"]');
 
   // 3 bis. Classement à côté de la frise : epics ou stories, ordre Jira ou WSJF, sans quitter l'onglet

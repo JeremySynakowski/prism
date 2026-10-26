@@ -206,6 +206,8 @@ ROADMAP
   objectif…
 - « Vue parties prenantes » : masque clés, avancement et scores.
 - Vue « Maintenant / Ensuite / Plus tard » : colonnes à glisser-déposer.
+  Pendant le glisser, approchez le pointeur du haut ou du bas de la
+  fenêtre : la page défile toute seule, comme dans la story map.
 - Bouton « Classement » : tableau à côté de la frise (ou des colonnes),
   sans changer d'onglet ; cliquez de nouveau pour le masquer. Choisissez
   le niveau (epics, features ou stories) et l'ordre (Jira ou WSJF, comme
