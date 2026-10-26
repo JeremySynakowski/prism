@@ -206,7 +206,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('#forecast [data-fcitemdate="PAY-12"]', await iso(80));
   await p.locator('#forecast [data-fcitemdate="PAY-12"]').dispatchEvent('change');
   it = await item('PAY-12');
-  ok('Date prévue saisie sur la Feature : enregistrée, voyant comparé à elle', (await st()).local['PAY-12'].relTarget === await iso(80) && it.light === 'ok'
+  ok('Date prévue saisie sur la Feature : enregistrée, voyant comparé à elle', (await st()).local['PAY-12'].relTarget === await iso(80) && it.light === 'ahead'
     && await p.inputValue('#forecast [data-fcitemdate="PAY-12"]') === await iso(80) && !it.target.includes('release'), JSON.stringify(it));
   const order = () => p.$$eval(`#forecast tr.fc-sub`, l => l.map(x => x.dataset.fcitem).join(' '));
   ok('Epics / Features rangées par date prévue dans leur release (la plus tardive, saisie, en dernier)', (await order()).endsWith('PAY-13 PAY-14 PAY-12'), await order());

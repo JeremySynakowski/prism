@@ -171,7 +171,7 @@ function relLoad() {
 // version apporte ses stories. Date probable = aujourd'hui + sprints restants × durée d'un sprint, en fourchette :
 // vélocité haute (date optimiste) et basse (date pessimiste).
 const FC = () => S.settings.forecast;
-const FC_LIGHTS = { ok: 'Dans les temps', risk: 'À risque', late: 'En retard', nodate: 'Sans date prévue', unknown: 'Vélocité inconnue', noest: 'Rien d’estimé',
+const FC_LIGHTS = { ahead: 'En avance', ok: 'Dans les temps', risk: 'À risque', late: 'En retard', nodate: 'Sans date prévue', unknown: 'Vélocité inconnue', noest: 'Rien d’estimé',
   empty: 'Rien de rattaché', done: 'Terminée', notstarted: 'Non démarrée' };
 const fcNum = v => { const n = num(v); return n !== null && n > 0 ? n : null; };
 const fcPts = n => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -247,7 +247,8 @@ function fcDates(r, left, v, today) {
   r.optN = Math.ceil(left / v.high); r.opt = addDays(today, r.optN * v.days.n);
   // Un sprint sans aucun point terminé dans l'historique : pas de date pessimiste
   if (v.low > 0) { r.pesN = Math.ceil(left / v.low); r.pes = addDays(today, r.pesN * v.days.n); }
-  r.light = !r.target ? 'nodate' : r.pes && r.pes <= r.target ? 'ok' : r.opt <= r.target ? 'risk' : 'late';
+  // En avance : finie avant la date prévue, même au rythme le plus lent ; dans les temps : pile à la date prévue
+  r.light = !r.target ? 'nodate' : r.pes && r.pes < r.target ? 'ahead' : r.pes && r.pes === r.target ? 'ok' : r.opt <= r.target ? 'risk' : 'late';
   return r;
 }
 function fcRow(sc, v, today) {
@@ -368,7 +369,8 @@ function forecastHTML() {
     <p class="sub">Rattachez vos Epics / Features à une release (MVP, Release 2…) : Prism estime leur date de fin probable au rythme de l’équipe et la compare à la date prévue.
       <button class="btn small" data-act="sm-slices">Gérer les releases</button></p>
     <ul class="fc-legend">
-      ${lg('ok', 'finie à temps, même au rythme le plus lent de l’équipe')}
+      ${lg('ahead', 'finie avant la date prévue, même au rythme le plus lent de l’équipe')}
+      ${lg('ok', 'finie pile à la date prévue, même au rythme le plus lent')}
       ${lg('risk', 'finie à temps seulement au rythme le plus rapide')}
       ${lg('late', 'en retard, même au rythme le plus rapide')}
       ${lg('nodate', '(gris) pas de date prévue, travaux non démarrés, vélocité inconnue, rien d’estimé ou rien de rattaché')}
