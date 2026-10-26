@@ -196,8 +196,20 @@ WSJF (PRIORISATION)
   Jira prévient les observateurs des tickets modifiés, comme d'habitude.
 
 ROADMAP
+- En haut de l'onglet, deux rangées : la vue (« Chronologie » ou
+  « Maintenant / Ensuite / Plus tard ») et les actions (« + Jalon »,
+  « Prévision de release », « Classement », « Exporter ▾ ») ; puis
+  l'affichage : échelle, « Regrouper par » et « Affichage ▾ » (période
+  Du… au…, Dépendances, Afficher les terminés, Vue parties prenantes,
+  types affichés ; le chiffre sur le bouton compte les réglages
+  modifiés). Un clic à côté ou Échap referme un menu.
+- « ? Comment ça marche » : aide détaillée de la roadmap (vues, dates,
+  barres estimées, « Sans dates », releases et jalons, dépendances,
+  regroupements, vue parties prenantes, prévision, export, erreurs
+  courantes).
 - Vue « Chronologie » : frise par mois, trimestres ou PI (cadence des PI
-  dans Réglages), repère « Aujourd'hui ».
+  dans Réglages), repère « Aujourd'hui ». Un titre coupé dans la colonne
+  de gauche s'affiche en entier au survol.
 - Dates reprises de Jira (date de début, échéance, ou date de la version).
   Un epic sans dates prend l'enveloppe de ses features.
 - Releases (MVP, Release 2… : les tranches de « Gérer les releases ») :
@@ -225,14 +237,18 @@ ROADMAP
   dates (ajustements gardés dans l'outil ; « Revenir aux dates Jira » dans
   le détail). Le symbole ✎ signale une date ajustée.
 - Avancement : % des stories terminées sous chaque epic / feature.
-- Jalons : « + Jalon » ou « Versions Jira → jalons ». Un jalon au nom
+- Jalons : « + Jalon », ou « Versions Jira → jalons » dans le ▾ à côté
+  de « + Jalon ». Un jalon au nom
   d'une release devient sa date prévue (pas de doublon) ; les anciens
   jalons du même nom qu'une tranche ont été repris ainsi.
 - Dépendances : liens « bloque » de Jira (trait plein) et dépendances
   ajoutées dans l'outil (pointillés). En rouge : conflit de dates.
 - « Regrouper par » : release, epic parent, équipe, composant, label,
   objectif…
-- « Vue parties prenantes » : masque clés, avancement et scores.
+- « Vue parties prenantes » (menu « Affichage ▾ ») : masque clés,
+  avancement et scores.
+- « Exporter ▾ » : « Exporter en HTML » (page autonome) ou « Imprimer /
+  PDF » (choisissez « Enregistrer au format PDF » pour un PDF).
 - Vue « Maintenant / Ensuite / Plus tard » : colonnes à glisser-déposer.
   Pendant le glisser, approchez le pointeur du haut ou du bas de la
   fenêtre : la page défile toute seule, comme dans la story map.

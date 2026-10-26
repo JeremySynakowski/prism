@@ -152,8 +152,26 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .tl-left .g { font-weight: 700; background: var(--panel2); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
 .tl-left .hd { font-weight: 700; color: var(--muted); font-size: 12px; align-items: flex-end; padding-bottom: 6px; }
 .tl-left .pct { margin-left: auto; font-size: 11px; color: var(--muted); }
+.tl-left .r .key, .tl-left .r .pct { flex: none; }   /* seul le titre se coupe (complet en infobulle) */
 .tl-scroll { overflow-x: auto; flex: 1; }
 .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+/* Barre d'outils de la roadmap : menus déroulants (<details>) « Affichage ▾ », « Exporter ▾ » et ▾ des jalons */
+.rm-menu { position: relative; }
+.rm-menu > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+.rm-menu > summary::-webkit-details-marker { display: none; }
+.rm-menu[open] > summary { border-color: var(--accent); color: var(--accent); }
+.rm-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; min-width: 210px; display: flex; flex-direction: column; gap: 2px;
+  padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(16,24,40,.14); }
+.rm-menu.right .rm-pop { left: auto; right: 0; }
+.rm-item { text-align: left; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.rm-item:hover, .rm-item:focus-visible { background: var(--panel2); }
+.rm-display .rm-pop { gap: 10px; padding: 12px; width: max-content; max-width: min(560px, calc(100vw - 48px)); }
+.rm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.rm-n { background: var(--accent); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; }
+.rm-btns { display: inline-flex; }
+.rm-btns > .btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.rm-btns > .rm-menu > summary { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; padding-left: 9px; padding-right: 9px; }
+.rm-hint { font-size: 13px; }
 .rm-split { display: flex; gap: 16px; align-items: flex-start; }
 .rm-main { flex: 1; min-width: 0; }
 .rm-rank { flex: 0 0 560px; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--panel); max-height: 80vh; overflow: auto; }

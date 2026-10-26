@@ -182,6 +182,71 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const pct = await p.locator('.tl-left .r', { hasText: 'PAY-10' }).locator('.pct').textContent();
   ok('Avancement calculé (3/5 = 60 %)', pct.trim() === '60 %', pct);
   await p.screenshot({ path: SHOT + '/03-roadmap.png' });
+  // Barre d'outils : vue, affichage, actions ; menus « Affichage ▾ », « Exporter ▾ » et jalons (▾ à côté de « + Jalon »)
+  const rmM = n => p.locator(`details.rm-menu[data-menu="${n}"]`);
+  const isOpen = n => rmM(n).evaluate(d => d.open);
+  const rmMenu = async n => { if (!await isOpen(n)) await rmM(n).locator('summary').click(); };
+  const rows = await p.evaluate(() => $$('#view .rm-tb').map(tb => [...tb.children].filter(c => c.offsetParent && !c.classList.contains('grow')).map(c => Math.round(c.getBoundingClientRect().top + c.offsetHeight / 2))));
+  ok('Barre de la roadmap : deux rangées, aucune ne passe à la ligne à 1 500 px', rows.length === 2 && rows.every(r => r.length > 2 && Math.max(...r) - Math.min(...r) <= 4), JSON.stringify(rows));
+  const tb1 = await p.locator('.rm-tb').first().textContent();
+  ok('Rangée du haut : vue et actions (+ Jalon, Prévision de release, Classement, Exporter)', ['Chronologie', 'Maintenant / Ensuite / Plus tard', '+ Jalon', 'Prévision de release', 'Classement', 'Exporter'].every(t => tb1.includes(t)), tb1.replace(/\s+/g, ' '));
+  ok('Rangée d’affichage : échelle, regroupement, menu « Affichage »', await p.locator('.rm-tb').nth(1).locator('[data-act="rm-set"][data-k="scale"]').count() === 3
+    && await p.locator('.rm-tb').nth(1).locator('[data-rmsel="group"]').isVisible() && await rmM('display').locator('summary').isVisible());
+  ok('Menus fermés au départ : export, impression, versions, période, options et types repliés', !await p.locator('[data-act="rm-export"]').isVisible() && !await p.locator('[data-act="rm-print"]').isVisible()
+    && !await p.locator('[data-act="ms-versions"]').isVisible() && !await p.locator('[data-rmsel="from"]').isVisible() && !await p.locator('[data-rmopt="simple"]').isVisible() && !await p.locator('[data-rmtype="Epic"]').isVisible());
+  await rmMenu('export');
+  ok('« Exporter ▾ » : export HTML et impression', await p.locator('[data-act="rm-export"]').isVisible() && await p.locator('[data-act="rm-print"]').isVisible()
+    && (await rmM('export').locator('.rm-pop').textContent()).includes('Exporter en HTML') && (await rmM('export').locator('.rm-pop').textContent()).includes('Imprimer / PDF'));
+  await p.keyboard.press('Escape');
+  ok('Échap ferme le menu', !await isOpen('export') && await p.locator('.drawer').count() === 0);
+  await rmMenu('display');
+  ok('« Affichage ▾ » : période, dépendances, terminés, vue parties prenantes, types', await p.locator('[data-rmsel="from"]').isVisible() && await p.locator('[data-rmsel="to"]').isVisible()
+    && await p.locator('[data-rmopt="deps"]').isVisible() && await p.locator('[data-rmopt="showDone"]').isVisible() && await p.locator('[data-rmopt="simple"]').isVisible() && await p.locator('[data-rmtype="Story"]').isVisible());
+  await rmMenu('export');
+  ok('Un seul menu ouvert à la fois', await isOpen('export') && !await isOpen('display'));
+  await rmMenu('display');
+  await p.check('[data-rmtype="Story"]');
+  ok('Menu « Affichage » ouvert après un réglage (la page est redessinée)', await isOpen('display') && (await st()).settings.roadmap.types.includes('Story'));
+  ok('« Affichage » : nombre de réglages modifiés sur le bouton', (await rmM('display').locator('summary .rm-n').textContent()) === '1');
+  await p.uncheck('[data-rmtype="Story"]');
+  ok('Réglages revenus à ceux par défaut : plus de nombre', await rmM('display').locator('summary .rm-n').count() === 0);
+  await p.mouse.click(700, 900);
+  ok('Clic à côté : menu fermé', !await isOpen('display'));
+  await rmMenu('ms');
+  ok('Menu des jalons : « Versions Jira → jalons »', await p.locator('[data-act="ms-versions"]').isVisible() && await p.locator('[data-act="ms-new"]').isVisible());
+  await p.keyboard.press('Escape');
+  // Aide : phrase d'accroche courte et « ? Comment ça marche »
+  const und0 = (await p.locator('#rm-undated .sub').textContent()).replace(/\s+/g, ' ').trim();
+  ok('« Sans dates » : une phrase d’accroche courte', und0.length <= 110 && !(await p.textContent('#view')).includes('Ni date de début ni échéance'), und0);
+  ok('Rangée d’affichage : accroche courte sur les barres', (await p.locator('.rm-tb').nth(1).textContent()).includes('Glissez ou étirez une barre'));
+  await p.click('.rm-tb [data-act="rm-help"]');
+  await p.waitForSelector('#rm-help');
+  const helpTabs = (await p.locator('#rm-help [role="tab"]').allTextContents()).map(x => x.trim());
+  ok('Aide de la roadmap : sommaire complet', ['Les deux vues', 'Déplacer et étirer', 'Dates Jira et dates Prism', 'Barres estimées', 'Sans dates', 'Releases et jalons', 'Dépendances', 'Regroupements', 'Vue parties prenantes', 'Prévision de release', 'Export et impression', 'Erreurs courantes'].every(t => helpTabs.includes(t)), helpTabs.join(' | '));
+  ok('Aide de la roadmap : titre et première section', (await p.textContent('.modal header')).includes('Roadmap') && await p.locator('#rm-help [role="tab"][aria-selected="true"]').textContent() === helpTabs[0]);
+  await p.click('#rm-help [role="tab"]:has-text("Barres estimées")');
+  ok('Aide : section « Barres estimées »', (await p.locator('#rm-help [role="tabpanel"]:not([hidden])').textContent()).includes('hachur'));
+  await p.click('.modal-back button:has-text("Fermer")');
+  await p.click('#rm-undated [data-act="rm-help"]');
+  ok('« ? » de « Sans dates » : aide ouverte sur sa section', (await p.locator('#rm-help [role="tab"][aria-selected="true"]').textContent()).trim() === 'Sans dates');
+  await p.click('.modal-back button:has-text("Fermer")');
+  // Titres de la colonne de gauche : infobulle avec le titre complet, clé jamais coupée
+  const left = await p.evaluate(() => $$('.tl-left .r button.link').map(b => { const k = b.querySelector('.key'), l = b.querySelector('.lbl'); return { title: b.title, key: k.textContent, keyCut: k.scrollWidth > k.clientWidth + 1 || k.getBoundingClientRect().width + 0.5 < k.scrollWidth, lbl: l.textContent, lblTitle: l.title }; }));
+  ok('Frise : titre complet en infobulle sur chaque ligne', left.length >= 8 && left.every(r => r.title.includes(r.lbl) && r.title.includes(r.key) && r.lblTitle === r.lbl), JSON.stringify(left.slice(0, 2)));
+  ok('Frise : clé lisible en entier', left.every(r => !r.keyCut), JSON.stringify(left.filter(r => r.keyCut)));
+  const cut = left.find(r => r.lbl === 'Paiement QR code');
+  ok('Titre coupé (« Paiement QR co… ») : complet au survol', !!cut && cut.title === 'PAY-10 · Paiement QR code', JSON.stringify(cut));
+  await p.screenshot({ path: SHOT + '/03d-roadmap-barre.png', clip: { x: 0, y: 60, width: 1500, height: 180 } });
+  await rmMenu('display'); await p.screenshot({ path: SHOT + '/03e-roadmap-affichage.png', clip: { x: 0, y: 60, width: 1500, height: 520 } }); await p.keyboard.press('Escape');
+  await rmMenu('export'); await p.screenshot({ path: SHOT + '/03f-roadmap-exporter.png', clip: { x: 0, y: 60, width: 1500, height: 260 } }); await p.keyboard.press('Escape');
+  await p.click('.rm-tb [data-act="rm-help"]'); await p.waitForSelector('#rm-help'); await p.screenshot({ path: SHOT + '/03g-roadmap-aide.png' }); await p.click('.modal-back button:has-text("Fermer")');
+  for (const w of [1000, 700]) {
+    await p.setViewportSize({ width: w, height: 950 });
+    const ov = await p.evaluate(() => { const r = $$('#view .rm-tb > *').map(c => c.getBoundingClientRect()); const sec = $('#view .panel').getBoundingClientRect(); return { out: r.filter(x => x.right > sec.right + 1 || x.left < sec.left - 1).length, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+    ok(`Barre de la roadmap à ${w} px : passage à la ligne propre, rien ne déborde`, ov.out === 0 && ov.sw <= ov.cw, JSON.stringify(ov));
+    if (w === 700) await p.screenshot({ path: SHOT + '/03h-roadmap-barre-etroite.png', clip: { x: 0, y: 60, width: 700, height: 300 } });
+  }
+  await p.setViewportSize({ width: 1500, height: 950 });
   // déplacement d'une barre
   const bar = p.locator('.bar[data-bar="PAY-11"]');
   const bb = await bar.boundingBox();
@@ -203,7 +268,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('[data-act="tl-place"]').first().click();
   ok('Placer un élément sans dates', await p.locator('[data-act="tl-place"]').count() === 1);
   // jalons
-  await p.click('[data-act="ms-versions"]');
+  await rmMenu('ms'); await p.click('[data-act="ms-versions"]');
   ok('Versions Jira → jalons', (await st()).milestones.length === 2);
   await p.click('[data-act="ms-new"]');
   await p.fill('#ms-date', '2027-01-12'); await p.fill('#ms-label', 'PI Planning PI 7'); await p.selectOption('#ms-kind', 'PI Planning');
@@ -233,17 +298,25 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Échelle PI (cadence réglée : PI 5 au 07/09/2026)', pis.includes('PI 5') && pis.includes('PI 6'), pis.join(' '));
   await p.click('[data-act="rm-set"][data-k="scale"][data-v="month"]');
   await p.selectOption('[data-rmsel="group"]', 'parent');
-  await p.check('[data-rmopt="simple"]');
+  await rmMenu('display'); await p.check('[data-rmopt="simple"]'); await p.keyboard.press('Escape');
   ok('Vue parties prenantes : clés masquées', !(await p.locator('.tl-left').textContent()).includes('PAY-10'));
   await p.screenshot({ path: SHOT + '/04-roadmap-pp.png' });
+  await rmMenu('export');
   const [ex] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="rm-export"]')]);
+  ok('Exporter en HTML : menu refermé', !await isOpen('export'));
   const html = fs.readFileSync(await ex.path(), 'utf8'); fs.writeFileSync(SHOT + '/roadmap.html', html);
   ok('Export HTML de la frise (autonome, sans interaction)', html.includes('class="bar') && html.includes('Paiement QR code') && !html.includes('data-bar=') && !html.includes('lib/'));
+  await rmMenu('export');
   const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('[data-act="rm-print"]')]);
   await pop.waitForLoadState(); ok('Imprimer / PDF', (await pop.title()) === 'Roadmap produit'); await pop.close();
-  await p.uncheck('[data-rmopt="simple"]');
+  await rmMenu('display'); await p.uncheck('[data-rmopt="simple"]'); await p.keyboard.press('Escape');
   // vue colonnes
   await p.click('[data-act="rm-set"][data-k="view"][data-v="board"]');
+  ok('Vue Maintenant / Ensuite : ni échelle ni période, menu « Affichage » et aide présents', await p.locator('[data-act="rm-set"][data-k="scale"]').count() === 0 && await p.locator('[data-rmsel="from"]').count() === 0
+    && await rmM('display').count() === 1 && await p.locator('[data-rmopt="simple"]').count() === 1 && (await p.locator('.rm-tb').nth(1).textContent()).includes('Glissez les cartes entre les colonnes'));
+  await p.click('.rm-tb [data-act="rm-help"]');
+  ok('Aide depuis la vue en colonnes : ouverte sur « Les deux vues »', (await p.locator('#rm-help [role="tab"][aria-selected="true"]').textContent()).trim() === 'Les deux vues');
+  await p.click('.modal-back button:has-text("Fermer")');
   await p.locator('[data-col="pool"] [data-card="PAY-13"]').dragTo(p.locator('.board [data-col="1"]'));
   ok('Vue Maintenant / Ensuite : glisser une carte', (await st()).local['PAY-13'].horizon === 1);
   // Défilement pendant le glisser : la carte la plus basse, déposée en haut d'une autre colonne, cachée sous le bandeau
@@ -311,6 +384,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.reload(); await p.waitForSelector('nav.tabs button.on'); await p.evaluate(() => go('roadmap')); await p.waitForSelector(rank);
   const rk = (await st()).settings.roadmap.rank;
   ok('Panneau et choix mémorisés', rk.show === true && rk.level === 0 && rk.sort === 'wsjf' && (await grpKeys('PAY-10'))[0] === 'PAY-104', JSON.stringify(rk));
+  await rmMenu('export');
   const [ex2] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="rm-export"]')]);
   const html2 = fs.readFileSync(await ex2.path(), 'utf8');
   ok('Export HTML de la roadmap sans le classement', html2.includes('class="bar') && !html2.includes('id="rm-rank"') && !html2.includes('data-act="rm-rank'));

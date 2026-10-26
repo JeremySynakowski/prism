@@ -182,9 +182,11 @@ function tlHTML(m, interactive) {
   [...m.groups.map(g => ({ g, y: g.y })), ...m.rows.map(r => ({ r, y: r.y }))].sort((a, b) => a.y - b.y).forEach(({ g, r }) => {
     if (g) { left += `<div class="r g" style="height:${GROUP_H}px" title="${esc(g.name)}"><span class="lbl">${esc(g.name)}</span></div>`; return; }
     const p = progress(r.i.key);
-    const txt = `${simple ? '' : `<span class="key">${esc(r.i.key)}</span>`}<span class="lbl">${esc(r.i.summary)}</span>`;
+    // Titre coupé (colonne étroite) : complet en infobulle, sur la ligne et sur le titre ; la clé n'est jamais coupée
+    const tip = esc(simple ? r.i.summary : `${r.i.key} · ${r.i.summary}`);
+    const txt = `${simple ? '' : `<span class="key">${esc(r.i.key)}</span>`}<span class="lbl" title="${esc(r.i.summary)}">${esc(r.i.summary)}</span>`;
     const menu = interactive && !simple && r.i.level >= 1 ? relSelectHTML(r.i, `class="rm-rel" data-rmrel="${esc(r.i.key)}"`, true) : '';
-    left += `<div class="r" style="height:${ROW_H}px" title="${esc(r.i.key + ' · ' + r.i.summary)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(r.i.key)}" style="display:flex;gap:6px;overflow:hidden;min-width:0">${txt}</button>` : txt}${p && !simple ? `<span class="pct">${p.pct} %</span>` : ''}${menu}</div>`;
+    left += `<div class="r" style="height:${ROW_H}px" title="${tip}">${interactive ? `<button class="link" data-act="open" data-key="${esc(r.i.key)}" title="${tip}" style="display:flex;gap:6px;overflow:hidden;min-width:0">${txt}</button>` : txt}${p && !simple ? `<span class="pct">${p.pct} %</span>` : ''}${menu}</div>`;
   });
   return `<div class="tl-wrap"><div class="tl-left" style="width:${SIDE}px">${left}</div>
     <div class="tl-scroll" ${interactive ? 'id="tl-scroll"' : ''}><div class="tl-canvas" style="width:${m.W}px;height:${H}px">${c}</div></div></div>`;
@@ -272,6 +274,93 @@ function rankHTML() {
 }
 // Après une modification dans le tiroir : le classement suit sans redessiner la frise
 function paintRank() { const el = $('#rm-rank'); if (el) { invalidateModel(); el.outerHTML = rankHTML(); } }
+/* ---- Barre d'outils : menus déroulants (« Affichage ▾ », « Exporter ▾ », ▾ des jalons) ----
+   <details> natifs, comme ailleurs dans Prism ; un seul ouvert à la fois, fermés par un clic à côté, par Échap ou par le
+   choix d'une action. Leur état survit au rendu (un réglage de « Affichage » redessine la page sans refermer le menu). */
+const RM_MENU = {};
+function rmMenuHTML(name, summary, body, attrs = '', cls = '') {
+  return `<details class="rm-menu ${cls}" data-menu="${name}"${RM_MENU[name] ? ' open' : ''}><summary class="btn" ${attrs}>${summary}</summary><div class="rm-pop">${body}</div></details>`;
+}
+function rmMenusClose(keep) {
+  $$('details.rm-menu[open]').forEach(d => { if (d !== keep) { d.open = false; RM_MENU[d.dataset.menu] = false; } });
+}
+document.addEventListener('click', e => {
+  const d = e.target.closest('details.rm-menu');
+  rmMenusClose(d && !e.target.closest('.rm-pop [data-act]') ? d : null);
+});
+document.addEventListener('keydown', e => {
+  const d = e.key === 'Escape' && $('details.rm-menu[open]');
+  if (!d) return;
+  e.stopImmediatePropagation(); rmMenusClose(); $('summary', d).focus();
+}, true);
+// Réglages moins fréquents : période, dépendances, terminés, vue parties prenantes, types ; le nombre de réglages
+// différents de ceux par défaut s'affiche sur le bouton
+function rmDisplayHTML(rm, types, tl) {
+  const byDefault = typesPresent().filter(x => x.level >= 1).map(x => x.name), same = (a, b) => [...a].sort().join('\n') === [...b].sort().join('\n');
+  const n = [tl && (rm.from || rm.to), tl && !rm.deps, !rm.showDone, rm.simple, !same(types, byDefault)].filter(Boolean).length;
+  const body = `${tl ? `<div class="rm-row"><span class="muted">Période</span>
+      <label class="chk">Du <input type="month" data-rmsel="from" value="${esc(rm.from)}"></label>
+      <label class="chk">au <input type="month" data-rmsel="to" value="${esc(rm.to)}"></label></div>` : ''}
+    <div class="rm-row">${tl ? `<label class="chk"><input type="checkbox" data-rmopt="deps" ${rm.deps ? 'checked' : ''}> Dépendances</label>` : ''}
+      <label class="chk"><input type="checkbox" data-rmopt="showDone" ${rm.showDone ? 'checked' : ''}> Afficher les terminés</label>
+      <label class="chk" title="Masque les clés, l’avancement et les scores : idéal pour les parties prenantes"><input type="checkbox" data-rmopt="simple" ${rm.simple ? 'checked' : ''}> Vue parties prenantes</label></div>
+    <div class="rm-row chips"><span class="muted">Types affichés :</span>
+      ${typesPresent().map(t => `<label class="chk"><input type="checkbox" data-rmtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('')}</div>`;
+  return rmMenuHTML('display', `Affichage${n ? ` <span class="rm-n">${n}</span>` : ''} ▾`, body,
+    `title="${esc(`${tl ? 'Période, dépendances, ' : ''}tickets terminés, vue parties prenantes, types affichés${n ? ` · ${n} réglage(s) modifié(s)` : ''}`)}"`, 'rm-display');
+}
+
+/* ---- Aide « Comment ça marche » (fenêtre générique helpModal de discovery.js) ----
+   Même composant et mêmes classes (disc-help-*, action disc-help-sec) que l'aide de la fiche de cadrage et du WSJF.
+   Contenu statique ; les libellés repris sont ceux de l'onglet : les garder alignés. */
+const rmHelpBtn = sec => `<button type="button" class="btn small disc-help-btn" data-act="rm-help"${sec ? ` data-sec="${sec}"` : ''} title="Les vues, les dates, les releases, les jalons, l’export…">? Comment ça marche</button>`;
+function rmHelpSections() {
+  const tip = html => `<p class="disc-help-tip">${html}</p>`;
+  return [
+    ['views', 'Les deux vues', `<dl class="disc-help-dl"><dt>Chronologie</dt><dd>Une frise : une ligne par Epic / Feature, une barre de sa date de début à sa date de fin, sur une échelle « Mois », « Trimestres » ou « PI » (cadence des PI dans Réglages). Le trait rouge marque « Aujourd’hui » ; le pourcentage à côté du titre, la part des stories terminées.</dd>
+      <dt>Maintenant / Ensuite / Plus tard</dt><dd>Des colonnes, sans dates : glissez les cartes de « À planifier » vers une colonne, ou d’une colonne à l’autre. Près du haut ou du bas de la fenêtre, la page défile toute seule.</dd></dl>
+      <p>Le bouton « Classement » ajoute, à côté de l’une ou l’autre vue, le classement des epics, features ou stories dans l’ordre Jira ou WSJF.</p>
+      ${tip('<b>Rien n’est écrit dans Jira</b> depuis la roadmap : dates ajustées, jalons, releases et colonnes restent dans Prism (sauvegardes et synchronisation entre postes comprises).')}`, 'Lire la roadmap'],
+    ['dates', 'Dates Jira et dates Prism', `<p>Une barre prend ses dates dans Jira : la date de début (champ associé dans l’onglet Jira), l’échéance, sinon la date de sa version. Une Epic sans dates prend l’enveloppe de ses Features datées.</p>
+      <p>Une seule date connue : la barre dure 4 semaines. Une date ajustée dans Prism (en glissant la barre, ou dans le détail du ticket : « Début sur la roadmap », « Fin sur la roadmap ») prend le pas sur Jira ; le symbole ✎ la signale au bout de la barre.</p>
+      ${tip('<b>Revenir à Jira :</b> dans le détail du ticket, « Revenir aux dates Jira ». Une date modifiée dans Jira ne remplace pas une date ajustée dans Prism tant que vous ne revenez pas aux dates Jira.')}`, 'Lire la roadmap'],
+    ['est', 'Barres estimées', `<p>Une barre <b>hachurée</b> est une estimation : l’Epic / Feature n’a pas de dates dans Jira, mais elle est rattachée à une release. Prism la place d’après la vélocité de la prévision de release et ses points restants ; les releases s’enchaînent dans leur ordre.</p>
+      <p>Il faut des stories estimées, une vélocité connue et au moins une story en cours ou terminée. Tant qu’aucune n’a démarré, la ligne reste sur la frise avec la mention « Travaux non démarrés », sans barre. Le survol de la barre dit pourquoi ses dates sont estimées.</p>
+      ${tip('Glisser une barre estimée la fixe : ses dates deviennent des dates Prism (✎) et ne suivent plus la vélocité.')}`, 'Lire la roadmap'],
+    ['deps', 'Dépendances', `<p>Les flèches relient un prérequis au ticket qu’il bloque :</p>
+      <ul class="disc-help-ul"><li><b>trait plein</b> : lien « bloque » lu dans Jira ;</li><li><b>pointillés</b> : dépendance ajoutée dans Prism, depuis le détail du ticket (« Ajouter : dépend de… ») ;</li>
+      <li><b>en rouge</b> : conflit de dates, le ticket démarre avant la fin de son prérequis.</li></ul>
+      <p>Pour les masquer : « Affichage ▾ », case « Dépendances ».</p>`, 'Lire la roadmap'],
+    ['groups', 'Regroupements', `<p>« Regrouper par » range les lignes en bandeaux : ${GROUPS.map(([, l]) => `« ${esc(l)} »`).join(', ')}.</p>
+      <p>Par release (le choix par défaut) : un bandeau par release, dans leur ordre, puis « Sans release » ; dans un bandeau, les lignes sont rangées par date de début. « Objectif (outil) » reprend le champ « Objectif / thème » du détail du ticket.</p>`, 'Lire la roadmap'],
+    ['drag', 'Déplacer et étirer', `<ul class="disc-help-ul"><li><b>Glisser le milieu d’une barre</b> la déplace : même durée, nouvelles dates.</li>
+      <li><b>Tirer un bord</b> change seulement le début (bord gauche) ou la fin (bord droit).</li>
+      <li><b>Un clic sans glisser</b> ouvre le détail du ticket, comme un clic sur son titre dans la colonne de gauche.</li></ul>
+      <p>Les nouvelles dates s’affichent pendant le glisser et sont gardées dans Prism (✎).</p>`, 'Planifier'],
+    ['undated', 'Sans dates', `<p>Sous la frise, « Sans dates » liste les Epics / Features sans aucune date (ni dans Jira, ni dans Prism, ni estimée). Trois façons de les placer :</p>
+      <ul class="disc-help-ul"><li><b>« Placer sur la frise »</b> : une barre de 8 semaines à partir d’aujourd’hui, à déplacer et étirer ensuite ;</li>
+      <li><b>le menu « Release »</b> de la ligne : rattachée à une release, elle reçoit une barre estimée dès que ses travaux ont démarré ;</li>
+      <li><b>des dates dans Jira</b>, puis une nouvelle lecture du backlog.</li></ul>`, 'Planifier'],
+    ['releases', 'Releases et jalons', `<p><b>Releases</b> (MVP, Release 2…) : créées avec « Gérer les releases » (panneau « Prévision de release » ou story map). Rattachez-y une Epic / Feature avec le menu « Release » au bout de sa ligne (« ↳ MVP » : release héritée de son Epic), dans son détail ou dans le tableau de prévision. Une release datée s’affiche en jalon ; un clic dessus change son nom et sa date prévue.</p>
+      <p><b>Jalons</b> : « + Jalon » (date, libellé, type : ${MS_KINDS.map(esc).join(', ')}) ; un clic sur un jalon le modifie ou le supprime. Le ▾ à côté de « + Jalon » propose « Versions Jira → jalons » : un jalon par version Jira ayant une date de livraison.</p>
+      ${tip('Un jalon qui porte le nom d’une release devient sa date prévue : pas de doublon.')}`, 'Planifier'],
+    ['forecast', 'Prévision de release', `<p>Le bouton « Prévision de release » ouvre, sous la roadmap, le panneau qui répond à « tient-on la release ? » : pour chaque release et chacune de ses Epics / Features, la date probable d’après la vélocité, comparée à la date prévue, avec un voyant.</p>
+      <p>Le détail du calcul est dans le panneau lui-même (« Comment c’est calculé ? »). Le même calcul place les barres estimées de la frise.</p>`, 'Planifier'],
+    ['simple', 'Vue parties prenantes', `<p>« Affichage ▾ », case « Vue parties prenantes » : la roadmap masque les clés Jira, l’avancement, les scores et les menus « Release ». Il reste les titres, les barres et les jalons.</p>
+      <p>Pour une réunion, un écran partagé, ou avant d’exporter et d’imprimer : l’export reprend cette vue.</p>`, 'Partager'],
+    ['export', 'Export et impression', `<p>« Exporter ▾ » :</p>
+      <ul class="disc-help-ul"><li><b>« Exporter en HTML »</b> : une page autonome (roadmap-date.html), lisible sans Prism, à envoyer ou à archiver ;</li>
+      <li><b>« Imprimer / PDF »</b> : ouvre la roadmap dans une nouvelle fenêtre et lance l’impression ; choisissez « Enregistrer au format PDF » pour un PDF. Autorisez les fenêtres pop-up si rien ne s’ouvre.</li></ul>
+      <p>Les deux reprennent ce qui est affiché : vue, échelle, période, regroupement, types et vue parties prenantes, sans les menus ni le classement.</p>`, 'Partager'],
+    ['errors', 'Erreurs courantes', `<ul class="disc-help-ul"><li><b>Croire que glisser une barre modifie Jira</b> : non, la date reste dans Prism (✎). Prévenez l’équipe, ou reportez-la dans Jira vous-même.</li>
+      <li><b>Oublier une date ajustée</b> : elle prend le pas sur Jira. Repérez le ✎ et utilisez « Revenir aux dates Jira ».</li>
+      <li><b>Chercher un ticket absent</b> : type décoché, ticket terminé masqué ou période trop courte dans « Affichage ▾ », ou ticket dans « Sans dates ». Sous la frise, « n élément(s) hors de la période affichée » le signale.</li>
+      <li><b>Attendre une barre estimée</b> sans stories estimées, sans vélocité ou sans aucune story démarrée.</li>
+      <li><b>Exporter la vue complète</b> pour des parties prenantes : cochez d’abord « Vue parties prenantes ».</li>
+      <li><b>Laisser une période figée</b> (« Du… au… ») : les nouveaux tickets peuvent en sortir. Videz-la pour revenir à la période automatique.</li></ul>`, 'Repères'],
+  ];
+}
+function rmHelp(start) { helpModal('rm-help', 'Roadmap : comment ça marche', rmHelpSections(), start); }
 function viewRoadmap() {
   if (!S.order.length) return `<section class="panel"><h2>Roadmap</h2>${needJira()}</section>`;
   const rm = S.settings.roadmap, types = rmTypes();
@@ -280,52 +369,49 @@ function viewRoadmap() {
     const m = lastModel = tlModel();
     body = (m.rows.length ? tlHTML(m, true) : `<div class="empty">Aucun élément daté dans la période.${m.undated.length ? ' Planifiez les éléments ci-dessous.' : ''}</div>`) + legendHTML() +
       (m.outside ? `<p class="muted">${m.outside} élément(s) hors de la période affichée.</p>` : '') +
-      (m.undated.length ? `<h3 style="margin-top:18px">Sans dates <span class="muted">(${m.undated.length})</span></h3>
-        <p class="sub">Ni date de début ni échéance dans Jira : placez-les sur la frise (vous pourrez ensuite déplacer et étirer les barres), ou rattachez-les à une release :
-          une barre estimée (hachurée) les place alors d’après la vélocité, dès que leurs stories sont estimées et qu’une d’elles est en cours ou terminée.</p>
+      (m.undated.length ? `<div id="rm-undated"><h3 style="margin-top:18px">Sans dates <span class="muted">(${m.undated.length})</span></h3>
+        <p class="sub">À placer sur la frise, ou à rattacher à une release pour une barre estimée. ${rmHelpBtn('undated')}</p>
         <div class="tablewrap"><table class="grid"><tbody>${m.undated.map(r => `<tr><td>${typeBadge(r.i)}</td><td class="key">${esc(r.i.key)}</td>
           <td><button class="link" data-act="open" data-key="${esc(r.i.key)}">${esc(r.i.summary)}</button></td><td>${stBadge(r.i)}</td>
           <td>${r.i.level >= 1 ? relSelectHTML(r.i, `class="rm-rel" data-rmrel="${esc(r.i.key)}"`, true) : ''}</td>
-          <td style="text-align:right"><button class="btn small" data-act="tl-place" data-key="${esc(r.i.key)}">Placer sur la frise</button></td></tr>`).join('')}</tbody></table></div>` : '');
+          <td style="text-align:right"><button class="btn small" data-act="tl-place" data-key="${esc(r.i.key)}">Placer sur la frise</button></td></tr>`).join('')}</tbody></table></div></div>` : '');
   } else body = boardHTML();
+  const tl = rm.view === 'timeline';
   return `
   <section class="panel">
-    <div class="toolbar">
-      <input type="text" data-rm="title" value="${esc(rm.title)}" style="font-weight:700;font-size:16px;min-width:260px" aria-label="Titre de la roadmap">
+    <div class="toolbar rm-tb">
+      <input type="text" data-rm="title" value="${esc(rm.title)}" style="font-weight:700;font-size:16px;min-width:220px" aria-label="Titre de la roadmap">
       <div class="seg" role="group" aria-label="Vue">
-        <button class="${rm.view === 'timeline' ? 'on' : ''}" data-act="rm-set" data-k="view" data-v="timeline">Chronologie</button>
-        <button class="${rm.view === 'board' ? 'on' : ''}" data-act="rm-set" data-k="view" data-v="board">Maintenant / Ensuite / Plus tard</button>
+        <button class="${tl ? 'on' : ''}" data-act="rm-set" data-k="view" data-v="timeline">Chronologie</button>
+        <button class="${tl ? '' : 'on'}" data-act="rm-set" data-k="view" data-v="board">Maintenant / Ensuite / Plus tard</button>
       </div>
       <span class="grow"></span>
-      <button class="btn" data-act="ms-new">+ Jalon</button>
-      <button class="btn" data-act="ms-versions" title="Créer un jalon pour chaque version Jira ayant une date de livraison">Versions Jira → jalons</button>
+      <span class="rm-btns" role="group" aria-label="Jalons"><button class="btn" data-act="ms-new">+ Jalon</button>${rmMenuHTML('ms', '▾',
+        '<button class="rm-item" data-act="ms-versions" title="Créer un jalon pour chaque version Jira ayant une date de livraison">Versions Jira → jalons</button>',
+        'title="Autres actions sur les jalons" aria-label="Autres actions sur les jalons"', 'right')}</span>
       <button class="btn" data-act="fc-toggle" aria-pressed="${S.settings.forecast.show ? 'true' : 'false'}" title="Date probable de chaque release et version Jira, d’après la vélocité (cliquez de nouveau pour la masquer)">${S.settings.forecast.show ? '✓ ' : ''}Prévision de release</button>
-      <button class="btn" data-act="rm-export">Exporter en HTML</button>
-      <button class="btn primary" data-act="rm-print">Imprimer / PDF</button>
+      <button class="btn" data-act="rm-rank" aria-pressed="${rm.rank.show ? 'true' : 'false'}" title="Classe les epics ou les stories, dans l’ordre Jira ou WSJF, à côté de la roadmap (cliquez de nouveau pour le masquer)">${rm.rank.show ? '✓ ' : ''}Classement</button>
+      ${rmMenuHTML('export', 'Exporter ▾',
+        '<button class="rm-item" data-act="rm-export" title="Page HTML autonome, à envoyer ou à archiver">Exporter en HTML</button><button class="rm-item" data-act="rm-print" title="Ouvre l’impression : choisissez « Enregistrer au format PDF » pour un PDF">Imprimer / PDF</button>',
+        'title="Exporter la roadmap affichée en HTML, l’imprimer ou l’enregistrer en PDF"', 'right')}
     </div>
-    <div class="toolbar">
-      ${rm.view === 'timeline' ? `
+    <div class="toolbar rm-tb">
+      ${tl ? `
       <div class="seg" role="group" aria-label="Échelle">
         ${[['month', 'Mois'], ['quarter', 'Trimestres'], ['pi', 'PI']].map(([v, l]) => `<button class="${rm.scale === v ? 'on' : ''}" data-act="rm-set" data-k="scale" data-v="${v}">${l}</button>`).join('')}
       </div>
-      <label class="chk">Regrouper par <select data-rmsel="group">${GROUPS.map(([v, l]) => `<option value="${v}" ${rm.group === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <label class="chk">Du <input type="month" data-rmsel="from" value="${esc(rm.from)}"></label>
-      <label class="chk">au <input type="month" data-rmsel="to" value="${esc(rm.to)}"></label>
-      <label class="chk"><input type="checkbox" data-rmopt="deps" ${rm.deps ? 'checked' : ''}> Dépendances</label>` : ''}
-      <label class="chk"><input type="checkbox" data-rmopt="showDone" ${rm.showDone ? 'checked' : ''}> Afficher les terminés</label>
-      <label class="chk" title="Masque les clés, l’avancement et les scores : idéal pour les parties prenantes"><input type="checkbox" data-rmopt="simple" ${rm.simple ? 'checked' : ''}> Vue parties prenantes</label>
-    </div>
-    <div class="toolbar chips"><span class="muted">Types affichés :</span>
-      ${typesPresent().map(t => `<label class="chk"><input type="checkbox" data-rmtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('')}
-      ${rm.view === 'timeline' ? '<span class="muted">· Glissez une barre pour la déplacer, tirez ses bords pour changer les dates.</span>' : '<span class="muted">· Glissez les cartes entre les colonnes.</span>'}
+      <label class="chk">Regrouper par <select data-rmsel="group">${GROUPS.map(([v, l]) => `<option value="${v}" ${rm.group === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      ${rmDisplayHTML(rm, types, tl)}
+      <span class="muted rm-hint">${tl ? 'Glissez ou étirez une barre pour changer ses dates.' : 'Glissez les cartes entre les colonnes.'}</span>
       <span class="grow"></span>
-      <button class="btn" data-act="rm-rank" aria-pressed="${rm.rank.show ? 'true' : 'false'}" title="Classe les epics ou les stories, dans l’ordre Jira ou WSJF, à côté de la roadmap (cliquez de nouveau pour le masquer)">${rm.rank.show ? '✓ ' : ''}Classement</button>
+      ${rmHelpBtn(tl ? '' : 'views')}
     </div>
     ${rm.rank.show ? `<div class="rm-split"><div class="rm-main">${body}</div>${rankHTML()}</div>` : body}
   </section>
   ${S.settings.forecast.show ? forecastHTML() : ''}`;
 }
 function bindRoadmap(v) {
+  $$('details.rm-menu', v).forEach(d => d.addEventListener('toggle', () => { RM_MENU[d.dataset.menu] = d.open; }));
   const sc = $('#tl-scroll', v);
   if (sc) {
     if (tlScroll === null) { const t = todayS(); tlScroll = lastModel && t >= lastModel.lo && t <= lastModel.hi ? Math.max(0, lastModel.X(t) - sc.clientWidth * 0.35) : 0; }
