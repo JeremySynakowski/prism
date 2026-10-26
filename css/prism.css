@@ -373,6 +373,30 @@ pre.text { white-space: pre-wrap; background: var(--panel2); padding: 12px; bord
 .disc-dec li small { display: block; color: var(--muted); margin-top: 2px; }
 .disc-dec-r { white-space: pre-wrap; }
 .disc-dec-h { display: block; margin: 4px 0; font-size: 13px; }
+/* Aide « Comment ça marche » des hypothèses */
+.disc-edit h4.disc-h4 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn.disc-help-btn { font-weight: 400; color: var(--accent); border-color: var(--accent-soft); background: var(--accent-soft); }
+.modal.disc-help-modal { width: min(780px, 100%); height: min(680px, 88vh); }   /* hauteur fixe : la fenêtre ne saute pas d'une section à l'autre */
+.disc-help-modal .body { flex: 1; }
+.disc-help-nav { position: sticky; top: -14px; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px; margin: -14px -18px 12px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.disc-help-tab { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.disc-help-tab:hover { border-color: var(--accent); }
+.disc-help-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 600; }
+.disc-help-sec h3 { margin: 0 0 8px; font-size: 15px; }
+.disc-help-sec p { margin: 0 0 10px; }
+.disc-help-dl { margin: 0 0 10px; }
+.disc-help-dl dt { font-weight: 600; margin-top: 8px; }
+.disc-help-dl dd { margin: 2px 0 0 0; color: var(--text); }
+.disc-help-dl i, .disc-help-case i { color: var(--muted); }
+.disc-help-ul { margin: 0 0 10px; padding-left: 20px; }
+.disc-help-ul li { margin-bottom: 6px; }
+.disc-help-ex { border-left: 4px solid; border-radius: 8px; padding: 8px 10px; }
+.disc-help-ex b { display: block; font-size: 12px; margin-bottom: 2px; }
+.disc-help-ex.good { border-color: var(--ok); background: var(--ok-soft); } .disc-help-ex.good b { color: var(--ok); }
+.disc-help-ex.bad { border-color: var(--danger); background: var(--danger-soft); } .disc-help-ex.bad b { color: var(--danger); }
+.disc-help-tip { background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
+.disc-help-case { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.disc-help-next { text-align: right; margin: 12px 0 0 !important; }
 .disc-learn { font-size: 12px; color: var(--muted); }
 /* ⑤ Mesurer : bilan après livraison, une ligne par critère de succès */
 .disc-bil, .disc-bil-h { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 130px 150px; gap: 8px; align-items: center; padding: 4px 0 4px 8px; border-left: 4px solid var(--line); margin-bottom: 4px; }
