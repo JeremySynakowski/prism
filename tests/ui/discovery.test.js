@@ -245,7 +245,52 @@ const log = readLog;
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', 'Livraison express');
   ok('Fiche sans hypothèse : invitation à en formuler', (await p.textContent('#disc-hyps')).includes('Aucune hypothèse') && (await st()).discovery[0].hypotheses.length === 0);
+  // Aide sur les hypothèses : fenêtre « Comment ça marche », sommaire par sections
+  ok('Aide : bouton à côté du titre « Hypothèses et expériences » et lien dans le message d’invitation', await p.locator('h4 [data-act="disc-hyp-help"]').count() === 1
+    && await p.locator('#disc-hyps [data-act="disc-hyp-help"]').count() === 1 && (await p.textContent('h4 [data-act="disc-hyp-help"]')).includes('Comment ça marche'));
+  await p.locator('h4 [data-act="disc-hyp-help"]').click();
+  await p.waitForSelector('#disc-help');
+  const helpTabs = await p.locator('#disc-help [role="tab"]').allTextContents();
+  const helpWant = ['Pourquoi', 'Types', 'Bien écrire', 'Matrice', 'Test card', 'Entretiens', 'Effet sur la fiche', 'Exemple', 'Erreurs courantes'];
+  ok('Aide : fenêtre ouverte, sommaire des 9 sections', await p.locator('.modal-back #disc-help').count() === 1 && helpWant.every((t, i) => (helpTabs[i] || '').trim() === t)
+    && await p.locator('#disc-help [role="tabpanel"]').count() === 9, helpTabs.join(' | '));
+  const visSec = () => p.$$eval('#disc-help [role="tabpanel"]', l => l.filter(x => !x.hidden).map(x => x.dataset.sec).join(','));
+  ok('Aide : première section affichée seule', await visSec() === 'why' && (await p.getAttribute('#disc-help [role="tab"][data-sec="why"]', 'aria-selected')) === 'true', await visSec());
+  await p.locator('#disc-help [role="tab"]', { hasText: 'Matrice' }).click();
+  ok('Aide : le sommaire change de section', await visSec() === 'matrix' && (await p.getAttribute('#disc-help [role="tab"][data-sec="matrix"]', 'aria-selected')) === 'true'
+    && (await p.getAttribute('#disc-help [role="tab"][data-sec="why"]', 'aria-selected')) === 'false'
+    && (await p.textContent('#disc-help [data-sec="matrix"][role="tabpanel"]')).includes('À tester d’abord'), await visSec());
+  await p.locator('#disc-help [role="tabpanel"][data-sec="matrix"] [data-act="disc-help-sec"]').click();
+  ok('Aide : « Suivant » mène à la section suivante', await visSec() === 'card', await visSec());
+  await p.locator('#disc-help [role="tab"]', { hasText: 'Bien écrire' }).click();
+  ok('Aide : exemples bon et mauvais mis en évidence', await p.locator('#disc-help [data-sec="write"] .disc-help-ex.good').count() >= 1 && await p.locator('#disc-help [data-sec="write"] .disc-help-ex.bad').count() >= 1);
+  await p.evaluate(() => { $('#toast').innerHTML = ''; });   // messages des étapes précédentes : hors des captures
+  await p.screenshot({ path: SHOT + '/10-aide-hypotheses.png' });
+  await p.emulateMedia({ colorScheme: 'dark' });
+  const helpBg = await p.evaluate(() => getComputedStyle($('.modal-back .modal')).backgroundColor);
+  ok('Aide : thème sombre (variables du thème)', helpBg === 'rgb(26, 32, 41)', helpBg);
+  await p.screenshot({ path: SHOT + '/10-aide-hypotheses-sombre.png' });
+  await p.locator('#disc-help [role="tab"]', { hasText: 'Matrice' }).click();
+  await p.screenshot({ path: SHOT + '/10-aide-matrice-sombre.png' });
+  await p.locator('#disc-help [role="tab"]', { hasText: 'Exemple' }).click();
+  await p.screenshot({ path: SHOT + '/10-aide-exemple-sombre.png' });
+  await p.emulateMedia({ colorScheme: 'light' });
+  await p.setViewportSize({ width: 390, height: 640 });
+  const helpBox = await p.locator('.modal-back .modal').boundingBox();
+  const helpScroll = await p.evaluate(() => { const b = $('.modal-back .modal .body'); return b.scrollHeight > b.clientHeight && getComputedStyle(b).overflowY === 'auto'; });
+  ok('Aide : sur un petit écran, la fenêtre tient dans la page et défile à l’intérieur', helpBox.y >= 0 && helpBox.y + helpBox.height <= 640 && helpScroll, JSON.stringify(helpBox));
+  await p.screenshot({ path: SHOT + '/10-aide-hypotheses-mobile.png' });
+  await p.setViewportSize({ width: 1500, height: 1000 });
+  await p.keyboard.press('Escape');
+  ok('Aide : Échap ferme la fenêtre', await p.locator('#disc-help').count() === 0);
+  await p.locator('#disc-hyps [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
+  await p.mouse.click(5, 500);
+  ok('Aide : un clic à l’extérieur ferme la fenêtre ; rien n’est enregistré', await p.locator('#disc-help').count() === 0 && (await st()).discovery[0].hypotheses.length === 0);
   await p.click('[data-act="disc-hyp-add"]'); await p.click('[data-act="disc-hyp-add"]');
+  const tip = async k => (await p.locator(`.disc-hyp [data-hyp="${k}"]`).first().getAttribute('title')) || '';
+  ok('Infobulles : Importance, Preuve actuelle, Critère de succès', (await tip('importance')).includes('l’opportunité tombe') && (await tip('evidence')).includes('Faible')
+    && (await tip('criterion')).includes('avant'), [await tip('importance'), await tip('evidence'), await tip('criterion')].join(' | '));
+  ok('Aide : le lien du message d’invitation disparaît avec la première hypothèse, le bouton du titre reste', await p.locator('#disc-hyps [data-act="disc-hyp-help"]').count() === 0 && await p.locator('h4 [data-act="disc-hyp-help"]').count() === 1);
   s = await st();
   ok('Deux hypothèses ajoutées, formulées « Nous pensons que… »', await p.locator('.disc-hyp').count() === 2 && s.discovery[0].hypotheses.length === 2
     && (await p.locator('.disc-hyp [data-hyp="text"]').first().inputValue()).startsWith('Nous pensons que') && s.discovery[0].hypotheses.every(h => h.verdict === 'open'));

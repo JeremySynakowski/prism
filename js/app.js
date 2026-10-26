@@ -102,6 +102,8 @@ const ACT = {
   'disc-import': () => $('#file-disc').click(),
   'disc-hyp-add': () => discHypAdd(),
   'disc-hyp-del': a => discHypDel(a.dataset.id),
+  'disc-hyp-help': () => discHelp(),
+  'disc-help-sec': a => discHelpShow(a.dataset.sec),
   'disc-learn': () => { DISC.learn = !DISC.learn; render(); },
   'itw-new': a => itwNew(a.dataset.fiche),
   'itw-sel': a => { ITW.sel = a.dataset.id; render(); },

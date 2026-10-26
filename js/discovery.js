@@ -217,16 +217,92 @@ function discHypChange(el) {
 const discOpts = (list, v) => list.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
 function discHypHTML(f) {
   const hs = discHyps(f);
-  if (!hs.length) return '<p class="muted" style="margin:0">Aucune hypothèse pour l’instant. Formulez ce qui doit être vrai pour que la solution marche (« Nous pensons que… »), puis testez d’abord les plus importantes et les moins prouvées.</p>';
+  if (!hs.length) return `<p class="muted" style="margin:0">Aucune hypothèse pour l’instant. Formulez ce qui doit être vrai pour que la solution marche (« Nous pensons que… »), puis testez d’abord les plus importantes et les moins prouvées. ${DISC_HELP_BTN}</p>`;
+  // Infobulle : la question à se poser pour remplir le champ
+  const tip = k => DISC_TIPS[k] ? ` title="${esc(DISC_TIPS[k])}"` : '';
   return hs.map((h, i) => {
-    const id = `hyp-${i}`, sel = (k, label, list) => `<div><label class="f" for="${id}-${k}">${label}</label><select class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}">${discOpts(list, h[k])}</select></div>`;
-    const inp = (k, label, ph) => `<div><label class="f" for="${id}-${k}">${label}</label><input type="text" class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}" value="${esc(h[k] || '')}" placeholder="${esc(ph)}"></div>`;
+    const id = `hyp-${i}`, sel = (k, label, list) => `<div><label class="f" for="${id}-${k}"${tip(k)}>${label}</label><select class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}"${tip(k)}>${discOpts(list, h[k])}</select></div>`;
+    const inp = (k, label, ph) => `<div><label class="f" for="${id}-${k}"${tip(k)}>${label}</label><input type="text" class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}" value="${esc(h[k] || '')}" placeholder="${esc(ph)}"${tip(k)}></div>`;
     return `<div class="disc-hyp v-${esc(h.verdict)}"><div class="disc-hyp-head"><b>H${i + 1}</b>
       <textarea class="f-input" rows="2" id="${id}-text" aria-label="Hypothèse H${i + 1}" data-hyp="text" data-id="${esc(h.id)}" placeholder="Nous pensons que…">${esc(h.text || '')}</textarea>
       <button class="btn small danger" data-act="disc-hyp-del" data-id="${esc(h.id)}" title="Supprimer cette hypothèse">Supprimer</button></div>
       <div class="grid4">${sel('type', 'Type', DISC_HYP_TYPES)}${sel('importance', 'Importance', DISC_IMP)}${sel('evidence', 'Preuve actuelle', DISC_EVI)}${sel('verdict', 'Verdict', DISC_VERDICTS)}</div>
       <div class="grid3">${inp('method', 'Expérience', 'ex. Smoke test, prototype, entretiens')}${inp('criterion', 'Critère de succès (défini avant)', 'ex. Au moins 3 % de clics')}${inp('result', 'Résultat observé', 'ex. 4,2 % de clics')}</div>${itwHypHTML(h, i)}</div>`;
   }).join('');
+}
+/* ---- Aide « Comment ça marche » des hypothèses : fenêtre à sommaire, contenu statique (rien vers Jira ni vers l'IA) ----
+   Les libellés repris ici sont ceux de la fiche (DISC_IMP, DISC_EVI, DISC_VERDICTS, DISC_Q) : les garder alignés. */
+const DISC_HELP_BTN = '<button class="btn small disc-help-btn" data-act="disc-hyp-help" title="Expliquer les hypothèses, la matrice et les test cards">? Comment ça marche</button>';
+const DISC_TIPS = {
+  importance: 'Si cette hypothèse est fausse, l’opportunité tombe-t-elle ? Oui : Forte. Elle serait seulement moins bonne : Faible.',
+  evidence: 'Que savez-vous aujourd’hui, faits à l’appui ? Une intuition ou un avis interne, c’est Faible ; des données ou des entretiens qui convergent, c’est Solide.',
+  criterion: 'Quel résultat chiffré, fixé avant de lancer le test, vous fera dire que l’hypothèse est confirmée ?',
+};
+const discHelpEx = (good, text) => `<p class="disc-help-ex ${good ? 'good' : 'bad'}"><b>${good ? '✓ Bon' : '✗ À éviter'}</b> ${text}</p>`;
+const DISC_HELP = [
+  ['why', 'Pourquoi', `<p>Toute opportunité repose sur des choses que l’on croit vraies sans les avoir prouvées. On les écrit pour les tester <b>à petit coût, avant de construire</b> : une hypothèse fausse coûte quelques jours en Discovery, et des sprints entiers après la livraison.</p>
+    <p>Dans Prism, une hypothèse, c’est « ce qui doit être vrai pour que la solution marche ». Chacune a sa <i>test card</i> : l’expérience qui la vérifie et son verdict.</p>
+    <ol class="disc-help-ul"><li><b>Écrire</b> l’hypothèse (« + Hypothèse »).</li><li><b>La situer</b> : son importance et la preuve dont vous disposez la placent dans la matrice.</li>
+    <li><b>Tester</b> d’abord les importantes peu prouvées, avec un critère de succès fixé avant.</li><li><b>Décider</b> : valider ou abandonner la fiche, hypothèses à l’appui.</li></ol>`],
+  ['types', 'Types', `<p>Quatre risques à couvrir. Le type ne change aucun calcul : il sert seulement à vérifier qu’on n’en oublie aucun.</p>
+    <dl class="disc-help-dl"><dt>Désirabilité</dt><dd>En veulent-ils ? <i>« Les paniers de plus de 150 € abandonnent faute de pouvoir étaler le paiement. »</i></dd>
+    <dt>Viabilité</dt><dd>Est-ce rentable, ou acceptable pour l’entreprise ? <i>« La commission de 2,5 % est compensée par les ventes récupérées. »</i></dd>
+    <dt>Faisabilité</dt><dd>Sait-on le construire ? <i>« L’API du prestataire gère l’échéancier sans développement. »</i></dd>
+    <dt>Utilisabilité</dt><dd>Sauront-ils s’en servir ? <i>« Les clients comprennent l’échéancier sans appeler le support. »</i></dd></dl>`],
+  ['write', 'Bien écrire', `<p>« + Hypothèse » ajoute une carte qui commence par « Nous pensons que ». Écrivez <b>une seule affirmation, précise et réfutable</b> : qui, quoi, quel effet.</p>
+    ${discHelpEx(true, '« Nous pensons que les clients particuliers dont le panier dépasse 150 € abandonneront moins si on leur propose de payer en 3 fois. »')}
+    ${discHelpEx(false, '« Nous pensons que le paiement fractionné est une bonne idée et que les clients l’aimeront. » Deux affirmations, aucune cible, aucun effet mesurable.')}
+    <p class="disc-help-tip"><b>Astuce :</b> si vous ne savez pas dire quel résultat vous ferait renoncer, l’hypothèse n’est pas encore assez précise.</p>`],
+  ['matrix', 'Matrice', `<p>Deux listes placent chaque hypothèse dans la matrice, sous les cartes :</p>
+    <dl class="disc-help-dl"><dt>Importance (Faible / Forte)</dt><dd>${DISC_TIPS.importance}</dd>
+    <dt>Preuve actuelle (Faible / Solide)</dt><dd>${DISC_TIPS.evidence}</dd></dl>
+    <div class="disc-mx"><span class="disc-mx-y">Importance ↑</span>${DISC_Q.map(([q, t, d]) => `<div class="disc-q q-${q}"><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}<span class="disc-mx-x">Preuve →</span></div>
+    <p>Commencez par la case <b>« À tester d’abord »</b> : c’est là que se cachent les risques. Un verdict « Confirmée » ou « Infirmée » compte comme une preuve et sort l’hypothèse de cette case ; « Non concluante », non.</p>`],
+  ['card', 'Test card', `<p>Sous chaque hypothèse, la <i>test card</i> :</p>
+    <dl class="disc-help-dl"><dt>Expérience</dt><dd>La méthode : smoke test, prototype, entretiens, analyse de données…</dd>
+    <dt>Critère de succès (défini avant)</dt><dd>Un seuil chiffré, écrit avant de lancer le test.</dd>
+    <dt>Résultat observé</dt><dd>Ce que le test a donné, chiffres à l’appui.</dd>
+    <dt>Verdict</dt><dd><span class="disc-hc">À tester</span><span class="disc-hc v-confirmed">Confirmée</span><span class="disc-hc v-refuted">Infirmée</span><span class="disc-hc v-inconclusive">Non concluante</span> La carte prend la couleur du verdict.</dd></dl>
+    ${discHelpEx(true, '« Au moins 3 % des paniers de plus de 150 € cliquent sur « Payer en 3 fois » en 2 semaines. »')}
+    ${discHelpEx(false, '« Les clients cliquent sur le bouton. » Pas de seuil : n’importe quel résultat passera pour un succès.')}
+    <p class="disc-help-tip"><b>Pourquoi fixer le critère avant ?</b> Sinon, le biais de confirmation fait trouver que 1,8 %, « c’est pas mal ». Prism ne verrouille pas ce champ : c’est une discipline.</p>`],
+  ['itw', 'Entretiens', `<p>« + Citer un entretien », sous une hypothèse, la relie à un entretien de l’onglet Entretiens : la carte affiche « Étayée par P3, P7 » et l’entretien est rattaché à la fiche. Un clic sur un pseudonyme retire la citation.</p>
+    <p>Citer un entretien <b>ne change pas</b> « Preuve actuelle » : passez-la vous-même à « Solide » quand les entretiens convergent.</p>`],
+  ['effect', 'Effet sur la fiche', `<ul class="disc-help-ul"><li>Passer la fiche au statut <b>Validée</b> ou <b>Abandonnée</b> ouvre la fenêtre de décision : raison obligatoire, date, et les hypothèses qui la justifient (les confirmées sont cochées d’office pour une validation, les infirmées pour un abandon).</li>
+    <li>Si une hypothèse d’importance « Forte » n’est pas confirmée, un avertissement s’affiche ; rien n’est bloqué.</li>
+    <li>Les décisions s’ajoutent au journal « Décisions » ; « Abandonnées : ce qu’on a appris » retrouve les fiches abandonnées et leur raison.</li>
+    <li>« Copier pour Jira » ajoute une section « Hypothèses confirmées », avec leur résultat observé.</li>
+    <li>Le découpage en User Stories ne reçoit pas les hypothèses.</li></ul>`],
+  ['example', 'Exemple', `<p>Fiche « Paiement fractionné » :</p>
+    <div class="disc-help-case"><b>H1 · Désirabilité</b> · Importance Forte, Preuve Faible : « À tester d’abord ».<br>« Nous pensons que les clients dont le panier dépasse 150 € abandonneront moins si on leur propose de payer en 3 fois. »<br>
+    P2 et P5 en parlent en entretien : on les cite, c’est un indice, pas encore une preuve.<br>
+    Expérience : smoke test, un bouton factice « Payer en 3 fois » pendant 2 semaines. Critère : au moins 3 % de clics.<br>
+    Résultat : 4,2 % sur 1 180 paniers. Verdict <span class="disc-hc v-confirmed">Confirmée</span></div>
+    <div class="disc-help-case"><b>H2 · Viabilité</b> · « Nous pensons que les impayés resteront sous 1,5 %. » Les données du prestataire donnent 1,1 %. Verdict <span class="disc-hc v-confirmed">Confirmée</span></div>
+    <p>La fiche passe à « Validée », H1 et H2 cochées dans la décision. Puis « Copier pour Jira », la clé du ticket, et le découpage en User Stories.</p>
+    <p class="disc-help-tip"><b>Et si…</b> le smoke test n’avait donné que 0,8 % : H1 serait <span class="disc-hc v-refuted">Infirmée</span> et la fiche « Abandonnée », pour quelques jours de travail au lieu de plusieurs sprints.</p>`],
+  ['errors', 'Erreurs courantes', `<ul class="disc-help-ul"><li><b>Laisser l’importance par défaut</b> : « Faible » envoie l’hypothèse dans « À surveiller », même si elle est cruciale.</li>
+    <li><b>Écrire une solution au lieu d’une croyance</b> : « Nous pensons qu’il faut un bouton… » ne se teste pas ; dites ce que le bouton changera.</li>
+    <li><b>Remplir le critère après le test</b>, ou sans chiffre.</li>
+    <li><b>Confondre deux critères</b> : celui d’une hypothèse se vérifie pendant la Discovery ; les « Critères de succès » de la fiche se mesurent après la livraison (étape ⑤ « Mesurer »).</li>
+    <li><b>Valider la fiche</b> avec des hypothèses importantes encore « À tester ».</li></ul>`],
+];
+function discHelp() {
+  const nav = DISC_HELP.map(([k, t], i) => `<button type="button" role="tab" class="disc-help-tab" id="disc-help-t-${k}" data-act="disc-help-sec" data-sec="${k}" aria-controls="disc-help-p-${k}" aria-selected="${i === 0}">${esc(t)}</button>`).join('');
+  const panels = DISC_HELP.map(([k, t, html], i) => {
+    const next = DISC_HELP[i + 1];
+    return `<section role="tabpanel" class="disc-help-sec" id="disc-help-p-${k}" data-sec="${k}" aria-labelledby="disc-help-t-${k}"${i ? ' hidden' : ''}><h3>${esc(t)}</h3>${html}
+      ${next ? `<p class="disc-help-next"><button type="button" class="btn small" data-act="disc-help-sec" data-sec="${next[0]}">Suivant : ${esc(next[1])} →</button></p>` : ''}</section>`;
+  }).join('');
+  const root = modal('Hypothèses : comment ça marche', `<div id="disc-help"><nav class="disc-help-nav" role="tablist" aria-label="Sommaire de l’aide">${nav}</nav>${panels}</div>`);
+  $('.modal', root).classList.add('disc-help-modal');
+}
+function discHelpShow(k) {
+  if (!DISC_HELP.some(s => s[0] === k)) return;
+  $$('#disc-help [role="tab"]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.sec === k)));
+  $$('#disc-help [role="tabpanel"]').forEach(s => { s.hidden = s.dataset.sec !== k; });
+  const body = $('#disc-help').closest('.body'); if (body) body.scrollTop = 0;
+  const t = $(`#disc-help-t-${k}`); if (t) t.focus();
 }
 function discMatrixHTML(f) {
   const hs = discHyps(f); if (!hs.length) return '';
@@ -407,7 +483,7 @@ function viewDiscovery() {
       <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
       <h4>Entretiens</h4>
       ${itwFicheHTML(f)}
-      <h4>Hypothèses et expériences</h4>
+      <h4 class="disc-h4">Hypothèses et expériences ${DISC_HELP_BTN}</h4>
       <p class="muted" style="margin:0 0 8px">Ce qui doit être vrai pour que la solution marche. Pour chacune : son importance, la preuve dont vous disposez, puis l’expérience et son critère de succès, fixé avant de la lancer. Citez les entretiens qui les étayent (onglet Entretiens). Les hypothèses confirmées sont reprises dans « Copier pour Jira ».</p>
       <div id="disc-hyps">${discHypHTML(f)}</div>
       <div class="toolbar" style="margin-top:8px"><button class="btn" data-act="disc-hyp-add">+ Hypothèse</button></div>

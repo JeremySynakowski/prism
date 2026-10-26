@@ -347,6 +347,11 @@ DISCOVERY
   infirmée, non concluante). Une matrice importance × preuve range les
   hypothèses ; « À tester d'abord » regroupe les importantes encore peu
   prouvées.
+  « ? Comment ça marche », à côté du titre de la section, ouvre une aide
+  (pourquoi, types, bien écrire, matrice, test card, entretiens, effet sur
+  la fiche, exemple, erreurs courantes) ; Échap la ferme. Laissez la souris
+  sur « Importance », « Preuve actuelle » ou « Critère de succès » pour
+  voir la question à vous poser.
 - Décision : passer une fiche à « Validée » ou « Abandonnée » demande la
   raison (obligatoire), la date et les hypothèses qui la justifient
   (confirmées cochées d'office pour une validation, infirmées pour un
