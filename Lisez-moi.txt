@@ -180,7 +180,8 @@ ROADMAP
 - La frise est regroupée par release (« Regrouper par : Release », par
   défaut) : un bandeau par release, dans leur ordre, puis « Sans
   release » ; la date prévue de chaque release s'affiche en jalon (clic :
-  nom et date de la release).
+  nom et date de la release). Dans un bandeau, les lignes sont rangées
+  par date de début (à date égale, ordre du backlog).
 - Barres estimées (hachurées) : une Epic / Feature sans dates dans Jira
   mais rattachée à une release est placée d'après la vélocité de la
   prévision et ses points restants. Les releases s'enchaînent dans leur
@@ -224,7 +225,8 @@ ROADMAP
   rien de rattaché (la légende est rappelée en haut du panneau). Le
   détail du calcul est replié sous « Comment c'est calculé ? ». Il faut
   le champ « Story points » associé (onglet Jira).
-- Sous chaque release, une ligne par Epic / Feature rattachée, qui porte
+- Sous chaque release, une ligne par Epic / Feature rattachée, rangées
+  par date prévue (à date égale, ordre du backlog), qui porte
   les chiffres : clé, titre, US ouvertes / total, points terminés et
   restants, tickets non estimés (nombre et part : ils ne sont pas
   comptés, la prévision est donc optimiste, signalé par *), sprints

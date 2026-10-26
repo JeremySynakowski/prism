@@ -259,7 +259,8 @@ function relDates(r, id, started, v, today) {
   return fcDates(r, r.left ? relPlan().end.get(id) || 0 : 0, v, today);
 }
 // Une ligne par release, dans l'ordre, et ses Epics / Features rattachées (items) : chacune avec sa date probable,
-// comparée à sa date prévue (saisie sur elle, sinon celle de la release). La release n'a de date probable que si
+// comparée à sa date prévue (saisie sur elle, sinon celle de la release), rangées par date prévue (puis ordre du
+// backlog ; sans date à la fin). La release n'a de date probable que si
 // toutes ses Epics / Features ayant du travail ouvert ont démarré.
 function relRows(v, today) {
   const of = relModel().of, plan = relPlan(), all = ordered().filter(i => !i.subtask && i.level <= 0);
@@ -269,7 +270,7 @@ function relRows(v, today) {
       const own = isDate(LV(i.key).relTarget) ? LV(i.key).relTarget : '';
       const x = Object.assign({ i, own, target: own || target }, fcCount(work.filter(w => of.get(w.key).by.key === i.key)));
       return relDates(x, i.key, plan.started.has(i.key), v, today);
-    });
+    }).sort((a, b) => (a.target || '9999').localeCompare(b.target || '9999'));
     const r = Object.assign({ sc: { id: 's:' + s.id, kind: 'release', name: s.name, rel: s }, items, target }, fcCount(work));
     if (!items.length) return Object.assign(r, { light: 'empty' });
     return relDates(r, r.sc.id, !items.some(x => x.open && x.light === 'notstarted'), v, today);

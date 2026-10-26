@@ -115,7 +115,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const bands = (await p.locator('.tl-left .r.g').allTextContents()).map(x => x.trim());
   ok('Bandeaux dans l’ordre des releases, puis « Sans release » (release sans ligne omise)', bands.length === 3 && bands[0].startsWith('MVP') && bands[1].startsWith('Release 2') && bands[2] === 'Sans release', JSON.stringify(bands));
   const keys = await p.$$eval('.tl-left .r', l => l.map(x => x.classList.contains('g') ? '|' : (x.querySelector('.key') || {}).textContent).filter(Boolean).join(' '));
-  ok('Lignes rangées sous leur release, dans l’ordre du backlog', keys.startsWith('| PAY-1 PAY-10 PAY-11 | PAY-12 PAY-13 PAY-14 | PAY-2'), keys);
+  ok('Lignes rangées sous leur release, dans l’ordre chronologique (début, puis ordre du backlog)', keys.startsWith('| PAY-1 PAY-10 PAY-11 | PAY-12 PAY-14 PAY-13 | PAY-'), keys);
   const est = await p.evaluate(() => itemDates(iss('PAY-14')));
   ok('Feature sans dates Jira : barre estimée après le travail qui la précède (68 à 87 points, 12,7 points par sprint de 14 jours)', est.est === true && est.s === await iso(75) && est.e === await iso(96), JSON.stringify(est));
   const estBar = p.locator('.bar.est[data-bar="PAY-14"]');
@@ -203,10 +203,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   it = await item('PAY-12');
   ok('Date prévue saisie sur la Feature : enregistrée, voyant comparé à elle', (await st()).local['PAY-12'].relTarget === await iso(80) && it.light === 'ok'
     && await p.inputValue('#forecast [data-fcitemdate="PAY-12"]') === await iso(80) && !it.target.includes('release'), JSON.stringify(it));
+  const order = () => p.$$eval(`#forecast tr.fc-sub`, l => l.map(x => x.dataset.fcitem).join(' '));
+  ok('Epics / Features rangées par date prévue dans leur release (la plus tardive, saisie, en dernier)', (await order()).endsWith('PAY-13 PAY-14 PAY-12'), await order());
   ok('Date prévue d’une Feature sans effet sur la release', (await rel(r2)).light === 'late' && (await item('PAY-14')).light === 'late');
   await p.fill('#forecast [data-fcitemdate="PAY-12"]', '');
   await p.locator('#forecast [data-fcitemdate="PAY-12"]').dispatchEvent('change');
   ok('Date prévue de la Feature effacée : celle de la release reprise', !(await st()).local['PAY-12'].relTarget && (await item('PAY-12')).light === 'late');
+  ok('Même date prévue : ordre du backlog', (await order()).endsWith('PAY-12 PAY-13 PAY-14'), await order());
   ok('Jalon de la release R2 à la date de la version', await p.locator('.tl-canvas .ms.rel', { hasText: 'R2' }).count() === 1);
   await p.click('[data-act="ms-versions"]');
   ok('« Versions Jira → jalons » : pas de doublon de la release R2', !(await st()).milestones.some(m => m.label === 'R2') && (await st()).milestones.some(m => m.label === 'R1'));
