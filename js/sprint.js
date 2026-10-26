@@ -1,0 +1,99 @@
+/* Prism — Prochain sprint : est-il prêt ? Panneau du tiroir, résumé sur l'Accueil. */
+'use strict';
+
+/* ------------------------- Prochain sprint ------------------------- */
+// Calculé sur les tickets déjà lus (champ « Sprint », story points, liens) : aucune requête ni écriture Jira.
+// Pour chaque sprint à venir : tickets ouverts (stories, bugs, tâches, hors sous-tâches, comme la vélocité), points
+// comparés à la fourchette de vélocité de la prévision de release (fcVelocity, capacité estimée), et tickets pas prêts
+// selon une Definition of Ready tirée des règles de santé (DOR_RULES, désactivables dans Réglages comme la santé).
+// Sprint en cours : tickets ouverts qui risquent de déborder (reportés d'un sprint terminé, ou encore « à faire » dans
+// le dernier tiers du sprint).
+const SPRINT = '#sprint';
+// Règles de santé retenues : estimation, parent, blocage ; WSJF seulement si au moins une Story / Tâche est déjà notée
+// (sinon le WSJF sert aux Epics / Features et la règle signalerait toutes les stories)
+const DOR_RULES = ['estimate', 'orphan', 'blocked', 'wsjf'];
+const SPR_VERDICT = { over: 'Trop chargé', ok: 'Dans la fourchette', under: 'De la marge' };
+const sprWork = i => !i.subtask && i.level <= 0;
+const sprPts = l => l.reduce((a, i) => a + (num(i.sp) || 0), 0);
+const sprPt = n => `${fcPts(n)} pt${n >= 2 ? 's' : ''}`;
+const sprVel = v => v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`;
+const sprWhen = d => { const k = d2n(d) - d2n(todayS()); return k === 0 ? 'aujourd’hui' : k > 0 ? `dans ${k} j` : `il y a ${-k} j`; };
+function sprintNeed() {
+  if (!J().fields.sprint) return 'Associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») pour voir si le prochain sprint est prêt.';
+  if (!Object.values(S.issues).some(i => Array.isArray(i.sprints))) return 'Relisez le backlog (↻ Synchroniser) pour connaître les sprints des tickets.';
+  return '';
+}
+function sprintRules() {
+  return HEALTH_RULES.filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
+}
+// { need } ou { vel, rules, future: [{ name, start, end, items, pts, unest, verdict, notReady: [{ i, why }] }], active: [{ name, end, near, risky }] }
+function sprintReport() {
+  const need = sprintNeed();
+  if (need) return { need };
+  const c = healthCtx(), rules = sprintRules(), vel = fcVelocity(), m = new Map();
+  ordered().filter(i => sprWork(i) && isOpen(i)).forEach(i => (i.sprints || []).forEach(s => {
+    if (s.state !== 'future' && s.state !== 'active') return;
+    const x = m.get(s.name) || { name: s.name, state: s.state, start: '', end: '', items: [] };
+    x.start = x.start || s.start || ''; x.end = x.end || s.end || '';
+    if (!x.items.includes(i)) x.items.push(i);
+    m.set(s.name, x);
+  }));
+  const all = [...m.values()].sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999') || a.name.localeCompare(b.name, 'fr', { numeric: true }));
+  const future = all.filter(x => x.state === 'future').map(x => {
+    const pts = sprPts(x.items), unest = x.items.filter(i => num(i.sp) === null).length;
+    const verdict = !vel.src ? null : pts > vel.high ? 'over' : pts < vel.low ? 'under' : 'ok';
+    const notReady = x.items.map(i => ({ i, why: rules.map(r => ({ r, d: r.test(i, c) })).filter(y => y.d) })).filter(y => y.why.length);
+    return Object.assign(x, { pts, unest, verdict, notReady });
+  });
+  const days = fcDays(fcHistory()).n;
+  const active = all.filter(x => x.state === 'active').map(x => {
+    const len = x.start && x.end ? d2n(x.end) - d2n(x.start) : days, left = x.end ? d2n(x.end) - d2n(c.today) : null;
+    const near = left !== null && left <= Math.max(1, Math.ceil(len / 3));
+    const risky = x.items.map(i => {
+      const closed = closedSprints(i).map(s => s.name), why = [];
+      if (closed.length) why.push(`reporté : déjà dans ${closed.join(', ')}`);
+      if (near && i.cat === 'new') why.push('encore « à faire »');
+      return { i, why };
+    }).filter(y => y.why.length);
+    return Object.assign(x, { near, risky });
+  });
+  return { vel, rules, future, active };
+}
+const sprVelSrc = v => v.src === 'history' ? 'historique des sprints Jira' : 'vélocité saisie dans Réglages';
+const sprVerdictHTML = (x, v) => x.verdict
+  ? `${sprPt(x.pts)} pour une vélocité de ${sprVel(v)} : <span class="spr-v ${x.verdict}">${SPR_VERDICT[x.verdict]}</span>`
+  : `${sprPt(x.pts)} <span class="muted">· Vélocité inconnue : pas de comparaison</span>`;
+const sprDates = x => x.start || x.end ? ` <span class="muted">· ${x.start ? frDate(x.start) : '?'} → ${x.end ? frDate(x.end) : '?'}</span>` : '';
+const sprItem = (i, why) => `<div class="chg-item" data-item="${esc(i.key)}"><div>${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(i.summary)}${num(i.sp) !== null ? ` <span class="muted">· ${sprPt(num(i.sp))}</span>` : ''}</div>${why ? `<div class="muted">${why}</div>` : ''}</div>`;
+const sprNoFuture = 'Aucun sprint à venir dans les tickets lus : créez-le dans Jira et ajoutez-y des tickets, puis relisez le backlog.';
+function sprintHTML() {
+  if (!S.order.length) return needJira();
+  const r = sprintReport();
+  if (r.need) return `<div class="hint">${esc(r.need)}</div>`;
+  const v = r.vel;
+  const cap = v.src ? `La capacité est une <b>estimation</b> tirée de la vélocité (${sprVelSrc(v)} : ${sprVel(v)} points par sprint), pas un engagement : confirmez-la avec l’équipe (absences, congés).`
+    : 'Vélocité inconnue : la capacité ne peut pas être estimée (prévision de release, onglet Roadmap, ou Réglages).';
+  const dor = r.rules.length ? `Ticket prêt (Definition of Ready) : ${r.rules.map(x => `« ${esc(x.label)} »`).join(', ')} non signalés.` : 'Aucune règle de Definition of Ready active (Réglages, santé du backlog).';
+  const head = `<p class="muted">${cap} ${dor} Calculé sur le backlog lu, sans requête Jira. Préparez le sprint dans Jira, puis relisez le backlog.</p>`;
+  const fut = r.future.map(x => {
+    const nr = x.notReady.length ? `<details class="spr-nr" open><summary><b>Pas prêts (${x.notReady.length})</b></summary>${x.notReady.map(y => sprItem(y.i, y.why.map(w => `${esc(w.r.label)} : ${esc(w.d)}`).join(' · '))).join('')}</details>` : '<p class="home-ok">✓ Tous les tickets sont prêts</p>';
+    const ready = x.items.filter(i => !x.notReady.some(y => y.i === i));
+    return `<section class="spr" data-sprint="${esc(x.name)}"><h4>${esc(x.name)}${sprDates(x)}</h4>
+      <p>${plural(x.items.length, 'ticket')} · ${sprVerdictHTML(x, v)}</p>
+      ${x.unest ? `<p class="muted">${plural(x.unest, 'ticket')} non estimé${x.unest > 1 ? 's' : ''} : la charge réelle est plus élevée.</p>` : ''}
+      ${nr}${ready.length ? `<details><summary>Prêts (${ready.length})</summary>${ready.map(i => sprItem(i, '')).join('')}</details>` : ''}</section>`;
+  }).join('') || `<p>${esc(sprNoFuture)}</p>`;
+  const act = r.active.map(x => `<section class="spr" id="spr-active"><h4>Sprint en cours : ${esc(x.name)}${x.end ? ` <span class="muted">· fin le ${frDate(x.end)} (${sprWhen(x.end)})</span>` : ''}</h4>
+    ${x.risky.length ? `<p>${plural(x.risky.length, 'ticket')} risque${x.risky.length > 1 ? 'nt' : ''} de déborder${x.near ? '' : ' (reportés d’un sprint précédent)'} :</p>${x.risky.map(y => sprItem(y.i, esc(y.why.join(' · ')))).join('')}`
+      : '<p class="home-ok">✓ Aucun ticket ne semble devoir déborder</p>'}</section>`).join('');
+  return head + fut + act;
+}
+function openSprint() { drawerKey = SPRINT; drawerFrom = null; renderDrawer(); }
+function renderSprint() {
+  $('#drawer-root').innerHTML = `
+  <div class="drawer-back" data-act="close-drawer"></div>
+  <aside class="drawer" id="sprint" role="dialog" aria-label="Prochain sprint">
+    <header><h3>Prochain sprint : est-il prêt ?</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
+    <div class="body">${sprintHTML()}</div>
+  </aside>`;
+}

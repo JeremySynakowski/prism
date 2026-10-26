@@ -120,8 +120,8 @@ ACCUEIL
 - Ce qui demande votre attention, sans rien lire de plus dans Jira :
   « Depuis la dernière lecture » (tickets nouveaux, terminés, modifiés,
   sortis du backlog), « À traiter » (tickets à corriger, par règle de
-  santé du backlog), « Top 5 WSJF » (epics / features ouverts les mieux
-  notés), « Prochains jalons » (roadmap) et « Discovery » (fiches par
+  santé du backlog), « Prochain sprint » (voir plus bas), « Top 5 WSJF »
+  (epics / features ouverts les mieux notés), « Prochains jalons » (roadmap) et « Discovery » (fiches par
   statut, et fiches en attente : Feature à créer dans Jira, à découper
   en User Stories, à compléter ; et la ligne « tickets livrés sans
   bilan » : fiches dont la Feature est terminée dans Jira mais dont le
@@ -130,6 +130,21 @@ ACCUEIL
   pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
   l'onglet correspondant. Raccourcis : nouvelle fiche de cadrage,
   découpage d'une Feature, synchronisation.
+- « Prochain sprint » : le premier sprint à venir (champ « Sprint »
+  associé dans l'onglet Jira), son nombre de tickets et ses points
+  comparés à la vélocité de l'équipe : « Trop chargé », « Dans la
+  fourchette » ou « De la marge ». Cette capacité est une estimation
+  tirée de la vélocité (celle de la prévision de release : historique
+  des sprints Jira, ou vélocité saisie dans Réglages) : confirmez-la
+  avec l'équipe. « Le sprint est-il prêt ? » ouvre le détail de chaque
+  sprint à venir : les tickets pas prêts et pourquoi (sans estimation,
+  sans parent, bloqué par un ticket ouvert ; WSJF non noté dès que
+  vous notez des Stories / Tâches en WSJF ; les règles désactivées dans
+  Réglages, santé du backlog, ne comptent pas), les tickets prêts, et
+  les tickets du sprint en cours qui risquent de déborder (reportés
+  d'un sprint terminé, ou encore « à faire » dans le dernier tiers du
+  sprint). Cliquez sur une clé pour ouvrir le ticket. Préparez le
+  sprint dans Jira, puis relisez le backlog : Prism n'écrit rien.
 
 WSJF (PRIORISATION)
 - Deux familles, deux classements : basculez entre « Epics / Features »

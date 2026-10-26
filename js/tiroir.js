@@ -2,11 +2,11 @@
 'use strict';
 
 /* ------------------------- Tiroir de détail ------------------------- */
-// Le tiroir montre un ticket, la liste des changements (CHANGES) ou la santé du backlog (HEALTH,
-// sante.js) ; un ticket ouvert depuis une de ces listes garde un lien de retour (drawerFrom)
+// Le tiroir montre un ticket, la liste des changements (CHANGES), la santé du backlog (HEALTH,
+// sante.js) ou le prochain sprint (SPRINT, sprint.js) ; un ticket ouvert depuis une de ces listes garde un lien de retour (drawerFrom)
 const CHANGES = '#changes';
 let drawerFrom = null;
-function openDrawer(k) { drawerFrom = drawerKey === CHANGES ? 'changes' : drawerKey === HEALTH ? 'health' : drawerKey ? drawerFrom : null; drawerKey = k; renderDrawer(); }
+function openDrawer(k) { drawerFrom = drawerKey === CHANGES ? 'changes' : drawerKey === HEALTH ? 'health' : drawerKey === SPRINT ? 'sprint' : drawerKey ? drawerFrom : null; drawerKey = k; renderDrawer(); }
 function openChanges() { drawerKey = CHANGES; drawerFrom = null; renderDrawer(); }
 function closeDrawer() { drawerKey = null; drawerFrom = null; $('#drawer-root').innerHTML = ''; render(); }
 function renderChanges() {
@@ -20,6 +20,7 @@ function renderChanges() {
 function renderDrawer() {
   if (drawerKey === CHANGES) return renderChanges();
   if (drawerKey === HEALTH) return renderHealth();
+  if (drawerKey === SPRINT) return renderSprint();
   const i = iss(drawerKey);
   if (!i) { $('#drawer-root').innerHTML = ''; return; }
   const l = LV(i.key), d = itemDates(i), p = progress(i.key), par = i.parent && iss(i.parent);
@@ -32,7 +33,7 @@ function renderDrawer() {
   $('#drawer-root').innerHTML = `
   <div class="drawer-back" data-act="close-drawer"></div>
   <aside class="drawer" role="dialog" aria-label="Détail du ticket">
-    <header>${drawerFrom === 'changes' ? '<button class="btn small" data-act="changes">← Changements</button>' : drawerFrom === 'health' ? '<button class="btn small" data-act="health">← Santé</button>' : ''}${typeBadge(i)}<h3><span class="key">${esc(i.key)}</span> · ${esc(i.summary)}</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
+    <header>${drawerFrom === 'changes' ? '<button class="btn small" data-act="changes">← Changements</button>' : drawerFrom === 'health' ? '<button class="btn small" data-act="health">← Santé</button>' : drawerFrom === 'sprint' ? '<button class="btn small" data-act="sprint">← Prochain sprint</button>' : ''}${typeBadge(i)}<h3><span class="key">${esc(i.key)}</span> · ${esc(i.summary)}</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
     <div class="body">
       <h4>Dans Jira (lecture seule)</h4>
       <dl class="kv">

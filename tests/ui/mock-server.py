@@ -69,15 +69,17 @@ def variant(name):
         get('PAY-105')['fields']['customfield_10020'] = [SP9, SP10, SP11, SP12]
         get('PAY-106')['fields']['customfield_10020'] = [f"com.atlassian.greenhopper.service.sprint.Sprint@1a[id={x['id']},rapidViewId=1,state={x['state'].upper()},name={x['name']},startDate=2026-01-01]" for x in (SP10, SP11, SP12)]
         f = get('PAY-108')['fields']; f['customfield_10020'] = [SP9, SP10, SP11]; f['status'] = st('done')
-    if name in ('prevision', 'scrum'):
+    if name in ('prevision', 'scrum', 'sprint'):
         # Prévision de release : sprints datés (14 jours), stories terminées dans les sprints clos 8 à 11
         # (vélocité 3, 10, 12, 16), versions datées par rapport à aujourd'hui, une version sans date (R3),
         # une au nom à échapper, une entièrement terminée (R0), une story de R1 sans estimation
         dt = lambda d: day(d) + 'T09:00:00.000Z'
-        span = {8: (-63, -49), 9: (-49, -35), 10: (-35, -21), 11: (-21, -7), 12: (-7, 7), 13: (7, 21)}
+        # Variante « sprint » : sprint actif qui finit dans 2 jours (sprints décalés de 5 jours), un sprint futur de plus (14)
+        o = -5 if name == 'sprint' else 0
+        span = {n: (a + o, b + o) for n, (a, b) in {8: (-63, -49), 9: (-49, -35), 10: (-35, -21), 11: (-21, -7), 12: (-7, 7), 13: (7, 21), 14: (21, 35)}.items()}
         sp = lambda n, state: {"id": n, "name": f"Sprint {n}", "state": state, "boardId": 1, "startDate": dt(span[n][0]), "endDate": dt(span[n][1]),
                                **({"completeDate": dt(span[n][1])} if state == 'closed' else {})}
-        S8, S9, S10, S11, S12, S13 = sp(8, 'closed'), sp(9, 'closed'), sp(10, 'closed'), sp(11, 'closed'), sp(12, 'active'), sp(13, 'future')
+        S8, S9, S10, S11, S12, S13, S14 = sp(8, 'closed'), sp(9, 'closed'), sp(10, 'closed'), sp(11, 'closed'), sp(12, 'active'), sp(13, 'future'), sp(14, 'future')
         dated = {"Sprint 11": S11, "Sprint 12": S12, "Sprint 13": S13}
         vdate = {"R1": day(10), "R2": day(50)}
         for x in I:
@@ -91,6 +93,16 @@ def variant(name):
         get('PAY-124')['fields']['fixVersions'] = [{"name": "R3"}, {"name": "<b>R4</b>"}]
         R0 = {"name": "R0", "releaseDate": day(-20)}
         get('PAY-129')['fields']['fixVersions'] = [R0]; get('PAY-134')['fields']['fixVersions'] = [R0]
+    if name == 'sprint':
+        # Prochain sprint : Sprint 13 (stories de PAY-11, 17 points) trop chargé pour la vélocité de 10 à 16, avec des tickets
+        # pas prêts : PAY-106 sans estimation (variante « prevision »), PAY-107 bloqué par PAY-103 (ouvert), PAY-200 sans parent
+        # ni estimation ; Sprint 14 prêt (PAY-113 et PAY-114, 13 points, titre à échapper). Sprint 12 en cours, fin dans
+        # 2 jours : PAY-103 encore « à faire », PAY-104 reporté du Sprint 11
+        get('PAY-107')['fields']['issuelinks'] = [{"type": {"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}, "inwardIssue": {"key": "PAY-103"}}]
+        get('PAY-200')['fields']['customfield_10020'] = [S13]
+        for k in ('PAY-113', 'PAY-114'): get(k)['fields']['customfield_10020'] = [S14]
+        get('PAY-114')['fields']['summary'] = 'Export <u>brut</u>'
+        get('PAY-104')['fields']['customfield_10020'] = [S11, S12]
     if name == 'scrum':
         # Jira Scrum à deux niveaux (Epic → Story) : les Features disparaissent, leurs stories passent sous l'Epic,
         # qui devient le niveau juste au-dessus des stories (hierarchyLevel 1)
