@@ -53,6 +53,7 @@ const ACT = {
   'rm-rank-set': a => { S.settings.roadmap.rank[a.dataset.k] = a.dataset.k === 'level' ? +a.dataset.v : a.dataset.v; save(); render(); },
   'rm-export': () => download(new Blob([roadmapExport()], { type: 'text/html' }), `roadmap-${todayS()}.html`),
   'rm-print': () => printDoc(roadmapExport()),
+  'rm-help': a => rmHelp(a.dataset.sec),
   'tl-place': a => { const l = L(a.dataset.key), s = todayS(); l.start = s; l.end = addDays(s, 55); save(); render(); },
   'ms-new': () => msModal(null),
   'ms-edit': a => msModal(S.milestones.find(m => m.id === a.dataset.ms)),

@@ -216,7 +216,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Date prévue de la Feature effacée : celle de la release reprise', !(await st()).local['PAY-12'].relTarget && (await item('PAY-12')).light === 'late');
   ok('Même date prévue : ordre du backlog', (await order()).endsWith('PAY-12 PAY-13 PAY-14'), await order());
   ok('Jalon de la release R2 à la date de la version', await p.locator('.tl-canvas .ms.rel', { hasText: 'R2' }).count() === 1);
-  await p.click('[data-act="ms-versions"]');
+  await p.locator('details.rm-menu[data-menu="ms"] > summary').click(); await p.click('[data-act="ms-versions"]');
   ok('« Versions Jira → jalons » : pas de doublon de la release R2', !(await st()).milestones.some(m => m.label === 'R2') && (await st()).milestones.some(m => m.label === 'R1'));
   await p.click('[data-act="ms-new"]');
   await p.fill('#ms-date', await iso(40)); await p.fill('#ms-label', 'Release 3');
