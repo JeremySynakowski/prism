@@ -357,7 +357,7 @@ function bindRoadmap(v) {
     });
   }
   let dragKey = null;
-  $$('[data-card]', v).forEach(c => c.addEventListener('dragstart', e => { dragKey = c.dataset.card; e.dataTransfer.setData('text/plain', dragKey); }));
+  $$('[data-card]', v).forEach(c => c.addEventListener('dragstart', e => { dragKey = c.dataset.card; e.dataTransfer.setData('text/plain', dragKey); dragScroll($('.board', v)); }));
   $$('.board [data-col]', v).forEach(col => {
     col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('drag-over'); });
     col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
