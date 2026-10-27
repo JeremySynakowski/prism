@@ -252,7 +252,7 @@ function discHypHTML(f) {
 }
 /* ---- Aide « Comment ça marche » des hypothèses : fenêtre à sommaire, contenu statique (rien vers Jira ni vers l'IA) ----
    Les libellés repris ici sont ceux de la fiche (DISC_IMP, DISC_EVI, DISC_VERDICTS, DISC_Q) : les garder alignés. */
-const DISC_HELP_BTN = '<button class="btn small disc-help-btn" data-act="disc-hyp-help" title="Expliquer les hypothèses, la matrice et les test cards">? Comment ça marche</button>';
+const DISC_HELP_BTN = '<button class="btn small disc-help-btn" data-act="disc-hyp-help" title="Expliquer les hypothèses, la matrice et les test cards">Comment ça marche ?</button>';
 const DISC_TIPS = {
   importance: 'Si cette hypothèse est fausse, l’opportunité tombe-t-elle ? Oui : Forte. Elle serait seulement moins bonne : Faible.',
   evidence: 'Que savez-vous aujourd’hui, faits à l’appui ? Une intuition ou un avis interne, c’est Faible ; des données ou des entretiens qui convergent, c’est Solide.',
@@ -343,10 +343,10 @@ function helpShow(root, k) {
 
 /* ---- Mode d'emploi de la fiche de cadrage : une section par partie, rangées par étape du parcours ----
    Contenu statique (rien vers Jira ni vers l'IA) ; les libellés repris sont ceux de la fiche : les garder alignés.
-   Ouvert par « ? Mode d’emploi » (en haut de l'onglet) ou par le « ? » d'une partie (discQm), directement sur sa section.
+   Ouvert par « Comment ça marche ? » (en haut de l'onglet) ou par le « ? » d'une partie (discQm), directement sur sa section.
    Les hypothèses n'y ont qu'un résumé : leur aide détaillée (DISC_HELP) reste une fenêtre à part, reliée dans les deux sens. */
 const discQm = (sec, what) => `<button type="button" class="disc-qm" data-act="disc-guide" data-sec="${sec}" title="Mode d’emploi : ${esc(what)}" aria-label="Mode d’emploi : ${esc(what)}">?</button>`;
-const DISC_GUIDE_BTN = '<button class="btn disc-help-btn" data-act="disc-guide" title="Comprendre chaque partie de la fiche de cadrage, avec des exemples">? Mode d’emploi</button>';
+const DISC_GUIDE_BTN = '<button class="btn disc-help-btn" data-act="disc-guide" title="Comprendre chaque partie de la fiche de cadrage, avec des exemples">Comment ça marche ?</button>';
 function discGuideSections() {
   const T = esc(lvl1Label()), ex = discHelpEx, tip = html => `<p class="disc-help-tip">${html}</p>`, next = html => `<p><b>Et ensuite ?</b> ${html}</p>`;
   return [

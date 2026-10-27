@@ -215,7 +215,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await rmMenu('ms');
   ok('Menu des jalons : « Versions Jira → jalons »', await p.locator('[data-act="ms-versions"]').isVisible() && await p.locator('[data-act="ms-new"]').isVisible());
   await p.keyboard.press('Escape');
-  // Aide : phrase d'accroche courte et « ? Comment ça marche »
+  // Aide : phrase d'accroche courte et « Comment ça marche ? »
   const und0 = (await p.locator('#rm-undated .sub').textContent()).replace(/\s+/g, ' ').trim();
   ok('« Sans dates » : une phrase d’accroche courte', und0.length <= 110 && !(await p.textContent('#view')).includes('Ni date de début ni échéance'), und0);
   ok('Rangée d’affichage : accroche courte sur les barres', (await p.locator('.rm-tb').nth(1).textContent()).includes('Glissez ou étirez une barre'));

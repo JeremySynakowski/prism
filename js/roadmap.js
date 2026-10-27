@@ -313,7 +313,7 @@ function rmDisplayHTML(rm, types, tl) {
 /* ---- Aide « Comment ça marche » (fenêtre générique helpModal de discovery.js) ----
    Même composant et mêmes classes (disc-help-*, action disc-help-sec) que l'aide de la fiche de cadrage et du WSJF.
    Contenu statique ; les libellés repris sont ceux de l'onglet : les garder alignés. */
-const rmHelpBtn = sec => `<button type="button" class="btn small disc-help-btn" data-act="rm-help"${sec ? ` data-sec="${sec}"` : ''} title="Les vues, les dates, les releases, les jalons, l’export…">? Comment ça marche</button>`;
+const rmHelpBtn = sec => `<button type="button" class="btn small disc-help-btn" data-act="rm-help"${sec ? ` data-sec="${sec}"` : ''} title="Les vues, les dates, les releases, les jalons, l’export…">Comment ça marche ?</button>`;
 function rmHelpSections() {
   const tip = html => `<p class="disc-help-tip">${html}</p>`;
   return [

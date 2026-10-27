@@ -92,7 +92,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('WSJF : en-têtes expliqués signalés (soulignés en pointillé)', await p.locator('#view table.grid thead th.th-help[title]').count() === 7);
   const intro = (await p.textContent('#view .panel .sub')).trim();
   ok('WSJF : introduction courte, sans la formule', intro.length < 200 && !intro.includes('÷'), intro);
-  ok('WSJF : bouton « ? Comment ça marche »', await p.locator('#view [data-act="wsjf-help"]', { hasText: 'Comment ça marche' }).count() === 1);
+  ok('WSJF : bouton « Comment ça marche ? »', await p.locator('#view [data-act="wsjf-help"]', { hasText: 'Comment ça marche' }).count() === 1);
   await p.screenshot({ path: SHOT + '/wsjf.png' });
   await p.click('#view [data-act="wsjf-help"]'); await p.waitForSelector('#wsjf-help');
   const tabsTxt = (await p.locator('#wsjf-help [role="tab"]').allTextContents()).map(x => x.trim());
