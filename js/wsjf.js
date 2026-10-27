@@ -80,7 +80,7 @@ function wsjfTips(fam) {
 
 /* ---- Aide « Comment ça marche » de l'onglet : fenêtre à sommaire (helpModal, discovery.js), contenu statique ----
    Les libellés repris ici sont ceux de l'onglet (boutons, FIB, WSJF_FIELDS, fenêtre d'envoi) : les garder alignés. */
-const WSJF_HELP_BTN = '<button class="btn small disc-help-btn" data-act="wsjf-help" title="Principe, familles, notes, ordre, envoi vers Jira, avec un exemple">? Comment ça marche</button>';
+const WSJF_HELP_BTN = '<button class="btn small disc-help-btn" data-act="wsjf-help" title="Principe, familles, notes, ordre, envoi vers Jira, avec un exemple">Comment ça marche ?</button>';
 const WSJF_HELP = () => [
   ['principe', 'Le principe', `<p>Le WSJF (<i>Weighted Shortest Job First</i>) fait passer d’abord ce qui rapporte le plus pour le moins d’effort : un petit ticket très utile avant un gros ticket à peine plus utile.</p>
     <p class="disc-help-tip"><b>WSJF = (Valeur métier + Urgence + Réduction de risque / opportunité) ÷ Taille</b></p>

@@ -154,7 +154,7 @@ ACCUEIL
   sprint dans Jira, puis relisez le backlog : Prism n'écrit rien.
 
 WSJF (PRIORISATION)
-- « ? Comment ça marche », en haut de l'onglet, ouvre une aide pas à
+- « Comment ça marche ? », en haut de l'onglet, ouvre une aide pas à
   pas : principe et formule, les deux familles, les notes en Fibonacci,
   la taille, ordre Jira et ordre WSJF, envoi vers Jira, export CSV, un
   exemple chiffré et les erreurs courantes. Échap la ferme.
@@ -203,7 +203,7 @@ ROADMAP
   Du… au…, Dépendances, Afficher les terminés, Vue parties prenantes,
   types affichés ; le chiffre sur le bouton compte les réglages
   modifiés). Un clic à côté ou Échap referme un menu.
-- « ? Comment ça marche » : aide détaillée de la roadmap (vues, dates,
+- « Comment ça marche ? » : aide détaillée de la roadmap (vues, dates,
   barres estimées, « Sans dates », releases et jalons, dépendances,
   regroupements, vue parties prenantes, prévision, export, erreurs
   courantes).
@@ -352,7 +352,7 @@ DISCOVERY
   hors périmètre, critères de succès (un par ligne) et statut (à explorer,
   en test, validée, abandonnée). « + Nouvelle fiche » ; la saisie est
   enregistrée au fil de la frappe.
-- Mode d'emploi : « ? Mode d'emploi », en haut de l'onglet, explique
+- Aide : « Comment ça marche ? », en haut de l'onglet, explique
   chaque partie de la fiche (à quoi elle sert, comment la remplir, un
   exemple « Bon / À éviter », ce qu'elle devient ensuite), avec un
   sommaire rangé par étape (Démarrer, Cadrer, Valider, Passer à Jira,
@@ -412,7 +412,7 @@ DISCOVERY
   infirmée, non concluante). Une matrice importance × preuve range les
   hypothèses ; « À tester d'abord » regroupe les importantes encore peu
   prouvées.
-  « ? Comment ça marche », à côté du titre de la section, ouvre une aide
+  « Comment ça marche ? », à côté du titre de la section, ouvre une aide
   (pourquoi, types, bien écrire, matrice, test card, entretiens, effet sur
   la fiche, exemple, erreurs courantes) ; Échap la ferme. Laissez la souris
   sur « Importance », « Preuve actuelle » ou « Critère de succès » pour
