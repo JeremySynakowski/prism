@@ -228,6 +228,7 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .tl-canvas .bar .h { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
 .tl-canvas .bar .h.l { left: 0; } .tl-canvas .bar .h.r { right: 0; }
 .tl-legend .lg-pt { color: var(--muted); font-size: 11px; }
+.tl-ck { color: var(--ok); font-weight: 700; } .tl-canvas .bar:not(.pt):not(.narrow) .tl-ck { color: #fff; }
 .tl-canvas .bar.pt { background: none; box-shadow: none; cursor: ew-resize; }
 .tl-canvas .bar.pt::before { content: ""; position: absolute; left: 2px; top: 50%; width: 11px; height: 11px; border-radius: 2px; background: var(--st-new); transform: translateY(-50%) rotate(45deg); box-shadow: var(--shadow); }
 .tl-canvas .bar.pt.indeterminate::before { background: var(--st-ind); } .tl-canvas .bar.pt.done::before { background: var(--st-done); }

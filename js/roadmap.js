@@ -167,19 +167,21 @@ function tlHTML(m, interactive) {
         title="${esc(`${r.i.key} · ${r.i.summary}\nAucune story en cours ou terminée : pas de date estimée tant que les travaux n’ont pas démarré`)}">Travaux non démarrés</div>`;
       return;
     }
+    // Terminée (statut Jira terminé, ou toutes ses stories terminées : relItemDone) : en vert, avec une coche ✓
+    const dn = relItemDone(r.i), cat = dn ? 'done' : r.i.cat, ck = dn ? '<b class="tl-ck" aria-label="Terminée">✓</b> ' : '';
     if (r.pt) {
       const tip = r.ptAt === 'e' ? `Fin le ${frDate(r.e)} (échéance Jira ou date de version), pas de début${interactive ? ' : tirez vers la gauche pour placer le début' : ''}`
         : `Début le ${frDate(r.s)}, pas de fin${interactive ? ' : tirez vers la droite pour placer la fin' : ''}`;
-      c += `<div class="bar pt ${esc(r.i.cat)} ${interactive ? 'edit' : ''}" ${interactive ? `data-bar="${esc(r.i.key)}"` : ''} data-pt="${r.ptAt}"
-        style="left:${m.X(r.s) + m.ppd / 2 - 8}px;top:${top + r.y + 7}px;width:16px;height:${ROW_H - 14}px" title="${esc(`${r.i.key} · ${r.i.summary}\n${tip}`)}"><span>${esc(r.i.summary)}</span></div>`;
+      c += `<div class="bar pt ${esc(cat)} ${interactive ? 'edit' : ''}" ${interactive ? `data-bar="${esc(r.i.key)}"` : ''} data-pt="${r.ptAt}"
+        style="left:${m.X(r.s) + m.ppd / 2 - 8}px;top:${top + r.y + 7}px;width:16px;height:${ROW_H - 14}px" title="${esc(`${r.i.key} · ${r.i.summary}${dn ? ' · terminée' : ''}\n${tip}`)}"><span>${ck}${esc(r.i.summary)}</span></div>`;
       return;
     }
     const p = progress(r.i.key), w = Math.max(wOf(r.s, r.e), 8);
     const label = esc(simple ? r.i.summary : `${r.i.summary}`);
     const rel = r.est && relModel().of.get(r.i.key), estTip = r.est ? `\nDates estimées${rel ? ` (release ${relById(rel.id).name})` : ''} : pas de dates dans Jira, position d’après la vélocité de la prévision` : '';
-    c += `<div class="bar ${esc(r.i.cat)} ${w < 90 ? 'narrow' : ''} ${r.est ? 'est' : ''} ${interactive ? 'edit' : ''} ${interactive && r.ovr ? 'ovr' : ''}" ${interactive ? `data-bar="${esc(r.i.key)}"` : ''}
-      style="left:${m.X(r.s)}px;top:${top + r.y + 6}px;width:${w}px;height:${ROW_H - 12}px" title="${esc(`${r.i.key} · ${r.i.summary}\n${frDate(r.s)} → ${frDate(r.e)}${estTip}${p ? `\nAvancement : ${p.done}/${p.total} (${p.pct} %)` : ''}`)}">
-      ${p && !simple ? `<i style="width:${p.pct}%"></i>` : ''}<span>${label}</span>${interactive ? '<b class="h l"></b><b class="h r"></b>' : ''}</div>`;
+    c += `<div class="bar ${esc(cat)} ${w < 90 ? 'narrow' : ''} ${r.est ? 'est' : ''} ${interactive ? 'edit' : ''} ${interactive && r.ovr ? 'ovr' : ''}" ${interactive ? `data-bar="${esc(r.i.key)}"` : ''}
+      style="left:${m.X(r.s)}px;top:${top + r.y + 6}px;width:${w}px;height:${ROW_H - 12}px" title="${esc(`${r.i.key} · ${r.i.summary}${dn ? ' · terminée' : ''}\n${frDate(r.s)} → ${frDate(r.e)}${estTip}${p ? `\nAvancement : ${p.done}/${p.total} (${p.pct} %)` : ''}`)}">
+      ${p && !simple ? `<i style="width:${p.pct}%"></i>` : ''}<span>${ck}${label}</span>${interactive ? '<b class="h l"></b><b class="h r"></b>' : ''}</div>`;
   });
   if (m.edges.length) {
     const paths = m.edges.map(e => {
@@ -198,7 +200,7 @@ function tlHTML(m, interactive) {
     const p = progress(r.i.key);
     // Titre coupé (colonne étroite) : complet en infobulle, sur la ligne et sur le titre ; la clé n'est jamais coupée
     const tip = esc(simple ? r.i.summary : `${r.i.key} · ${r.i.summary}`);
-    const txt = `${simple ? '' : `<span class="key">${esc(r.i.key)}</span>`}<span class="lbl" title="${esc(r.i.summary)}">${esc(r.i.summary)}</span>`;
+    const txt = `${relItemDone(r.i) ? '<b class="tl-ck" title="Terminée">✓</b>' : ''}${simple ? '' : `<span class="key">${esc(r.i.key)}</span>`}<span class="lbl" title="${esc(r.i.summary)}">${esc(r.i.summary)}</span>`;
     const menu = interactive && !simple && r.i.level >= 1 ? relSelectHTML(r.i, `class="rm-rel" data-rmrel="${esc(r.i.key)}"`, true) : '';
     left += `<div class="r" style="height:${ROW_H}px" title="${tip}">${interactive ? `<button class="link" data-act="open" data-key="${esc(r.i.key)}" title="${tip}" style="display:flex;gap:6px;overflow:hidden;min-width:0">${txt}</button>` : txt}${p && !simple ? `<span class="pct">${p.pct} %</span>` : ''}${menu}</div>`;
   });
@@ -206,7 +208,7 @@ function tlHTML(m, interactive) {
     <div class="tl-scroll" ${interactive ? 'id="tl-scroll"' : ''}><div class="tl-canvas" style="width:${m.W}px;height:${H}px">${c}</div></div></div>`;
 }
 function legendHTML() {
-  return `<div class="tl-legend"><span><i style="background:var(--st-new)"></i>À faire</span><span><i style="background:var(--st-ind)"></i>En cours</span><span><i style="background:var(--st-done)"></i>Terminé</span>
+  return `<div class="tl-legend"><span><i style="background:var(--st-new)"></i>À faire</span><span><i style="background:var(--st-ind)"></i>En cours</span><span><i style="background:var(--st-done)"></i><b class="tl-ck">✓</b> Terminé (statut Jira, ou toutes ses stories terminées)</span>
     <span><i class="lg-est"></i>Estimée (sans dates Jira, travaux démarrés)</span>
     <span><b class="lg-pt">◆</b> Échéance sans début (tirez vers la gauche pour placer le début)</span>
     <span><i style="background:var(--ms);width:10px;height:10px;transform:rotate(45deg)"></i>Jalon</span><span><i style="background:var(--accent);width:10px;height:10px;transform:rotate(45deg)"></i>Release</span><span><i style="background:var(--today);width:3px"></i>Aujourd’hui</span>
@@ -363,7 +365,7 @@ function rmHelpSections() {
       ${tip('Un jalon qui porte le nom d’une release devient sa date prévue : pas de doublon.')}`, 'Planifier'],
     ['forecast', 'Prévision de release', `<p>Le bouton « Prévision de release » ouvre, sous la roadmap, le panneau qui répond à « tient-on la release ? » : pour chaque release et chacune de ses Epics / Features, la date probable d’après la vélocité, comparée à la date prévue, avec un voyant.</p>
       <p>Date prévue d’une Epic / Feature : son champ « Date d’échéance » dans Jira. S’il est vide, une alerte demande de le renseigner dans Jira (puis relisez le backlog) ; la date prévue de sa release sert en attendant.</p>
-      <p>Toutes ses Epics / Features terminées, une release est « <b>Prête à clôturer</b> » : « Clôturer » demande sa date de livraison. « Clôturer » reste inactif tant qu’une de ses Epics / Features est ouverte (l’infobulle dit combien). Clôturée, elle affiche « Livrée le … » et « Terminée » ; un ticket rouvert dans Jira après la livraison est signalé (« ⚠ Rouverte après livraison »), sans rouvrir la release. Les Epics / Features terminées ont leur ligne sur fond vert. Sur la frise, une release clôturée a son jalon et son bandeau en vert, avec « ✓ Terminée ».</p>
+      <p>Toutes ses Epics / Features terminées, une release est « <b>Prête à clôturer</b> » : « Clôturer » demande sa date de livraison. « Clôturer » reste inactif tant qu’une de ses Epics / Features est ouverte (l’infobulle dit combien). Clôturée, elle affiche « Livrée le … » et « Terminée » ; un ticket rouvert dans Jira après la livraison est signalé (« ⚠ Rouverte après livraison »), sans rouvrir la release. Les Epics / Features terminées ont leur ligne sur fond vert. Sur la frise, une release clôturée a son jalon et son bandeau en vert, avec « ✓ Terminée » ; une Epic / Feature terminée a sa barre (ou son repère) en vert et une coche ✓, sur la frise et dans la colonne de gauche.</p>
       <p>Le détail du calcul est dans le panneau lui-même (« Comment c’est calculé ? »). Le même calcul place les barres estimées de la frise.</p>`, 'Planifier'],
     ['simple', 'Vue parties prenantes', `<p>« Affichage ▾ », case « Vue parties prenantes » : la roadmap masque les clés Jira, l’avancement, les scores et les menus « Release ». Il reste les titres, les barres et les jalons.</p>
       <p>Pour une réunion, un écran partagé, ou avant d’exporter et d’imprimer : l’export reprend cette vue.</p>`, 'Partager'],

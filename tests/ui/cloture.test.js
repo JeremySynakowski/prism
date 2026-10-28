@@ -181,6 +181,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Frise : release clôturée affichée « Terminée » (✓, jalon et bandeau en vert)', (await ms.textContent()).startsWith('✓') && await p.locator('.tl-canvas .ms.rel.done').count() === 1
     && (await p.locator('.tl-left .r.g.done').first().textContent()).includes('✓ Terminée') && await p.locator('.tl-canvas .band.done').count() === 1
     && await p.locator('.tl-canvas .ms.rel:not(.done)').count() === (await p.evaluate(() => S.slices.filter(s => !relClosed(s) && relMarkDate(s)).length)));
+  // Frise : Epic / Feature terminée (ici PAY-11 : stories toutes terminées, statut Jira encore en cours) en vert, avec ✓
+  const b11 = p.locator('.tl-canvas .bar[data-bar="PAY-11"]'), b12 = p.locator('.tl-canvas .bar[data-bar="PAY-12"]');
+  const row = k => p.locator('.tl-left .r', { has: p.locator('.key', { hasText: new RegExp(`^${k}$`) }) });
+  ok('Frise : Epic / Feature terminée en vert avec une coche ✓ (barre et colonne de gauche)', (await b11.getAttribute('class')).split(/\s+/).includes('done')
+    && await b11.locator('.tl-ck').count() === 1 && await row('PAY-11').locator('.tl-ck').count() === 1
+    && (await b11.getAttribute('title')).includes('terminée'), await b11.getAttribute('class'));
+  ok('Frise : Epic / Feature pas terminée ni verte ni cochée', !(await b12.getAttribute('class')).split(/\s+/).includes('done') && await b12.locator('.tl-ck').count() === 0
+    && await row('PAY-12').locator('.tl-ck').count() === 0);
+  ok('Frise : coche verte dans la colonne de gauche', await row('PAY-11').locator('.tl-ck').evaluate(e => getComputedStyle(e).color) === await p.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ok)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; }));
   await p.locator('.tl-wrap').screenshot({ path: SHOT + '/05-roadmap-terminee.png' });
 
   // Ticket rouvert dans Jira après la clôture : la release reste clôturée, le travail est signalé et non prévu
