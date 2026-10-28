@@ -36,7 +36,7 @@ function expCard({ f, h, i }) {
 }
 function viewExperiences() {
   const all = expAll(), st = expStats();
-  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Expériences</h2><span class="grow"></span>${DISC_HELP_BTN}</div>
+  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Expériences</h2><span class="grow"></span>${EXP_HELP_BTN}</div>
     <p class="sub">Les hypothèses de toutes les fiches de cadrage, de la priorité au verdict. Tout se saisit dans la fiche : début et fin prévue de l’expérience, verdict, puis la learning card.</p></section>`;
   if (!all.length) return `${head}<section class="panel"><div class="empty">Aucune hypothèse pour l’instant dans les fiches de cadrage (hors fiches abandonnées).<br><br>
     <button class="btn primary" data-act="goto" data-tab="discovery">Fiches de cadrage</button></div></section>`;
@@ -51,5 +51,40 @@ function viewExperiences() {
   return `${head}<section class="panel">${alerts}<div class="exp-board" id="exp-board">${EXP_GROUPS.map(col).join('')}</div>
     <p class="muted" style="margin:8px 0 0">Les fiches abandonnées ne sont pas reprises. Le contenu des entretiens n’apparaît pas ici.</p></section>`;
 }
+/* ---- Aide « Comment ça marche » de l'onglet : fenêtre à sommaire (helpModal), contenu statique (rien vers Jira ni vers l'IA).
+   Les libellés repris sont ceux du tableau (EXP_GROUPS) et de la fiche (champs, verdicts, alertes) : les garder alignés. */
+const EXP_HELP_BTN = '<button class="btn small disc-help-btn" data-act="exp-help" title="Le tableau, ses colonnes, lancer une expérience, les alertes, le verdict et la learning card">Comment ça marche ?</button>';
+const EXP_HELP = () => [
+  ['why', 'À quoi ça sert', `<p>Ce tableau rassemble les hypothèses de <b>toutes</b> les fiches de cadrage, pour voir d’un coup d’œil quoi tester maintenant, ce qui est en cours et ce qui est tranché.</p>
+    <p>Une expérience vérifie une hypothèse <b>à petit coût, avant de construire</b>. Le tableau vous aide à ne pas en oublier une, et à ne pas la laisser traîner sans verdict.</p>
+    <p class="disc-help-tip">Les fiches abandonnées ne sont pas reprises, et le contenu des entretiens n’apparaît jamais ici.</p>`],
+  ['cols', 'Les colonnes', `<dl class="disc-help-dl">${EXP_GROUPS.map(([, t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}.</dd>`).join('')}</dl>
+    <p>Ce qui fait passer une hypothèse d’une colonne à l’autre :</p>
+    <ul class="disc-help-ul"><li>Importance « Forte » et preuve « Faible » : <b>À tester d’abord</b> ; sinon <b>Plus tard</b>.</li>
+    <li>Saisir le « Début de l’expérience » : <b>En cours</b> (les expériences en retard en premier).</li>
+    <li>Rendre le verdict (Confirmée, Infirmée ou Non concluante) : <b>Tranchées</b>, avec la learning card.</li></ul>`],
+  ['launch', 'Lancer', `<p>Dans la fiche, sur la carte de l’hypothèse :</p>
+    <dl class="disc-help-dl"><dt>Expérience</dt><dd>La méthode : smoke test, prototype, entretiens, analyse de données…</dd>
+    <dt>Critère de succès (défini avant)</dt><dd>Un seuil chiffré, écrit <b>avant</b> de lancer le test : sinon, n’importe quel résultat passera pour un succès.</dd>
+    <dt>Début de l’expérience</dt><dd>Le jour où le test commence : la carte passe « En cours ».</dd>
+    <dt>Fin prévue</dt><dd>Le jour où vous rendrez le verdict.</dd></dl>`],
+  ['alerts', 'Alertes', `<p>Deux alertes, sur la carte du tableau, dans la fiche et en résumé en haut du tableau :</p>
+    <dl class="disc-help-dl"><dt>Expérience lancée sans critère de succès</dt><dd>Le début est saisi mais pas le critère : fixez-le avant de regarder les résultats.</dd>
+    <dt>Date de fin passée sans verdict</dt><dd>La fin prévue est dépassée : rendez le verdict, ou repoussez la fin si le test a besoin de plus de temps.</dd></dl>
+    <p>Rien n’est bloqué : ce sont des rappels.</p>`],
+  ['verdict', 'Verdict', `<p>À la fin du test, notez le « Résultat observé » et comparez-le au critère :</p>
+    <p><span class="disc-hc v-confirmed">Confirmée</span><span class="disc-hc v-refuted">Infirmée</span><span class="disc-hc v-inconclusive">Non concluante</span></p>
+    <p>La <i>learning card</i> apparaît alors sous l’hypothèse : <b>« Nous avons appris… »</b> (ce que vous ne saviez pas avant) et <b>« Donc nous allons… »</b> (ce que vous décidez). Elle s’affiche sur la carte de la colonne « Tranchées ».</p>
+    ${discHelpEx(true, '« Nous avons appris que les paniers de plus de 150 € cliquent deux fois plus. Donc nous allons proposer le paiement en 3 fois dès 150 €. »')}
+    ${discHelpEx(false, '« Nous avons appris que ça marche. » Aucun fait, aucune décision.')}`],
+  ['where', 'Où saisir', `<p>Le tableau est en <b>lecture seule</b> : tout se saisit dans la fiche de cadrage, section « Hypothèses et expériences ».</p>
+    <p>Le titre de la fiche, sur chaque carte, ouvre la fiche directement sur ses hypothèses.</p>`],
+  ['example', 'Exemple', `<p>Fiche « Paiement fractionné », H1 : « Nous pensons que les clients dont le panier dépasse 150 € abandonneront moins si on leur propose de payer en 3 fois. »</p>
+    <div class="disc-help-case">Importance Forte, preuve Faible : <b>À tester d’abord</b>.<br>
+    Expérience : smoke test, un bouton factice pendant 2 semaines. Critère : au moins 3 % de clics. Début le 1<sup>er</sup>, fin prévue le 15 : <b>En cours</b>.<br>
+    Le 15 : 4,2 % de clics. Verdict <span class="disc-hc v-confirmed">Confirmée</span> : <b>Tranchées</b>.<br>
+    Learning card : « Nous avons appris que les gros paniers cliquent deux fois plus. Donc nous allons proposer le paiement en 3 fois dès 150 €. »</div>`],
+];
+function expHelp() { helpModal('exp-help', 'Expériences : comment ça marche', EXP_HELP(), null, [{ label: 'Aide des hypothèses', act: () => discHelp() }, { label: 'Fermer' }]); }
 // Carte du tableau → fiche de cadrage, sur ses hypothèses
 function expOpen(id) { discOpen(id); discGo('hyp'); }

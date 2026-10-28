@@ -502,8 +502,10 @@ DISCOVERY
   Learning card : une fois le verdict rendu, deux champs apparaissent,
   « Nous avons appris… » et « Donc nous allons… ».
   « Comment ça marche ? », à côté du titre de la section, ouvre une aide
-  (pourquoi, types, bien écrire, matrice, test card, learning card, entretiens, effet sur
-  la fiche, exemple, erreurs courantes) ; Échap la ferme. Laissez la souris
+  (pourquoi, types, bien écrire, matrice, test card, expérience, entretiens, effet sur
+  la fiche, exemple, erreurs courantes) ; Échap la ferme. La section
+  « Expérience » explique le suivi d'une expérience (dates, critère,
+  verdict, learning card) et mène à l'aide de l'onglet Expériences. Laissez la souris
   sur « Importance », « Preuve actuelle » ou « Critère de succès » pour
   voir la question à vous poser.
 - Décision : passer une fiche à « Validée » ou « Abandonnée » demande la
@@ -646,6 +648,10 @@ EXPÉRIENCES (menu Discovery)
   la fiche, sur chaque carte, ouvre la fiche sur ses hypothèses.
 - Les fiches abandonnées ne sont pas reprises. Le contenu des entretiens
   n'apparaît jamais dans cet onglet. Rien n'est envoyé à Jira ni à l'IA.
+- « Comment ça marche ? », en haut de l'onglet, ouvre son aide : à quoi
+  sert le tableau, les colonnes et ce qui fait passer de l'une à l'autre,
+  lancer une expérience, les alertes, le verdict et la learning card, où
+  tout se saisit, et un exemple. Échap la ferme.
 
 DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
 - Transforme une Feature Jira (ou une description libre) en User Stories
