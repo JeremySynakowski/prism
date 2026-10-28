@@ -19,7 +19,8 @@ ago = lambda d: _t.strftime('%Y-%m-%dT09:00:00.000+0200', _t.localtime(_t.time()
 day = lambda d: _t.strftime('%Y-%m-%d', _t.localtime(_t.time() + d * 86400))
 def add(key, summary, t, cat="new", parent=None, **f):
     fields = {"summary": summary, "issuetype": it(t), "status": st(cat), "labels": f.pop("labels", []), "components": [{"name": c} for c in f.pop("components", [])],
-              "fixVersions": f.pop("fixVersions", []), "issuelinks": f.pop("links", []), "duedate": f.pop("due", None), "created": f.pop("created", ago(10))}
+              "fixVersions": f.pop("fixVersions", []), "issuelinks": f.pop("links", []), "duedate": f.pop("due", None), "created": f.pop("created", ago(10)),
+              "resolutiondate": f.pop("resolved", ago(5) if cat == "done" else None)}
     if parent: fields["parent"] = {"key": parent}
     fields.update(f); I.append({"key": key, "id": str(10000 + len(I)), "fields": fields})
 # Taille des Epics / Features en jours : champ « Effort » (customfield_10070), renseigné sur quelques tickets

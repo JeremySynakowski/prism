@@ -47,6 +47,7 @@ function renderDrawer() {
         ${(i.labels || []).length ? `<dt>Labels</dt><dd>${esc(i.labels.join(', '))}</dd>` : ''}
         ${(i.sprints || []).length ? `<dt>Sprints</dt><dd>${i.sprints.map(s => esc(s.name) + (SPRINT_STATES[s.state] ? ` <span class="muted">(${SPRINT_STATES[s.state]})</span>` : '')).join(', ')}${carriedChip(i)}</dd>` : ''}
         ${i.sp !== null && i.sp !== undefined ? `<dt>Story points</dt><dd>${esc(i.sp)}</dd>` : ''}
+        ${relDoneInfo(i) ? `<dt>Clôture Jira</dt><dd>${relDoneInfo(i)}</dd>` : ''}
         <dt>Échéance Jira</dt><dd>${i.due ? frDate(i.due) : '<span class="muted">pas d’échéance</span>'}</dd>
       </dl>
       ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ↗</a></p>` : ''}

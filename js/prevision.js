@@ -29,6 +29,13 @@ const relMarkDate = r => relClosed(r) ? r.delivered : relDate(r);
 // Epic / Feature terminée : statut Jira « terminé », ou toutes ses stories terminées (même règle partout : clôture de
 // la release, fond vert, rattachement figé)
 const relItemDone = i => !!i && (i.cat === 'done' || (p => !!p && p.done === p.total)(progress(i.key)));
+// Sous une Epic / Feature terminée (frise, détail, prévision) : sa date de clôture Jira (« Résolu »), ou « À clôturer dans
+// Jira » si elle n'est terminée que par ses stories (statut Jira encore ouvert)
+function relDoneInfo(i) {
+  if (!relItemDone(i)) return '';
+  if (i.cat !== 'done') return '<small class="tl-closed todo" title="Toutes ses stories sont terminées, mais son statut Jira ne l’est pas : passez-la à « Terminé » dans Jira">À clôturer dans Jira</small>';
+  return `<small class="tl-closed">${i.resolved ? `Clôturée le ${esc(frDate(i.resolved))}` : 'Clôturée dans Jira'}</small>`;
+}
 // Epic / Feature terminée rattachée à une release (elle-même ou par son Epic) : sa release ne change plus
 const REL_FROZEN = 'Terminée : rattachement figé';
 const relFrozen = i => !!i && !i.subtask && i.level >= 1 && relItemDone(i) && relModel().of.has(i.key);
@@ -427,10 +434,10 @@ function forecastHTML() {
     : r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)} – ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
   const tips = { ready: 'Toutes ses Epics / Features sont terminées : clôturez-la en saisissant sa date de livraison (« Clôturer »)' };
   const REOPENED = 'Ticket rouvert dans Jira après la livraison : la release reste clôturée et ce travail n’est pas prévu. Rattachez l’Epic / Feature à une autre release pour le prévoir.';
-  const light = r => {
+  const light = (r, extra = '') => {
     if (r.light === 'reopened') return cell('state', `<span class="fc-nodue fc-reopened" title="${esc(REOPENED)}">⚠ Rouverte après livraison</span>`);
     const tip = tips[r.light] || (r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '');
-    return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>`);
+    return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>${extra}`);
   };
   const figures = (r, open) => `${cell('open', open, 'num')}${cell('done', fcPts(r.done), 'num')}${cell('left', fcPts(r.left), 'num')}${unestCell(r.unest, r.open)}
       ${cell('sprints', r.light === 'notstarted' ? '<span class="muted">–</span>' : sprintsTxt(r))}`;
@@ -457,7 +464,7 @@ function forecastHTML() {
         ${x.frozen ? `<span class="muted fc-frozen">${esc(REL_FROZEN)}</span>` : `<button class="btn small" data-act="rel-del" data-key="${esc(x.i.key)}">Retirer</button>`}</div>`)}
       ${figures(x, `${x.open} / ${x.n}`)}${cell('date', dateTxt(x))}
       ${cell('target', itemTarget(x))}
-      ${light(x)}</tr>`;
+      ${light(x, relDoneInfo(x.i))}</tr>`;
   // Release clôturée : « + Ajouter » limité aux Epics / Features terminées (relAddHTML), ligne absente s'il n'y en a pas
   const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${r.delivered && r.items.length && !relAddHTML(r.sc.rel) ? ''
     : `<tr class="fc-add" data-rel="${esc(r.sc.rel.id)}"><td colspan="9">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée.</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;

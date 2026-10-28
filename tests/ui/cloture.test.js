@@ -190,6 +190,18 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Frise : Epic / Feature pas terminée ni verte ni cochée', !(await b12.getAttribute('class')).split(/\s+/).includes('done') && await b12.locator('.tl-ck').count() === 0
     && await row('PAY-12').locator('.tl-ck').count() === 0);
   ok('Frise : coche verte dans la colonne de gauche', await row('PAY-11').locator('.tl-ck').evaluate(e => getComputedStyle(e).color) === await p.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ok)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; }));
+  // Date de clôture Jira (champ « Résolu ») sous une Epic / Feature terminée : frise (colonne de gauche), détail, prévision
+  const res3 = await p.evaluate(() => S.issues['PAY-3'].resolved);
+  ok('Champ « Résolu » lu dans Jira', /^\d{4}-\d{2}-\d{2}$/.test(res3 || '') && await p.evaluate(() => /resolutiondate/.test(jiraSync.toString())), res3);
+  ok('Frise : « Clôturée le … » sous le titre d’une Epic clôturée dans Jira', (await row('PAY-3').locator('.tl-closed').textContent()) === `Clôturée le ${await p.evaluate(d => frDate(d), res3)}`);
+  ok('Frise : « À clôturer dans Jira » sous une Feature aux stories terminées, statut Jira encore en cours', (await row('PAY-11').locator('.tl-closed.todo').textContent()) === 'À clôturer dans Jira'
+    && await row('PAY-12').locator('.tl-closed').count() === 0);
+  await p.evaluate(() => { S.issues['PAY-10'].resolved = addDays(todayS(), -3); jiraDirty = true; save(); render(); });
+  ok('Prévision : date de clôture Jira sous « Terminée »', (await item('PAY-10')).state.includes(`Terminée`) && (await item('PAY-10')).state.includes(`Clôturée le ${await day(-3)}`)
+    && (await item('PAY-11')).state.includes('À clôturer dans Jira'), JSON.stringify(await item('PAY-10')));
+  await p.evaluate(() => openDrawer('PAY-10'));
+  ok('Détail du ticket : « Clôture Jira »', (await p.textContent('.drawer .kv')).includes(`Clôture Jira`) && (await p.textContent('.drawer .kv')).includes(`Clôturée le ${await day(-3)}`));
+  await p.click('.drawer header [data-act="close-drawer"]');
   await p.locator('.tl-wrap').screenshot({ path: SHOT + '/05-roadmap-terminee.png' });
 
   // Ticket rouvert dans Jira après la clôture : la release reste clôturée, le travail est signalé et non prévu

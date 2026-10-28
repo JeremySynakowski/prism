@@ -80,7 +80,7 @@ function parseIssue(x) {
     parent: (f.parent && f.parent.key) || '',
     fixVersions: (f.fixVersions || []).map(v => ({ name: v.name, date: v.releaseDate || '' })),
     labels: f.labels || [], components: (f.components || []).map(c => c.name),
-    due: d(f.duedate), created: d(f.created), team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
+    due: d(f.duedate), created: d(f.created), resolved: d(f.resolutiondate), team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
     sprint: F.sprint ? activeSprints(sprintList(f[F.sprint])) : undefined,   // inconnu tant que le champ n'est pas associé
     sprints: F.sprint ? sprintList(f[F.sprint]) : undefined,   // historique (tickets reportés) ; absent des tickets lus avant cette version
     jw: Object.fromEntries(['bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => [k, F[k] ? num(f[F[k]]) : null])),   // valeurs WSJF de Jira
@@ -107,7 +107,7 @@ async function jiraSync(auto = false) {
   const jql = j.jql || (j.project ? `project = "${j.project}" ORDER BY rank` : '');
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
-  const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'created', 'issuelinks',
+  const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'created', 'resolutiondate', 'issuelinks',
     ...new Set(['team', 'sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => F[k]).filter(Boolean))].join(',');
   jiraBusy = { n: 0 }; paintSync();
   try {

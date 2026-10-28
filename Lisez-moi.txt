@@ -431,7 +431,10 @@ ROADMAP
   dans le détail du ticket, pas de « Retirer »). Sur la frise, une
   release clôturée a son jalon et son bandeau en vert (« ✓ Terminée »),
   et une Epic / Feature terminée a sa barre (ou son repère) en vert,
-  avec une coche ✓ aussi dans la colonne de gauche. Rien de tout cela n'est
+  avec une coche ✓ aussi dans la colonne de gauche. Sous son titre (et
+  dans le détail du ticket, et sous « Terminée » dans la prévision) :
+  « Clôturée le … » (date « Résolu » de Jira), ou « À clôturer dans
+  Jira » si ses stories sont terminées mais pas son statut Jira. Rien de tout cela n'est
   écrit dans Jira.
 - Enchaînement : les releases se suivent dans l'ordre ; la date de
   Release 2 compte tout le travail restant de MVP, même non démarré (il
