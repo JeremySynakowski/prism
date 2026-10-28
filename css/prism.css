@@ -574,3 +574,17 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .pl-table tr.on td { background: var(--accent-soft); }
 .pl-table tr.pl-cap td { background: var(--warn-soft); color: var(--warn); font-weight: 600; font-size: 13px; }
 .pl-table td .muted { font-size: 12px; }
+/* Sprint review (review.js) */
+#review h3 { margin: 14px 0 6px; }
+#review .ref-status { margin-bottom: 10px; }
+#review .ref-status .btn[aria-pressed="true"].rv-v-met { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+#review .ref-status .btn[aria-pressed="true"].rv-v-partial { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+#review .ref-status .btn[aria-pressed="true"].rv-v-missed { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.rv-group h4 { margin: 10px 0 4px; }
+.rv-fb li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rv-fb li .btn { margin-left: auto; }
+.rv-fb-add { margin-top: 8px; flex-wrap: wrap; }
+.rv-fb-add #rv-fb-text { flex: 1 1 260px; }
+.rv-fb-add select { max-width: 200px; }
+.chip.rv-k-idea { background: var(--ok-soft); color: var(--ok); }
+.chip.rv-k-prio { background: var(--warn-soft); color: var(--warn); }

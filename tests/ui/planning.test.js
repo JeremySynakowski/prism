@@ -139,10 +139,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
       { sprint: 'A', goal: 'doublon' }, 'x', { sprint: '  ' }, { sprint: 'B', avail: 'abc', committed: [] }] });
     return { a, b };
   });
-  ok('scrumClean : état sans événements de sprint', JSON.stringify(clean.a) === '{"plans":[]}', JSON.stringify(clean.a));
+  ok('scrumClean : état sans événements de sprint', JSON.stringify(clean.a) === '{"plans":[],"reviews":[]}', JSON.stringify(clean.a));
   ok('scrumClean : préparations abîmées corrigées', JSON.stringify(clean.b) === JSON.stringify({ plans: [
     { sprint: 'A', goal: '', avail: 200, keys: ['X'], committed: { at: '', goal: '', items: [{ key: 'K', sp: 3 }] } },
-    { sprint: 'B', goal: '', avail: 100, keys: [], committed: null }] }), JSON.stringify(clean.b));
+    { sprint: 'B', goal: '', avail: 100, keys: [], committed: null }], reviews: [] }), JSON.stringify(clean.b));
 
   // 12. Sans champ Sprint : message utile ; lecture seule
   await p.evaluate(() => { S.settings.jira.fields.sprint = ''; render(); });

@@ -1,0 +1,138 @@
+// Onglet Sprint review (menu Gestion du backlog) : sprint en cours ou terminé, objectif et verdict, tickets terminés
+// regroupés par Feature, non terminés, comparaison avec l'engagement figé au sprint planning (ajoutés, retirés), retours
+// des parties prenantes, releases (prévision), compte rendu copié, forme contrôlée au chargement. Variante « sprint » du
+// faux serveur. Aucune requête ni écriture Jira de plus.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const S = __dirname, SHOT = S + '/captures/review', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
+fs.mkdirSync(SHOT, { recursive: true });
+const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+(async () => {
+  await fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.stringify({ variant: 'sprint' }), headers: { 'Content-Type': 'application/json' } });
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1500, height: 1000 } });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
+  p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
+  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const txt = async sel => (await p.textContent(sel)).replace(/\s+/g, ' ');
+  const clip = async () => { await p.waitForTimeout(300); return p.evaluate(() => navigator.clipboard.readText()); };
+  const reviews = () => p.evaluate(() => S.scrum.reviews);
+  const items = sel => p.$$eval(sel + ' [data-item]', l => l.map(x => x.dataset.item));
+  const jiraCalls = async () => (await readLog()).filter(l => l.p.startsWith('/jira/') || l.p === '/api/jira/wsjf');
+
+  // 1. Connexion, champs (story points, sprint) et lecture du backlog
+  await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
+  await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
+  await p.fill('[data-j="email"]', 'po@entreprise.com');
+  await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('.okbox:has-text("Connecté à")');
+  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
+  const calls0 = (await jiraCalls()).length;
+
+  // 2. Onglet dans le menu « Gestion du backlog », sprint en cours par défaut
+  const menuTxt = await txt('nav.tabs .tab-group[data-group="backlog"] .tab-menu');
+  ok('Menu « Gestion du backlog » : « Sprint review » (libellé court Review)', menuTxt.includes('Sprint review')
+    && await p.getAttribute('nav.tabs .tab-group[data-group="backlog"] button[data-tab="review"]', 'data-short') === 'Review', menuTxt);
+  await tab('review'); await p.waitForSelector('#review');
+  ok('Sprint par défaut : celui en cours (Sprint 12)', await p.inputValue('#rv-sprint') === 'Sprint 12');
+  const opts = await p.$$eval('#rv-sprint option', l => l.map(o => o.textContent));
+  ok('Choix : en cours, puis terminés du plus récent au plus ancien', JSON.stringify(opts) === '["Sprint 12 (en cours)","Sprint 11 (terminé)","Sprint 10 (terminé)","Sprint 9 (terminé)","Sprint 8 (terminé)"]', JSON.stringify(opts));
+  ok('Aucune review enregistrée tant que rien n’est saisi', (await reviews()).length === 0);
+
+  // 3. Sans engagement figé : tickets du sprint Jira
+  const fig = await txt('#rv-fig');
+  ok('Chiffres : 2 terminés sur 4, 3 pts, vélocité habituelle', fig.includes('2 tickets terminés sur 4 · 3 pts') && fig.includes('vélocité habituelle 10 à 16'), fig);
+  ok('Sans engagement figé : dit et lien vers le sprint planning', (await txt('#rv-nocom')).includes('Aucun engagement figé') && await p.locator('#rv-nocom [data-act="pl-open"]').count() === 1);
+  ok('Terminés regroupés par Feature (PAY-10)', JSON.stringify(await items('#rv-demo')) === '["PAY-100","PAY-101"]' && (await txt('#rv-demo [data-group="PAY-10"] h4')).includes('Paiement QR code')
+    && (await txt('#rv-demo [data-group="PAY-10"] h4')).includes('3 pts'), await txt('#rv-demo'));
+  ok('Non terminés : PAY-103, PAY-104', JSON.stringify(await items('#rv-open')) === '["PAY-103","PAY-104"]', await txt('#rv-open'));
+  ok('Pas d’objectif : invitation à le saisir au planning', (await txt('#rv-goal')).includes('Aucun objectif'));
+  ok('Releases : rien de rattaché, message utile', (await txt('#rv-rel')).includes('rattachée à une release'));
+
+  // 4. Engagement figé au sprint planning (PAY-110 retiré depuis, PAY-104 ajouté), release rattachée
+  await p.evaluate(() => {
+    S.scrum.plans.push({ sprint: 'Sprint 12', goal: 'Payer par QR code', avail: 100, keys: ['PAY-100', 'PAY-101', 'PAY-103', 'PAY-110'],
+      committed: { at: '2026-10-20', goal: 'Payer <b>par QR code</b>', items: [{ key: 'PAY-100', sp: 1 }, { key: 'PAY-101', sp: 2 }, { key: 'PAY-103', sp: 5 }, { key: 'PAY-110', sp: 1 }] } });
+    L('PAY-10').release = S.slices[0].id; save(); render();
+  });
+  const fig2 = await txt('#rv-fig');
+  ok('Engagement : 2 / 4 tickets terminés, 9 pts engagés', fig2.includes('figé le 20/10/2026') && fig2.includes('2 / 4 tickets terminés') && fig2.includes('9 pts engagés'), fig2);
+  ok('Ajoutés en cours de sprint : PAY-104', (await txt('#rv-added')).includes('PAY-104') && !(await txt('#rv-added')).includes('PAY-103'));
+  ok('Retirés du sprint : PAY-110', (await txt('#rv-removed')).includes('PAY-110'));
+  const goal = await txt('#rv-goal');
+  ok('Objectif de l’engagement, échappé', goal.includes('Payer <b>par QR code</b>') && goal.includes('engagement du sprint planning') && await p.locator('#rv-goal b').count() === 0, goal);
+  ok('Releases : MVP avec son voyant', (await txt('#rv-rel')).includes('MVP') && await p.locator('#rv-rel .fc-light').count() === 1, await txt('#rv-rel'));
+
+  // 5. Verdict, notes, retours
+  await p.click('[data-act="rv-verdict"][data-v="partial"]');
+  ok('Verdict « En partie » enregistré et affiché', (await reviews())[0].verdict === 'partial' && await p.getAttribute('[data-act="rv-verdict"][data-v="partial"]', 'aria-pressed') === 'true');
+  await p.click('[data-act="rv-verdict"][data-v="partial"]');
+  ok('Second clic : verdict retiré', (await reviews())[0].verdict === '');
+  await p.click('[data-act="rv-verdict"][data-v="met"]');
+  await p.fill('#rv-note', 'Démo appréciée'); await p.waitForTimeout(500);
+  ok('Notes enregistrées', (await reviews())[0].note === 'Démo appréciée');
+  await p.click('[data-act="rv-fb-add"]');
+  ok('Retour vide : refusé', await p.waitForSelector('#toast div:has-text("Écrivez le retour")', { timeout: 3000 }).then(() => true, () => false) && (await reviews())[0].feedback.length === 0);
+  await p.fill('#rv-fb-text', 'Payer en <script>plusieurs</script> fois'); await p.selectOption('#rv-fb-kind', 'idea'); await p.fill('#rv-fb-key', 'pay-110');
+  await p.click('[data-act="rv-fb-add"]');
+  await p.fill('#rv-fb-text', 'Le QR code passe avant le sans contact'); await p.selectOption('#rv-fb-kind', 'prio'); await p.press('#rv-fb-text', 'Enter');
+  const fb = (await reviews())[0].feedback;
+  ok('Deux retours enregistrés (type, ticket en majuscules)', fb.length === 2 && fb[0].kind === 'idea' && fb[0].key === 'PAY-110' && fb[1].kind === 'prio' && fb[1].key === '', JSON.stringify(fb));
+  const fbt = await txt('#rv-feedback');
+  ok('Retours affichés, échappés', fbt.includes('Idée pour le backlog') && fbt.includes('Payer en <script>plusieurs</script> fois') && fbt.includes('Priorité à revoir') && await p.locator('#rv-feedback script').count() === 0, fbt);
+  ok('Champ du retour vidé après ajout', await p.inputValue('#rv-fb-text') === '');
+  await p.screenshot({ path: SHOT + '/01-review.png', fullPage: true });
+
+  // 6. Compte rendu copié
+  await p.click('[data-act="rv-copy"]');
+  const copied = await clip();
+  ok('Compte rendu : sprint, objectif et verdict, chiffres, terminés, non terminés, retours, releases', copied.includes('Sprint review · Sprint 12') && copied.includes('Objectif : Payer <b>par QR code</b> · Atteint')
+    && copied.includes('Démo appréciée') && copied.includes('engagement : 2 / 4 tickets') && copied.includes('- PAY-100 Story 1 de Paiement QR code') && copied.includes('Non terminés')
+    && copied.includes('- Idée pour le backlog : Payer en <script>plusieurs</script> fois (PAY-110)') && copied.includes('Releases') && copied.includes('MVP'), copied.replace(/\n/g, ' | '));
+
+  // 7. Suppression d'un retour, rechargement
+  await p.click('[data-fb] [data-act="rv-fb-del"] >> nth=0');
+  ok('Retour supprimé', (await reviews())[0].feedback.length === 1);
+  await p.reload(); await p.waitForSelector('nav.tabs'); await tab('review'); await p.waitForSelector('#review');
+  ok('Après rechargement : verdict, notes et retours conservés', await p.getAttribute('[data-act="rv-verdict"][data-v="met"]', 'aria-pressed') === 'true'
+    && await p.inputValue('#rv-note') === 'Démo appréciée' && await p.locator('#rv-feedback [data-fb]').count() === 1);
+
+  // 8. Sprint terminé : Sprint 11
+  await p.selectOption('#rv-sprint', 'Sprint 11');
+  const f11 = await txt('#rv-fig');
+  ok('Sprint 11 : terminés PAY-132 à PAY-134', JSON.stringify(await items('#rv-demo')) === '["PAY-132","PAY-133","PAY-134"]' && f11.includes('3 tickets terminés sur 9'), f11 + ' ' + JSON.stringify(await items('#rv-demo')));
+  ok('Sprint 11 : non terminés (reportés)', JSON.stringify(await items('#rv-open')) === '["PAY-104","PAY-105","PAY-106","PAY-107","PAY-108","PAY-109"]', JSON.stringify(await items('#rv-open')));
+  ok('Sprint 11 : sa propre review, vide', await p.locator('#rv-feedback [data-fb]').count() === 0 && await p.locator('[data-act="rv-verdict"][aria-pressed="true"]').count() === 0);
+
+  // 9. Depuis le panneau « Prochain sprint » : review du sprint en cours
+  await tab('home'); await p.click('#home-sprint [data-act="sprint"]'); await p.waitForSelector('#sprint');
+  await p.click('#spr-active [data-act="rv-open"]'); await p.waitForSelector('#review');
+  ok('Panneau du prochain sprint → Sprint review du Sprint 12', await p.inputValue('#rv-sprint') === 'Sprint 12' && await p.locator('#sprint').count() === 0);
+
+  // 10. Aide
+  await p.click('[data-act="rv-help"]'); await p.waitForSelector('#rv-help-root');
+  const help = await txt('#rv-help-root');
+  ok('Aide : rôle du PO, chiffres, démonstration, retours, releases', ['Le rôle du PO', 'Les chiffres', 'La démonstration', 'Les retours', 'Les releases'].every(t => help.includes(t)), help.slice(0, 200));
+  await p.keyboard.press('Escape');
+
+  // 11. Forme contrôlée au chargement
+  const clean = await p.evaluate(() => scrumClean({ reviews: [{ sprint: 'A', verdict: 'bof', note: 5, feedback: [{ id: 'f1', text: 'ok', kind: 'zz', key: 3 }, { id: 'f2', text: '  ' }, { text: 'sans id' }, 'x'] },
+    { sprint: 'A', note: 'doublon' }, { sprint: '' }, null] }));
+  ok('scrumClean : reviews abîmées corrigées', JSON.stringify(clean) === JSON.stringify({ plans: [], reviews: [{ sprint: 'A', verdict: '', note: '', feedback: [{ id: 'f1', text: 'ok', kind: 'note', key: '' }] }] }), JSON.stringify(clean));
+
+  // 12. Lecture seule
+  const log = await jiraCalls();
+  ok('Aucune requête Jira de plus pour la sprint review', log.length === calls0, `${calls0} → ${log.length}`);
+  ok('Aucune écriture vers Jira', log.every(l => l.m === 'GET' && l.p.startsWith('/jira/')), JSON.stringify(log.filter(l => l.m !== 'GET')));
+  ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });
