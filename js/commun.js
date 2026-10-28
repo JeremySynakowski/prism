@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
   storymap: { act: null, step: null, levels: null, filter: '', showDone: true, simple: false },   // levels : 2 ou 3 niveaux (null = selon la hiérarchie Jira)
   ai: { enabled: false, provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free' },
 };
-const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP', date: '' }, { id: uid(), name: 'Release 2', date: '' }, { id: uid(), name: 'Release 3', date: '' }];
+const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP', date: '', delivered: '' }, { id: uid(), name: 'Release 2', date: '', delivered: '' }, { id: uid(), name: 'Release 3', date: '', delivered: '' }];
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];

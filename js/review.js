@@ -98,7 +98,7 @@ function rvCopy() {
 const rvRels = () => relRows(fcVelocity(), todayS()).filter(r => r.items.length);
 function rvRelTxt(r) {
   const d = r.opt === undefined ? '' : r.opt === r.pes ? frDate(r.opt) : r.pes ? `${frDate(r.opt)} – ${frDate(r.pes)}` : `à partir du ${frDate(r.opt)}`;
-  return [FC_LIGHTS[r.light], d ? `date probable ${d}` : '', r.target ? `prévue le ${frDate(r.target)}` : ''].filter(Boolean).join(', ');
+  return [FC_LIGHTS[r.light], r.delivered ? `livrée le ${frDate(r.delivered)}` : d ? `date probable ${d}` : '', r.target ? `prévue le ${frDate(r.target)}` : ''].filter(Boolean).join(', ');
 }
 function rvRelHTML() {
   if (!J().fields.sp) return '<p class="muted">Associez le champ « Story points » (onglet Jira) pour voir la prévision des releases.</p>';

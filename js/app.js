@@ -77,6 +77,7 @@ const ACT = {
   'ms-edit': a => msModal(S.milestones.find(m => m.id === a.dataset.ms)),
   'ms-versions': () => versionsToMilestones(),
   'rel-edit': a => relModal(a.dataset.id),
+  'rel-close': a => relCloseModal(a.dataset.id),
   'rel-del': a => relSet(a.dataset.key, ''),
   'sm-slices': () => slicesModal(),
   'sm-versions': () => slicesFromVersions(),

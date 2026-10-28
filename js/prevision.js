@@ -2,11 +2,14 @@
 'use strict';
 
 /* ------------------------------ Releases ------------------------------ */
-// Une release est une tranche (S.slices : { id, name, date }), dans l'ordre de « Gérer les releases ». Le PO y rattache
+// Une release est une tranche (S.slices : { id, name, date, delivered }), dans l'ordre de « Gérer les releases ». Le PO y rattache
 // ses Epics / Features (L(clé).release = id de la release : annotation propre à Prism, une release par ticket). Une
 // Feature suit son Epic rattachée, sauf si elle est rattachée elle-même ailleurs (le rattachement le plus précis
 // l'emporte) ; une story compte dans la release de son parent rattaché le plus proche. Date prévue : celle saisie
-// (date), sinon celle de la version Jira du même nom ; elle sert de jalon sur la frise. Rien n'est écrit dans Jira.
+// (date), sinon celle de la version Jira du même nom ; elle sert de jalon sur la frise. Une release n'est jamais terminée
+// toute seule : le PO la clôture en saisissant sa date de livraison (delivered) ; elle n'accepte alors plus de rattachement,
+// son jalon passe à cette date et son travail restant sort de la prévision. Une Epic / Feature terminée garde sa release
+// (rattachement figé). Effacer la date de livraison rouvre la release. Rien n'est écrit dans Jira.
 let relCache = null;   // recalculé une fois par rendu (invalidateModel)
 const relById = id => S.slices.find(s => s.id === id);
 const relNorm = s => String(s || '').trim().toLowerCase();
@@ -19,6 +22,12 @@ function relVersionDates(issues) {
 }
 const relJiraDate = r => relModel().vd.get(r.name) || '';
 const relDate = r => isDate(r.date) ? r.date : relJiraDate(r);
+const relClosed = r => !!r && isDate(r.delivered);
+// Date du jalon : date de livraison d'une release clôturée, sinon sa date prévue
+const relMarkDate = r => relClosed(r) ? r.delivered : relDate(r);
+// Epic / Feature terminée rattachée à une release (elle-même ou par son Epic) : sa release ne change plus
+const REL_FROZEN = 'Terminée : rattachement figé';
+const relFrozen = i => !!i && !i.subtask && i.level >= 1 && i.cat === 'done' && relModel().of.has(i.key);
 const relOwn = k => { const id = LV(k).release; return id && relById(id) ? id : ''; };
 // Release d'un ticket : { id, by } (by : l'Epic / Feature rattachée qui la lui donne, lui-même ou un ancêtre), ou null
 function relOf(i) {
@@ -39,43 +48,83 @@ function relModel() {
 const relItems = id => ordered().filter(i => !i.subtask && i.level >= 1 && relOwn(i.key) === id);
 // Niveaux qu'on rattache : « Epic / Feature » en SAFe, « Epic » dans un Jira à deux niveaux (noms venus de Jira : esc())
 const relBigLabel = () => typesPresent().filter(t => t.level >= 1).map(t => t.name).join(' / ') || lvl1Label();
-const relOptions = (cur, first) => `<option value="">${esc(first)}</option>${S.slices.map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}`;
+// Choix d'un menu « Release » : les releases ouvertes (une release clôturée n'apparaît que si c'est la release actuelle)
+const relOptions = (cur, first) => `<option value="">${esc(first)}</option>${S.slices.filter(s => s.id === cur || !relClosed(s))
+  .map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name + (relClosed(s) ? ' (livrée)' : ''))}</option>`).join('')}`;
 // Menu « Release » d'une Epic / Feature : la release héritée, s'il y en a une, en premier choix (court : « ↳ MVP » sur la frise)
 function relSelectHTML(i, attrs, compact = false) {
   const r = relModel().of.get(i.key), own = relOwn(i.key), inh = r && !own ? relById(r.id).name : '';
   const first = inh ? (compact ? `↳ ${inh}` : `${inh} (comme ${r.by.key})`) : compact ? 'Aucune' : 'Sans release';
-  const tip = inh ? `Release : ${inh}, héritée de ${r.by.key}` : 'Release';
-  return `<select ${attrs} title="${esc(tip)}" aria-label="${esc('Release de ' + i.key)}">${relOptions(own, first)}</select>`;
+  const frozen = relFrozen(i), tip = frozen ? REL_FROZEN : inh ? `Release : ${inh}, héritée de ${r.by.key}` : 'Release';
+  return `<select ${attrs} title="${esc(tip)}" aria-label="${esc('Release de ' + i.key)}"${frozen ? ' disabled' : ''}>${relOptions(own, first)}</select>`;
 }
+// Rattacher (ou retirer : id vide) ; refusé pour une Epic / Feature terminée et vers une release clôturée
 function relSet(k, id) {
+  const r = id && relById(id), cur = LV(k).release || '';
+  const no = relFrozen(iss(k)) ? REL_FROZEN : r && relClosed(r) && cur !== id ? `${r.name} : release livrée, plus de rattachement possible` : '';
+  if (no) { toast(no, 'err'); render(); if (drawerKey) renderDrawer(); return; }
   const l = L(k);
-  if (id && relById(id)) l.release = id; else delete l.release;
+  if (r) l.release = id; else delete l.release;
   save(); render(); if (drawerKey) renderDrawer();
 }
 function relSetDate(id, value) { const r = relById(id); if (!r) return; r.date = isDate(value) ? value : ''; save(); render(); }
+// Tickets de travail encore ouverts d'une release
+const relOpenWork = id => ordered().filter(i => !i.subtask && i.level <= 0 && i.cat !== 'done' && (relModel().of.get(i.key) || {}).id === id);
+const REL_REOPEN = 'Sans date de livraison, la release sera rouverte : de nouveau prévue et ouverte aux rattachements.';
+const relClosedTxt = r => `${r.name} : release clôturée, livrée le ${frDate(r.delivered)}`;
+// « Clôturer » (prévision) : saisie de la date de livraison, celle du jour proposée
+function relCloseModal(id) {
+  const r = relById(id); if (!r || relClosed(r)) return;
+  const n = relOpenWork(id).length, s = n > 1;
+  const m = modal(`Clôturer la release ${r.name}`, `<label class="f">Date de livraison</label><input type="date" class="f-input" id="rel-deliv" value="${esc(todayS())}" style="max-width:200px">
+    <p class="muted">La release passe à « Terminée » : son jalon se place à cette date sur la roadmap et plus aucune ${esc(relBigLabel())} ne peut y être rattachée.
+      La date reste modifiable dans « Gérer les releases » ou dans la fenêtre du jalon. Rien n’est écrit dans Jira.</p>
+    ${n ? `<div class="warnbox">${n} ticket${s ? 's' : ''} encore ouvert${s ? 's' : ''} : ${s ? 'ils ne seront plus comptés' : 'il ne sera plus compté'} dans la prévision.
+      Pour ${s ? 'les' : 'le'} prévoir, rattachez son Epic / Feature à une autre release.</div>` : ''}`, [
+    { label: 'Annuler' },
+    { label: 'Clôturer', cls: 'primary', act: () => {
+      const d = $('#rel-deliv', m).value;
+      if (!isDate(d)) { toast('Indiquez la date de livraison', 'err'); return false; }
+      r.delivered = d; save(); render(); toast(relClosedTxt(r), 'ok');
+    } },
+  ]);
+}
+// Date de livraison saisie (« Gérer les releases », fenêtre du jalon) : l'effacer rouvre la release, en le disant
+function relSetDelivered(r, value) {
+  const was = relClosed(r);
+  r.delivered = isDate(value) ? value : '';
+  if (was && !relClosed(r)) toast(`${r.name} : release rouverte`, 'ok');
+  else if (!was && relClosed(r)) toast(relClosedTxt(r), 'ok');
+}
 // Champ du détail du ticket (tiroir) : menu pour une Epic / Feature, release (et par qui) pour une story
 function relDrawerHTML(i) {
   const r = relModel().of.get(i.key);
   if (i.subtask || i.level <= 0) return r ? `<p class="muted" style="margin:6px 0">Release : <b>${esc(relById(r.id).name)}</b>, par ${esc(r.by.key)} · ${esc(short(r.by.summary, 50))}</p>` : '';
   return `<label class="f">Release</label>${relSelectHTML(i, 'class="f-input" data-lrel="1"')}
-    <p class="muted" style="margin:4px 0">Ses stories comptent dans cette release (prévision de release, roadmap)${i.level >= 2 ? ' ; ses Features suivent, sauf celles rattachées à une autre release' : ''}.</p>`;
+    <p class="muted" style="margin:4px 0">${relFrozen(i) ? `${esc(REL_FROZEN)}. ` : ''}Ses stories comptent dans cette release (prévision de release, roadmap)${i.level >= 2 ? ' ; ses Features suivent, sauf celles rattachées à une autre release' : ''}.</p>`;
 }
 // Fenêtre d'une release (clic sur son jalon) : nom et date prévue
 function relModal(id) {
   const r = relById(id); if (!r) return;
   const jira = relJiraDate(r), n = relItems(r.id).length;
-  const m = modal(`Release ${r.name}`, `<div class="grid2"><div><label class="f">Nom</label><input type="text" class="f-input" id="rel-name" value="${esc(r.name)}"></div>
-    <div><label class="f">Date prévue</label><input type="date" class="f-input" id="rel-date" value="${esc(relDate(r))}"></div></div>
-    <p class="muted">Jalon de la roadmap et date prévue dans la prévision de release.${jira ? ` Sans date saisie : celle de la version Jira « ${esc(r.name)} » (${frDate(jira)}).` : ''}
+  const m = modal(`Release ${r.name}`, `<div class="grid3"><div><label class="f">Nom</label><input type="text" class="f-input" id="rel-name" value="${esc(r.name)}"></div>
+    <div><label class="f">Date prévue</label><input type="date" class="f-input" id="rel-date" value="${esc(relDate(r))}"></div>
+    <div><label class="f">Date de livraison</label><input type="date" class="f-input" id="rel-deliv" value="${esc(r.delivered)}" title="Saisie : la release est clôturée (« Terminée »)"></div></div>
+    <p class="warnbox" id="rel-reopen" hidden>${esc(REL_REOPEN)}</p>
+    <p class="muted">Date prévue : jalon de la roadmap et date prévue dans la prévision de release.${jira ? ` Sans date saisie : celle de la version Jira « ${esc(r.name)} » (${frDate(jira)}).` : ''}
+      Date de livraison : la release est clôturée (« Terminée »), son jalon passe à cette date et elle n’accepte plus de rattachement.
       ${n} ${esc(relBigLabel())} rattachée${n > 1 ? 's' : ''}.</p>`, [
     { label: 'Annuler' },
     { label: 'Enregistrer', cls: 'primary', act: () => {
       const name = $('#rel-name', m).value.trim(), d = $('#rel-date', m).value;
       if (!name) { toast('Indiquez un nom', 'err'); return false; }
       r.name = name; r.date = isDate(d) && d !== jira ? d : '';
+      relSetDelivered(r, $('#rel-deliv', m).value);
       save(); render();
     } },
   ]);
+  const warn = () => { $('#rel-reopen', m).hidden = !relClosed(r) || isDate($('#rel-deliv', m).value); };
+  ['input', 'change'].forEach(t => $('#rel-deliv', m).addEventListener(t, warn));
 }
 // Epics / Features d'une story dans sa release (parents de niveau Feature ou au-dessus, rattachés à la même release)
 function relUps(i, f) {
@@ -98,7 +147,8 @@ function relPlan() {
   if (m.plan) return m.plan;
   const pos = new Map(S.order.map((k, n) => [k, n])), rank = new Map(S.slices.map((s, n) => [s.id, n]));
   const unit = i => (fcFeat(i) || i).key, of = k => m.of.get(k);
-  const all = ordered().filter(i => !i.subtask && i.level <= 0 && of(i.key)), started = new Set(), end = new Map();
+  // Le travail restant d'une release clôturée sort de la prévision : il ne retarde plus les releases suivantes
+  const all = ordered().filter(i => !i.subtask && i.level <= 0 && of(i.key) && !relClosed(relById(of(i.key).id))), started = new Set(), end = new Map();
   all.forEach(i => { if (i.cat === 'indeterminate' || i.cat === 'done') started.add(of(i.key).by.key); });
   const list = all.filter(i => i.cat !== 'done' && num(i.sp) > 0);
   list.sort((a, b) => rank.get(of(a.key).id) - rank.get(of(b.key).id) || pos.get(of(a.key).by.key) - pos.get(of(b.key).by.key)
@@ -141,7 +191,8 @@ function relEstimates() {
 function relLoad() {
   const o = x => x && typeof x === 'object' && !Array.isArray(x);
   S.slices = (Array.isArray(S.slices) ? S.slices : []).filter(x => o(x) && typeof x.id === 'string' && x.id)
-    .map(x => Object.assign({}, x, { name: typeof x.name === 'string' ? x.name : String(x.name ?? ''), date: isDate(x.date) ? x.date : '' }));
+    .map(x => Object.assign({}, x, { name: typeof x.name === 'string' ? x.name : String(x.name ?? ''), date: isDate(x.date) ? x.date : '',
+      delivered: isDate(x.delivered) ? x.delivered : '' }));
   if (!Array.isArray(S.milestones)) S.milestones = [];
   const f = S.settings.forecast, t = o(f.targets) ? f.targets : (f.targets = {});
   S.slices.forEach(r => { const k = 's:' + r.id; if (!r.date && isDate(t[k])) r.date = t[k]; delete t[k]; });
@@ -168,7 +219,7 @@ function relLoad() {
 // vélocité haute (date optimiste) et basse (date pessimiste).
 const FC = () => S.settings.forecast;
 const FC_LIGHTS = { ahead: 'En avance', ok: 'Dans les temps', risk: 'À risque', late: 'En retard', nodate: 'Sans date prévue', unknown: 'Vélocité inconnue', noest: 'Rien d’estimé',
-  empty: 'Rien de rattaché', done: 'Terminée', notstarted: 'Non démarrée' };
+  empty: 'Rien de rattaché', done: 'Terminée', notstarted: 'Non démarrée', ready: 'Prête à clôturer', out: 'Hors prévision' };
 const fcNum = v => { const n = num(v); return n !== null && n > 0 ? n : null; };
 const fcPts = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const fcSprintWord = n => `${n} sprint${n > 1 ? 's' : ''}`;
@@ -266,17 +317,21 @@ function relDates(r, id, started, v, today) {
 function relRows(v, today) {
   const of = relModel().of, plan = relPlan(), all = ordered().filter(i => !i.subtask && i.level <= 0);
   return S.slices.map(s => {
-    const work = all.filter(i => (of.get(i.key) || {}).id === s.id), target = relDate(s);
+    const work = all.filter(i => (of.get(i.key) || {}).id === s.id), target = relDate(s), closed = relClosed(s);
     const items = relItems(s.id).map(i => {
       const own = isDate(i.due) ? i.due : '';
-      const x = Object.assign({ i, own, target: own || target }, fcCount(work.filter(w => of.get(w.key).by.key === i.key)));
-      relDates(x, i.key, plan.started.has(i.key), v, today);
-      // Alerte : Epic / Feature non terminée sans « Date d'échéance » dans Jira
-      x.nodue = !own && x.light !== 'done' && i.cat !== 'done';
+      const x = Object.assign({ i, own, target: own || target, frozen: relFrozen(i) }, fcCount(work.filter(w => of.get(w.key).by.key === i.key)));
+      // Release clôturée : son travail encore ouvert est hors prévision
+      if (closed) x.light = x.open ? 'out' : 'done'; else relDates(x, i.key, plan.started.has(i.key), v, today);
+      // Alerte : Epic / Feature non terminée sans « Date d'échéance » dans Jira (release encore ouverte)
+      x.nodue = !own && !closed && x.light !== 'done' && i.cat !== 'done';
       return x;
     }).sort((a, b) => (a.target || '9999').localeCompare(b.target || '9999'));
-    const r = Object.assign({ sc: { id: 's:' + s.id, kind: 'release', name: s.name, rel: s }, items, target }, fcCount(work));
+    const r = Object.assign({ sc: { id: 's:' + s.id, kind: 'release', name: s.name, rel: s }, items, target, delivered: s.delivered }, fcCount(work));
+    // Terminée seulement une fois clôturée par le PO ; toutes ses Epics / Features terminées : « Prête à clôturer »
+    if (closed) return Object.assign(r, { light: 'done' });
     if (!items.length) return Object.assign(r, { light: 'empty' });
+    if (items.every(x => x.frozen || (x.n && !x.open))) return Object.assign(r, { light: 'ready' });
     return relDates(r, r.sc.id, !items.some(x => x.open && x.light === 'notstarted'), v, today);
   });
 }
@@ -334,8 +389,10 @@ function forecastHTML() {
   const sprintsTxt = r => r.optN === undefined ? '–' : r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
   const dateTxt = r => r.light === 'notstarted' ? '<span class="muted fc-ns">Travaux non démarrés</span>' : r.opt === undefined ? '<span class="muted">–</span>'
     : r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)} – ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
+  const tips = { ready: 'Toutes ses Epics / Features sont terminées : clôturez-la en saisissant sa date de livraison (« Clôturer »)',
+    out: 'Release livrée avec ce travail encore ouvert : il n’est plus prévu. Rattachez-la à une autre release pour le prévoir.' };
   const light = r => {
-    const tip = r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '';
+    const tip = tips[r.light] || (r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '');
     return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>`);
   };
   const figures = (r, open) => `${cell('open', open, 'num')}${cell('done', fcPts(r.done), 'num')}${cell('left', fcPts(r.left), 'num')}${unestCell(r.unest, r.open)}
@@ -347,22 +404,25 @@ function forecastHTML() {
     </tr>`;
   // Release : pas un ticket, donc pas de chiffres ; sa date probable (fin de ses Epics / Features), sa date prévue, son voyant
   const relHead = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}" class="fc-rel">
-      ${cell('name', `<b>${esc(r.sc.name)}</b>`)}${['open', 'done', 'left', 'unest'].map(c => cell(c, '', 'num')).join('')}${cell('sprints', '')}
-      ${cell('date', r.items.length ? dateTxt(r) : '')}${cell('target', target(r))}${light(r)}
+      ${cell('name', `<div class="fc-relname"><b>${esc(r.sc.name)}</b>${r.delivered ? '' : `<button class="btn small${r.light === 'ready' ? ' primary' : ''}" data-act="rel-close" data-id="${esc(r.sc.rel.id)}"
+        title="Saisir sa date de livraison : la release passe à « Terminée » et n’accepte plus de rattachement">Clôturer</button>`}</div>`)}${['open', 'done', 'left', 'unest'].map(c => cell(c, '', 'num')).join('')}${cell('sprints', '')}
+      ${cell('date', r.delivered ? `<b class="fc-deliv">Livrée le ${dd(r.delivered)}</b>` : r.items.length ? dateTxt(r) : '')}${cell('target', target(r))}${light(r)}
     </tr>`;
   // Sous-ligne d'une Epic / Feature rattachée : US ouvertes / total, points, sprints, date probable, date prévue (« Date
   // d'échéance » lue dans Jira ; absente : alerte, et celle de la release pour le voyant), voyant ; changer de release ou retirer
   const itemTarget = x => x.own ? `${dd(x.own)} <span class="muted">(Jira)</span>`
     : `${x.nodue ? `<span class="fc-nodue" title="${esc('Renseignez le champ « Date d’échéance » de ' + x.i.key + ' dans Jira, puis relisez le backlog')}">⚠ Échéance à renseigner dans Jira</span>` : '<span class="muted">–</span>'}${x.target ? `<div class="muted fc-jira" title="Date prévue de la release, faute de date d’échéance dans Jira">(release : ${dd(x.target)})</div>` : ''}`;
-  const itemTr = (x, s) => `<tr class="fc-sub" data-fcitem="${esc(x.i.key)}" data-light="${x.light}">
+  // Epic / Feature terminée : fond vert, menu inactif et pas de « Retirer » (rattachement figé)
+  const itemTr = (x, s) => `<tr class="fc-sub${x.frozen ? ' fc-done' : ''}" data-fcitem="${esc(x.i.key)}" data-light="${x.light}">
       ${cell('name', `<div class="fc-item">${typeBadge(x.i)} <button class="link" data-act="open" data-key="${esc(x.i.key)}">${esc(x.i.key)}</button> <span class="fc-title" title="${esc(x.i.summary)}">${esc(short(x.i.summary, 60))}</span></div>
-        <div class="fc-acts"><select data-fcrel="${esc(x.i.key)}" aria-label="${esc('Release de ' + x.i.key)}">${relOptions(s.id, 'Sans release')}</select>
-        <button class="btn small" data-act="rel-del" data-key="${esc(x.i.key)}">Retirer</button></div>`)}
+        <div class="fc-acts"><select data-fcrel="${esc(x.i.key)}" aria-label="${esc('Release de ' + x.i.key)}"${x.frozen ? ` disabled title="${esc(REL_FROZEN)}"` : ''}>${relOptions(s.id, 'Sans release')}</select>
+        ${x.frozen ? `<span class="muted fc-frozen">${esc(REL_FROZEN)}</span>` : `<button class="btn small" data-act="rel-del" data-key="${esc(x.i.key)}">Retirer</button>`}</div>`)}
       ${figures(x, `${x.open} / ${x.n}`)}${cell('date', dateTxt(x))}
       ${cell('target', itemTarget(x))}
       ${light(x)}</tr>`;
-  const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}
-    <tr class="fc-add" data-rel="${esc(r.sc.rel.id)}"><td colspan="9">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée.</span> `}${relAddHTML(r.sc.rel)}</td></tr>`;
+  // Release clôturée : plus de « + Ajouter »
+  const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${r.delivered && r.items.length ? ''
+    : `<tr class="fc-add" data-rel="${esc(r.sc.rel.id)}"><td colspan="9">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée.</span> `}${r.delivered ? '' : relAddHTML(r.sc.rel)}</td></tr>`}`;
   const grp = t => `<tr class="grp"><td colspan="9"><b>${t}</b></td></tr>`;
   const rows = (rels.length ? grp('Releases') + rels.map(relTr).join('') : '') + (vers.length ? grp('Versions Jira') + vers.map(tr).join('') : '');
   // Alerte au-dessus du tableau : Epics / Features rattachées, non terminées, sans « Date d'échéance » dans Jira
@@ -380,6 +440,8 @@ function forecastHTML() {
       ${lg('risk', 'finie à temps seulement au rythme le plus rapide')}
       ${lg('late', 'en retard, même au rythme le plus rapide')}
       ${lg('nodate', '(gris) pas de date prévue, travaux non démarrés, vélocité inconnue, rien d’estimé ou rien de rattaché')}
+      ${lg('ready', 'toutes ses Epics / Features sont terminées : « Clôturer » pour saisir sa date de livraison')}
+      ${lg('done', 'release clôturée (« Livrée le … ») ; fond vert : Epic / Feature terminée, rattachement figé')}
     </ul>
     <p class="muted fc-note">* Des tickets ouverts n’ont pas de story points : ils ne sont pas comptés, la date est donc trop optimiste.</p>
     <div class="hint fc-vel">${fcVelHTML(v)}</div>
@@ -391,6 +453,8 @@ function forecastHTML() {
         <li>Date probable : seulement une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.
           Une release dont une Epic / Feature n’a pas démarré n’a pas de date probable non plus.</li>
         <li>Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent, même non démarré. Dans une release, les Epics / Features sont indépendantes : chacune part du début de sa release avec son seul travail ; la release finit avec tout son travail.</li>
+        <li>Une release n’est jamais terminée toute seule : quand toutes ses Epics / Features sont terminées, elle est « Prête à clôturer ». « Clôturer » (ou « Gérer les releases », ou un clic sur son jalon) enregistre sa date de livraison : « Terminée », jalon à cette date, plus de rattachement. Son travail encore ouvert passe « Hors prévision » et ne retarde plus les releases suivantes. Effacer la date de livraison rouvre la release.</li>
+        <li>Une Epic / Feature terminée garde sa release (fond vert) : son rattachement est figé.</li>
         <li>Versions Jira (champ fixVersion des tickets) : pour information, chacune comptée depuis aujourd’hui.</li>
       </ul>
     </details>
