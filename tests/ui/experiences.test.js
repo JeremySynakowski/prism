@@ -78,9 +78,30 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Rien n’est enregistré par l’affichage', (await st()).discovery[0].hypotheses[0].start === undefined);
 
   // 2. Aide
-  await p.locator('#view [data-act="disc-hyp-help"]').first().click(); await p.waitForSelector('#disc-help');
-  ok('Aide : section « Learning card »', await p.locator('#disc-help [role="tab"]', { hasText: 'Learning card' }).count() === 1);
+  ok('Aide : bouton « Comment ça marche ? » propre à l’onglet (pas l’aide des hypothèses)', await p.locator('#view [data-act="exp-help"]', { hasText: 'Comment ça marche' }).count() === 1
+    && await p.locator('#view [data-act="disc-hyp-help"]').count() === 0);
+  await p.locator('#view [data-act="exp-help"]').click(); await p.waitForSelector('#exp-help');
+  const eTabs = (await p.locator('#exp-help [role="tab"]').allTextContents()).map(t => t.trim());
+  const eWant = ['À quoi ça sert', 'Les colonnes', 'Lancer', 'Alertes', 'Verdict', 'Où saisir', 'Exemple'];
+  ok('Aide de l’onglet : fenêtre à sommaire, ses 7 sections', await p.locator('.modal-back #exp-help').count() === 1 && eWant.every((t, i) => eTabs[i] === t)
+    && await p.locator('#exp-help [role="tabpanel"]').count() === 7, eTabs.join(' | '));
+  const eSec = async k => (await p.textContent(`#exp-help [data-sec="${k}"][role="tabpanel"]`)).replace(/\s+/g, ' ');
+  const cols = await eSec('cols');
+  ok('Aide : section « Les colonnes »', ['À tester d’abord', 'En cours', 'Plus tard', 'Tranchées', 'Début de l’expérience', 'verdict'].every(t => cols.includes(t)), cols);
+  const launch = await eSec('launch');
+  ok('Aide : lancer une expérience (début, fin prévue, critère fixé avant)', ['Début de l’expérience', 'Fin prévue', 'Critère de succès', 'avant'].every(t => launch.includes(t)), launch);
+  const al = await eSec('alerts');
+  ok('Aide : les deux alertes', al.includes('sans critère de succès') && al.includes('Date de fin passée sans verdict'), al);
+  const vd = await eSec('verdict');
+  ok('Aide : verdict et learning card', ['Confirmée', 'Infirmée', 'Non concluante', 'Nous avons appris…', 'Donc nous allons…'].every(t => vd.includes(t)), vd);
+  ok('Aide : tout se saisit dans la fiche, tableau en lecture seule', (await eSec('where')).includes('lecture seule'), await eSec('where'));
+  ok('Aide : un exemple concret', (await eSec('example')).includes('Paiement fractionné'));
+  await p.locator('#exp-help [role="tab"]', { hasText: 'Les colonnes' }).click();
+  await p.screenshot({ path: SHOT + '/02-aide.png' });
+  await p.locator('.modal-back footer button', { hasText: 'Aide des hypothèses' }).click(); await p.waitForSelector('#disc-help');
+  ok('Aide : lien vers l’aide des hypothèses (une seule fenêtre)', await p.locator('#exp-help').count() === 0 && await p.locator('.modal-back').count() === 1);
   await p.keyboard.press('Escape');
+  ok('Aide : rien n’est enregistré', (await st()).discovery[0].hypotheses[0].start === undefined);
 
   // 3. Lien vers la fiche
   await card('payer en 3 fois').locator('[data-act="exp-open"]').click();

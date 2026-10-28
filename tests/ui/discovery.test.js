@@ -322,12 +322,13 @@ const log = readLog;
   await p.fill('[data-disc="title"]', 'Livraison express');
   ok('Fiche sans hypothèse : invitation à en formuler', (await p.textContent('#disc-hyps')).includes('Aucune hypothèse') && (await st()).discovery[0].hypotheses.length === 0);
   // Aide sur les hypothèses : fenêtre « Comment ça marche », sommaire par sections
-  ok('Aide : bouton à côté du titre « Hypothèses et expériences » et lien dans le message d’invitation', await p.locator('h4 [data-act="disc-hyp-help"]').count() === 1
-    && await p.locator('#disc-hyps [data-act="disc-hyp-help"]').count() === 1 && (await p.textContent('h4 [data-act="disc-hyp-help"]')).includes('Comment ça marche'));
+  ok('Aide : bouton à côté du titre « Hypothèses et expériences », pas de second bouton dans le message d’invitation', await p.locator('h4 [data-act="disc-hyp-help"]').count() === 1
+    && await p.locator('#disc-hyps [data-act="disc-hyp-help"]').count() === 0 && await p.locator('#disc-hyps .disc-help-btn').count() === 0
+    && (await p.textContent('#disc-hyps')).includes('Formulez ce qui doit être vrai') && (await p.textContent('h4 [data-act="disc-hyp-help"]')).includes('Comment ça marche'));
   await p.locator('h4 [data-act="disc-hyp-help"]').click();
   await p.waitForSelector('#disc-help');
   const helpTabs = await p.locator('#disc-help [role="tab"]').allTextContents();
-  const helpWant = ['Pourquoi', 'Types', 'Bien écrire', 'Matrice', 'Test card', 'Learning card', 'Entretiens', 'Effet sur la fiche', 'Exemple', 'Erreurs courantes'];
+  const helpWant = ['Pourquoi', 'Types', 'Bien écrire', 'Matrice', 'Test card', 'Expérience', 'Entretiens', 'Effet sur la fiche', 'Exemple', 'Erreurs courantes'];
   ok('Aide : fenêtre ouverte, sommaire des 10 sections', await p.locator('.modal-back #disc-help').count() === 1 && helpWant.every((t, i) => (helpTabs[i] || '').trim() === t)
     && await p.locator('#disc-help [role="tabpanel"]').count() === 10, helpTabs.join(' | '));
   const visSec = () => p.$$eval('#disc-help [role="tabpanel"]', l => l.filter(x => !x.hidden).map(x => x.dataset.sec).join(','));
@@ -359,7 +360,16 @@ const log = readLog;
   await p.setViewportSize({ width: 1500, height: 1000 });
   await p.keyboard.press('Escape');
   ok('Aide : Échap ferme la fenêtre', await p.locator('#disc-help').count() === 0);
-  await p.locator('#disc-hyps [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
+  await p.locator('h4 [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
+  // Section « Expérience » : l'expérience elle-même (dates, critère, verdict, learning card), renvoi à l'onglet Expériences
+  await p.locator('#disc-help [role="tab"]', { hasText: 'Expérience' }).click();
+  const expSec = (await p.textContent('#disc-help [data-sec="exp"][role="tabpanel"]')).replace(/\s+/g, ' ');
+  ok('Aide des hypothèses : section « Expérience » (dates, critère, verdict, learning card, onglet Expériences)', ['Début de l’expérience', 'Fin prévue', 'Critère de succès', 'Verdict', 'Nous avons appris…', 'Donc nous allons…', 'onglet Expériences']
+    .every(t => expSec.includes(t)), expSec);
+  await p.locator('#disc-help [data-sec="exp"][role="tabpanel"] [data-act="exp-help"]').click(); await p.waitForSelector('#exp-help');
+  ok('Section « Expérience » : lien vers l’aide de l’onglet Expériences (une seule fenêtre)', await p.locator('#disc-help').count() === 0 && await p.locator('.modal-back').count() === 1);
+  await p.keyboard.press('Escape');
+  await p.locator('h4 [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
   await p.mouse.click(5, 500);
   ok('Aide : un clic à l’extérieur ferme la fenêtre ; rien n’est enregistré', await p.locator('#disc-help').count() === 0 && (await st()).discovery[0].hypotheses.length === 0);
   // Mode d'emploi global de la fiche de cadrage : sommaire en groupes, une section à la fois, « ? » par partie

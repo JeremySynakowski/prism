@@ -256,7 +256,7 @@ function discHypChange(el) {
 const discOpts = (list, v) => list.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
 function discHypHTML(f) {
   const hs = discHyps(f);
-  if (!hs.length) return `<p class="muted" style="margin:0">Aucune hypothèse pour l’instant. Formulez ce qui doit être vrai pour que la solution marche (« Nous pensons que… »), puis testez d’abord les plus importantes et les moins prouvées. ${DISC_HELP_BTN}</p>`;
+  if (!hs.length) return `<p class="muted" style="margin:0">Aucune hypothèse pour l’instant. Formulez ce qui doit être vrai pour que la solution marche (« Nous pensons que… »), puis testez d’abord les plus importantes et les moins prouvées.</p>`;
   // Infobulle : la question à se poser pour remplir le champ
   const tip = k => DISC_TIPS[k] ? ` title="${esc(DISC_TIPS[k])}"` : '';
   return hs.map((h, i) => {
@@ -316,12 +316,14 @@ const DISC_HELP = [
     ${discHelpEx(true, '« Au moins 3 % des paniers de plus de 150 € cliquent sur « Payer en 3 fois » en 2 semaines. »')}
     ${discHelpEx(false, '« Les clients cliquent sur le bouton. » Pas de seuil : n’importe quel résultat passera pour un succès.')}
     <p class="disc-help-tip"><b>Pourquoi fixer le critère avant ?</b> Sinon, le biais de confirmation fait trouver que 1,8 %, « c’est pas mal ». Prism ne verrouille pas ce champ : c’est une discipline.</p>`],
-  ['learn', 'Learning card', `<p>Une expérience se suit en deux temps :</p>
-    <dl class="disc-help-dl"><dt>Début et fin prévue</dt><dd>Saisir le début fait passer l’hypothèse « En cours » dans l’onglet <b>Expériences</b> (menu Discovery), qui reprend les hypothèses de toutes les fiches : à tester d’abord, en cours, plus tard, tranchées.</dd>
-    <dt>Learning card</dt><dd>Une fois le verdict rendu, deux champs apparaissent : <b>« Nous avons appris… »</b> et <b>« Donc nous allons… »</b>. Pour une hypothèse confirmée, ils sont repris dans « Copier pour Jira ».</dd></dl>
+  ['exp', 'Expérience', `<p>L’expérience est le test qui tranche une hypothèse. Elle se suit sur la carte de l’hypothèse, en quatre temps :</p>
+    <dl class="disc-help-dl"><dt>Préparer</dt><dd>« Expérience » : la méthode. « Critère de succès (défini avant) » : le seuil chiffré, écrit avant de commencer.</dd>
+    <dt>Lancer</dt><dd>« Début de l’expérience » : elle passe « En cours ». « Fin prévue » : la date à laquelle vous rendrez le verdict.</dd>
+    <dt>Trancher</dt><dd>« Résultat observé », puis « Verdict » : Confirmée, Infirmée ou Non concluante, en comparant le résultat au critère.</dd>
+    <dt>Apprendre</dt><dd>Une fois le verdict rendu, la <i>learning card</i> apparaît : <b>« Nous avons appris… »</b> et <b>« Donc nous allons… »</b>. Pour une hypothèse confirmée, elle est reprise dans « Copier pour Jira ».</dd></dl>
     <p>Prism vous alerte quand une expérience est lancée <b>sans critère de succès</b>, ou quand sa <b>date de fin est passée sans verdict</b>. Rien n’est bloqué.</p>
     ${discHelpEx(true, '« Nous avons appris que les paniers de plus de 150 € cliquent deux fois plus. Donc nous allons proposer le paiement en 3 fois dès 150 €. »')}
-    <p class="disc-help-tip">Les fiches abandonnées ne sont pas reprises dans l’onglet Expériences, et le contenu des entretiens n’y apparaît jamais.</p>`],
+    <p>L’<b>onglet Expériences</b> (menu Discovery) reprend les expériences de toutes les fiches, de la priorité au verdict. <button type="button" class="btn small" data-act="exp-help">Aide de l’onglet Expériences</button></p>`],
   ['itw', 'Entretiens', `<p>« + Citer un entretien », sous une hypothèse, la relie à un entretien de l’onglet Entretiens : la carte affiche « Étayée par P3, P7 » et l’entretien est rattaché à la fiche. Un clic sur un pseudonyme retire la citation.</p>
     <p>Citer un entretien <b>ne change pas</b> « Preuve actuelle » : passez-la vous-même à « Solide » quand les entretiens convergent.</p>`],
   ['effect', 'Effet sur la fiche', `<ul class="disc-help-ul"><li>Passer la fiche au statut <b>Validée</b> ou <b>Abandonnée</b> ouvre la fenêtre de décision : raison obligatoire, date, et les hypothèses qui la justifient (les confirmées sont cochées d’office pour une validation, les infirmées pour un abandon).</li>
