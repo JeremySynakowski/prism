@@ -1,7 +1,7 @@
 // Clôture des releases (onglet Roadmap) : une release n'est jamais terminée toute seule. Toutes ses Epics / Features
 // terminées : voyant « Prête à clôturer » ; le PO la clôture en saisissant sa date de livraison (bouton « Clôturer » de la
 // prévision, fenêtre « Gérer les releases » ou fenêtre de son jalon), refusé tant qu’une Epic / Feature est ouverte. Release clôturée : « Livrée le … », voyant
-// « Terminée », plus de rattachement, jalon à la date de livraison ; ticket rouvert ensuite : signalé, non prévu. Epic / Feature
+// « Terminée », rattachement d’une Epic / Feature terminée seulement (après confirmation), jalon à la date de livraison ; ticket rouvert ensuite : signalé, non prévu. Epic / Feature
 // terminée : ligne sur fond vert et rattachement figé (prévision, frise, détail, action refusée). Effacer la date de
 // livraison rouvre la release, en le disant. Reprise des données sans date de livraison. Aucune écriture vers Jira.
 const { chromium } = require('playwright');
@@ -149,15 +149,30 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   r = await rel(mvp);
   ok('Clôturée : date de livraison enregistrée', (await st()).slices[0].delivered === await iso(-2));
   ok('Clôturée : « Livrée le … » à la place de la date probable, voyant « Terminée »', r.date === `Livrée le ${await day(-2)}` && r.light === 'done' && r.state.includes('Terminée'), JSON.stringify(r));
-  ok('Clôturée : ni « + Ajouter » ni « Clôturer »', await p.locator(`#forecast select[data-fcadd="${mvp}"]`).count() === 0 && await p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"]`).count() === 0);
-  ok('Plus de rattachement : release clôturée absente des menus de la prévision (sauf la sienne)', !(await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp)
-    && (await opts('#forecast select[data-fcrel="PAY-11"]')).includes(mvp));
-  ok('Plus de rattachement : absente du menu de la frise', !(await opts('select[data-rmrel="PAY-14"]')).includes(mvp) && (await opts('select[data-rmrel="PAY-14"]')).includes(r2));
+  ok('Clôturée : plus de « Clôturer »', await p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"]`).count() === 0);
+  // Rattachement après livraison (fausse manipulation à corriger) : Epics / Features terminées seulement, après confirmation
+  const addSel = `#forecast select[data-fcadd="${mvp}"]`;
+  const addOpts = await opts(addSel);
+  ok('Release clôturée : « + Ajouter » ne propose que des Epics / Features terminées', addOpts.includes('PAY-15') && !addOpts.includes('PAY-14') && !addOpts.includes('PAY-13'), JSON.stringify(addOpts));
+  await pick(addSel, 'PAY-15');
+  ok('Rattacher à une release livrée : confirmation demandée', (await p.textContent('.modal header')).includes('release livrée') && (await p.textContent('.modal .body')).includes('PAY-15'));
+  await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
+  ok('Confirmation annulée : rien n’est rattaché', !((await st()).local['PAY-15'] || {}).release && await p.inputValue(addSel) === '');
+  await pick(addSel, 'PAY-15');
+  await p.locator('.modal footer button', { hasText: 'Rattacher' }).click();
+  ok('Confirmation acceptée : Epic / Feature terminée rattachée à la release livrée, puis figée', (await st()).local['PAY-15'].release === mvp
+    && await p.locator('#forecast select[data-fcrel="PAY-15"]').isDisabled());
+  await p.evaluate(() => { delete L('PAY-15').release; save(); render(); });
+  ok('Menus « Release » : la release clôturée reste proposée, marquée « (livrée) »', (await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp)
+    && (await p.locator(`#forecast select[data-fcrel="PAY-12"] option[value="${mvp}"]`).textContent()).includes('(livrée)') && (await opts('select[data-rmrel="PAY-14"]')).includes(mvp));
   await p.evaluate(() => openDrawer('PAY-13'));
-  ok('Plus de rattachement : absente du détail du ticket', !(await opts('.drawer select[data-lrel]')).includes(mvp));
+  ok('Détail du ticket : la release clôturée est proposée aussi', (await opts('.drawer select[data-lrel]')).includes(mvp));
+  await p.locator('.drawer select[data-lrel]').selectOption(mvp);
+  ok('Epic / Feature pas terminée vers une release livrée : refusée, sans confirmation', await p.locator('.modal').count() === 0 && (!(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp)
+    && await p.inputValue('.drawer select[data-lrel]') !== mvp);
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.evaluate(([k, id]) => relSet(k, id), ['PAY-13', mvp]);
-  ok('Action refusée vers une release clôturée', !(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp);
+  ok('Action refusée vers une release clôturée pour un ticket pas terminé', !(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp);
   const ms = p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' });
   const msX = async d => p.evaluate(d => { const m = lastModel; return m.X(d) - 5; }, d);
   ok('Frise : jalon à la date de livraison (et non plus à la date prévue)', await ms.count() === 1 && (await ms.getAttribute('title')).includes(`Livrée le ${await day(-2)}`)

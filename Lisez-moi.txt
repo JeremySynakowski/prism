@@ -413,9 +413,11 @@ ROADMAP
   ouvertes) et les deux champs « Date de livraison » refusent la
   saisie, en citant les clés encore ouvertes.
 - Release clôturée : « Livrée le jj/mm/aaaa » et voyant « Terminée » à
-  la place de la date probable ; plus de « + Ajouter », et elle n'est
-  plus proposée dans les menus « Release » (tableau, frise, détail du
-  ticket) ; son jalon passe à la date de livraison. Si un ticket est
+  la place de la date probable ; son jalon passe à la date de
+  livraison. Pour corriger une fausse manipulation, on peut encore y
+  rattacher une Epic / Feature terminée (« + Ajouter », ou menus
+  « Release » où elle est marquée « (livrée) »), après confirmation ;
+  une Epic / Feature pas terminée est refusée. Si un ticket est
   rouvert dans Jira après la clôture, la release reste clôturée : sa
   ligne signale « ⚠ n tickets rouverts après livraison » et l'Epic /
   Feature concernée « ⚠ Rouverte après livraison » ; ce travail ne

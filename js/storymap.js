@@ -152,7 +152,7 @@ function slicesModal() {
     <p class="warnbox sl-reopen" ${reopen(s, s.delivered) ? '' : 'hidden'}>${esc(REL_REOPEN)}</p></div>`).join('');
   const m = modal('Tranches de release', `<p class="muted">De haut en bas : de la plus prioritaire (MVP) à la plus lointaine. Les stories d’une tranche supprimée retournent dans « À découper ».
     Date prévue : jalon de la roadmap et date cible de la prévision de release (vide : celle de la version Jira du même nom, s’il y en a une).
-    Date de livraison : la release est clôturée (« Terminée ») ; son jalon passe à cette date et elle n’accepte plus de rattachement.</p>
+    Date de livraison : la release est clôturée (« Terminée ») ; son jalon passe à cette date ; seule une Epic / Feature terminée peut encore y être rattachée.</p>
     <div id="sl-list">${rows()}</div><button class="btn small" id="sl-add">+ Ajouter une tranche</button>`, [{ label: 'Fermer', cls: 'primary' }], () => {
     S.slices.forEach(s => {
       if (was.get(s.id) && !relClosed(s)) toast(`${s.name} : release rouverte`, 'ok');
