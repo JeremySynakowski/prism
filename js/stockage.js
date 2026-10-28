@@ -36,18 +36,20 @@ const DB = {
     S.local  : vos données par clé Jira (WSJF, dates, tranche, objectif, dépendances, notes)
     S.changes : changements constatés par la dernière synchro (S.lastJql : requête de cette synchro)
     S.slices : releases (tranches de la story map), dans l'ordre : { id, name, date } (date prévue saisie, sinon celle de la
-               version Jira du même nom) ; Epic / Feature rattachée : S.local[clé].release = id, date prévue propre S.local[clé].relTarget (prevision.js)
+               version Jira du même nom) ; Epic / Feature rattachée : S.local[clé].release = id ; sa date prévue est sa « Date d'échéance » Jira (prevision.js)
     S.milestones : jalons de la roadmap (ceux du même nom qu'une release sont repris par relLoad comme date de la release)
     S.smSteps : étapes de story map propres à Prism, par activité (étape d'une story : S.local[clé].step)
     S.discovery : fiches de cadrage de l'onglet Discovery (avant Jira)
     S.refinement : séances de refinement (ordre du jour par clé Jira) et Example Mapping par clé de Story (refinement.js)
     S.interviews : synthèses d'entretien sous pseudonyme, rattachées aux fiches de cadrage (entretiens.js)
+    S.scrum : événements de sprint menés par le PO ; plans : préparation du sprint planning par nom de sprint (planning.js) ;
+              reviews : sprint review par nom de sprint (review.js)
     Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
     rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], scrum: { plans: [], reviews: [] }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -63,6 +65,7 @@ function loadState(st) {
     if (!Array.isArray(S.discovery)) S.discovery = [];
     S.refinement = refClean(S.refinement);
     S.interviews = itwClean(S.interviews);
+    S.scrum = scrumClean(S.scrum);
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     S.relMigrated = st.relMigrated === true;
@@ -99,6 +102,29 @@ function itwClean(v) {
     if (t.length) r.themes = Object.fromEntries(t); else delete r.themes;
     return r;
   });
+}
+/* Événements de sprint : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
+   plans : [{ sprint, goal, avail, keys, committed }], un par nom de sprint (le premier gardé en cas de doublon) ;
+   avail : disponibilité de l'équipe en % (0 à 200, 100 par défaut) ; keys : clés Jira proposées ;
+   committed : engagement figé à la fin du planning, { at, goal, items: [{ key, sp }] }, ou null.
+   reviews : [{ sprint, verdict, note, feedback }], un par nom de sprint ; verdict : objectif atteint (met), en partie
+   (partial), non atteint (missed) ou '' ; feedback : retours des parties prenantes [{ id, text, kind, key }],
+   kind : idea (idée pour le backlog), prio (priorité à revoir) ou note (remarque) ; key : ticket concerné ou '' */
+function scrumClean(v) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+  const keys = x => [...new Set((Array.isArray(x) ? x : []).filter(k => typeof k === 'string' && k))];
+  const seen = new Set(), plans = (o(v) && Array.isArray(v.plans) ? v.plans : []).filter(p => o(p) && typeof p.sprint === 'string' && p.sprint.trim())
+    .filter(p => !seen.has(p.sprint) && seen.add(p.sprint)).map(p => {
+      const a = num(p.avail), c = o(p.committed) ? p.committed : null;
+      return { sprint: p.sprint.slice(0, 120), goal: str(p.goal, 2000), avail: a === null ? 100 : Math.min(200, Math.max(0, Math.round(a))), keys: keys(p.keys),
+        committed: c ? { at: isDate(c.at) ? c.at : '', goal: str(c.goal, 2000), items: (Array.isArray(c.items) ? c.items : []).filter(x => o(x) && typeof x.key === 'string' && x.key)
+          .map(x => ({ key: x.key, sp: num(x.sp) })) } : null };
+    });
+  const seenR = new Set(), reviews = (o(v) && Array.isArray(v.reviews) ? v.reviews : []).filter(r => o(r) && typeof r.sprint === 'string' && r.sprint.trim())
+    .filter(r => !seenR.has(r.sprint) && seenR.add(r.sprint)).map(r => ({ sprint: r.sprint.slice(0, 120), verdict: ['met', 'partial', 'missed'].includes(r.verdict) ? r.verdict : '',
+      note: str(r.note, 4000), feedback: (Array.isArray(r.feedback) ? r.feedback : []).filter(f => o(f) && typeof f.id === 'string' && typeof f.text === 'string' && f.text.trim())
+        .map(f => ({ id: f.id, text: f.text.slice(0, 1000), kind: ['idea', 'prio', 'note'].includes(f.kind) ? f.kind : 'note', key: str(f.key, 40) })) }));
+  return { plans, reviews };
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est

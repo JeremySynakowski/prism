@@ -226,6 +226,11 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .tl-canvas .bar.edit { cursor: grab; }
 .tl-canvas .bar .h { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
 .tl-canvas .bar .h.l { left: 0; } .tl-canvas .bar .h.r { right: 0; }
+.tl-legend .lg-pt { color: var(--muted); font-size: 11px; }
+.tl-canvas .bar.pt { background: none; box-shadow: none; cursor: ew-resize; }
+.tl-canvas .bar.pt::before { content: ""; position: absolute; left: 2px; top: 50%; width: 11px; height: 11px; border-radius: 2px; background: var(--st-new); transform: translateY(-50%) rotate(45deg); box-shadow: var(--shadow); }
+.tl-canvas .bar.pt.indeterminate::before { background: var(--st-ind); } .tl-canvas .bar.pt.done::before { background: var(--st-done); }
+.tl-canvas .bar.pt span { position: absolute; left: 20px; color: var(--text); padding: 0; overflow: visible; max-width: 260px; text-overflow: ellipsis; }
 .tl-canvas .bar.ovr::after { content: "✎"; position: absolute; right: -14px; top: -2px; font-size: 10px; color: var(--muted); }
 .tl-canvas svg.deps { position: absolute; left: 0; pointer-events: none; z-index: 2; overflow: visible; }
 .tl-canvas svg.deps path { fill: none; stroke-width: 1.6; }
@@ -248,6 +253,7 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .fc-item .fc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fc-item .link, .fc-item .type { flex: none; white-space: nowrap; }
 .fc-jira { font-size: 12px; margin-top: 2px; white-space: nowrap; }
+.fc-nodue { color: var(--warn); font-weight: 600; font-size: 12px; white-space: nowrap; }
 .fc-acts { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
 .fc-acts select { font-size: 12px; padding: 1px 4px; }
 .fc-table tr.fc-add td { padding-left: 22px; font-size: 13px; }
@@ -587,3 +593,25 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .spr-v.over { background: var(--danger-soft); color: var(--danger); }
 .spr-v.ok { background: var(--ok-soft); color: var(--ok); }
 .spr-v.under { background: var(--accent-soft); color: var(--accent); }
+/* Sprint planning (planning.js) : proposition du PO, ligne de capacité */
+#planning .pl-newbox { margin: 8px 0 12px; }
+#planning .pl-capbox { margin: 12px 0 8px; }
+.pl-sum { background: var(--panel2); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.pl-sum p { margin: 4px 0; }
+.pl-table tr.on td { background: var(--accent-soft); }
+.pl-table tr.pl-cap td { background: var(--warn-soft); color: var(--warn); font-weight: 600; font-size: 13px; }
+.pl-table td .muted { font-size: 12px; }
+/* Sprint review (review.js) */
+#review h3 { margin: 14px 0 6px; }
+#review .ref-status { margin-bottom: 10px; }
+#review .ref-status .btn[aria-pressed="true"].rv-v-met { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+#review .ref-status .btn[aria-pressed="true"].rv-v-partial { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+#review .ref-status .btn[aria-pressed="true"].rv-v-missed { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+.rv-group h4 { margin: 10px 0 4px; }
+.rv-fb li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rv-fb li .btn { margin-left: auto; }
+.rv-fb-add { margin-top: 8px; flex-wrap: wrap; }
+.rv-fb-add #rv-fb-text { flex: 1 1 260px; }
+.rv-fb-add select { max-width: 200px; }
+.chip.rv-k-idea { background: var(--ok-soft); color: var(--ok); }
+.chip.rv-k-prio { background: var(--warn-soft); color: var(--warn); }

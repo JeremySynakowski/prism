@@ -25,6 +25,16 @@ function sprintNeed() {
   if (!Object.values(S.issues).some(i => Array.isArray(i.sprints))) return 'Relisez le backlog (↻ Synchroniser) pour connaître les sprints des tickets.';
   return '';
 }
+// Tous les sprints connus par les tickets lus : Map nom → { name, state, start, end, goal } (sprint planning, sprint review)
+function sprintIndex() {
+  const m = new Map();
+  Object.values(S.issues).forEach(i => (Array.isArray(i.sprints) ? i.sprints : []).forEach(s => {
+    const x = m.get(s.name) || { name: s.name, state: s.state, start: '', end: '', goal: '' };
+    x.start = x.start || s.start || ''; x.end = x.end || s.end || ''; x.goal = x.goal || s.goal || '';
+    m.set(s.name, x);
+  }));
+  return m;
+}
 function sprintRules() {
   return HEALTH_RULES.filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
 }
@@ -88,11 +98,13 @@ function sprintHTML() {
     return `<section class="spr" data-sprint="${esc(x.name)}"><h4>${esc(x.name)}${sprDates(x)}</h4>
       <p>${plural(x.items.length, 'ticket')} · ${sprVerdictHTML(x, v)}</p>
       ${x.unest ? `<p class="muted">${plural(x.unest, 'ticket')} non estimé${x.unest > 1 ? 's' : ''} : la charge réelle est plus élevée.</p>` : ''}
-      ${nr}${ready.length ? `<details><summary>Prêts (${ready.length})</summary>${ready.map(i => sprItem(i, '')).join('')}</details>` : ''}</section>`;
+      ${nr}${ready.length ? `<details><summary>Prêts (${ready.length})</summary>${ready.map(i => sprItem(i, '')).join('')}</details>` : ''}
+      <p><button class="btn small" data-act="pl-open" data-name="${esc(x.name)}">Préparer le sprint planning →</button></p></section>`;
   }).join('') || `<p>${esc(sprNoFuture)}</p>`;
   const act = r.active.map(x => `<section class="spr" id="spr-active"><h4>Sprint en cours : ${esc(x.name)}${x.end ? ` <span class="muted">· fin le ${frDate(x.end)} (${sprWhen(x.end)})</span>` : ''}</h4>
     ${x.risky.length ? `<p>${plural(x.risky.length, 'ticket')} risque${x.risky.length > 1 ? 'nt' : ''} de déborder${x.near ? '' : ' (reportés d’un sprint précédent)'} :</p>${x.risky.map(y => sprItem(y.i, esc(y.why.join(' · ')))).join('')}`
-      : '<p class="home-ok">✓ Aucun ticket ne semble devoir déborder</p>'}</section>`).join('');
+      : '<p class="home-ok">✓ Aucun ticket ne semble devoir déborder</p>'}
+    <p><button class="btn small" data-act="rv-open" data-name="${esc(x.name)}">Préparer la sprint review →</button></p></section>`).join('');
   return head + fut + act;
 }
 function openSprint() { drawerKey = SPRINT; drawerFrom = null; renderDrawer(); }

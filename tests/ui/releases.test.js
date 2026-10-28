@@ -122,8 +122,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     est.est === true && est.s === await iso(33) && est.e === await iso(54), JSON.stringify(est));
   const estBar = p.locator('.bar.est[data-bar="PAY-14"]');
   ok('Barre estimée visible, hachurée, infobulle « estimée »', await estBar.count() === 1 && (await estBar.getAttribute('title')).includes('estimée')
-    && (await estBar.evaluate(e => getComputedStyle(e).backgroundImage)).includes('gradient') && await p.locator('.bar.est').count() === 1);
-  ok('Barres avec dates Jira inchangées', (await p.evaluate(() => itemDates(iss('PAY-10')))).s === '2026-09-01' && await p.locator('.bar[data-bar="PAY-10"]:not(.est)').count() === 1);
+    && (await estBar.evaluate(e => getComputedStyle(e).backgroundImage)).includes('gradient') && await p.locator('.bar.est').count() === 2 && await p.locator('.bar.est[data-bar="PAY-12"]').count() === 1);
+  const d10 = await p.evaluate(() => itemDates(iss('PAY-10')));
+  ok('Échéance Jira sans début placé : repère à l’échéance, pas de barre estimée (début Jira jamais lu)', d10.pt && d10.ptAt === 'e' && d10.e === '2026-11-30' && !d10.est
+    && await p.locator('.bar.pt[data-bar="PAY-10"]').count() === 1, JSON.stringify(d10));
   ok('Plus dans « Sans dates » une fois estimée', await p.locator('[data-act="tl-place"][data-key="PAY-14"]').count() === 0 && await p.locator('[data-act="tl-place"][data-key="PAY-16"]').count() === 1);
   ok('Légende : barre estimée', (await p.textContent('.tl-legend')).includes('Estimée'));
 
@@ -190,7 +192,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Date prévue saisie : enregistrée sur la release, voyant', (await st()).slices[0].date === await iso(35) && r.light === 'risk', JSON.stringify(r));
   ok('Epic démarrée : date probable comparée à la date prévue de sa release (2 à 3 sprints → à risque)', it.light === 'risk' && it.state.includes('À risque')
     && it.date.includes(await day(28)) && it.date.includes(await day(42)) && it.target.includes('release') && it.target.includes(await day(35))
-    && await p.inputValue('#forecast [data-fcitemdate="PAY-1"]') === '', JSON.stringify(it));
+    && it.target.includes('Échéance à renseigner dans Jira') && await p.locator('#forecast [data-fcitemdate]').count() === 0, JSON.stringify(it));
   ok('Release datée : jalon sur la frise et date dans son bandeau', await p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' }).count() === 1
     && (await p.locator('.tl-left .r.g').first().textContent()).includes(await day(35)));
   // Nom d'une version Jira : sa date sert de date prévue
@@ -200,21 +202,34 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('.modal footer .btn');
   r = await rel(r2);
   ok('Release du nom d’une version Jira : date de la version reprise', r.target.includes(await day(50)) && r.target.includes('Jira') && r.light === 'late', JSON.stringify(r));
+  // Date prévue d'une Epic / Feature : sa « Date d'échéance » Jira (duedate) ; vide : alerte, et celle de la release
+  const setDue = (k, d) => p.evaluate(([k, d]) => { S.issues[k].due = d; jiraDirty = true; save(); render(); }, [k, d]);
+  await setDue('PAY-13', '');
   it = await item('PAY-12');
-  ok('Feature sans date prévue propre : celle de sa release, reprise et comparée', it.light === 'late' && it.target.includes(await day(50)) && it.target.includes('release'), JSON.stringify(it));
-  // Date prévue propre à la Feature, saisie dans la sous-ligne : enregistrée dans Prism seulement
-  await p.fill('#forecast [data-fcitemdate="PAY-12"]', await iso(80));
-  await p.locator('#forecast [data-fcitemdate="PAY-12"]').dispatchEvent('change');
+  ok('Feature sans « Date d’échéance » Jira : alerte, date de sa release reprise et comparée', it.light === 'late' && it.target.includes(await day(50)) && it.target.includes('release')
+    && it.target.includes('Échéance à renseigner dans Jira'), JSON.stringify(it));
+  let box = (await p.textContent('#forecast .fc-nodue-box')).replace(/\s+/g, ' ');
+  ok('Encadré d’alerte : Epics / Features ouvertes sans échéance Jira, à renseigner dans Jira', box.includes('sans « Date d’échéance » dans Jira') && box.includes('renseignez-la dans Jira')
+    && ['PAY-1', 'PAY-12', 'PAY-13', 'PAY-14'].every(k => box.includes(k)), box);
+  await p.click('#forecast .fc-nodue-box [data-act="open"][data-key="PAY-12"]');
+  ok('Encadré : un clic ouvre le détail du ticket', (await p.textContent('.drawer h3')).includes('PAY-12'));
+  await p.click('.drawer [data-act="close-drawer"]');
+  // Échéance renseignée dans Jira (relecture simulée) : elle devient la date prévue, l'alerte disparaît
+  await setDue('PAY-12', await iso(80));
   it = await item('PAY-12');
-  ok('Date prévue saisie sur la Feature : enregistrée, voyant comparé à elle', (await st()).local['PAY-12'].relTarget === await iso(80) && it.light === 'ahead'
-    && await p.inputValue('#forecast [data-fcitemdate="PAY-12"]') === await iso(80) && !it.target.includes('release'), JSON.stringify(it));
+  ok('« Date d’échéance » Jira : date prévue de la Feature, voyant comparé à elle', it.light === 'ahead' && it.target.includes(await day(80)) && it.target.includes('Jira')
+    && !it.target.includes('release') && !it.target.includes('renseigner'), JSON.stringify(it));
+  box = (await p.textContent('#forecast .fc-nodue-box')).replace(/\s+/g, ' ');
+  ok('Échéance renseignée : la Feature sort de l’encadré d’alerte', !box.includes('PAY-12') && box.includes('PAY-14'), box);
+  ok('Date prévue en lecture seule (pas de saisie dans Prism)', await p.locator('#forecast [data-fcitemdate]').count() === 0 && !('relTarget' in ((await st()).local['PAY-12'] || {})));
   const order = () => p.$$eval(`#forecast tr.fc-sub`, l => l.map(x => x.dataset.fcitem).join(' '));
-  ok('Epics / Features rangées par date prévue dans leur release (la plus tardive, saisie, en dernier)', (await order()).endsWith('PAY-13 PAY-14 PAY-12'), await order());
+  ok('Epics / Features rangées par date prévue dans leur release (la plus tardive, échéance Jira, en dernier)', (await order()).endsWith('PAY-13 PAY-14 PAY-12'), await order());
   ok('Date prévue d’une Feature sans effet sur la release', (await rel(r2)).light === 'late' && (await item('PAY-14')).light === 'late');
-  await p.fill('#forecast [data-fcitemdate="PAY-12"]', '');
-  await p.locator('#forecast [data-fcitemdate="PAY-12"]').dispatchEvent('change');
-  ok('Date prévue de la Feature effacée : celle de la release reprise', !(await st()).local['PAY-12'].relTarget && (await item('PAY-12')).light === 'late');
+  await setDue('PAY-12', '');
+  ok('Échéance Jira vidée : celle de la release reprise, alerte de retour', (await item('PAY-12')).light === 'late' && (await item('PAY-12')).target.includes('renseigner'));
   ok('Même date prévue : ordre du backlog', (await order()).endsWith('PAY-12 PAY-13 PAY-14'), await order());
+  const doneAlert = await p.evaluate(() => { const was = S.issues['PAY-14'].cat; S.issues['PAY-14'].cat = 'done'; S.issues['PAY-14'].due = ''; invalidateModel(); const h = forecastHTML(); S.issues['PAY-14'].cat = was; invalidateModel(); return h; });
+  ok('Feature terminée sans échéance : pas d’alerte', !/fc-nodue-box[^]*PAY-14/.test(doneAlert.split('<table')[0]));
   ok('Jalon de la release R2 à la date de la version', await p.locator('.tl-canvas .ms.rel', { hasText: 'R2' }).count() === 1);
   await p.locator('details.rm-menu[data-menu="ms"] > summary').click(); await p.click('[data-act="ms-versions"]');
   ok('« Versions Jira → jalons » : pas de doublon de la release R2', !(await st()).milestones.some(m => m.label === 'R2') && (await st()).milestones.some(m => m.label === 'R1'));
@@ -240,6 +255,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
       { id: 'm3', label: 'R1', date: v2, kind: 'Release', fromVersion: 'R1' }];
     st.settings.forecast.targets = { ['s:' + st.slices[2].id]: d3, 'v:R3': d3 };
     st.settings.roadmap.group = 'parent';
+    st.local['PAY-12'] = Object.assign({}, st.local['PAY-12'], { relTarget: d3 });   // ancienne date prévue saisie dans Prism
     await DB.put('state', 'main', st);
   }, [await iso(20), await iso(25), await iso(60), await iso(10)]);
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
@@ -248,6 +264,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Reprise : jalon absorbé, les autres jalons restent', s.milestones.map(m => m.label).join() === 'Démo client,R1', JSON.stringify(s.milestones));
   ok('Reprise : dates de l’ancienne prévision rangées, celles des versions gardées', !Object.keys(s.settings.forecast.targets).some(k => k.startsWith('s:')) && s.settings.forecast.targets['v:R3'] === await iso(60));
   ok('Reprise : frise regroupée par release, rattachements conservés', s.settings.roadmap.group === 'release' && s.relMigrated === true && s.local['PAY-1'].release === mvp);
+  ok('Reprise : ancienne date prévue saisie sur une Feature abandonnée (l’échéance Jira compte)', !('relTarget' in (s.local['PAY-12'] || {})), JSON.stringify(s.local['PAY-12']));
   await tab('roadmap');
   ok('Reprise : un seul jalon MVP sur la frise', await p.locator('.tl-canvas .ms', { hasText: 'MVP' }).count() === 1);
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
