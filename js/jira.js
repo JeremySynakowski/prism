@@ -77,7 +77,7 @@ function parseIssue(x) {
     parent: (f.parent && f.parent.key) || '',
     fixVersions: (f.fixVersions || []).map(v => ({ name: v.name, date: v.releaseDate || '' })),
     labels: f.labels || [], components: (f.components || []).map(c => c.name),
-    due: d(f.duedate), created: d(f.created), start: F.start ? d(f[F.start]) : '', team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
+    due: d(f.duedate), created: d(f.created), team: F.team ? fieldText(f[F.team]) : '', sp: F.sp ? num(f[F.sp]) : null,
     sprint: F.sprint ? activeSprints(sprintList(f[F.sprint])) : undefined,   // inconnu tant que le champ n'est pas associé
     sprints: F.sprint ? sprintList(f[F.sprint]) : undefined,   // historique (tickets reportés) ; absent des tickets lus avant cette version
     jw: Object.fromEntries(['bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => [k, F[k] ? num(f[F[k]]) : null])),   // valeurs WSJF de Jira
@@ -105,7 +105,7 @@ async function jiraSync(auto = false) {
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
   const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'created', 'issuelinks',
-    ...new Set(['start', 'team', 'sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => F[k]).filter(Boolean))].join(',');
+    ...new Set(['team', 'sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => F[k]).filter(Boolean))].join(',');
   jiraBusy = { n: 0 }; paintSync();
   try {
     const raw = await searchAll(jql, fields, n => { jiraBusy.n = n; paintSync(); });
@@ -269,7 +269,7 @@ async function jiraFields() {
     const all = await jira('/rest/api/3/field');
     const j = J();
     j.allFields = all.filter(f => f.custom || f.id === 'duedate').map(f => ({ id: f.id, name: f.name, type: (f.schema && f.schema.type) || '', custom: (f.schema && f.schema.custom) || '' })).sort((a, b) => a.name.localeCompare(b.name));
-    const guess = { start: [/^(start date|date de début|début)$/i, 'date'], team: [/^(team|équipe|equipe)$/i, null], sp: [/story point/i, 'number'],
+    const guess = { team: [/^(team|équipe|equipe)$/i, null], sp: [/story point/i, 'number'],
       bv: [/(business value|valeur m)/i, 'number'], tc: [/(time crit|urgence|criticit)/i, 'number'], rr: [/(risk reduction|réduction|opportunit)/i, 'number'],
       js: [[/^story point estimate$/i, /story points?/i, /(job size|taille)/i], 'number'], jd: [/^effort$/i, 'number'], ws: [/^(score )?wsjf( score)?$/i, 'number'] };
     // Plusieurs noms possibles : le premier reconnu l'emporte
@@ -326,7 +326,6 @@ function viewJira() {
     <p class="sub">Facultatif. Les noms de champs varient d’une entreprise à l’autre : chargez-les puis vérifiez l’association. Relancez ensuite une lecture du backlog.</p>
     <button class="btn" data-act="jira-fields">Charger les champs Jira</button>
     <div class="grid4" style="margin-top:6px">
-      <div><label class="f">Date de début (roadmap)</label>${sel('start', ['date', 'datetime'])}</div>
       <div><label class="f">Équipe (regroupement)</label>${sel('team', null)}</div>
       <div><label class="f">Story points</label>${sel('sp', ['number'])}</div>
       <div><label class="f">Sprint (sprint actif, tickets reportés)</label>${sel('sprint', ['array'])}</div>

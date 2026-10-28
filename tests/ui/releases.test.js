@@ -122,8 +122,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     est.est === true && est.s === await iso(33) && est.e === await iso(54), JSON.stringify(est));
   const estBar = p.locator('.bar.est[data-bar="PAY-14"]');
   ok('Barre estimée visible, hachurée, infobulle « estimée »', await estBar.count() === 1 && (await estBar.getAttribute('title')).includes('estimée')
-    && (await estBar.evaluate(e => getComputedStyle(e).backgroundImage)).includes('gradient') && await p.locator('.bar.est').count() === 1);
-  ok('Barres avec dates Jira inchangées', (await p.evaluate(() => itemDates(iss('PAY-10')))).s === '2026-09-01' && await p.locator('.bar[data-bar="PAY-10"]:not(.est)').count() === 1);
+    && (await estBar.evaluate(e => getComputedStyle(e).backgroundImage)).includes('gradient') && await p.locator('.bar.est').count() === 2 && await p.locator('.bar.est[data-bar="PAY-12"]').count() === 1);
+  const d10 = await p.evaluate(() => itemDates(iss('PAY-10')));
+  ok('Échéance Jira sans début placé : repère à l’échéance, pas de barre estimée (début Jira jamais lu)', d10.pt && d10.ptAt === 'e' && d10.e === '2026-11-30' && !d10.est
+    && await p.locator('.bar.pt[data-bar="PAY-10"]').count() === 1, JSON.stringify(d10));
   ok('Plus dans « Sans dates » une fois estimée', await p.locator('[data-act="tl-place"][data-key="PAY-14"]').count() === 0 && await p.locator('[data-act="tl-place"][data-key="PAY-16"]').count() === 1);
   ok('Légende : barre estimée', (await p.textContent('.tl-legend')).includes('Estimée'));
 
