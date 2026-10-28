@@ -103,7 +103,8 @@ function sprintHTML() {
   }).join('') || `<p>${esc(sprNoFuture)}</p>`;
   const act = r.active.map(x => `<section class="spr" id="spr-active"><h4>Sprint en cours : ${esc(x.name)}${x.end ? ` <span class="muted">· fin le ${frDate(x.end)} (${sprWhen(x.end)})</span>` : ''}</h4>
     ${x.risky.length ? `<p>${plural(x.risky.length, 'ticket')} risque${x.risky.length > 1 ? 'nt' : ''} de déborder${x.near ? '' : ' (reportés d’un sprint précédent)'} :</p>${x.risky.map(y => sprItem(y.i, esc(y.why.join(' · ')))).join('')}`
-      : '<p class="home-ok">✓ Aucun ticket ne semble devoir déborder</p>'}</section>`).join('');
+      : '<p class="home-ok">✓ Aucun ticket ne semble devoir déborder</p>'}
+    <p><button class="btn small" data-act="rv-open" data-name="${esc(x.name)}">Préparer la sprint review →</button></p></section>`).join('');
   return head + fut + act;
 }
 function openSprint() { drawerKey = SPRINT; drawerFrom = null; renderDrawer(); }

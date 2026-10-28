@@ -112,7 +112,7 @@ LES ONGLETS
 En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
-Roadmap, Story map, Découpage INVEST et Sprint planning ; « Discovery » regroupe les
+Roadmap, Story map, Découpage INVEST, Sprint planning et Sprint review ; « Discovery » regroupe les
 fiches de cadrage, les Entretiens et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
@@ -153,7 +153,8 @@ ACCUEIL
   sprint). Cliquez sur une clé pour ouvrir le ticket. Préparez le
   sprint dans Jira, puis relisez le backlog : Prism n'écrit rien.
   « Préparer le sprint planning → », sous chaque sprint à venir, ouvre
-  l'onglet Sprint planning sur ce sprint.
+  l'onglet Sprint planning sur ce sprint ; « Préparer la sprint
+  review → », sous le sprint en cours, l'onglet Sprint review.
 
 SPRINT PLANNING (menu Gestion du backlog)
 - Prépare ce que le PO apporte au sprint planning : un objectif de
@@ -190,6 +191,37 @@ SPRINT PLANNING (menu Gestion du backlog)
   « Effacer la préparation » la supprime.
 - Rien n'est écrit dans Jira : l'équipe y place les tickets, puis vous
   relisez le backlog (↻ Synchroniser). Les préparations sont dans les
+  sauvegardes et la synchronisation entre postes.
+
+SPRINT REVIEW (menu Gestion du backlog)
+- Prépare et accompagne la sprint review : ce qui a été terminé,
+  l'objectif du sprint, les retours des parties prenantes et ce que
+  cela change pour les releases. « Comment ça marche ? » explique
+  chaque partie.
+- Sprint : celui en cours (la review a lieu en fin de sprint), puis
+  les sprints terminés, du plus récent au plus ancien.
+- Objectif du sprint : celui de l'engagement figé au sprint planning,
+  sinon celui du sprint planning, sinon celui saisi dans Jira.
+  « Atteint ? » : Atteint, En partie ou Non atteint (un second clic
+  retire le choix) ; « Notes de la review » pour ce qu'il faut retenir.
+- Chiffres : tickets terminés dans ce sprint (stories, bugs, tâches
+  terminés dont c'est le dernier sprint dans Jira, comme la vélocité)
+  et leurs points, face à la vélocité habituelle. Si l'engagement a été
+  figé au sprint planning : tickets engagés terminés, points engagés,
+  tickets ajoutés en cours de sprint et tickets retirés du sprint.
+- « À montrer » : les tickets terminés, regroupés par Feature (ou
+  Epic). « Non terminés » : ceux qui retournent au backlog ou passent
+  au sprint suivant (ou terminés plus tard, pour un sprint ancien).
+- Retours des parties prenantes : écrivez le retour, choisissez son
+  type (Idée pour le backlog, Priorité à revoir, Remarque), ajoutez le
+  ticket concerné si besoin, puis « Ajouter » (ou Entrée) ; × le
+  supprime.
+- Releases : voyant et date probable de chaque release de la prévision
+  de release (onglet Roadmap), recalculés avec ce qui vient d'être
+  terminé.
+- « Copier le compte rendu » : texte à envoyer après la réunion
+  (objectif et verdict, chiffres, terminés, non terminés, retours,
+  releases). Rien n'est écrit dans Jira ; les reviews sont dans les
   sauvegardes et la synchronisation entre postes.
 
 WSJF (PRIORISATION)
@@ -667,7 +699,7 @@ PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
   le MÊME dossier synchronisé par OneDrive (Prism propose le dossier Prism
   de votre OneDrive), puis « Activer la synchronisation ».
 - Prism y recopie vos notes WSJF, dates, jalons, tranches, fiches
-  Discovery, entretiens, préparations de sprint planning, analyses INVEST et réglages, quelques secondes après chaque
+  Discovery, entretiens, préparations de sprint planning, sprint reviews, analyses INVEST et réglages, quelques secondes après chaque
   modification. Le bouton « ⇄ Postes » du bandeau montre où il en est.
 - Ce qui ne voyage pas : les tickets (relus dans Jira sur chaque poste),
   le token Jira, la clé IA, et le contenu des documents (ils restent sur
