@@ -422,10 +422,12 @@ ROADMAP
   retarde pas les releases suivantes (rattachez l'Epic / Feature à une
   autre release pour le prévoir). Effacer la date de livraison rouvre
   la release : un avertissement le signale avant l'enregistrement.
-- Epic / Feature terminée rattachée à une release : sa ligne est sur
+- Epic / Feature terminée (statut Jira terminé, ou toutes ses stories
+  terminées) rattachée à une release : sa ligne est sur
   fond vert et son rattachement est figé (« Terminée : rattachement
   figé » : menu « Release » inactif dans le tableau, sur la frise et
-  dans le détail du ticket, pas de « Retirer »). Rien de tout cela n'est
+  dans le détail du ticket, pas de « Retirer »). Sur la frise, une
+  release clôturée a son jalon et son bandeau en vert (« ✓ Terminée »). Rien de tout cela n'est
   écrit dans Jira.
 - Enchaînement : les releases se suivent dans l'ordre ; la date de
   Release 2 compte tout le travail restant de MVP, même non démarré (il

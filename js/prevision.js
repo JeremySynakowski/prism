@@ -25,9 +25,12 @@ const relDate = r => isDate(r.date) ? r.date : relJiraDate(r);
 const relClosed = r => !!r && isDate(r.delivered);
 // Date du jalon : date de livraison d'une release clôturée, sinon sa date prévue
 const relMarkDate = r => relClosed(r) ? r.delivered : relDate(r);
+// Epic / Feature terminée : statut Jira « terminé », ou toutes ses stories terminées (même règle partout : clôture de
+// la release, fond vert, rattachement figé)
+const relItemDone = i => !!i && (i.cat === 'done' || (p => !!p && p.done === p.total)(progress(i.key)));
 // Epic / Feature terminée rattachée à une release (elle-même ou par son Epic) : sa release ne change plus
 const REL_FROZEN = 'Terminée : rattachement figé';
-const relFrozen = i => !!i && !i.subtask && i.level >= 1 && i.cat === 'done' && relModel().of.has(i.key);
+const relFrozen = i => !!i && !i.subtask && i.level >= 1 && relItemDone(i) && relModel().of.has(i.key);
 const relOwn = k => { const id = LV(k).release; return id && relById(id) ? id : ''; };
 // Release d'un ticket : { id, by } (by : l'Epic / Feature rattachée qui la lui donne, lui-même ou un ancêtre), ou null
 function relOf(i) {
@@ -72,7 +75,7 @@ function relSetDate(id, value) { const r = relById(id); if (!r) return; r.date =
 function relOpenItems(id) {
   const of = relModel().of, work = ordered().filter(w => !w.subtask && w.level <= 0 && (of.get(w.key) || {}).id === id);
   return relItems(id).filter(i => {
-    if (i.cat === 'done') return false;
+    if (relItemDone(i)) return false;
     const w = work.filter(x => of.get(x.key).by.key === i.key);
     return !w.length || w.some(x => x.cat !== 'done');
   });
