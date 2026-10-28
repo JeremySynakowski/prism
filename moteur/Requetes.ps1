@@ -86,7 +86,7 @@ function Get-JiraErrorText {
 }
 
 function Invoke-JiraWsjfRequest {
-    # Seule écriture autorisée vers Jira : des nombres dans des champs personnalisés (notes et
+    # Écriture autorisée vers Jira (avec Invoke-JiraSprintRequest) : des nombres dans des champs personnalisés (notes et
     # score WSJF), ticket par ticket, après « Envoyer vers Jira ». La demande entière est vérifiée
     # avant la première écriture ; l'ordre du backlog n'est jamais modifié.
     param([System.Net.HttpListenerContext] $Context, $Session, [System.Net.Http.HttpClient] $Client)
@@ -117,6 +117,82 @@ function Invoke-JiraWsjfRequest {
                 $inner = $_.Exception
                 while ($inner.InnerException) { $inner = $inner.InnerException }
                 [ordered]@{ key = $u.key; ok = $false; error = ('Impossible de joindre Jira : ' + $inner.Message) }
+            }
+        }
+        Send-Json $Context ([ordered]@{ ok = $true; results = @($results) })
+    } catch {
+        try { Send-Json $Context ([ordered]@{ ok = $false; error = $_.Exception.Message }) 500 } catch {}
+    } finally {
+        try { $Context.Response.Close() } catch {}
+    }
+}
+
+function Test-SprintMove {
+    # Déplacement de tickets décidé au sprint planning : renvoie la raison du refus, ou une chaîne vide si
+    # toute la demande est conforme. Corps strict : { sprintId, add, remove }, rien d'autre ; sprintId entier
+    # positif ; add / remove : listes de 0 à 50 clés de ticket, au moins une clé en tout, sans doublon.
+    param($Body)
+    if ($null -eq $Body -or $Body -isnot [System.Management.Automation.PSCustomObject]) { return 'Demande non conforme.' }
+    $names = @($Body.PSObject.Properties | ForEach-Object { $_.Name })
+    foreach ($n in $names) { if ($n -cnotin @('sprintId', 'add', 'remove')) { return "Propriété non autorisée : $n" } }
+    $id = $Body.sprintId
+    if (-not ($id -is [int] -or $id -is [long]) -or $id -lt 1 -or $id -gt [int]::MaxValue) { return 'Identifiant de sprint non conforme.' }
+    $all = @()
+    foreach ($n in @('add', 'remove')) {
+        if ($names -notcontains $n) { continue }
+        $list = $Body.$n
+        if ($list -isnot [array]) { return "« $n » doit être une liste de clés." }
+        if ($list.Count -gt 50) { return 'Au plus 50 tickets par liste.' }
+        foreach ($k in $list) {
+            if ($k -isnot [string] -or $k -cnotmatch '^[A-Z][A-Z0-9_]*-\d+$') { return "Clé de ticket non conforme : $k" }
+        }
+        $all += $list
+    }
+    if ($all.Count -lt 1) { return 'Aucun ticket à déplacer.' }
+    if (@($all | Select-Object -Unique).Count -ne $all.Count) { return 'Un même ticket figure deux fois dans la demande.' }
+    return ''
+}
+
+function Invoke-JiraSprintRequest {
+    # Deuxième et dernière écriture autorisée vers Jira, après aperçu et confirmation de « Figer l'engagement »
+    # (sprint planning) : placer des tickets dans un sprint (POST /rest/agile/1.0/sprint/{id}/issue) et en
+    # renvoyer d'autres dans le backlog (POST /rest/agile/1.0/backlog/issue). Aucun autre appel ni champ ;
+    # la demande entière est vérifiée avant le premier appel. Jira traite chaque liste d'un bloc : son
+    # résultat vaut pour chacun de ses tickets.
+    param([System.Net.HttpListenerContext] $Context, $Session, [System.Net.Http.HttpClient] $Client)
+    try {
+        $body = $null
+        try { $body = Read-Body $Context.Request | ConvertFrom-Json } catch {}
+        $problem = Test-SprintMove $body
+        if ($problem) { Send-Json $Context ([ordered]@{ ok = $false; error = $problem }) 400; return }
+        $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Session.email + ':' + $Session.token))
+        $calls = @()
+        if ($body.add -and $body.add.Count) { $calls += , @(('/rest/agile/1.0/sprint/' + [string][long]$body.sprintId + '/issue'), [string[]]$body.add) }
+        if ($body.remove -and $body.remove.Count) { $calls += , @('/rest/agile/1.0/backlog/issue', [string[]]$body.remove) }
+        $results = foreach ($c in $calls) {
+            $keys = [string[]]$c[1]
+            $json = [ordered]@{ issues = $keys } | ConvertTo-Json -Depth 3 -Compress
+            $target = $Session.url + $c[0]
+            $msg = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, $target)
+            [void]$msg.Headers.TryAddWithoutValidation('Authorization', 'Basic ' + $basic)
+            [void]$msg.Headers.TryAddWithoutValidation('Accept', 'application/json')
+            $msg.Content = New-Object System.Net.Http.StringContent($json, $Utf8NoBom, 'application/json')
+            $err = ''
+            try {
+                $resp = $Client.SendAsync($msg).GetAwaiter().GetResult()
+                if (-not $resp.IsSuccessStatusCode) {
+                    $text = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+                    $err = Get-JiraErrorText $text ([int]$resp.StatusCode)
+                    if ([int]$resp.StatusCode -eq 404 -and $c[0] -ne '/rest/agile/1.0/backlog/issue') { $err = 'Sprint introuvable ou inaccessible : ' + $err }
+                }
+                Write-Host ("  Jira POST {0} ({1} ticket(s)) -> {2}" -f $c[0], $keys.Count, [int]$resp.StatusCode)
+            } catch {
+                $inner = $_.Exception
+                while ($inner.InnerException) { $inner = $inner.InnerException }
+                $err = 'Impossible de joindre Jira : ' + $inner.Message
+            }
+            foreach ($k in $keys) {
+                if ($err) { [ordered]@{ key = $k; ok = $false; error = $err } } else { [ordered]@{ key = $k; ok = $true } }
             }
         }
         Send-Json $Context ([ordered]@{ ok = $true; results = @($results) })

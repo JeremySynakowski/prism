@@ -9,7 +9,9 @@
 #    lecture de la Feature Jira, documents, IA ou moteur local, contrôle qualité.
 #  - Synchronisation entre postes (dossier moteur\Synchro.ps1) : vos données
 #    recopiées dans un dossier choisi (OneDrive), sans token ni clé IA.
-#  - N'écoute QUE sur la machine locale. Ne modifie jamais Jira.
+#  - N'écoute QUE sur la machine locale. Deux écritures vers Jira seulement,
+#    après aperçu et confirmation : notes et score WSJF (/api/jira/wsjf),
+#    tickets placés dans un sprint ou renvoyés dans le backlog (/api/jira/sprint).
 # =====================================================================
 param(
     [int]$Port = 47815,
@@ -226,10 +228,16 @@ while ($listener.IsListening) {
             continue
         }
 
-        # Seule écriture vers Jira : notes et score WSJF (champs personnalisés numériques)
+        # Écriture vers Jira : notes et score WSJF (champs personnalisés numériques)
         if ($path -eq '/api/jira/wsjf' -and $req.HttpMethod -eq 'POST') {
             if (-not $script:JiraSession) { Send-Json $ctx ([ordered]@{ ok = $false; error = 'Connectez-vous à Jira (onglet Jira).' }) 401; continue }
             Start-BackgroundRequest 'Invoke-JiraWsjfRequest' @{ Context = $ctx; Session = (Get-SessionCopy); Client = $client }
+            continue
+        }
+        # Deuxième et dernière écriture vers Jira : tickets placés dans un sprint ou renvoyés dans le backlog (sprint planning)
+        if ($path -eq '/api/jira/sprint' -and $req.HttpMethod -eq 'POST') {
+            if (-not $script:JiraSession) { Send-Json $ctx ([ordered]@{ ok = $false; error = 'Connectez-vous à Jira (onglet Jira).' }) 401; continue }
+            Start-BackgroundRequest 'Invoke-JiraSprintRequest' @{ Context = $ctx; Session = (Get-SessionCopy); Client = $client }
             continue
         }
         if ($path -eq '/api/invest/ai-test' -and $req.HttpMethod -eq 'POST') {

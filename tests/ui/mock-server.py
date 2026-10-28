@@ -211,6 +211,29 @@ class H(http.server.BaseHTTPRequestHandler):
                 if u['key'] == 'PAY-101' or x is None: res.append({"key": u['key'], "ok": False, "error": "Le champ « WSJF » ne peut pas être défini. Il n'est pas sur l'écran approprié, ou inconnu."}); continue
                 x['fields'].update(u['fields']); WRITES.setdefault(u['key'], {}).update(u['fields']); res.append({"key": u['key'], "ok": True})
             return self.send(200, {"ok": True, "results": res})
+        if p == '/api/jira/sprint':
+            # Deuxième écriture vers Jira (imite Invoke-JiraSprintRequest) : tickets placés dans un sprint ou renvoyés dans le
+            # backlog, d'un bloc par liste ; une liste qui contient PAY-201 simule un refus de Jira pour toute la liste
+            if not SESSION['auth']: return self.send(401, {"ok": False, "error": "Connectez-vous à Jira (onglet Jira)."})
+            d = b if isinstance(b, dict) else None
+            keyok = lambda l: isinstance(l, list) and len(l) <= 50 and all(isinstance(k, str) and re.match(r'^[A-Z][A-Z0-9_]*-\d+$', k) for k in l)
+            sid = (d or {}).get('sprintId')
+            add_, rem = (d or {}).get('add', []), (d or {}).get('remove', [])
+            if not (d is not None and set(d) <= {'sprintId', 'add', 'remove'} and isinstance(sid, int) and not isinstance(sid, bool) and sid > 0
+                    and keyok(add_) and keyok(rem) and add_ + rem and len(set(add_ + rem)) == len(add_ + rem)):
+                return self.send(400, {"ok": False, "error": "Demande non conforme"})
+            known = {s['id']: s for x in I for s in (x['fields'].get('customfield_10020') or []) if isinstance(s, dict)}
+            res = []
+            for keys, to in ((add_, known.get(sid, {"id": sid, "name": f"Sprint {sid}", "state": "future"})), (rem, None)):
+                if not keys: continue
+                if 'PAY-201' in keys: res += [{"key": k, "ok": False, "error": "Vous n'avez pas la permission de planifier ce ticket."} for k in keys]; continue
+                for k in keys:
+                    x = next((x for x in I if x['key'] == k), None)
+                    if x is None: res.append({"key": k, "ok": False, "error": "Ticket introuvable ou inaccessible."}); continue
+                    l = [s for s in (x['fields'].get('customfield_10020') or []) if isinstance(s, dict) and s['state'] == 'closed']
+                    x['fields']['customfield_10020'] = l + ([to] if to else [])
+                    res.append({"key": k, "ok": True})
+            return self.send(200, {"ok": True, "results": res})
         if p == '/api/invest/ai-test':
             return self.send(200, {"ok": True, "message": "Connexion IA réussie avec claude-opus-5-5"} if (b.get('ai') or {}).get('apiKey') else {"ok": False, "error": "Clé IA absente."})
         if p == '/api/invest/regenerate':

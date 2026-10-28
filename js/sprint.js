@@ -25,12 +25,13 @@ function sprintNeed() {
   if (!Object.values(S.issues).some(i => Array.isArray(i.sprints))) return 'Relisez le backlog (↻ Synchroniser) pour connaître les sprints des tickets.';
   return '';
 }
-// Tous les sprints connus par les tickets lus : Map nom → { name, state, start, end, goal } (sprint planning, sprint review)
+// Tous les sprints connus par les tickets lus : Map nom → { name, state, start, end, goal, id } (sprint planning, sprint review) ;
+// id : identifiant du sprint dans Jira, 0 s'il n'est pas connu (tickets lus avant cette version)
 function sprintIndex() {
   const m = new Map();
   Object.values(S.issues).forEach(i => (Array.isArray(i.sprints) ? i.sprints : []).forEach(s => {
-    const x = m.get(s.name) || { name: s.name, state: s.state, start: '', end: '', goal: '' };
-    x.start = x.start || s.start || ''; x.end = x.end || s.end || ''; x.goal = x.goal || s.goal || '';
+    const x = m.get(s.name) || { name: s.name, state: s.state, start: '', end: '', goal: '', id: 0 };
+    x.start = x.start || s.start || ''; x.end = x.end || s.end || ''; x.goal = x.goal || s.goal || ''; x.id = x.id || s.id || 0;
     m.set(s.name, x);
   }));
   return m;

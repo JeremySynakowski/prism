@@ -75,6 +75,7 @@ try {
     Assert-True 'pas de session au démarrage' (-not $s.authenticated -and -not $s.hasSavedToken)
     Assert-True 'relais refusé sans session (401)' ((Call GET '/jira/rest/api/3/myself').Status -eq 401)
     Assert-True 'écriture WSJF refusée sans session (401)' ((Call POST '/api/jira/wsjf' @{ updates = @(@{ key = 'PAY-11'; fields = @{ customfield_10050 = 8 } }) }).Status -eq 401)
+    Assert-True 'sprint : déplacement refusé sans session (401)' ((Call POST '/api/jira/sprint' @{ sprintId = 13; add = @('PAY-11') }).Status -eq 401)
     $r = Call POST '/api/jira/login' @{ url = 'https://evil.example.com'; email = 'po@x.fr'; token = 'bon-token'; remember = $true }
     Assert-True 'adresse non Atlassian refusée' ($r.Status -eq 401 -and $r.Data.error -match 'atlassian')
     $r = Call POST '/api/jira/login' @{ url = $jiraBase; email = 'po@x.fr'; token = 'mauvais'; remember = $true }
@@ -102,6 +103,31 @@ try {
     $codes = $bad | ForEach-Object { (Call POST '/api/jira/wsjf' @{ updates = @($_) }).Status }
     $w = Invoke-RestMethod "$jiraBase/__written"
     Assert-True 'WSJF : clé, champ ou valeur non conformes refusés (400), rien écrit' (@($codes | Where-Object { $_ -ne 400 }).Count -eq 0 -and -not $w.'PAY-13') "$codes"
+
+    # --- Sprint planning : tickets placés dans un sprint ou renvoyés dans le backlog (deuxième et dernière écriture autorisée)
+    function Get-JiraCalls { $c = Invoke-RestMethod "$jiraBase/__calls"; return ,@($c | ForEach-Object { $_ }) }
+    $n0 = (Get-JiraCalls).Count
+    Assert-True 'sprint : déplacement refusé sans clé de session (403)' ((Call POST '/api/jira/sprint' @{ sprintId = 13; add = @('PAY-11') } -NoKey).Status -eq 403)
+    $r = Call POST '/api/jira/sprint' @{ sprintId = 13; add = @('PAY-11', 'PAY-12'); remove = @('PAY-14') }
+    $new = @((Get-JiraCalls) | Select-Object -Skip $n0)
+    Assert-True 'sprint : tickets ajoutés au sprint et renvoyés dans le backlog, résultat ticket par ticket' ($r.Data.ok -and @($r.Data.results | Where-Object { $_.ok }).Count -eq 3 -and (@($r.Data.results | ForEach-Object { $_.key }) -join ',') -eq 'PAY-11,PAY-12,PAY-14') "$($r.Text)"
+    Assert-True 'sprint : seuls les deux appels Agile permis, avec les bonnes clés' ($new.Count -eq 2 -and $new[0].m -eq 'POST' -and $new[0].p -eq '/rest/agile/1.0/sprint/13/issue' -and $new[0].body -eq '{"issues":["PAY-11","PAY-12"]}' -and $new[1].m -eq 'POST' -and $new[1].p -eq '/rest/agile/1.0/backlog/issue' -and $new[1].body -eq '{"issues":["PAY-14"]}') "$($new | ConvertTo-Json -Compress)"
+    $n0 = (Get-JiraCalls).Count
+    $r = Call POST '/api/jira/sprint' @{ sprintId = 14; add = @('PAY-15') }
+    $new = @((Get-JiraCalls) | Select-Object -Skip $n0)
+    Assert-True 'sprint : une seule clé envoyée sous forme de liste, rien vers le backlog' ($r.Data.ok -and $new.Count -eq 1 -and $new[0].p -eq '/rest/agile/1.0/sprint/14/issue' -and $new[0].body -eq '{"issues":["PAY-15"]}') "$($r.Text) $($new | ConvertTo-Json -Compress)"
+    $r = Call POST '/api/jira/sprint' @{ sprintId = 999; add = @('PAY-11') }
+    Assert-True 'sprint : refus de Jira rapporté pour chaque ticket' ($r.Data.ok -and -not $r.Data.results[0].ok -and $r.Data.results[0].key -eq 'PAY-11' -and $r.Data.results[0].error -match 'existe pas') "$($r.Text)"
+    $keys60 = @(1..60 | ForEach-Object { "PAY-$_" })
+    $n0 = (Get-JiraCalls).Count
+    $bad = @(@{ sprintId = '13'; add = @('PAY-11') }, @{ sprintId = 1.5; add = @('PAY-11') }, @{ sprintId = 0; add = @('PAY-11') }, @{ sprintId = -3; add = @('PAY-11') },
+             @{ sprintId = '13/../../issue'; add = @('PAY-11') }, @{ add = @('PAY-11') }, @{ sprintId = 13; add = @('PAY-11/../../x') }, @{ sprintId = 13; add = @('pay-11') },
+             @{ sprintId = 13; remove = @(12) }, @{ sprintId = 13; add = 'PAY-11' }, @{ sprintId = 13; add = @('PAY-11'); fields = @{ summary = 'piraté' } },
+             @{ sprintId = 13; add = @(); remove = @() }, @{ sprintId = 13; add = $keys60 }, @{ sprintId = 13; add = @('PAY-11'); remove = @('PAY-11') }, @{ sprintId = 13; add = @('PAY-11', 'PAY-11') })
+    $codes = $bad | ForEach-Object { (Call POST '/api/jira/sprint' $_).Status }
+    $raw = CallRaw '/api/jira/sprint' 'pas du JSON'
+    Assert-True 'sprint : corps, clé ou sprint non conformes refusés (400), aucun appel à Jira' (@($codes | Where-Object { $_ -ne 400 }).Count -eq 0 -and $raw.Status -eq 400 -and (Get-JiraCalls).Count -eq $n0) "$codes / $($raw.Status) / $((Get-JiraCalls).Count - $n0) appel(s)"
+    Assert-True 'relais : déplacement de sprint refusé (405)' ((Call POST '/jira/rest/agile/1.0/sprint/13/issue' @{ issues = @('PAY-11') }).Status -eq 405)
 
     # --- Reconnexion avec le token mémorisé (token vide)
     [void](Call POST '/api/jira/logout' @{ forget = $false })

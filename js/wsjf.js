@@ -193,7 +193,7 @@ function wsjfCSV() {
 }
 
 /* --------------------- Envoi des notes WSJF vers Jira --------------------- */
-// Seule écriture de Prism vers Jira, sur demande : champs WSJF associés, jamais l'ordre du backlog.
+// Écriture de Prism vers Jira, sur demande : champs WSJF associés, jamais l'ordre du backlog (l'autre : sprint des tickets, planning.js).
 // Chaque taille va dans le champ de sa famille (jours ou Fibonacci) ; un seul champ « Score WSJF ».
 const fmtN = v => v === null || v === undefined ? '—' : String(v).replace('.', ',');
 // Taille : nommée par son champ Jira (« Story point estimate », « Effort »), car elle peut toucher l'estimation de l'équipe

@@ -10,21 +10,35 @@ function Reply($ctx, [int]$code, [string]$text, [string]$type = 'application/jso
     $ctx.Response.ContentLength64 = $bytes.Length; $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.Close()
 }
 $written = [ordered]@{}   # écritures reçues (PUT d'un ticket), consultables par GET /__written
+$calls = New-Object System.Collections.ArrayList   # toutes les requêtes autres que GET (méthode, chemin, corps), par GET /__calls
 while ($true) {
     $ctx = $listener.GetContext()
     $path = $ctx.Request.Url.AbsolutePath
     $method = $ctx.Request.HttpMethod
     if ($path -eq '/__written') { Reply $ctx 200 ('{' + (($written.Keys | ForEach-Object { '"' + $_ + '":' + $written[$_] }) -join ',') + '}'); continue }
+    if ($path -eq '/__calls') { Reply $ctx 200 ('[' + ($calls -join ',') + ']'); continue }
     $auth = [string]$ctx.Request.Headers['Authorization']
     $user = ''
     if ($auth.StartsWith('Basic ')) { $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($auth.Substring(6))) }
+    $body = ''
+    if ($method -ne 'GET') {
+        $reader = New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)
+        $body = $reader.ReadToEnd()
+        [void]$calls.Add((([ordered]@{ m = $method; p = $path; body = $body }) | ConvertTo-Json -Compress))
+    }
     $isIssuePut = $method -eq 'PUT' -and $path -match '^/rest/api/3/issue/([A-Z]+-\d+)$'
-    if ($method -ne 'GET' -and -not $isIssuePut) { Reply $ctx 405 '{"errorMessages":["écriture interdite pendant les tests"]}'; continue }
+    # Sprint planning : déplacer des tickets dans un sprint, ou les renvoyer dans le backlog
+    $isSprintMove = $method -eq 'POST' -and ($path -match '^/rest/agile/1\.0/sprint/\d+/issue$' -or $path -eq '/rest/agile/1.0/backlog/issue')
+    if ($method -ne 'GET' -and -not $isIssuePut -and -not $isSprintMove) { Reply $ctx 405 '{"errorMessages":["écriture interdite pendant les tests"]}'; continue }
     if (-not $user.EndsWith(':bon-token')) { Reply $ctx 401 '{"errorMessages":["Client must be authenticated"]}'; continue }
+    if ($isSprintMove) {
+        if ($path -eq '/rest/agile/1.0/sprint/999/issue') { Reply $ctx 400 '{"errorMessages":["Le sprint 999 n''existe pas."]}'; continue }
+        Reply $ctx 204 ''
+        continue
+    }
     if ($isIssuePut) {
         $issueKey = $Matches[1]
-        $reader = New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)
-        $text = $reader.ReadToEnd()
+        $text = $body
         if ($issueKey -eq 'PAY-99') { Reply $ctx 400 '{"errorMessages":[],"errors":{"customfield_10050":"Le champ « Business Value » ne peut pas être défini. Il n''est pas sur l''écran approprié, ou inconnu."}}'; continue }
         $written[$issueKey] = $text
         Reply $ctx 204 ''
