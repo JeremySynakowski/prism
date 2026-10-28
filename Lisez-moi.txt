@@ -112,7 +112,7 @@ LES ONGLETS
 En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
-Roadmap, Story map et Découpage INVEST ; « Discovery » regroupe les
+Roadmap, Story map, Découpage INVEST et Sprint planning ; « Discovery » regroupe les
 fiches de cadrage, les Entretiens et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
@@ -152,6 +152,45 @@ ACCUEIL
   d'un sprint terminé, ou encore « à faire » dans le dernier tiers du
   sprint). Cliquez sur une clé pour ouvrir le ticket. Préparez le
   sprint dans Jira, puis relisez le backlog : Prism n'écrit rien.
+  « Préparer le sprint planning → », sous chaque sprint à venir, ouvre
+  l'onglet Sprint planning sur ce sprint.
+
+SPRINT PLANNING (menu Gestion du backlog)
+- Prépare ce que le PO apporte au sprint planning : un objectif de
+  sprint et une proposition de tickets, comparée à la capacité de
+  l'équipe. « Comment ça marche ? » explique chaque partie.
+- Sprint : les sprints à venir et en cours lus dans Jira (champ
+  « Sprint » associé). Un sprint pas encore créé dans Jira, ou encore
+  vide, se prépare sous son nom (« Sprint pas encore dans les tickets
+  lus », puis « Préparer ») : il sera reconnu dès que des tickets y
+  seront placés.
+- Objectif du sprint : une phrase, pourquoi ce sprint a de la valeur.
+  Si un objectif est déjà saisi dans Jira, « Reprendre » le recopie.
+- Capacité : la vélocité de la prévision de release (historique des
+  sprints Jira, ou vélocité saisie dans Réglages), basse et haute,
+  multipliée par la disponibilité de l'équipe (100 % par défaut ; 80 %
+  si un cinquième de l'équipe est absent). C'est un repère : ajustez-le
+  avec l'équipe.
+- Tickets candidats : stories, bugs et tâches ouverts, dans l'ordre du
+  backlog Jira, sauf ceux déjà dans un autre sprint en cours ou à venir
+  (30 d'abord, puis « Afficher … de plus »). Au départ, la proposition
+  reprend les tickets du sprint Jira ; cochez ou décochez. Le cumul des
+  points et une ligne orange montrent où la capacité haute est
+  dépassée ; chaque ticket indique s'il est prêt (mêmes règles que
+  « Le sprint est-il prêt ? ») et s'il est déjà dans le sprint Jira.
+- Résumé : nombre de tickets et points proposés, verdict (« Trop
+  chargé », « Dans la fourchette », « De la marge »), tickets non
+  estimés et pas prêts, et écarts avec Jira (« À placer dans le sprint
+  Jira », « Dans le sprint Jira mais pas proposés »).
+- « Figer l'engagement » : à la fin de la réunion, garde la proposition
+  retenue (tickets, points, objectif) à la date du jour, pour la
+  comparer ensuite à ce qui a été livré. « Copier le plan » : texte à
+  coller dans un courriel, Teams ou Confluence. « Repartir du sprint
+  Jira » remet la proposition sur les tickets du sprint Jira ;
+  « Effacer la préparation » la supprime.
+- Rien n'est écrit dans Jira : l'équipe y place les tickets, puis vous
+  relisez le backlog (↻ Synchroniser). Les préparations sont dans les
+  sauvegardes et la synchronisation entre postes.
 
 WSJF (PRIORISATION)
 - « Comment ça marche ? », en haut de l'onglet, ouvre une aide pas à
@@ -618,7 +657,7 @@ PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
   le MÊME dossier synchronisé par OneDrive (Prism propose le dossier Prism
   de votre OneDrive), puis « Activer la synchronisation ».
 - Prism y recopie vos notes WSJF, dates, jalons, tranches, fiches
-  Discovery, entretiens, analyses INVEST et réglages, quelques secondes après chaque
+  Discovery, entretiens, préparations de sprint planning, analyses INVEST et réglages, quelques secondes après chaque
   modification. Le bouton « ⇄ Postes » du bandeau montre où il en est.
 - Ce qui ne voyage pas : les tickets (relus dans Jira sur chaque poste),
   le token Jira, la clé IA, et le contenu des documents (ils restent sur

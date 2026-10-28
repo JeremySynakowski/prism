@@ -1,0 +1,218 @@
+/* Prism — Onglet Sprint planning (menu Gestion du backlog) : la proposition du PO pour le prochain sprint. */
+'use strict';
+
+/* =====================================================================
+   Sprint planning : le PO arrive avec un objectif de sprint et une proposition de tickets, pris dans l'ordre du
+   backlog, à confronter à la capacité de l'équipe. Tout est calculé sur les tickets déjà lus (champ « Sprint »,
+   story points, liens) et la vélocité de la prévision de release ; la préparation reste dans Prism (S.scrum.plans,
+   voir scrumClean dans stockage.js) : rien n'est écrit dans Jira, c'est l'équipe qui place les tickets dans le sprint.
+   « Figer l'engagement » garde la proposition retenue (clés, points, objectif) pour la comparer à ce qui sera livré.
+   ===================================================================== */
+const PL = { sel: null, more: 0 };   // sprint affiché ; pages de tickets candidats en plus
+const PL_PAGE = 30;
+const plPlans = () => S.scrum.plans;
+const plOf = name => plPlans().find(p => p.sprint === name) || null;
+const plIn = (i, name) => (i.sprints || []).some(s => s.name === name);
+// Ticket déjà prévu dans un autre sprint en cours ou à venir : pas candidat (sauf s'il est déjà proposé)
+const plElsewhere = (i, name) => (i.sprints || []).some(s => s.name !== name && (s.state === 'active' || s.state === 'future'));
+const plSum = l => l.reduce((a, i) => a + (num(i.sp) || 0), 0);
+// Sprints que l'on peut préparer : à venir et en cours dans Jira (le sprint démarre souvent juste après le planning),
+// puis ceux préparés dans Prism sous un nom pas encore lu dans Jira
+function plChoices() {
+  const idx = sprintIndex(), by = s => (s.start || '9999') + '|' + s.name;
+  const jira = [...idx.values()].filter(s => s.state === 'future' || s.state === 'active')
+    .sort((a, b) => (a.state === b.state ? 0 : a.state === 'active' ? 1 : -1) || by(a).localeCompare(by(b), 'fr', { numeric: true }));
+  const own = plPlans().filter(p => !idx.has(p.sprint)).map(p => ({ name: p.sprint, state: '', start: '', end: '', goal: '' }));
+  return [...jira, ...own.filter(x => !jira.some(s => s.name === x.name))];
+}
+function plCur() {
+  const l = plChoices();
+  return l.find(s => s.name === PL.sel) || l.find(s => s.state === 'future') || l[0] || null;
+}
+// Proposition du sprint : celle enregistrée, sinon les tickets ouverts déjà dans le sprint Jira
+const plJiraKeys = name => ordered().filter(i => sprWork(i) && isOpen(i) && plIn(i, name)).map(i => i.key);
+const plKeys = name => { const p = plOf(name); return p ? p.keys : plJiraKeys(name); };
+function plEnsure(name) {
+  let p = plOf(name);
+  if (!p) { p = { sprint: name, goal: '', avail: 100, keys: plJiraKeys(name), committed: null }; plPlans().push(p); }
+  return p;
+}
+// Capacité : fourchette de vélocité × disponibilité de l'équipe (absences, congés), ou null si la vélocité est inconnue
+function plCap(p) {
+  const v = fcVelocity(), a = p ? p.avail : 100;
+  return v.src ? { v, avail: a, low: v.low * a / 100, high: v.high * a / 100 } : { v, avail: a, low: null, high: null };
+}
+const plVerdict = (pts, cap) => cap.high === null ? null : pts > cap.high ? 'over' : pts < cap.low ? 'under' : 'ok';
+const plRange = (lo, hi) => fcPts(lo) === fcPts(hi) ? fcPts(lo) : `${fcPts(lo)} à ${fcPts(hi)}`;
+// Modèle de l'écran : { s, p, keys, cand, sel, pts, unest, notReady, cap, verdict, toAdd, notProposed, missing }
+function plModel(s) {
+  const name = s.name, p = plOf(name), keys = new Set(plKeys(name)), c = healthCtx(), rules = sprintRules();
+  const all = ordered().filter(i => sprWork(i) && (keys.has(i.key) || (isOpen(i) && (plIn(i, name) || !plElsewhere(i, name)))));
+  let free = PL_PAGE * (1 + PL.more);
+  const cand = all.filter(i => keys.has(i.key) || plIn(i, name) || free-- > 0).map(i => ({ i, on: keys.has(i.key), jira: plIn(i, name),
+    why: isOpen(i) ? rules.map(r => ({ r, d: r.test(i, c) })).filter(x => x.d) : [] }));
+  const hidden = all.length - cand.length, sel = cand.filter(x => x.on), pts = plSum(sel.map(x => x.i)), cap = plCap(p);
+  return { s, p, cand, hidden, sel, pts, cap, verdict: plVerdict(pts, cap), unest: sel.filter(x => num(x.i.sp) === null).length,
+    notReady: sel.filter(x => x.why.length), toAdd: sel.filter(x => !x.jira && isOpen(x.i)).map(x => x.i.key),
+    notProposed: cand.filter(x => x.jira && !x.on && isOpen(x.i)).map(x => x.i.key), missing: [...keys].filter(k => !iss(k)) };
+}
+
+/* ---- Actions ---- */
+function plOpen(name) { PL.sel = name; PL.more = 0; drawerKey = null; $('#drawer-root').innerHTML = ''; go('planning'); }
+function plNew() {
+  const el = $('#pl-new'), name = el ? el.value.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  if (!name) return toast('Indiquez le nom du sprint, tel qu’il sera dans Jira (ex. Sprint 15)', 'err');
+  plEnsure(name); PL.sel = name; PL.more = 0; save(); render();
+}
+function plToggle(k, on) {
+  const s = plCur(); if (!s) return;
+  const p = plEnsure(s.name), set = new Set(p.keys);
+  if (on) set.add(k); else set.delete(k);
+  const pos = new Map(S.order.map((x, n) => [x, n]));
+  p.keys = [...set].sort((a, b) => (pos.has(a) ? pos.get(a) : 1e9) - (pos.has(b) ? pos.get(b) : 1e9));
+  save(); render();
+}
+function plFromJira() {
+  const s = plCur(); if (!s) return;
+  plEnsure(s.name).keys = plJiraKeys(s.name); save(); render(); toast('Proposition reprise du sprint Jira', 'ok');
+}
+function plGoalJira() {
+  const s = plCur(); if (!s || !s.goal) return;
+  plEnsure(s.name).goal = s.goal; save(); render();
+}
+async function plCommit() {
+  const s = plCur(); if (!s) return;
+  const m = plModel(s), p = plEnsure(s.name);
+  if (!m.sel.length) return toast('Cochez d’abord les tickets proposés pour ce sprint', 'err');
+  if (p.committed && !await confirmBox(`Remplacer l’engagement figé le ${frDate(p.committed.at)} par la proposition actuelle (${plural(m.sel.length, 'ticket')}, ${sprPt(m.pts)}) ?`)) return;
+  p.committed = { at: todayS(), goal: p.goal, items: m.sel.map(x => ({ key: x.i.key, sp: num(x.i.sp) })) };
+  save(); render(); toast(`Engagement figé : ${plural(m.sel.length, 'ticket')}, ${sprPt(m.pts)}`, 'ok');
+}
+async function plDelete() {
+  const s = plCur(), p = s && plOf(s.name); if (!p) return;
+  if (!await confirmBox(`Effacer la préparation du sprint « ${s.name} » (objectif, disponibilité, proposition${p.committed ? ', engagement figé' : ''}) ?\nJira n’est pas concerné.`)) return;
+  S.scrum.plans = plPlans().filter(x => x !== p); save(); render();
+}
+function plChange(el) {
+  const k = el.dataset.pl;
+  if (k === 'sprint') { PL.sel = el.value; PL.more = 0; render(); return; }
+  const s = plCur(); if (!s) return;
+  if (k === 'avail') { const v = num(el.value); plEnsure(s.name).avail = v === null ? 100 : Math.min(200, Math.max(0, Math.round(v))); save(); render(); return; }
+  if (k === 'goal') save();
+}
+function plInput(el) {
+  const s = plCur(); if (!s || el.dataset.pl !== 'goal') return;
+  plEnsure(s.name).goal = el.value.slice(0, 2000); saveSoon();
+}
+// Plan à partager (courriel, Teams, Confluence) : objectif, capacité, tickets proposés, points d'attention
+function plExport(m) {
+  const p = m.p || {}, s = m.s, goal = String(p.goal || '').trim(), dates = s.start || s.end ? ` (${s.start ? frDate(s.start) : '?'} → ${s.end ? frDate(s.end) : '?'})` : '';
+  const cap = m.cap.high === null ? 'Capacité inconnue (pas de vélocité)' : `Capacité estimée : ${plRange(m.cap.low, m.cap.high)} points (vélocité ${sprVel(m.cap.v)}, disponibilité ${m.cap.avail} %)`;
+  const line = x => `${x.i.key} ${x.i.summary} (${num(x.i.sp) === null ? 'non estimé' : sprPt(num(x.i.sp))})`;
+  const warn = [...m.notReady.map(x => `${x.i.key} pas prêt : ${x.why.map(w => w.d).join(', ')}`), m.toAdd.length ? `À placer dans le sprint Jira : ${m.toAdd.join(', ')}` : ''].filter(Boolean);
+  const text = [`Sprint planning · ${s.name}${dates}`, `Objectif : ${goal || 'à définir'}`, cap, `Proposition : ${plural(m.sel.length, 'ticket')}, ${sprPt(m.pts)}`,
+    ...m.sel.map((x, n) => `${n + 1}. ${line(x)}`), ...(warn.length ? ['', 'Points d’attention', ...warn.map(w => '- ' + w)] : [])].join('\n');
+  const html = `<h3>Sprint planning · ${esc(s.name)}${esc(dates)}</h3><p><strong>Objectif :</strong> ${esc(goal || 'à définir')}</p><p>${esc(cap)}</p>
+    <p><strong>Proposition :</strong> ${esc(plural(m.sel.length, 'ticket'))}, ${esc(sprPt(m.pts))}</p><ol>${m.sel.map(x => `<li>${esc(line(x))}</li>`).join('')}</ol>
+    ${warn.length ? `<h4>Points d’attention</h4><ul>${warn.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}`;
+  return { text, html };
+}
+function plCopy() {
+  const s = plCur(); if (!s) return;
+  const m = plModel(s); if (!m.sel.length) return toast('Aucun ticket proposé à copier', 'err');
+  const e = plExport(m);
+  copyRich(e.html, e.text).then(() => toast('Plan du sprint copié : collez-le dans un courriel, Teams ou Confluence', 'ok')).catch(() => toast('Copie impossible', 'err'));
+}
+
+/* ---- Aide « Comment ça marche ? » (fenêtre à sommaire helpModal, discovery.js) ---- */
+const PL_HELP_BTN = '<button class="btn small disc-help-btn" data-act="pl-help" title="Le rôle du PO, la capacité, la proposition, l’engagement">Comment ça marche ?</button>';
+const PL_HELP = () => [
+  ['role', 'Le rôle du PO', `<p>Au sprint planning, le PO arrive avec <b>un objectif de sprint</b> (pourquoi ce sprint a de la valeur) et <b>une proposition de tickets</b>, pris en haut du backlog ordonné. L’équipe choisit ce qu’elle peut faire : c’est elle qui s’engage.</p>
+    <p>Cet onglet prépare cette proposition avant la réunion et la projette pendant : objectif, capacité, tickets, points d’attention.</p>`],
+  ['capacite', 'La capacité', `<p>La capacité part de la <b>vélocité</b> de la prévision de release (historique des sprints Jira, ou vélocité saisie dans Réglages), en fourchette basse / haute.</p>
+    <p>La <b>disponibilité</b> la corrige pour ce sprint : 80 % si un cinquième de l’équipe est absent, 50 % pendant les congés. C’est un repère, pas un engagement : ajustez-le avec l’équipe.</p>`],
+  ['proposition', 'La proposition', `<ul class="disc-help-ul"><li>Les tickets candidats sont les stories, bugs et tâches ouverts, dans l’ordre du backlog Jira, qui ne sont pas déjà dans un autre sprint en cours ou à venir.</li>
+    <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster ; le cumul des points montre où la capacité haute est dépassée.</li>
+    <li>Un ticket « pas prêt » ne respecte pas la Definition of Ready (règles du panneau « Prochain sprint » : estimé, rattaché à un parent, non bloqué…) : à régler avant de s’engager.</li></ul>`],
+  ['engagement', 'L’engagement', `<p>À la fin de la réunion, <b>« Figer l’engagement »</b> garde la proposition retenue (tickets, points, objectif) à la date du jour. Elle servira à comparer ce qui était prévu à ce qui a été livré.</p>
+    <p>« Copier le plan » donne un texte à envoyer aux parties prenantes.</p>`],
+  ['jira', 'Et Jira ?', `<p>Prism ne modifie pas le sprint dans Jira : c’est l’équipe qui y place les tickets. Prism indique les écarts (« à placer dans le sprint Jira », « dans le sprint Jira mais pas proposés ») ; après avoir modifié le sprint dans Jira, relisez le backlog (↻ Synchroniser).</p>
+    <p>Un sprint pas encore créé dans Jira (ou encore vide) peut être préparé sous son nom : il sera reconnu dès que des tickets y seront placés.</p>`],
+];
+const plHelp = sec => helpModal('pl-help-root', 'Sprint planning : comment ça marche ?', PL_HELP(), sec, [{ label: 'Fermer' }]);
+
+/* ---- Rendu de l'onglet ---- */
+function plRowsHTML(m) {
+  let cum = 0, line = false;
+  const hi = m.cap.high;
+  return m.cand.map(x => {
+    const i = x.i, sp = num(i.sp);
+    if (x.on) cum += sp || 0;
+    const cap = x.on && hi !== null && !line && cum > hi ? (line = true, `<tr class="pl-cap"><td colspan="7">▲ Capacité haute atteinte (${fcPts(hi)} pts) : les tickets proposés en dessous risquent de ne pas tenir dans le sprint</td></tr>`) : '';
+    const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">⚠ Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : '<span class="home-ok">✓ Prêt</span>';
+    const f = fcFeat(i);
+    return `${cap}<tr data-pl-row="${esc(i.key)}" class="${x.on ? 'on' : ''}">
+      <td><input type="checkbox" data-plkey="${esc(i.key)}" ${x.on ? 'checked' : ''} aria-label="${esc('Proposer ' + i.key)}"></td>
+      <td>${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 70))}${f ? `<div class="muted">${esc(f.key)} · ${esc(short(f.summary, 50))}</div>` : ''}</td>
+      <td class="num">${sp === null ? '<span class="muted">?</span>' : fcPts(sp)}</td>
+      <td class="num">${x.on ? fcPts(cum) : ''}</td>
+      <td class="num">${scoreHTML(i.key)}</td>
+      <td>${ready}</td>
+      <td>${x.jira ? '<span class="chip" title="Déjà placé dans ce sprint dans Jira">Sprint Jira</span>' : ''}</td></tr>`;
+  }).join('');
+}
+function plSumHTML(m) {
+  const n = m.sel.length, cap = m.cap;
+  const verdict = m.verdict ? `pour une capacité de ${plRange(cap.low, cap.high)} : <span class="spr-v ${m.verdict}">${SPR_VERDICT[m.verdict]}</span>` : '<span class="muted">· capacité inconnue : pas de comparaison</span>';
+  const keys = l => l.map(k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`).join(', ');
+  return `<div class="pl-sum" id="pl-sum"><p><b>${plural(n, 'ticket')} proposé${n > 1 ? 's' : ''} · ${sprPt(m.pts)}</b> ${verdict}</p>
+    ${m.unest ? `<p class="muted">${plural(m.unest, 'ticket')} non estimé${m.unest > 1 ? 's' : ''} : la charge réelle est plus élevée.</p>` : ''}
+    ${m.notReady.length ? `<p><span class="home-warn">⚠</span> ${plural(m.notReady.length, 'ticket')} pas prêt${m.notReady.length > 1 ? 's' : ''} : ${keys(m.notReady.map(x => x.i.key))}</p>` : n ? '<p class="home-ok">✓ Tous les tickets proposés sont prêts</p>' : ''}
+    ${m.toAdd.length ? `<p id="pl-toadd">À placer dans le sprint Jira : ${keys(m.toAdd)}</p>` : ''}
+    ${m.notProposed.length ? `<p id="pl-notprop">Dans le sprint Jira mais pas proposés : ${keys(m.notProposed)}</p>` : ''}
+    ${m.missing.length ? `<p class="muted">${plural(m.missing.length, 'ticket')} proposé${m.missing.length > 1 ? 's' : ''} absent${m.missing.length > 1 ? 's' : ''} du backlog lu : ${esc(m.missing.join(', '))}</p>` : ''}</div>`;
+}
+function plCommitHTML(m) {
+  const c = m.p && m.p.committed;
+  if (!c) return '<p class="muted" id="pl-commit">Engagement pas encore figé : à la fin du planning, figez la proposition retenue pour la comparer ensuite à ce qui sera livré.</p>';
+  const pts = c.items.reduce((a, x) => a + (x.sp || 0), 0);
+  return `<p class="okbox" id="pl-commit">Engagement figé le ${frDate(c.at)} : ${plural(c.items.length, 'ticket')}, ${sprPt(pts)}${String(c.goal || '').trim() ? ` · objectif « ${esc(c.goal.trim())} »` : ''}.</p>`;
+}
+function viewPlanning() {
+  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Sprint planning</h2><span class="grow"></span>${PL_HELP_BTN}</div>
+    <p class="sub">Préparez votre proposition pour le sprint : un objectif, la capacité de l’équipe et les tickets pris dans l’ordre du backlog. Rien n’est écrit dans Jira : l’équipe y place les tickets, puis vous relisez le backlog.</p></section>`;
+  if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
+  const need = sprintNeed();
+  if (need) return head + `<section class="panel"><div class="hint">${esc(need)}</div></section>`;
+  const s = plCur();
+  const newBox = `<div class="toolbar pl-newbox"><label class="f" for="pl-new" style="margin:0">Sprint pas encore dans les tickets lus :</label>
+    <input type="text" class="f-input" id="pl-new" placeholder="Nom du sprint dans Jira, ex. Sprint 15" style="max-width:320px"><button class="btn" data-act="pl-new">Préparer</button></div>`;
+  if (!s) return head + `<section class="panel"><p>${esc(sprNoFuture)}</p>${newBox}</section>`;
+  PL.sel = s.name;
+  const m = plModel(s), p = m.p, cap = m.cap, st = { future: 'à venir', active: 'en cours' };
+  const opts = plChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)}${x.state ? ` (${st[x.state]})` : ' (préparé dans Prism)'}</option>`).join('');
+  const capTxt = cap.high === null ? `<b>Capacité inconnue</b> : sans vélocité, la proposition ne peut pas être comparée. Saisissez-la dans <button class="link" data-act="fc-settings">Réglages</button>.`
+    : `<b>Capacité estimée : ${plRange(cap.low, cap.high)} points</b> <span class="muted">(vélocité ${sprVel(cap.v)}, ${sprVelSrc(cap.v)} × disponibilité ${cap.avail} %)</span>`;
+  const jiraGoal = s.goal && s.goal !== (p ? p.goal : '') ? `<p class="muted" id="pl-jira-goal">Objectif saisi dans Jira : « ${esc(s.goal)} » <button class="btn small" data-act="pl-goal-jira">Reprendre</button></p>` : '';
+  return `${head}
+  <section class="panel" id="planning">
+    <div class="grid2"><div><label class="f" for="pl-sprint">Sprint</label><select class="f-input" id="pl-sprint" data-pl="sprint">${opts}</select>
+        ${s.start || s.end ? `<p class="muted" style="margin:4px 0 0">Du ${s.start ? frDate(s.start) : '?'} au ${s.end ? frDate(s.end) : '?'}</p>` : ''}</div>
+      <div><label class="f" for="pl-avail">Disponibilité de l’équipe (%)</label><input type="number" min="0" max="200" step="5" class="f-input" id="pl-avail" data-pl="avail" value="${cap.avail}" title="Absences, congés, formation : 80 % si un cinquième de l’équipe est absent"></div></div>
+    ${newBox}
+    <label class="f" for="pl-goal">Objectif du sprint</label>
+    <textarea class="f-input" id="pl-goal" data-pl="goal" rows="2" placeholder="Pourquoi ce sprint a de la valeur, en une phrase, ex. Un client peut payer sans contact en magasin">${esc(p ? p.goal : '')}</textarea>
+    ${jiraGoal}
+    <div class="hint pl-capbox">${capTxt}</div>
+    ${plSumHTML(m)}
+    <div class="toolbar"><button class="btn primary" data-act="pl-commit" title="Garder la proposition retenue (tickets, points, objectif) pour la comparer à ce qui sera livré">Figer l’engagement</button>
+      <button class="btn" data-act="pl-copy">Copier le plan</button>
+      <button class="btn" data-act="pl-jira" title="Remettre la proposition sur les tickets placés dans ce sprint dans Jira">Repartir du sprint Jira</button>
+      <span class="grow"></span>${p ? '<button class="btn danger" data-act="pl-del">Effacer la préparation</button>' : ''}</div>
+    ${plCommitHTML(m)}
+    <h3>Tickets candidats <span class="muted">(ordre du backlog)</span></h3>
+    <div class="tablewrap"><table class="grid pl-table"><thead><tr><th>Proposé</th><th>Ticket</th><th class="num">Points</th><th class="num" title="Points cumulés des tickets proposés">Cumul</th><th class="num">WSJF</th><th>Prêt ?</th><th>Jira</th></tr></thead>
+      <tbody>${plRowsHTML(m) || '<tr><td colspan="7" class="empty">Aucun ticket ouvert disponible : tous sont terminés ou déjà dans un autre sprint.</td></tr>'}</tbody></table></div>
+    ${m.hidden > 0 ? `<p><button class="btn small" data-act="pl-more">Afficher ${Math.min(PL_PAGE, m.hidden)} ticket${Math.min(PL_PAGE, m.hidden) > 1 ? 's' : ''} de plus</button> <span class="muted">(${m.hidden} autre${m.hidden > 1 ? 's' : ''} plus bas dans le backlog)</span></p>` : ''}
+  </section>`;
+}

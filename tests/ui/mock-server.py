@@ -103,6 +103,8 @@ def variant(name):
         for k in ('PAY-113', 'PAY-114'): get(k)['fields']['customfield_10020'] = [S14]
         get('PAY-114')['fields']['summary'] = 'Export <u>brut</u>'
         get('PAY-104')['fields']['customfield_10020'] = [S11, S12]
+        # Objectif du Sprint 13 saisi dans Jira (sprint planning), à échapper
+        S13['goal'] = 'Payer sans contact <b>en magasin</b>'
     if name == 'scrum':
         # Jira Scrum à deux niveaux (Epic → Story) : les Features disparaissent, leurs stories passent sous l'Epic,
         # qui devient le niveau juste au-dessus des stories (hierarchyLevel 1)
