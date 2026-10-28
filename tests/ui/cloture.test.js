@@ -203,6 +203,20 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Détail du ticket : « Clôture Jira »', (await p.textContent('.drawer .kv')).includes(`Clôture Jira`) && (await p.textContent('.drawer .kv')).includes(`Clôturée le ${await day(-3)}`));
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.locator('.tl-wrap').screenshot({ path: SHOT + '/05-roadmap-terminee.png' });
+  // Accueil, « Prochains jalons » : release livrée depuis moins de 30 jours en tête, texte vert, « Livrée le … »
+  await p.evaluate(() => { S.milestones.push({ id: 'ms-test', label: 'Démo client', date: addDays(todayS(), 5), kind: 'Démo' }); save(); });
+  await tab('home');
+  const okColor = await p.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ok)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+  let hm = p.locator('#home-milestones .home-ms-done');
+  ok('Accueil : release livrée dans « Prochains jalons », avec sa date de livraison', await hm.count() === 1 && (await hm.textContent()).includes('✓ MVP')
+    && (await hm.textContent()).includes(`Livrée le ${await day(-2)}`) && (await p.locator('#home-milestones li').first().getAttribute('class')) === 'home-ms-done', await hm.count() ? await hm.textContent() : '');
+  ok('Accueil : release livrée en texte vert, différent des autres jalons', await hm.evaluate(e => getComputedStyle(e).color) === okColor
+    && await p.locator('#home-milestones li:not(.home-ms-done)').first().evaluate(e => getComputedStyle(e).color) !== okColor);
+  await p.locator('#home-milestones').screenshot({ path: SHOT + '/06-accueil-jalons.png' });
+  await p.evaluate(id => { relById(id).delivered = addDays(todayS(), -40); save(); render(); }, mvp);
+  ok('Accueil : release livrée il y a plus de 30 jours, plus affichée', await p.locator('#home-milestones .home-ms-done').count() === 0 && !(await p.textContent('#home-milestones')).includes('MVP'));
+  await p.evaluate(([id, d]) => { relById(id).delivered = d; S.milestones = S.milestones.filter(m => m.id !== 'ms-test'); save(); render(); }, [mvp, await iso(-2)]);
+  await tab('roadmap');
 
   // Ticket rouvert dans Jira après la clôture : la release reste clôturée, le travail est signalé et non prévu
   await setCat(['PAY-11'], 'indeterminate');

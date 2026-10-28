@@ -129,7 +129,7 @@ ACCUEIL
   « Depuis la dernière lecture » (tickets nouveaux, terminés, modifiés,
   sortis du backlog), « À traiter » (tickets à corriger, par règle de
   santé du backlog), « Prochain sprint » (voir plus bas), « Top 5 WSJF »
-  (epics / features ouverts les mieux notés), « Prochains jalons » (roadmap) et « Discovery » (fiches par
+  (epics / features ouverts les mieux notés), « Prochains jalons » (roadmap ; en tête, en vert, les releases livrées depuis 30 jours avec leur date de livraison) et « Discovery » (fiches par
   statut, et fiches en attente : Feature à créer dans Jira, à découper
   en User Stories, à compléter ; et la ligne « tickets livrés sans
   bilan » : fiches dont la Feature est terminée dans Jira mais dont le
