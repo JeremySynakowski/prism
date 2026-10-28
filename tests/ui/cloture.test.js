@@ -1,7 +1,7 @@
 // Clôture des releases (onglet Roadmap) : une release n'est jamais terminée toute seule. Toutes ses Epics / Features
 // terminées : voyant « Prête à clôturer » ; le PO la clôture en saisissant sa date de livraison (bouton « Clôturer » de la
 // prévision, fenêtre « Gérer les releases » ou fenêtre de son jalon), refusé tant qu’une Epic / Feature est ouverte. Release clôturée : « Livrée le … », voyant
-// « Terminée », plus de rattachement, jalon à la date de livraison ; ticket rouvert ensuite : signalé, non prévu. Epic / Feature
+// « Terminée », rattachement d’une Epic / Feature terminée seulement (après confirmation), jalon à la date de livraison ; ticket rouvert ensuite : signalé, non prévu. Epic / Feature
 // terminée : ligne sur fond vert et rattachement figé (prévision, frise, détail, action refusée). Effacer la date de
 // livraison rouvre la release, en le disant. Reprise des données sans date de livraison. Aucune écriture vers Jira.
 const { chromium } = require('playwright');
@@ -149,15 +149,30 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   r = await rel(mvp);
   ok('Clôturée : date de livraison enregistrée', (await st()).slices[0].delivered === await iso(-2));
   ok('Clôturée : « Livrée le … » à la place de la date probable, voyant « Terminée »', r.date === `Livrée le ${await day(-2)}` && r.light === 'done' && r.state.includes('Terminée'), JSON.stringify(r));
-  ok('Clôturée : ni « + Ajouter » ni « Clôturer »', await p.locator(`#forecast select[data-fcadd="${mvp}"]`).count() === 0 && await p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"]`).count() === 0);
-  ok('Plus de rattachement : release clôturée absente des menus de la prévision (sauf la sienne)', !(await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp)
-    && (await opts('#forecast select[data-fcrel="PAY-11"]')).includes(mvp));
-  ok('Plus de rattachement : absente du menu de la frise', !(await opts('select[data-rmrel="PAY-14"]')).includes(mvp) && (await opts('select[data-rmrel="PAY-14"]')).includes(r2));
+  ok('Clôturée : plus de « Clôturer »', await p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"]`).count() === 0);
+  // Rattachement après livraison (fausse manipulation à corriger) : Epics / Features terminées seulement, après confirmation
+  const addSel = `#forecast select[data-fcadd="${mvp}"]`;
+  const addOpts = await opts(addSel);
+  ok('Release clôturée : « + Ajouter » ne propose que des Epics / Features terminées', addOpts.includes('PAY-15') && !addOpts.includes('PAY-14') && !addOpts.includes('PAY-13'), JSON.stringify(addOpts));
+  await pick(addSel, 'PAY-15');
+  ok('Rattacher à une release livrée : confirmation demandée', (await p.textContent('.modal header')).includes('release livrée') && (await p.textContent('.modal .body')).includes('PAY-15'));
+  await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
+  ok('Confirmation annulée : rien n’est rattaché', !((await st()).local['PAY-15'] || {}).release && await p.inputValue(addSel) === '');
+  await pick(addSel, 'PAY-15');
+  await p.locator('.modal footer button', { hasText: 'Rattacher' }).click();
+  ok('Confirmation acceptée : Epic / Feature terminée rattachée à la release livrée, puis figée', (await st()).local['PAY-15'].release === mvp
+    && await p.locator('#forecast select[data-fcrel="PAY-15"]').isDisabled());
+  await p.evaluate(() => { delete L('PAY-15').release; save(); render(); });
+  ok('Menus « Release » : la release clôturée reste proposée, marquée « (livrée) »', (await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp)
+    && (await p.locator(`#forecast select[data-fcrel="PAY-12"] option[value="${mvp}"]`).textContent()).includes('(livrée)') && (await opts('select[data-rmrel="PAY-14"]')).includes(mvp));
   await p.evaluate(() => openDrawer('PAY-13'));
-  ok('Plus de rattachement : absente du détail du ticket', !(await opts('.drawer select[data-lrel]')).includes(mvp));
+  ok('Détail du ticket : la release clôturée est proposée aussi', (await opts('.drawer select[data-lrel]')).includes(mvp));
+  await p.locator('.drawer select[data-lrel]').selectOption(mvp);
+  ok('Epic / Feature pas terminée vers une release livrée : refusée, sans confirmation', await p.locator('.modal').count() === 0 && (!(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp)
+    && await p.inputValue('.drawer select[data-lrel]') !== mvp);
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.evaluate(([k, id]) => relSet(k, id), ['PAY-13', mvp]);
-  ok('Action refusée vers une release clôturée', !(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp);
+  ok('Action refusée vers une release clôturée pour un ticket pas terminé', !(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp);
   const ms = p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' });
   const msX = async d => p.evaluate(d => { const m = lastModel; return m.X(d) - 5; }, d);
   ok('Frise : jalon à la date de livraison (et non plus à la date prévue)', await ms.count() === 1 && (await ms.getAttribute('title')).includes(`Livrée le ${await day(-2)}`)
@@ -166,7 +181,42 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Frise : release clôturée affichée « Terminée » (✓, jalon et bandeau en vert)', (await ms.textContent()).startsWith('✓') && await p.locator('.tl-canvas .ms.rel.done').count() === 1
     && (await p.locator('.tl-left .r.g.done').first().textContent()).includes('✓ Terminée') && await p.locator('.tl-canvas .band.done').count() === 1
     && await p.locator('.tl-canvas .ms.rel:not(.done)').count() === (await p.evaluate(() => S.slices.filter(s => !relClosed(s) && relMarkDate(s)).length)));
+  // Frise : Epic / Feature terminée (ici PAY-11 : stories toutes terminées, statut Jira encore en cours) en vert, avec ✓
+  const b11 = p.locator('.tl-canvas .bar[data-bar="PAY-11"]'), b12 = p.locator('.tl-canvas .bar[data-bar="PAY-12"]');
+  const row = k => p.locator('.tl-left .r', { has: p.locator('.key', { hasText: new RegExp(`^${k}$`) }) });
+  ok('Frise : Epic / Feature terminée en vert avec une coche ✓ (barre et colonne de gauche)', (await b11.getAttribute('class')).split(/\s+/).includes('done')
+    && await b11.locator('.tl-ck').count() === 1 && await row('PAY-11').locator('.tl-ck').count() === 1
+    && (await b11.getAttribute('title')).includes('terminée'), await b11.getAttribute('class'));
+  ok('Frise : Epic / Feature pas terminée ni verte ni cochée', !(await b12.getAttribute('class')).split(/\s+/).includes('done') && await b12.locator('.tl-ck').count() === 0
+    && await row('PAY-12').locator('.tl-ck').count() === 0);
+  ok('Frise : coche verte dans la colonne de gauche', await row('PAY-11').locator('.tl-ck').evaluate(e => getComputedStyle(e).color) === await p.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ok)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; }));
+  // Date de clôture Jira (champ « Résolu ») sous une Epic / Feature terminée : frise (colonne de gauche), détail, prévision
+  const res3 = await p.evaluate(() => S.issues['PAY-3'].resolved);
+  ok('Champ « Résolu » lu dans Jira', /^\d{4}-\d{2}-\d{2}$/.test(res3 || '') && await p.evaluate(() => /resolutiondate/.test(jiraSync.toString())), res3);
+  ok('Frise : « Clôturée le … » sous le titre d’une Epic clôturée dans Jira', (await row('PAY-3').locator('.tl-closed').textContent()) === `Clôturée le ${await p.evaluate(d => frDate(d), res3)}`);
+  ok('Frise : « À clôturer dans Jira » sous une Feature aux stories terminées, statut Jira encore en cours', (await row('PAY-11').locator('.tl-closed.todo').textContent()) === 'À clôturer dans Jira'
+    && await row('PAY-12').locator('.tl-closed').count() === 0);
+  await p.evaluate(() => { S.issues['PAY-10'].resolved = addDays(todayS(), -3); jiraDirty = true; save(); render(); });
+  ok('Prévision : date de clôture Jira sous « Terminée »', (await item('PAY-10')).state.includes(`Terminée`) && (await item('PAY-10')).state.includes(`Clôturée le ${await day(-3)}`)
+    && (await item('PAY-11')).state.includes('À clôturer dans Jira'), JSON.stringify(await item('PAY-10')));
+  await p.evaluate(() => openDrawer('PAY-10'));
+  ok('Détail du ticket : « Clôture Jira »', (await p.textContent('.drawer .kv')).includes(`Clôture Jira`) && (await p.textContent('.drawer .kv')).includes(`Clôturée le ${await day(-3)}`));
+  await p.click('.drawer header [data-act="close-drawer"]');
   await p.locator('.tl-wrap').screenshot({ path: SHOT + '/05-roadmap-terminee.png' });
+  // Accueil, « Prochains jalons » : release livrée depuis moins de 30 jours en tête, texte vert, « Livrée le … »
+  await p.evaluate(() => { S.milestones.push({ id: 'ms-test', label: 'Démo client', date: addDays(todayS(), 5), kind: 'Démo' }); save(); });
+  await tab('home');
+  const okColor = await p.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ok)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+  let hm = p.locator('#home-milestones .home-ms-done');
+  ok('Accueil : release livrée dans « Prochains jalons », avec sa date de livraison', await hm.count() === 1 && (await hm.textContent()).includes('✓ MVP')
+    && (await hm.textContent()).includes(`Livrée le ${await day(-2)}`) && (await p.locator('#home-milestones li').first().getAttribute('class')) === 'home-ms-done', await hm.count() ? await hm.textContent() : '');
+  ok('Accueil : release livrée en texte vert, différent des autres jalons', await hm.evaluate(e => getComputedStyle(e).color) === okColor
+    && await p.locator('#home-milestones li:not(.home-ms-done)').first().evaluate(e => getComputedStyle(e).color) !== okColor);
+  await p.locator('#home-milestones').screenshot({ path: SHOT + '/06-accueil-jalons.png' });
+  await p.evaluate(id => { relById(id).delivered = addDays(todayS(), -40); save(); render(); }, mvp);
+  ok('Accueil : release livrée il y a plus de 30 jours, plus affichée', await p.locator('#home-milestones .home-ms-done').count() === 0 && !(await p.textContent('#home-milestones')).includes('MVP'));
+  await p.evaluate(([id, d]) => { relById(id).delivered = d; S.milestones = S.milestones.filter(m => m.id !== 'ms-test'); save(); render(); }, [mvp, await iso(-2)]);
+  await tab('roadmap');
 
   // Ticket rouvert dans Jira après la clôture : la release reste clôturée, le travail est signalé et non prévu
   await setCat(['PAY-11'], 'indeterminate');

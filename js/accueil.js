@@ -62,12 +62,17 @@ function homeWsjf() {
     : '<p class="muted">Aucun epic ni feature ouvert n’est encore noté.</p>';
   return homeCard('wsjf', `Top ${HOME_TOP} WSJF <span class="muted">· ${FAMS.big}</span>`, body, '<button class="btn small" data-act="goto" data-tab="wsjf">Prioriser →</button>');
 }
-// ⑤ Prochains jalons de la roadmap (aujourd'hui compris)
+// ⑤ Prochains jalons de la roadmap (aujourd'hui compris), précédés des releases livrées depuis HOME_DELIVERED jours
+// (texte vert, « Livrée le … ») ; une release ouverte et datée est un jalon à venir
+const HOME_DELIVERED = 30;
 function homeMilestones() {
-  const t = todayS(), rels = S.slices.map(r => ({ label: r.name, date: relMarkDate(r), kind: 'Release' }));   // une release datée est un jalon (livrée : à sa date de livraison)
+  const t = todayS(), from = addDays(t, -HOME_DELIVERED);
+  const done = S.slices.filter(r => relClosed(r) && r.delivered >= from).sort((a, b) => a.delivered.localeCompare(b.delivered));
+  const rels = S.slices.filter(r => !relClosed(r)).map(r => ({ label: r.name, date: relDate(r), kind: 'Release' }));
   const list = [...S.milestones, ...rels].filter(m => isDate(m.date) && m.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, HOME_MS);
   const when = d => { const k = d2n(d) - d2n(t); return k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : `dans ${k} j`; };
-  const body = list.length ? `<ul class="home-list">${list.map(m => `<li><b>${esc(m.label)}</b> <span class="muted">${esc(m.kind || '')}</span><span class="home-right">${frDate(m.date)} · ${when(m.date)}</span></li>`).join('')}</ul>`
+  const doneLi = r => `<li class="home-ms-done" title="Release clôturée"><b>✓ ${esc(r.name)}</b> <span>Release livrée</span><span class="home-right">Livrée le ${frDate(r.delivered)}</span></li>`;
+  const body = list.length || done.length ? `<ul class="home-list">${done.map(doneLi).join('')}${list.map(m => `<li><b>${esc(m.label)}</b> <span class="muted">${esc(m.kind || '')}</span><span class="home-right">${frDate(m.date)} · ${when(m.date)}</span></li>`).join('')}</ul>`
     : '<p class="muted">Aucun jalon à venir : ajoutez-en dans la Roadmap.</p>';
   return homeCard('milestones', 'Prochains jalons', body, '<button class="btn small" data-act="goto" data-tab="roadmap">Roadmap →</button>');
 }

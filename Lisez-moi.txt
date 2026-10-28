@@ -129,7 +129,7 @@ ACCUEIL
   « Depuis la dernière lecture » (tickets nouveaux, terminés, modifiés,
   sortis du backlog), « À traiter » (tickets à corriger, par règle de
   santé du backlog), « Prochain sprint » (voir plus bas), « Top 5 WSJF »
-  (epics / features ouverts les mieux notés), « Prochains jalons » (roadmap) et « Discovery » (fiches par
+  (epics / features ouverts les mieux notés), « Prochains jalons » (roadmap ; en tête, en vert, les releases livrées depuis 30 jours avec leur date de livraison) et « Discovery » (fiches par
   statut, et fiches en attente : Feature à créer dans Jira, à découper
   en User Stories, à compléter ; et la ligne « tickets livrés sans
   bilan » : fiches dont la Feature est terminée dans Jira mais dont le
@@ -413,9 +413,11 @@ ROADMAP
   ouvertes) et les deux champs « Date de livraison » refusent la
   saisie, en citant les clés encore ouvertes.
 - Release clôturée : « Livrée le jj/mm/aaaa » et voyant « Terminée » à
-  la place de la date probable ; plus de « + Ajouter », et elle n'est
-  plus proposée dans les menus « Release » (tableau, frise, détail du
-  ticket) ; son jalon passe à la date de livraison. Si un ticket est
+  la place de la date probable ; son jalon passe à la date de
+  livraison. Pour corriger une fausse manipulation, on peut encore y
+  rattacher une Epic / Feature terminée (« + Ajouter », ou menus
+  « Release » où elle est marquée « (livrée) »), après confirmation ;
+  une Epic / Feature pas terminée est refusée. Si un ticket est
   rouvert dans Jira après la clôture, la release reste clôturée : sa
   ligne signale « ⚠ n tickets rouverts après livraison » et l'Epic /
   Feature concernée « ⚠ Rouverte après livraison » ; ce travail ne
@@ -427,7 +429,12 @@ ROADMAP
   fond vert et son rattachement est figé (« Terminée : rattachement
   figé » : menu « Release » inactif dans le tableau, sur la frise et
   dans le détail du ticket, pas de « Retirer »). Sur la frise, une
-  release clôturée a son jalon et son bandeau en vert (« ✓ Terminée »). Rien de tout cela n'est
+  release clôturée a son jalon et son bandeau en vert (« ✓ Terminée »),
+  et une Epic / Feature terminée a sa barre (ou son repère) en vert,
+  avec une coche ✓ aussi dans la colonne de gauche. Sous son titre (et
+  dans le détail du ticket, et sous « Terminée » dans la prévision) :
+  « Clôturée le … » (date « Résolu » de Jira), ou « À clôturer dans
+  Jira » si ses stories sont terminées mais pas son statut Jira. Rien de tout cela n'est
   écrit dans Jira.
 - Enchaînement : les releases se suivent dans l'ordre ; la date de
   Release 2 compte tout le travail restant de MVP, même non démarré (il
