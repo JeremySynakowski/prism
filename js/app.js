@@ -257,7 +257,6 @@ document.addEventListener('change', async e => {
   if (d.fcrel || d.rmrel) { relSet(d.fcrel || d.rmrel, el.value); return; }
   if (d.lrel) { relSet(drawerKey, el.value); return; }
   if (d.reldate) { relSetDate(d.reldate, el.value); return; }
-  if (d.fcitemdate) { relSetTarget(d.fcitemdate, el.value); return; }
   if (d.rmrank) { S.settings.roadmap.rank[d.rmrank] = el.checked; save(); render(); return; }
   if (d.rmopt) { S.settings.roadmap[d.rmopt] = el.checked; save(); render(); return; }
   if (d.rmsel) { S.settings.roadmap[d.rmsel] = el.value; if (d.rmsel !== 'group') tlScroll = null; save(); render(); return; }
@@ -265,11 +264,13 @@ document.addEventListener('change', async e => {
   if (d.smsel) { S.settings.storymap[d.smsel] = el.value; save(); render(); return; }
   if (d.smtypes) { S.settings.storymap[d.smtypes] = [...el.selectedOptions].map(o => o.value); save(); render(); return; }
   if (d.ld) {
-    const l = L(drawerKey), i = iss(drawerKey), cur = itemDates(i);
+    // Seule la date saisie est enregistrée : la fin venue de Jira (échéance, version) reste suivie ; un début vide reste vide
+    const l = L(drawerKey), cur = itemDates(iss(drawerKey));
     if (!isDate(el.value)) return;
-    l.start = d.ld === 'start' ? el.value : (l.start || cur.s || el.value);
-    l.end = d.ld === 'end' ? el.value : (l.end || cur.e || el.value);
-    if (l.end < l.start) { if (d.ld === 'start') l.end = l.start; else l.start = l.end; }
+    l[d.ld] = el.value;
+    // Début saisi sur des dates déduites (enfants, estimation) : leur fin est fixée aussi
+    if (d.ld === 'start' && !l.end && (cur.rollup || cur.est) && cur.e) l.end = cur.e;
+    if (l.start && l.end && l.end < l.start) { if (d.ld === 'start') l.end = l.start; else l.start = l.end; }
     save(); renderDrawer(); if (tab === 'roadmap') paintRank(); return;
   }
   if (d.lh) { L(drawerKey).horizon = el.value === '' ? null : +el.value; save(); return; }
