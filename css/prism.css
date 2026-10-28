@@ -572,3 +572,11 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .spr-v.over { background: var(--danger-soft); color: var(--danger); }
 .spr-v.ok { background: var(--ok-soft); color: var(--ok); }
 .spr-v.under { background: var(--accent-soft); color: var(--accent); }
+/* Sprint planning (planning.js) : proposition du PO, ligne de capacité */
+#planning .pl-newbox { margin: 8px 0 12px; }
+#planning .pl-capbox { margin: 12px 0 8px; }
+.pl-sum { background: var(--panel2); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+.pl-sum p { margin: 4px 0; }
+.pl-table tr.on td { background: var(--accent-soft); }
+.pl-table tr.pl-cap td { background: var(--warn-soft); color: var(--warn); font-weight: 600; font-size: 13px; }
+.pl-table td .muted { font-size: 12px; }

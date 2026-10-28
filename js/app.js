@@ -39,6 +39,15 @@ const ACT = {
   'chg-scope': a => { S.settings.changes.scope = a.dataset.v; save(); renderDrawer(); },
   'health': () => openHealth(),
   'sprint': () => openSprint(),
+  'pl-open': a => plOpen(a.dataset.name),
+  'pl-new': () => plNew(),
+  'pl-more': () => { PL.more++; render(); },
+  'pl-jira': () => plFromJira(),
+  'pl-goal-jira': () => plGoalJira(),
+  'pl-commit': () => plCommit(),
+  'pl-copy': () => plCopy(),
+  'pl-del': () => plDelete(),
+  'pl-help': a => plHelp(a.dataset.sec),
   'health-settings': () => { closeDrawer(); go('settings'); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
@@ -148,7 +157,7 @@ const ACT = {
   'pc-now': () => pcCheck(true),
   'pc-off': () => pcSetFolder(''),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, entretiens, séances de refinement, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, entretiens, séances de refinement, préparations de sprint, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
       + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
     await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },
@@ -173,6 +182,7 @@ document.addEventListener('input', e => {
   if (d.hyp) { discHypInput(el); return; }
   if (d.bil) { discRevInput(el); return; }
   if (d.ref) { refInput(el); return; }
+  if (d.pl) { plInput(el); return; }
   if (d.itw) { itwInput(el); return; }
   if (d.map) { mapInput(el); return; }
   if (el.id === 'iv-aikey') { try { localStorage.setItem(AI_KEY_STORE, el.value.trim()); } catch {} return; }
@@ -207,6 +217,8 @@ document.addEventListener('change', async e => {
   if (d.hyp) { discHypChange(el); return; }
   if (d.bil) { discRevChange(el); return; }
   if (d.ref) { refChange(el); return; }
+  if (d.pl) { plChange(el); return; }
+  if (d.plkey) { plToggle(d.plkey, el.checked); return; }
   if (d.itw || d.itwf || d.itwt) { itwChange(el); return; }
   if (d.map) { mapChange(el); return; }
   if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
@@ -302,6 +314,7 @@ $$('nav.tabs .tab-group').forEach(g => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ref === 'q') { e.preventDefault(); return refAddFirst(); }
+  if (e.key === 'Enter' && e.target.id === 'pl-new') { e.preventDefault(); return plNew(); }
   // Mode présentation de la séance : flèches gauche / droite pour changer de Story (hors saisie)
   if (REF.show && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return refStep(e.key === 'ArrowLeft' ? -1 : 1);
   if (e.key !== 'Escape') return;
@@ -314,7 +327,7 @@ document.addEventListener('keydown', e => {
 // Plein écran quitté par le navigateur (Échap, F11) : le mode présentation de la séance se ferme aussi
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, refinement: viewRefinement, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, refinement: viewRefinement, planning: viewPlanning, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */

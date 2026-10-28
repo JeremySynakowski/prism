@@ -49,12 +49,13 @@ function fieldText(v) {
 }
 // Sprints d'un ticket, dans l'ordre de Jira : objets { name, state, startDate… } (API actuelle) ou chaînes « …[state=ACTIVE,name=…] » ;
 // state en minuscules : active, closed ou future ; start / end (AAAA-MM-JJ, fin réelle sinon prévue) seulement s'ils sont connus
-// (durée des sprints de la prévision de release)
+// (durée des sprints de la prévision de release) ; goal : objectif du sprint saisi dans Jira (sprint planning), s'il y en a un
 function sprintList(v) {
   const day = x => { const s = String(x || '').slice(0, 10); return isDate(s) ? s : ''; };
-  const one = (name, state, start, end) => Object.assign({ name, state }, start ? { start } : {}, end ? { end } : {});
+  const one = (name, state, start, end, goal) => Object.assign({ name, state }, start ? { start } : {}, end ? { end } : {}, goal ? { goal } : {});
   return (Array.isArray(v) ? v : v ? [v] : []).map(s => {
-    if (typeof s !== 'string') return one(String((s && s.name) || ''), String((s && s.state) || '').toLowerCase(), day(s && s.startDate), day(s && s.completeDate) || day(s && s.endDate));
+    if (typeof s !== 'string') return one(String((s && s.name) || ''), String((s && s.state) || '').toLowerCase(), day(s && s.startDate), day(s && s.completeDate) || day(s && s.endDate),
+      typeof (s && s.goal) === 'string' ? s.goal.trim().slice(0, 500) : '');
     const g = k => (s.match(new RegExp(k + '=([^,\\]]*)')) || [])[1] || '';
     return one(g('name'), g('state').toLowerCase(), day(g('startDate')), day(g('completeDate')) || day(g('endDate')));
   }).filter(s => s.name);
