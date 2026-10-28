@@ -121,6 +121,7 @@ const ACT = {
   'disc-hyp-add': () => discHypAdd(),
   'disc-hyp-del': a => discHypDel(a.dataset.id),
   'disc-hyp-help': () => discHelp(),
+  'exp-help': () => expHelp(),
   'disc-help-sec': a => helpShow(a.closest('.disc-help-root'), a.dataset.sec),
   'disc-guide': a => discGuide(a.dataset.sec),
   'disc-go': a => discGo(a.dataset.part),
