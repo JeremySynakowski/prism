@@ -39,7 +39,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Connexion Jira (session serveur)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
   await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
   const F = (await st()).settings.jira.fields;
-  ok('Champs reconnus : début, équipe, story points, WSJF', F.start === 'customfield_10015' && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.ws === 'customfield_10060' && F.sprint === 'customfield_10020', JSON.stringify(F));
+  ok('Champs reconnus : équipe, story points, WSJF (plus de date de début Jira)', !F.start && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.ws === 'customfield_10060' && F.sprint === 'customfield_10020', JSON.stringify(F));
   ok('Tailles reconnues : « Story point estimate » (stories / tâches), « Effort » (epics / features)', F.js === 'customfield_10016' && F.jd === 'customfield_10070', JSON.stringify(F));
   await p.fill('[data-j="jql"]', 'project = PAY AND type != Epic ORDER BY rank');
   ok('Onglet Jira réservé au paramétrage', (await p.textContent('.panel [data-act="jira-sync"]')).includes('Enregistrer et lire le backlog') && await p.locator('#jira-result').count() === 0);
@@ -54,7 +54,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   s = await st();
   ok('Requête modifiée : pas de comparaison avec la lecture précédente', s.changes.queryChanged === true && (await p.textContent('#sync-status')).includes('requête Jira modifiée'));
   const i10 = s.issues['PAY-10'];
-  ok('Ticket lu : dates, équipe, liens, hiérarchie', i10.start === '2026-09-01' && i10.due === '2026-11-30' && i10.team === 'Alpha' && i10.blocks.includes('PAY-12') && s.issues['PAY-11'].blocks.includes('PAY-13') && s.issues['PAY-100'].parent === 'PAY-10' && s.issues['PAY-100'].sp === 1);
+  ok('Ticket lu : échéance (pas de date de début Jira), équipe, liens, hiérarchie', !i10.start && i10.due === '2026-11-30' && i10.team === 'Alpha' && i10.blocks.includes('PAY-12') && s.issues['PAY-11'].blocks.includes('PAY-13') && s.issues['PAY-100'].parent === 'PAY-10' && s.issues['PAY-100'].sp === 1);
   ok('WSJF pré-rempli depuis Jira sans écraser vos notes', s.local['PAY-100'].bv === 13 && s.local['PAY-100'].js === 2 && s.local['PAY-101'].bv === 5 && s.local['PAY-101'].js === 2);
   ok('Taille en jours reprise d’« Effort » pour les epics / features, sans taille Fibonacci', s.local['PAY-10'].jd === 45 && s.local['PAY-12'].jd === 12.5 && s.local['PAY-1'].jd === 120 && s.local['PAY-10'].js === undefined && s.local['PAY-1'].js === undefined, JSON.stringify([s.local['PAY-10'], s.local['PAY-1']]));
   const old2 = await p.evaluate(() => ({ l: S.local['PAY-2'], s: wsjf('PAY-2'), h: (healthReport().groups.find(g => g.r.id === 'wsjf') || { items: [] }).items.find(x => x.i.key === 'PAY-2') }));
@@ -166,7 +166,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Retour à la famille par défaut', !(await st()).settings.wsjf.famTypes.Bug);
   await tab('wsjf'); await famBtn('work').click();
 
-  // 3. Roadmap chronologique
+  // 3. Roadmap chronologique. Le début d'une barre n'est jamais lu dans Jira : il se place sur la roadmap. Ici, le PO a
+  // déjà placé le début de PAY-10, PAY-11 et PAY-12 ; leur fin vient de l'échéance Jira (PAY-12 n'en a pas : repère)
+  await p.evaluate(() => { [['PAY-10', '2026-09-01'], ['PAY-11', '2026-11-01'], ['PAY-12', '2026-10-15']].forEach(([k, d]) => { L(k).start = d; }); save(); });
   await tab('roadmap');
   await p.waitForSelector('#tl-scroll');
   const bars = await p.locator('.bar[data-bar]').count();
@@ -179,6 +181,25 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Dépendances Jira dessinées', deps === 2, deps + ' flèches');
   const red = await p.locator('svg.deps path[stroke="var(--danger)"]').count();
   ok('Conflit de dates en rouge (PAY-12 démarre avant la fin de PAY-10)', red >= 1);
+  // Échéance Jira sans début placé (PAY-13 : échéance 28/02/2027) : repère ◆ à l'échéance, sans barre ni durée inventée
+  let d13 = await p.evaluate(() => itemDates(iss('PAY-13')));
+  const pt13 = p.locator('.bar.pt[data-bar="PAY-13"]');
+  ok('Échéance sans début : repère à la date d’échéance, pas de barre de 4 semaines', d13.pt && d13.ptAt === 'e' && d13.s === '2027-02-28' && d13.e === '2027-02-28'
+    && await pt13.count() === 1 && (await pt13.getAttribute('title')).includes('tirez vers la gauche'), JSON.stringify(d13));
+  const d3 = await p.evaluate(() => itemDates(iss('PAY-3')));
+  ok('Epic dont la seule Feature datée n’a qu’une échéance : repère aussi (pas de barre d’un jour)', d3.rollup && d3.pt && d3.e === '2026-08-31' && await p.locator('.bar.pt[data-bar="PAY-3"]').count() === 1, JSON.stringify(d3));
+  await p.evaluate(() => openDrawer('PAY-13'));
+  ok('Détail : début vide, fin = échéance Jira, explication', await p.inputValue('.drawer [data-ld="start"]') === '' && await p.inputValue('.drawer [data-ld="end"]') === '2027-02-28'
+    && (await p.textContent('.drawer')).includes('Pas de début : saisissez-le ici') && !(await p.textContent('.drawer')).includes('Dates issues de Jira'));
+  await p.click('.drawer header [data-act="close-drawer"]');
+  // Tirer le repère vers la gauche : le début est placé, la fin reste l'échéance Jira (non figée dans Prism)
+  const bp = await pt13.boundingBox(), ppd = await p.evaluate(() => lastModel.ppd);
+  await p.mouse.move(bp.x + bp.width / 2, bp.y + bp.height / 2); await p.mouse.down();
+  await p.mouse.move(bp.x + bp.width / 2 - 30 * ppd, bp.y + bp.height / 2, { steps: 6 }); await p.mouse.up();
+  s = await st(); d13 = await p.evaluate(() => itemDates(iss('PAY-13')));
+  ok('Repère tiré vers la gauche : début placé, fin = échéance Jira non figée', !!s.local['PAY-13'].start && s.local['PAY-13'].start < '2027-02-28' && !s.local['PAY-13'].end
+    && !d13.pt && d13.e === '2027-02-28' && await p.locator('.bar[data-bar="PAY-13"]:not(.pt)').count() === 1, JSON.stringify([s.local['PAY-13'], d13]));
+  await p.evaluate(() => { delete L('PAY-13').start; save(); render(); });
   const pct = await p.locator('.tl-left .r', { hasText: 'PAY-10' }).locator('.pct').textContent();
   ok('Avancement calculé (3/5 = 60 %)', pct.trim() === '60 %', pct);
   await p.screenshot({ path: SHOT + '/03-roadmap.png' });
@@ -509,6 +530,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-ld="start"]', '2026-12-01'); await p.locator('[data-ld="start"]').dispatchEvent('change');
   s = await st();
   ok('Notes et dates modifiables dans le détail', s.local['PAY-13'].notes === 'À valider avec le métier' && s.local['PAY-13'].start === '2026-12-01');
+  ok('Début saisi dans le détail : la fin reste l’échéance Jira (non figée)', !s.local['PAY-13'].end && await p.inputValue('.drawer [data-ld="end"]') === '2027-02-28');
   await p.screenshot({ path: SHOT + '/06-drawer.png' });
   await p.click('.drawer header [data-act="close-drawer"]');
   ok('Flèche pointillée pour la dépendance de l’outil', await p.locator('svg.deps path[stroke-dasharray]').count() >= 1);

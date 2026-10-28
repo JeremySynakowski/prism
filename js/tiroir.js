@@ -47,7 +47,7 @@ function renderDrawer() {
         ${(i.labels || []).length ? `<dt>Labels</dt><dd>${esc(i.labels.join(', '))}</dd>` : ''}
         ${(i.sprints || []).length ? `<dt>Sprints</dt><dd>${i.sprints.map(s => esc(s.name) + (SPRINT_STATES[s.state] ? ` <span class="muted">(${SPRINT_STATES[s.state]})</span>` : '')).join(', ')}${carriedChip(i)}</dd>` : ''}
         ${i.sp !== null && i.sp !== undefined ? `<dt>Story points</dt><dd>${esc(i.sp)}</dd>` : ''}
-        <dt>Dates Jira</dt><dd>${i.start ? 'Début ' + frDate(i.start) : '<span class="muted">pas de début</span>'} · ${i.due ? 'Échéance ' + frDate(i.due) : '<span class="muted">pas d’échéance</span>'}</dd>
+        <dt>Échéance Jira</dt><dd>${i.due ? frDate(i.due) : '<span class="muted">pas d’échéance</span>'}</dd>
       </dl>
       ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ↗</a></p>` : ''}
       ${i.level >= 1 ? (() => { const an = analysesOf(i.key); return `<h4>Découpage INVEST</h4>${an ? `<p class="muted" style="margin:4px 0">Analyse du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s).</p>` : ''}
@@ -62,10 +62,12 @@ function renderDrawer() {
 
       <h4>Roadmap</h4>
       <div class="grid2">
-        <div><label class="f">Début sur la roadmap</label><input type="date" class="f-input" data-ld="start" value="${esc(d.s)}"></div>
-        <div><label class="f">Fin sur la roadmap</label><input type="date" class="f-input" data-ld="end" value="${esc(d.e)}"></div>
+        <div><label class="f">Début sur la roadmap</label><input type="date" class="f-input" data-ld="start" value="${esc(d.pt && d.ptAt === 'e' ? '' : d.s)}"></div>
+        <div><label class="f">Fin sur la roadmap</label><input type="date" class="f-input" data-ld="end" value="${esc(d.pt && d.ptAt === 's' ? '' : d.e)}"></div>
       </div>
-      <p class="muted" style="margin:4px 0">${d.ovr ? 'Dates ajustées dans l’outil. <button class="btn small" data-act="dates-reset">Revenir aux dates Jira</button>' : d.est ? 'Dates estimées : pas de dates dans Jira, position d’après sa release et la vélocité de la prévision.' : d.ns ? 'Travaux non démarrés : pas de date estimée tant qu’aucune story n’est en cours ou terminée.' : 'Dates issues de Jira (début, échéance ou date de version).'}</p>
+      <p class="muted" style="margin:4px 0">${d.ovr ? 'Dates ajustées dans l’outil. <button class="btn small" data-act="dates-reset">Revenir aux dates Jira</button>' : d.est ? 'Dates estimées : pas de dates dans Jira, position d’après sa release et la vélocité de la prévision.' : d.ns ? 'Travaux non démarrés : pas de date estimée tant qu’aucune story n’est en cours ou terminée.'
+        : d.pt && d.ptAt === 'e' ? 'Fin : échéance Jira (ou date de version). Pas de début : saisissez-le ici, ou tirez le repère ◆ vers la gauche sur la frise.'
+        : d.rollup ? 'Dates d’après ses éléments enfants datés.' : d.e ? 'Fin : échéance Jira (ou date de version).' : 'Pas de dates : placez-la sur la frise ou saisissez ses dates ici.'}</p>
       ${relDrawerHTML(i)}
       <div class="grid2">
         <div><label class="f">Objectif / thème</label><input type="text" class="f-input" data-lf="objective" value="${esc(l.objective || '')}" placeholder="ex. Réduire le churn"></div>
