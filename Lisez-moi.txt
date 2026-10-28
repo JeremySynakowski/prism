@@ -32,8 +32,8 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    tout seul au démarrage.
 3. Indiquez la clé du projet (ex. PAY). La requête JQL est facultative ;
    gardez « ORDER BY rank » pour respecter l'ordre du backlog Jira.
-4. « Charger les champs Jira » : l'outil propose les champs Date de début,
-   Équipe, Story points, Sprint (et vos champs WSJF s'ils existent :
+4. « Charger les champs Jira » : l'outil propose les champs Équipe,
+   Story points, Sprint (et vos champs WSJF s'ils existent :
    « Taille stories / tâches (Fibonacci) » reconnaît « Story point
    estimate », « Taille epics / features (jours) » reconnaît « Effort »).
    Vérifiez.
@@ -281,8 +281,12 @@ ROADMAP
 - Vue « Chronologie » : frise par mois, trimestres ou PI (cadence des PI
   dans Réglages), repère « Aujourd'hui ». Un titre coupé dans la colonne
   de gauche s'affiche en entier au survol.
-- Dates reprises de Jira (date de début, échéance, ou date de la version).
-  Un epic sans dates prend l'enveloppe de ses features.
+- Fin d'une barre reprise de Jira (« Date d'échéance », sinon date de la
+  version). Le début n'est jamais lu dans Jira : vous le placez sur la
+  roadmap. Sans début placé, un repère ◆ marque l'échéance : tirez-le
+  vers la gauche pour placer le début (ou saisissez-le dans le détail du
+  ticket), la fin suit toujours l'échéance Jira. Un epic sans dates
+  prend l'enveloppe de ses features.
 - Releases (MVP, Release 2… : les tranches de « Gérer les releases ») :
   rattachez-y vos Epics / Features (une release chacune), au choix dans
   le tableau « Prévision de release », dans le détail du ticket (champ
@@ -338,6 +342,12 @@ ROADMAP
   date probable (la fin de toutes ses Epics / Features), sa date prévue
   et son voyant. Date prévue : celle saisie dans le tableau (ou dans
   « Gérer les releases »), sinon celle de la version Jira du même nom.
+  Chaque Epic / Feature rattachée a sa sous-ligne ; sa date prévue est
+  son champ « Date d'échéance » dans Jira. S'il est vide, la sous-ligne
+  affiche « ⚠ Échéance à renseigner dans Jira » et un encadré au-dessus
+  du tableau liste ces Epics / Features : renseignez la date dans Jira,
+  puis relisez le backlog. En attendant, la date prévue de sa release
+  sert au voyant.
   Voyant « En avance » (vert plein) : fini avant la date prévue, même au
   rythme bas ; vert : fini pile à la date prévue au rythme bas ; orange : tenu seulement au
   rythme haut ; rouge : en retard même au rythme haut ; gris : pas de

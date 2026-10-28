@@ -9,10 +9,14 @@ function roadmapIssues() {
   const rm = S.settings.roadmap, types = rmTypes();
   return ordered().filter(i => types.includes(i.type) && (rm.showDone || i.cat !== 'done'));
 }
+/* Dates d'une ligne de la frise. Début : seulement celui placé sur la roadmap (barre glissée ou étirée, détail du
+   ticket : L(clé).start), jamais lu dans Jira. Fin : celle placée sur la roadmap, sinon l'échéance Jira, sinon la date
+   de sa version. Une seule date connue : repère (pt) à cette date, sans barre ni durée inventée ; s = e = cette date
+   pour le placement, ptAt dit laquelle des deux est connue ('e' : fin, 's' : début). */
 function itemDates(i, seen = new Set()) {
   const l = LV(i.key);
   const vd = (i.fixVersions || []).map(v => v.date).filter(isDate).sort().pop() || '';
-  let s = l.start || i.start || '', e = l.end || i.due || vd || '', rollup = false, est = false, ns = false;
+  let s = l.start || '', e = l.end || i.due || vd || '', rollup = false, est = false, ns = false, pt = false, ptAt = '';
   // Sans dates propres : on reprend l'enveloppe des enfants datés (ex. un epic d'après ses features) ;
   // estimée si tous ces enfants le sont
   if (!s && !e && i.level >= 1 && !seen.has(i.key)) {
@@ -23,10 +27,12 @@ function itemDates(i, seen = new Set()) {
   // Toujours sans dates : position estimée d'après sa release et la vélocité (relEstimates, prevision.js), sauf si ses
   // travaux n'ont pas démarré (ns : pas de barre, mention « Travaux non démarrés » sur sa ligne)
   if (!s && !e) { const x = relEstimates().get(i.key); if (x && x.ns) ns = true; else if (x) { s = x.s; e = x.e; est = true; } }
-  if (s && !e) e = addDays(s, 27);
-  if (e && !s) s = addDays(e, -27);
+  // Enveloppe réduite à un jour (enfants qui n'ont qu'une échéance) : repère aussi
+  if (rollup && s && s === e) { pt = true; ptAt = 'e'; }
+  if (s && !e) { e = s; pt = true; ptAt = 's'; }
+  if (e && !s) { s = e; pt = true; ptAt = 'e'; }
   if (s && e && e < s) e = s;
-  return { s, e, ovr: !!(l.start || l.end), rollup, est, ns };
+  return { s, e, ovr: !!(l.start || l.end), rollup, est, ns, pt, ptAt };
 }
 const parentLabel = k => iss(k) ? `${k} · ${iss(k).summary}` : k;
 function groupOf(i, shown) {
@@ -160,6 +166,13 @@ function tlHTML(m, interactive) {
         title="${esc(`${r.i.key} · ${r.i.summary}\nAucune story en cours ou terminée : pas de date estimée tant que les travaux n’ont pas démarré`)}">Travaux non démarrés</div>`;
       return;
     }
+    if (r.pt) {
+      const tip = r.ptAt === 'e' ? `Fin le ${frDate(r.e)} (échéance Jira ou date de version), pas de début${interactive ? ' : tirez vers la gauche pour placer le début' : ''}`
+        : `Début le ${frDate(r.s)}, pas de fin${interactive ? ' : tirez vers la droite pour placer la fin' : ''}`;
+      c += `<div class="bar pt ${esc(r.i.cat)} ${interactive ? 'edit' : ''}" ${interactive ? `data-bar="${esc(r.i.key)}"` : ''} data-pt="${r.ptAt}"
+        style="left:${m.X(r.s) + m.ppd / 2 - 8}px;top:${top + r.y + 7}px;width:16px;height:${ROW_H - 14}px" title="${esc(`${r.i.key} · ${r.i.summary}\n${tip}`)}"><span>${esc(r.i.summary)}</span></div>`;
+      return;
+    }
     const p = progress(r.i.key), w = Math.max(wOf(r.s, r.e), 8);
     const label = esc(simple ? r.i.summary : `${r.i.summary}`);
     const rel = r.est && relModel().of.get(r.i.key), estTip = r.est ? `\nDates estimées${rel ? ` (release ${relById(rel.id).name})` : ''} : pas de dates dans Jira, position d’après la vélocité de la prévision` : '';
@@ -194,6 +207,7 @@ function tlHTML(m, interactive) {
 function legendHTML() {
   return `<div class="tl-legend"><span><i style="background:var(--st-new)"></i>À faire</span><span><i style="background:var(--st-ind)"></i>En cours</span><span><i style="background:var(--st-done)"></i>Terminé</span>
     <span><i class="lg-est"></i>Estimée (sans dates Jira, travaux démarrés)</span>
+    <span><b class="lg-pt">◆</b> Échéance sans début (tirez vers la gauche pour placer le début)</span>
     <span><i style="background:var(--ms);width:10px;height:10px;transform:rotate(45deg)"></i>Jalon</span><span><i style="background:var(--accent);width:10px;height:10px;transform:rotate(45deg)"></i>Release</span><span><i style="background:var(--today);width:3px"></i>Aujourd’hui</span>
     ${S.settings.roadmap.deps ? '<span>→ Dépendance (pointillés : ajoutée dans l’outil, rouge : conflit de dates)</span>' : ''}</div>`;
 }
@@ -321,8 +335,8 @@ function rmHelpSections() {
       <dt>Maintenant / Ensuite / Plus tard</dt><dd>Des colonnes, sans dates : glissez les cartes de « À planifier » vers une colonne, ou d’une colonne à l’autre. Près du haut ou du bas de la fenêtre, la page défile toute seule.</dd></dl>
       <p>Le bouton « Classement » ajoute, à côté de l’une ou l’autre vue, le classement des epics, features ou stories dans l’ordre Jira ou WSJF.</p>
       ${tip('<b>Rien n’est écrit dans Jira</b> depuis la roadmap : dates ajustées, jalons, releases et colonnes restent dans Prism (sauvegardes et synchronisation entre postes comprises).')}`, 'Lire la roadmap'],
-    ['dates', 'Dates Jira et dates Prism', `<p>Une barre prend ses dates dans Jira : la date de début (champ associé dans l’onglet Jira), l’échéance, sinon la date de sa version. Une Epic sans dates prend l’enveloppe de ses Features datées.</p>
-      <p>Une seule date connue : la barre dure 4 semaines. Une date ajustée dans Prism (en glissant la barre, ou dans le détail du ticket : « Début sur la roadmap », « Fin sur la roadmap ») prend le pas sur Jira ; le symbole ✎ la signale au bout de la barre.</p>
+    ['dates', 'Dates Jira et dates Prism', `<p>La <b>fin</b> d’une barre vient de Jira : la « Date d’échéance », sinon la date de sa version. Le <b>début</b> n’est jamais lu dans Jira : c’est vous qui le placez sur la roadmap. Une Epic sans dates prend l’enveloppe de ses Features datées.</p>
+      <p>Une seule date connue (l’échéance, sans début placé) : un <b>repère</b> ◆ à cette date, sans barre. Tirez-le vers la gauche pour placer le début : la barre apparaît, et sa fin suit toujours l’échéance Jira. Vous pouvez aussi saisir le début dans le détail du ticket (« Début sur la roadmap »). Une date ajustée dans Prism (en glissant la barre, ou dans le détail : « Début sur la roadmap », « Fin sur la roadmap ») prend le pas sur Jira ; le symbole ✎ la signale au bout de la barre.</p>
       ${tip('<b>Revenir à Jira :</b> dans le détail du ticket, « Revenir aux dates Jira ». Une date modifiée dans Jira ne remplace pas une date ajustée dans Prism tant que vous ne revenez pas aux dates Jira.')}`, 'Lire la roadmap'],
     ['est', 'Barres estimées', `<p>Une barre <b>hachurée</b> est une estimation : l’Epic / Feature n’a pas de dates dans Jira, mais elle est rattachée à une release. Prism la place d’après la vélocité de la prévision de release et ses points restants ; les releases s’enchaînent dans leur ordre.</p>
       <p>Il faut des stories estimées, une vélocité connue et au moins une story en cours ou terminée. Tant qu’aucune n’a démarré, la ligne reste sur la frise avec la mention « Travaux non démarrés », sans barre. Le survol de la barre dit pourquoi ses dates sont estimées.</p>
@@ -345,6 +359,7 @@ function rmHelpSections() {
       <p><b>Jalons</b> : « + Jalon » (date, libellé, type : ${MS_KINDS.map(esc).join(', ')}) ; un clic sur un jalon le modifie ou le supprime. Le ▾ à côté de « + Jalon » propose « Versions Jira → jalons » : un jalon par version Jira ayant une date de livraison.</p>
       ${tip('Un jalon qui porte le nom d’une release devient sa date prévue : pas de doublon.')}`, 'Planifier'],
     ['forecast', 'Prévision de release', `<p>Le bouton « Prévision de release » ouvre, sous la roadmap, le panneau qui répond à « tient-on la release ? » : pour chaque release et chacune de ses Epics / Features, la date probable d’après la vélocité, comparée à la date prévue, avec un voyant.</p>
+      <p>Date prévue d’une Epic / Feature : son champ « Date d’échéance » dans Jira. S’il est vide, une alerte demande de le renseigner dans Jira (puis relisez le backlog) ; la date prévue de sa release sert en attendant.</p>
       <p>Le détail du calcul est dans le panneau lui-même (« Comment c’est calculé ? »). Le même calcul place les barres estimées de la frise.</p>`, 'Planifier'],
     ['simple', 'Vue parties prenantes', `<p>« Affichage ▾ », case « Vue parties prenantes » : la roadmap masque les clés Jira, l’avancement, les scores et les menus « Release ». Il reste les titres, les barres et les jalons.</p>
       <p>Pour une réunion, un écran partagé, ou avant d’exporter et d’imprimer : l’export reprend cette vue.</p>`, 'Partager'],
@@ -421,13 +436,14 @@ function bindRoadmap(v) {
       const bar = e.target.closest('.bar[data-bar]'); if (!bar || e.button !== 0) return;
       e.preventDefault();
       const key = bar.dataset.bar, m = lastModel, r = m.rows.find(x => x.i.key === key);
-      const mode = e.target.classList.contains('l') ? 'l' : e.target.classList.contains('r') ? 'r' : 'm';
-      const x0 = e.clientX, left0 = parseFloat(bar.style.left), w0 = parseFloat(bar.style.width), len = d2n(r.e) - d2n(r.s);
+      // Repère (une seule date) : il s'étire du côté de la date manquante
+      const mode = r.pt ? (r.ptAt === 'e' ? 'l' : 'r') : e.target.classList.contains('l') ? 'l' : e.target.classList.contains('r') ? 'r' : 'm';
+      const x0 = e.clientX, left0 = r.pt ? m.X(r.s) : parseFloat(bar.style.left), w0 = r.pt ? m.ppd : parseFloat(bar.style.width), len = d2n(r.e) - d2n(r.s);
       let ds = 0, de = 0, moved = false;
       bar.setPointerCapture(e.pointerId);
       const mv = ev => {
         const dd = Math.round((ev.clientX - x0) / m.ppd);
-        if (Math.abs(ev.clientX - x0) > 3) moved = true;
+        if (Math.abs(ev.clientX - x0) > 3) { moved = true; bar.classList.remove('pt', 'narrow'); }   // le repère devient une barre pendant le geste
         if (mode === 'm') { ds = de = dd; } else if (mode === 'l') { ds = Math.min(dd, len); de = 0; } else { de = Math.max(dd, -len); ds = 0; }
         bar.style.left = (left0 + ds * m.ppd) + 'px';
         bar.style.width = Math.max(8, w0 + (de - ds) * m.ppd) + 'px';
@@ -436,8 +452,12 @@ function bindRoadmap(v) {
       const up = () => {
         bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up);
         if (!moved) return openDrawer(key);
-        const l = L(key); l.start = addDays(r.s, ds); l.end = addDays(r.e, de);
-        save(); render(); toast(`${key} : ${frDate(l.start)} → ${frDate(l.end)}`, 'ok');
+        // Seul le bord tiré est enregistré dans Prism : la fin venue de Jira (échéance, version) reste suivie ; dates
+        // déduites (enfants, estimation) : les deux sont fixées
+        const l = L(key), ns = addDays(r.s, ds), ne = addDays(r.e, de);
+        if (mode !== 'r' || l.start || !r.pt) l.start = ns;
+        if (mode !== 'l' || l.end || r.rollup || r.est) l.end = ne;
+        save(); render(); toast(`${key} : ${frDate(ns)} → ${frDate(ne)}`, 'ok');
       };
       bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up);
     });
