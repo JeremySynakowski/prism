@@ -113,7 +113,7 @@ En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
 Roadmap, Story map, Découpage INVEST, Sprint planning et Sprint review ; « Discovery » regroupe les
-fiches de cadrage, les Entretiens et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
+fiches de cadrage, les Entretiens, les Expériences et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
 
@@ -131,7 +131,8 @@ ACCUEIL
   statut, et fiches en attente : Feature à créer dans Jira, à découper
   en User Stories, à compléter ; et la ligne « tickets livrés sans
   bilan » : fiches dont la Feature est terminée dans Jira mais dont le
-  bilan n'est pas fait).
+  bilan n'est pas fait ; et, s'il y a des hypothèses, la ligne
+  « Expériences » : nombre en cours, à tester d'abord, et alertes).
 - Cliquez sur une clé pour ouvrir le détail du ticket, sur une fiche
   pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
   l'onglet correspondant. Raccourcis : nouvelle fiche de cadrage,
@@ -493,8 +494,15 @@ DISCOVERY
   infirmée, non concluante). Une matrice importance × preuve range les
   hypothèses ; « À tester d'abord » regroupe les importantes encore peu
   prouvées.
+  Chaque expérience a aussi son « Début de l'expérience » et sa « Fin
+  prévue » (la fin ne peut pas précéder le début). Prism vous alerte,
+  sur la carte de l'hypothèse et dans l'onglet Expériences, quand une
+  expérience est lancée sans critère de succès, ou quand sa fin prévue
+  est passée sans verdict ; rien n'est bloqué.
+  Learning card : une fois le verdict rendu, deux champs apparaissent,
+  « Nous avons appris… » et « Donc nous allons… ».
   « Comment ça marche ? », à côté du titre de la section, ouvre une aide
-  (pourquoi, types, bien écrire, matrice, test card, entretiens, effet sur
+  (pourquoi, types, bien écrire, matrice, test card, learning card, entretiens, effet sur
   la fiche, exemple, erreurs courantes) ; Échap la ferme. Laissez la souris
   sur « Importance », « Preuve actuelle » ou « Critère de succès » pour
   voir la question à vous poser.
@@ -508,7 +516,8 @@ DISCOVERY
   abandonnées, avec la raison de l'abandon.
 - « Copier pour Jira » (barre en haut de la fiche) : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
-  à coller dans Jira, avec les hypothèses confirmées et leur résultat.
+  à coller dans Jira, avec les hypothèses confirmées, leur résultat et
+  leur learning card (« Appris : … — Suite : … »).
   Prism ne crée pas la Feature : créez-la vous-même.
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
@@ -623,6 +632,20 @@ ENTRETIENS (menu Discovery)
   titre est le thème, rattachée aux entretiens du thème. Aucun propos
   de participant n'y est recopié : rien ne part dans l'export de la
   fiche ni chez le fournisseur d'IA lors d'un découpage INVEST.
+
+EXPÉRIENCES (menu Discovery)
+- Les hypothèses de toutes vos fiches de cadrage, en quatre colonnes :
+  « À tester d'abord » (importantes, peu prouvées, pas encore lancées),
+  « En cours » (début de l'expérience saisi, verdict à rendre ; celles
+  dont la fin prévue est passée en premier), « Plus tard » (les autres
+  pas encore lancées) et « Tranchées » (verdict rendu, avec résultat et
+  learning card).
+- En haut, le nombre d'alertes : expériences lancées sans critère de
+  succès, fins prévues passées sans verdict.
+- L'onglet ne fait qu'afficher : tout se saisit dans la fiche. Le nom de
+  la fiche, sur chaque carte, ouvre la fiche sur ses hypothèses.
+- Les fiches abandonnées ne sont pas reprises. Le contenu des entretiens
+  n'apparaît jamais dans cet onglet. Rien n'est envoyé à Jira ni à l'IA.
 
 DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
 - Transforme une Feature Jira (ou une description libre) en User Stories

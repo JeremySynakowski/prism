@@ -88,8 +88,12 @@ function homeDiscovery() {
   const ship = all.filter(f => f.status !== 'drop' && discShipped(f) && !discRevDone(f)), k = ship.length;
   const bilan = k ? `<p id="home-bilan"><span class="home-warn">⚠</span> ${plural(k, 'ticket')} ${esc(lvl1Label())} livré${k > 1 ? 's' : ''} sans bilan : ${ship.map(f =>
     `<button class="link" data-act="disc-open" data-id="${esc(f.id)}">${esc(f.title || 'Sans titre')}</button>`).join(', ')}</p>` : '';
+  // Expériences (voir experiences.js) : en cours, à tester d'abord, alertes ; seulement s'il y a des hypothèses
+  const x = expStats();
+  const exp = x.total ? `<p id="home-exp">Expériences : ${x.run} en cours · ${x.first} à tester d’abord${x.alerts ? ` · <span class="home-warn">⚠ ${plural(x.alerts, 'alerte')}</span>` : ''}</p>` : '';
   return homeCard('discovery', `Discovery <span class="muted">(${plural(all.length, 'fiche')})</span>`,
-    `<p>${counts}${done ? ` <span class="disc-st done">${done} Discovery terminée${done > 1 ? 's' : ''}</span>` : ''}</p>${list ? `<ul class="home-list">${list}</ul>` : homeOk('Aucune fiche en attente d’une étape')}${bilan}`, more);
+    `<p>${counts}${done ? ` <span class="disc-st done">${done} Discovery terminée${done > 1 ? 's' : ''}</span>` : ''}</p>${list ? `<ul class="home-list">${list}</ul>` : homeOk('Aucune fiche en attente d’une étape')}${bilan}${exp}`,
+    more + (x.total ? ' <button class="btn small" data-act="goto" data-tab="experiences">Expériences →</button>' : ''));
 }
 function viewHome() {
   const shortcuts = [
