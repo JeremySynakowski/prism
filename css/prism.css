@@ -248,6 +248,7 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .fc-item .fc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fc-item .link, .fc-item .type { flex: none; white-space: nowrap; }
 .fc-jira { font-size: 12px; margin-top: 2px; white-space: nowrap; }
+.fc-nodue { color: var(--warn); font-weight: 600; font-size: 12px; white-space: nowrap; }
 .fc-acts { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
 .fc-acts select { font-size: 12px; padding: 1px 4px; }
 .fc-table tr.fc-add td { padding-left: 22px; font-size: 13px; }

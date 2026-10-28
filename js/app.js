@@ -245,7 +245,6 @@ document.addEventListener('change', async e => {
   if (d.fcrel || d.rmrel) { relSet(d.fcrel || d.rmrel, el.value); return; }
   if (d.lrel) { relSet(drawerKey, el.value); return; }
   if (d.reldate) { relSetDate(d.reldate, el.value); return; }
-  if (d.fcitemdate) { relSetTarget(d.fcitemdate, el.value); return; }
   if (d.rmrank) { S.settings.roadmap.rank[d.rmrank] = el.checked; save(); render(); return; }
   if (d.rmopt) { S.settings.roadmap[d.rmopt] = el.checked; save(); render(); return; }
   if (d.rmsel) { S.settings.roadmap[d.rmsel] = el.value; if (d.rmsel !== 'group') tlScroll = null; save(); render(); return; }
