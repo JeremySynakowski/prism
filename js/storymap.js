@@ -166,7 +166,8 @@ function slicesModal() {
     const id = e.target.dataset.slicedeliv; if (!id) return;
     const s = S.slices.find(x => x.id === id), v = e.target.value;
     $('.sl-reopen', e.target.closest('[data-sid]')).hidden = !reopen(s, v);
-    if (e.type === 'change') s.delivered = isDate(v) ? v : '';
+    // Clôture refusée tant qu'une Epic / Feature rattachée est ouverte (message avec les clés) : champ vidé
+    if (e.type === 'change' && !relSetDelivered(s, v, true)) e.target.value = s.delivered || '';
   };
   m.addEventListener('change', e => { deliv(e); const id = e.target.dataset.slicedate; if (id) S.slices.find(s => s.id === id).date = isDate(e.target.value) ? e.target.value : ''; });
   m.addEventListener('input', e => { deliv(e); const id = e.target.dataset.slicename; if (id) S.slices.find(s => s.id === id).name = e.target.value; });

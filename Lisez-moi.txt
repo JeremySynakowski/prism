@@ -407,15 +407,21 @@ ROADMAP
   passe à « Prête à clôturer » : cliquez sur « Clôturer » (sur sa ligne)
   et saisissez sa date de livraison (celle du jour est proposée). La
   date de livraison se saisit aussi dans « Gérer les releases » ou dans
-  la fenêtre de son jalon (clic sur le jalon de la frise).
+  la fenêtre de son jalon (clic sur le jalon de la frise). Tant qu'une
+  de ses Epics / Features est ouverte, la clôture est refusée :
+  « Clôturer » est inactif (son infobulle dit combien restent
+  ouvertes) et les deux champs « Date de livraison » refusent la
+  saisie, en citant les clés encore ouvertes.
 - Release clôturée : « Livrée le jj/mm/aaaa » et voyant « Terminée » à
   la place de la date probable ; plus de « + Ajouter », et elle n'est
   plus proposée dans les menus « Release » (tableau, frise, détail du
-  ticket) ; son jalon passe à la date de livraison. S'il lui reste du
-  travail ouvert, il est « Hors prévision » : il ne retarde plus les
-  releases suivantes (rattachez son Epic / Feature à une autre release
-  pour le prévoir). Effacer la date de livraison rouvre la release : un
-  avertissement le signale avant l'enregistrement.
+  ticket) ; son jalon passe à la date de livraison. Si un ticket est
+  rouvert dans Jira après la clôture, la release reste clôturée : sa
+  ligne signale « ⚠ n tickets rouverts après livraison » et l'Epic /
+  Feature concernée « ⚠ Rouverte après livraison » ; ce travail ne
+  retarde pas les releases suivantes (rattachez l'Epic / Feature à une
+  autre release pour le prévoir). Effacer la date de livraison rouvre
+  la release : un avertissement le signale avant l'enregistrement.
 - Epic / Feature terminée rattachée à une release : sa ligne est sur
   fond vert et son rattachement est figé (« Terminée : rattachement
   figé » : menu « Release » inactif dans le tableau, sur la frise et
