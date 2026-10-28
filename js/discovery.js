@@ -66,7 +66,8 @@ function discJob(j) {
 // Champs « rules » / « questions » d'une fiche enregistrée avec l'ancien atelier d'affinage : ignorés (gardés tels quels).
 function discSections(f, withHyp) {
   const conf = withHyp ? discHyps(f).filter(h => h.verdict === 'confirmed' && String(h.text || '').trim())
-    .map(h => String(h.text).trim() + (String(h.result || '').trim() ? ` (${String(h.result).trim()})` : '')) : [];
+    .map(h => String(h.text).trim() + (String(h.result || '').trim() ? ` (${String(h.result).trim()})` : '')
+      + (String(h.learned || '').trim() ? ` — Appris : ${String(h.learned).trim()}` : '') + (String(h.next || '').trim() ? ` — Suite : ${String(h.next).trim()}` : '')) : [];
   return [['Problème', f.problem], ['Persona', f.persona], ['Job à accomplir', discJob(f.job || {})], ['Résultat visé', f.outcome], ['Solution retenue', f.solution],
     ['Comportements attendus', discLines(f.behaviors)], ['Hors périmètre', discLines(f.outOfScope)], ['Critères de succès', discLines(f.success)], ['Hypothèses confirmées', conf]]
     .filter(([, v]) => Array.isArray(v) ? v.length : String(v || '').trim());
@@ -154,7 +155,7 @@ function discExport() {
   const f = discCur(); if (!f) return;
   const j = f.job || {};
   const out = { ...Object.fromEntries(DISC_FIELDS.map(k => [k, f[k] || ''])), job: { when: j.when || '', want: j.want || '', so: j.so || '' }, status: f.status || 'explore', jiraKey: f.jiraKey || '',
-    hypotheses: discHyps(f).map(h => ({ id: h.id, ...Object.fromEntries(DISC_HYP_TEXT.map(k => [k, h[k] || ''])), type: h.type, importance: h.importance, evidence: h.evidence, verdict: h.verdict })),
+    hypotheses: discHyps(f).map(h => ({ id: h.id, ...Object.fromEntries(DISC_HYP_TEXT.map(k => [k, h[k] || ''])), ...Object.fromEntries(DISC_HYP_DATES.map(k => [k, isDate(h[k]) ? h[k] : ''])), type: h.type, importance: h.importance, evidence: h.evidence, verdict: h.verdict })),
     decisions: discDecs(f).map(d => ({ status: d.status, date: d.date || '', reason: d.reason || '', hyps: Array.isArray(d.hyps) ? d.hyps : [] })), review: discRev(f) };
   download(new Blob([JSON.stringify({ app: 'outil-po', type: 'fiche-cadrage', version: 1, exported: new Date().toISOString(), fiches: [out] }, null, 2)], { type: 'application/json' }),
     `fiche-cadrage-${discSlug(f.title)}.json`);
@@ -169,7 +170,7 @@ function discClean(x) {
   const ids = new Map();
   const hypotheses = discObjs(x.hypotheses).map(h => {
     const id = uid(); if (typeof h.id === 'string') ids.set(h.id, id);
-    return { id, ...Object.fromEntries(DISC_HYP_TEXT.map(k => [k, discStr(h[k])])), type: discOneOf(DISC_HYP_TYPES, h.type),
+    return { id, ...Object.fromEntries(DISC_HYP_TEXT.map(k => [k, discStr(h[k])])), ...Object.fromEntries(DISC_HYP_DATES.map(k => [k, isDate(h[k]) ? h[k] : ''])), type: discOneOf(DISC_HYP_TYPES, h.type),
       importance: discOneOf(DISC_IMP, h.importance), evidence: discOneOf(DISC_EVI, h.evidence), verdict: discOneOf(DISC_VERDICTS, h.verdict) };
   });
   const decisions = discObjs(x.decisions).filter(d => d.status === 'valid' || d.status === 'drop').map(d => ({ id: uid(), status: d.status,
@@ -196,7 +197,10 @@ const DISC_HYP_TYPES = [['desir', 'Désirabilité'], ['viab', 'Viabilité'], ['f
 const DISC_IMP = [['low', 'Faible'], ['high', 'Forte']];
 const DISC_EVI = [['weak', 'Faible'], ['strong', 'Solide']];
 const DISC_VERDICTS = [['open', 'À tester'], ['confirmed', 'Confirmée'], ['refuted', 'Infirmée'], ['inconclusive', 'Non concluante']];
-const DISC_HYP_TEXT = ['text', 'method', 'criterion', 'result'];
+// learned / next : learning card (« Nous avons appris… », « Donc nous allons… »), absente des fiches anciennes
+const DISC_HYP_TEXT = ['text', 'method', 'criterion', 'result', 'learned', 'next'];
+// Début et fin prévue de l'expérience (AAAA-MM-JJ) : une expérience est « en cours » dès qu'elle a un début (experiences.js)
+const DISC_HYP_DATES = ['start', 'end'];
 const DISC_Q = [['test', 'À tester d’abord', 'Importantes, peu de preuves'], ['known', 'Étayées', 'Importantes, preuves solides'],
   ['watch', 'À surveiller', 'Secondaires, peu de preuves'], ['minor', 'Secondaires', 'Secondaires, preuves solides']];
 const discHyps = f => Array.isArray(f && f.hypotheses) ? f.hypotheses : [];
@@ -209,11 +213,21 @@ const discQuad = h => {
 // Hypothèses importantes pas encore confirmées (H1, H2… dans l'ordre de la fiche)
 const discRisks = f => discHyps(f).map((h, i) => h.importance === 'high' && h.verdict !== 'confirmed' ? 'H' + (i + 1) : '').filter(Boolean);
 const discHypOf = id => { const f = discCur(); return f && discHyps(f).find(h => h.id === id); };
+// Expérience lancée (début saisi) dont le verdict reste à rendre ; alertes : lancée sans critère, fin prévue passée
+const discHypOpen = h => !h.verdict || h.verdict === 'open';
+const discHypRunning = h => discHypOpen(h) && isDate(h.start);
+const discHypLate = h => discHypOpen(h) && isDate(h.end) && h.end < todayS();
+function discHypAlerts(h) {
+  return [discHypRunning(h) && !String(h.criterion || '').trim() && 'Expérience lancée sans critère de succès : fixez-le avant de regarder les résultats',
+    discHypLate(h) && `Date de fin passée sans verdict (fin prévue le ${frDate(h.end)}) : rendez le verdict ou prolongez l’expérience`].filter(Boolean);
+}
+const discHypAlertsHTML = h => discHypAlerts(h).map(t => `<p class="disc-hyp-alert">⚠ ${esc(t)}</p>`).join('');
+function discHypAlertPaint(h) { const el = $(`[data-alerts="${CSS.escape(h.id)}"]`); if (el) el.innerHTML = discHypAlertsHTML(h); }
 
 function discHypAdd() {
   const f = discCur(); if (!f) return;
   f.hypotheses = discHyps(f);
-  f.hypotheses.push({ id: uid(), text: 'Nous pensons que ', type: 'desir', importance: 'low', evidence: 'weak', method: '', criterion: '', result: '', verdict: 'open' });
+  f.hypotheses.push({ id: uid(), text: 'Nous pensons que ', type: 'desir', importance: 'low', evidence: 'weak', method: '', criterion: '', result: '', learned: '', next: '', start: '', end: '', verdict: 'open' });
   f.updated = Date.now(); save(); render();
   const t = $$('.disc-hyp [data-hyp="text"]').pop(); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
 }
@@ -232,7 +246,12 @@ function discHypChange(el) {
   const lists = { type: DISC_HYP_TYPES, importance: DISC_IMP, evidence: DISC_EVI, verdict: DISC_VERDICTS };
   if (lists[k]) { h[k] = discOneOf(lists[k], el.value); discCur().updated = Date.now(); save(); render(); return; }
   if (k === 'cite') { if (el.value) itwCite(discCur(), h, el.value); return; }   // entretien cité en preuve (entretiens.js)
-  if (DISC_HYP_TEXT.includes(k)) { h[k] = el.value; save(); }
+  if (DISC_HYP_DATES.includes(k)) {
+    const v = isDate(el.value) ? el.value : '', o = Object.assign({}, h, { [k]: v });
+    if (isDate(o.start) && isDate(o.end) && o.end < o.start) { el.value = h[k] || ''; return toast('La fin prévue ne peut pas être avant le début de l’expérience', 'err'); }
+    h[k] = v; discCur().updated = Date.now(); save(); discHypAlertPaint(h); return;
+  }
+  if (DISC_HYP_TEXT.includes(k)) { h[k] = el.value; save(); if (k === 'criterion') discHypAlertPaint(h); }
 }
 const discOpts = (list, v) => list.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
 function discHypHTML(f) {
@@ -243,11 +262,18 @@ function discHypHTML(f) {
   return hs.map((h, i) => {
     const id = `hyp-${i}`, sel = (k, label, list) => `<div><label class="f" for="${id}-${k}"${tip(k)}>${label}</label><select class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}"${tip(k)}>${discOpts(list, h[k])}</select></div>`;
     const inp = (k, label, ph) => `<div><label class="f" for="${id}-${k}"${tip(k)}>${label}</label><input type="text" class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}" value="${esc(h[k] || '')}" placeholder="${esc(ph)}"${tip(k)}></div>`;
+    const day = (k, label) => `<div><label class="f" for="${id}-${k}"${tip(k)}>${label}</label><input type="date" class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}" value="${isDate(h[k]) ? h[k] : ''}"${tip(k)}></div>`;
+    const area = (k, label, ph) => `<div><label class="f" for="${id}-${k}"${tip(k)}>${label}</label><textarea class="f-input" rows="2" id="${id}-${k}" data-hyp="${k}" data-id="${esc(h.id)}" placeholder="${esc(ph)}"${tip(k)}>${esc(h[k] || '')}</textarea></div>`;
+    // Learning card : une fois l'hypothèse tranchée (ou déjà remplie)
+    const learn = !discHypOpen(h) || String(h.learned || '').trim() || String(h.next || '').trim()
+      ? `<div class="disc-learn-card"><b class="disc-learn-h">Learning card</b><div class="grid2">${area('learned', 'Nous avons appris…', 'ex. que les paniers de plus de 150 € cliquent deux fois plus')}${area('next', 'Donc nous allons…', 'ex. proposer le paiement en 3 fois dès 150 €')}</div></div>` : '';
     return `<div class="disc-hyp v-${esc(h.verdict)}"><div class="disc-hyp-head"><b>H${i + 1}</b>
       <textarea class="f-input" rows="2" id="${id}-text" aria-label="Hypothèse H${i + 1}" data-hyp="text" data-id="${esc(h.id)}" placeholder="Nous pensons que…">${esc(h.text || '')}</textarea>
       <button class="btn small danger" data-act="disc-hyp-del" data-id="${esc(h.id)}" title="Supprimer cette hypothèse">Supprimer</button></div>
       <div class="grid4">${sel('type', 'Type', DISC_HYP_TYPES)}${sel('importance', 'Importance', DISC_IMP)}${sel('evidence', 'Preuve actuelle', DISC_EVI)}${sel('verdict', 'Verdict', DISC_VERDICTS)}</div>
-      <div class="grid3">${inp('method', 'Expérience', 'ex. Smoke test, prototype, entretiens')}${inp('criterion', 'Critère de succès (défini avant)', 'ex. Au moins 3 % de clics')}${inp('result', 'Résultat observé', 'ex. 4,2 % de clics')}</div>${itwHypHTML(h, i)}</div>`;
+      <div class="grid3">${inp('method', 'Expérience', 'ex. Smoke test, prototype, entretiens')}${inp('criterion', 'Critère de succès (défini avant)', 'ex. Au moins 3 % de clics')}${inp('result', 'Résultat observé', 'ex. 4,2 % de clics')}</div>
+      <div class="grid4 disc-hyp-dates">${day('start', 'Début de l’expérience')}${day('end', 'Fin prévue')}</div>
+      <div class="disc-hyp-alerts" data-alerts="${esc(h.id)}">${discHypAlertsHTML(h)}</div>${learn}${itwHypHTML(h, i)}</div>`;
   }).join('');
 }
 /* ---- Aide « Comment ça marche » des hypothèses : fenêtre à sommaire, contenu statique (rien vers Jira ni vers l'IA) ----
@@ -257,6 +283,10 @@ const DISC_TIPS = {
   importance: 'Si cette hypothèse est fausse, l’opportunité tombe-t-elle ? Oui : Forte. Elle serait seulement moins bonne : Faible.',
   evidence: 'Que savez-vous aujourd’hui, faits à l’appui ? Une intuition ou un avis interne, c’est Faible ; des données ou des entretiens qui convergent, c’est Solide.',
   criterion: 'Quel résultat chiffré, fixé avant de lancer le test, vous fera dire que l’hypothèse est confirmée ?',
+  start: 'Quand l’expérience a-t-elle commencé ? Elle apparaît alors « En cours » dans l’onglet Expériences.',
+  end: 'Quand comptez-vous rendre le verdict ? Passé cette date sans verdict, Prism vous le signale.',
+  learned: 'Qu’avez-vous appris, faits à l’appui, que vous ne saviez pas avant le test ?',
+  next: 'Que décidez-vous de faire, de changer ou de tester ensuite ?',
 };
 const discHelpEx = (good, text) => `<p class="disc-help-ex ${good ? 'good' : 'bad'}"><b>${good ? '✓ Bon' : '✗ À éviter'}</b> ${text}</p>`;
 const DISC_HELP = [
@@ -286,12 +316,18 @@ const DISC_HELP = [
     ${discHelpEx(true, '« Au moins 3 % des paniers de plus de 150 € cliquent sur « Payer en 3 fois » en 2 semaines. »')}
     ${discHelpEx(false, '« Les clients cliquent sur le bouton. » Pas de seuil : n’importe quel résultat passera pour un succès.')}
     <p class="disc-help-tip"><b>Pourquoi fixer le critère avant ?</b> Sinon, le biais de confirmation fait trouver que 1,8 %, « c’est pas mal ». Prism ne verrouille pas ce champ : c’est une discipline.</p>`],
+  ['learn', 'Learning card', `<p>Une expérience se suit en deux temps :</p>
+    <dl class="disc-help-dl"><dt>Début et fin prévue</dt><dd>Saisir le début fait passer l’hypothèse « En cours » dans l’onglet <b>Expériences</b> (menu Discovery), qui reprend les hypothèses de toutes les fiches : à tester d’abord, en cours, plus tard, tranchées.</dd>
+    <dt>Learning card</dt><dd>Une fois le verdict rendu, deux champs apparaissent : <b>« Nous avons appris… »</b> et <b>« Donc nous allons… »</b>. Pour une hypothèse confirmée, ils sont repris dans « Copier pour Jira ».</dd></dl>
+    <p>Prism vous alerte quand une expérience est lancée <b>sans critère de succès</b>, ou quand sa <b>date de fin est passée sans verdict</b>. Rien n’est bloqué.</p>
+    ${discHelpEx(true, '« Nous avons appris que les paniers de plus de 150 € cliquent deux fois plus. Donc nous allons proposer le paiement en 3 fois dès 150 €. »')}
+    <p class="disc-help-tip">Les fiches abandonnées ne sont pas reprises dans l’onglet Expériences, et le contenu des entretiens n’y apparaît jamais.</p>`],
   ['itw', 'Entretiens', `<p>« + Citer un entretien », sous une hypothèse, la relie à un entretien de l’onglet Entretiens : la carte affiche « Étayée par P3, P7 » et l’entretien est rattaché à la fiche. Un clic sur un pseudonyme retire la citation.</p>
     <p>Citer un entretien <b>ne change pas</b> « Preuve actuelle » : passez-la vous-même à « Solide » quand les entretiens convergent.</p>`],
   ['effect', 'Effet sur la fiche', `<ul class="disc-help-ul"><li>Passer la fiche au statut <b>Validée</b> ou <b>Abandonnée</b> ouvre la fenêtre de décision : raison obligatoire, date, et les hypothèses qui la justifient (les confirmées sont cochées d’office pour une validation, les infirmées pour un abandon).</li>
     <li>Si une hypothèse d’importance « Forte » n’est pas confirmée, un avertissement s’affiche ; rien n’est bloqué.</li>
     <li>Les décisions s’ajoutent au journal « Décisions » ; « Abandonnées : ce qu’on a appris » retrouve les fiches abandonnées et leur raison.</li>
-    <li>« Copier pour Jira » ajoute une section « Hypothèses confirmées », avec leur résultat observé.</li>
+    <li>« Copier pour Jira » ajoute une section « Hypothèses confirmées », avec leur résultat observé et leur learning card.</li>
     <li>Le découpage en User Stories ne reçoit pas les hypothèses.</li></ul>`],
   ['example', 'Exemple', `<p>Fiche « Paiement fractionné » :</p>
     <div class="disc-help-case"><b>H1 · Désirabilité</b> · Importance Forte, Preuve Faible : « À tester d’abord ».<br>« Nous pensons que les clients dont le panier dépasse 150 € abandonneront moins si on leur propose de payer en 3 fois. »<br>

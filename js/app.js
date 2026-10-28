@@ -111,6 +111,7 @@ const ACT = {
   'disc-go': a => discGo(a.dataset.part),
   'disc-nav-tog': () => discNavOpen(!DISC_NAV.open),
   'disc-learn': () => { DISC.learn = !DISC.learn; render(); },
+  'exp-open': a => expOpen(a.dataset.id),
   'itw-new': a => itwNew(a.dataset.fiche),
   'itw-sel': a => { ITW.sel = a.dataset.id; render(); },
   'itw-del': () => itwDelete(),
@@ -313,7 +314,7 @@ document.addEventListener('keydown', e => {
 // Plein écran quitté par le navigateur (Échap, F11) : le mode présentation de la séance se ferme aussi
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, refinement: viewRefinement, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */

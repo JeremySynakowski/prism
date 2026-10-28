@@ -403,6 +403,27 @@ table.grid th.th-help { text-decoration: underline dotted; text-underline-offset
 .disc-hyp .grid4, .disc-hyp .grid3 { gap: 8px; }
 .disc-hyp-head { display: flex; gap: 8px; align-items: flex-start; }
 .disc-hyp-head b { padding-top: 6px; min-width: 24px; }
+.disc-hyp-dates { margin-top: 6px; }
+.disc-hyp-alert { margin: 6px 0 0; padding: 4px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+.disc-learn-card { margin-top: 8px; padding: 8px; border-radius: 8px; background: var(--panel2); border: 1px dashed var(--line); }
+.disc-learn-h { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 2px; }
+/* Onglet Expériences : quatre colonnes, deux puis une en petit écran */
+.exp-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.exp-col { background: var(--panel2); border-radius: 10px; padding: 10px; min-width: 0; }
+.exp-col h3 { margin: 0; font-size: 15px; }
+.exp-col > small { display: block; margin-bottom: 8px; }
+.exp-none { margin: 4px 0; }
+.exp-card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.exp-card.v-confirmed { border-left-color: var(--ok); }
+.exp-card.v-refuted { border-left-color: var(--danger); }
+.exp-card.v-inconclusive { border-left-color: var(--warn); }
+.exp-card-h { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.exp-card-h .link { font-weight: 600; text-align: left; }
+.exp-t { margin: 6px 0 4px; }
+.exp-l { margin: 2px 0; font-size: 13px; }
+.exp-alert { margin: 6px 0 0; padding: 4px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+@media (max-width: 1100px) { .exp-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .exp-board { grid-template-columns: 1fr; } }
 .disc-hyp-head textarea { flex: 1; }
 @media (max-width: 700px) { .disc-hyp .grid4 { grid-template-columns: 1fr 1fr; } }
 .disc-hc { display: inline-block; border-radius: 999px; font-size: 11px; padding: 1px 8px; margin: 2px 4px 0 0; font-weight: 600; background: var(--panel2); color: var(--muted); }

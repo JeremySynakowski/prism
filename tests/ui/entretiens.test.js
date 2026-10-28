@@ -32,7 +32,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // 1. Menu et onglet vide, avertissement sur les données personnelles
   ok('Menu « Discovery » : entrée « Entretiens »', (await p.textContent('nav.tabs .tab-group[data-group="discovery"] button[data-tab="interviews"]')).trim() === 'Entretiens'
     && await p.getAttribute('nav.tabs button[data-tab="interviews"]', 'data-short') === 'Entretiens');
-  ok('Menu « Discovery » : « Entretiens » juste sous « Fiches de cadrage »', (await p.$$eval('nav.tabs .tab-group[data-group="discovery"] button[data-tab]', bs => bs.map(b => b.dataset.tab).join(','))) === 'discovery,interviews,refinement');
+  ok('Menu « Discovery » : « Entretiens » juste sous « Fiches de cadrage »', (await p.$$eval('nav.tabs .tab-group[data-group="discovery"] button[data-tab]', bs => bs.map(b => b.dataset.tab).join(','))) === 'discovery,interviews,experiences,refinement');
   await tab('interviews');
   ok('Titre du menu : « Discovery · Entretiens »', (await txt('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn')).includes('Entretiens'));
   ok('Aucun entretien : message et bouton', (await p.textContent('#view')).includes('Aucun entretien') && await p.locator('[data-act="itw-new"]').count() >= 1);

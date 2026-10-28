@@ -327,9 +327,9 @@ const log = readLog;
   await p.locator('h4 [data-act="disc-hyp-help"]').click();
   await p.waitForSelector('#disc-help');
   const helpTabs = await p.locator('#disc-help [role="tab"]').allTextContents();
-  const helpWant = ['Pourquoi', 'Types', 'Bien écrire', 'Matrice', 'Test card', 'Entretiens', 'Effet sur la fiche', 'Exemple', 'Erreurs courantes'];
-  ok('Aide : fenêtre ouverte, sommaire des 9 sections', await p.locator('.modal-back #disc-help').count() === 1 && helpWant.every((t, i) => (helpTabs[i] || '').trim() === t)
-    && await p.locator('#disc-help [role="tabpanel"]').count() === 9, helpTabs.join(' | '));
+  const helpWant = ['Pourquoi', 'Types', 'Bien écrire', 'Matrice', 'Test card', 'Learning card', 'Entretiens', 'Effet sur la fiche', 'Exemple', 'Erreurs courantes'];
+  ok('Aide : fenêtre ouverte, sommaire des 10 sections', await p.locator('.modal-back #disc-help').count() === 1 && helpWant.every((t, i) => (helpTabs[i] || '').trim() === t)
+    && await p.locator('#disc-help [role="tabpanel"]').count() === 10, helpTabs.join(' | '));
   const visSec = () => p.$$eval('#disc-help [role="tabpanel"]', l => l.filter(x => !x.hidden).map(x => x.dataset.sec).join(','));
   ok('Aide : première section affichée seule', await visSec() === 'why' && (await p.getAttribute('#disc-help [role="tab"][data-sec="why"]', 'aria-selected')) === 'true', await visSec());
   await p.locator('#disc-help [role="tab"]', { hasText: 'Matrice' }).click();
@@ -429,7 +429,7 @@ const log = readLog;
   ok('Mode d’emploi : la section Hypothèses résume et propose l’aide détaillée', await gVis() === 'hyp' && await p.locator('#disc-guide [data-sec="hyp"][role="tabpanel"] [data-act="disc-hyp-help"]').count() === 1);
   await p.locator('#disc-guide [data-sec="hyp"][role="tabpanel"] [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
   ok('Lien vers l’aide des hypothèses : une seule fenêtre ouverte, la bonne', await p.locator('#disc-guide').count() === 0 && await p.locator('.modal-back').count() === 1
-    && await p.locator('#disc-help [role="tabpanel"]').count() === 9);
+    && await p.locator('#disc-help [role="tabpanel"]').count() === 10);
   await p.locator('.modal-back footer button', { hasText: 'Mode d’emploi de la fiche' }).click(); await p.waitForSelector('#disc-guide');
   ok('Aide des hypothèses : retour au mode d’emploi, sur la section Hypothèses', await p.locator('#disc-help').count() === 0 && await p.locator('.modal-back').count() === 1 && await gVis() === 'hyp', await gVis());
   await p.keyboard.press('Escape');
