@@ -45,6 +45,8 @@ const ACT = {
   'pl-jira': () => plFromJira(),
   'pl-goal-jira': () => plGoalJira(),
   'pl-commit': () => plCommit(),
+  'pl-add': a => plAdd(a.dataset.key || ($('#pl-add') || {}).value),
+  'pl-remove': a => plToggle(a.dataset.key, false),
   'pl-copy': () => plCopy(),
   'pl-del': () => plDelete(),
   'pl-help': a => plHelp(a.dataset.sec),
@@ -324,6 +326,7 @@ $$('nav.tabs .tab-group').forEach(g => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ref === 'q') { e.preventDefault(); return refAddFirst(); }
   if (e.key === 'Enter' && e.target.id === 'pl-new') { e.preventDefault(); return plNew(); }
+  if (e.key === 'Enter' && e.target.id === 'pl-add') { e.preventDefault(); return plAdd(e.target.value); }
   if (e.key === 'Enter' && (e.target.id === 'rv-fb-text' || e.target.id === 'rv-fb-key')) { e.preventDefault(); return rvFbAdd(); }
   // Mode présentation de la séance : flèches gauche / droite pour changer de Story (hors saisie)
   if (REF.show && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return refStep(e.key === 'ArrowLeft' ? -1 : 1);

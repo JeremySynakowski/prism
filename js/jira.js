@@ -1,4 +1,4 @@
-/* Prism — Onglet Jira : session serveur, lecture du backlog, champs (seule écriture : WSJF, voir wsjf.js). */
+/* Prism — Onglet Jira : session serveur, lecture du backlog, champs (écritures : notes WSJF, voir wsjf.js, et sprint des tickets, voir planning.js). */
 'use strict';
 
 /* ------------------------------- Jira ------------------------------- */
@@ -49,15 +49,17 @@ function fieldText(v) {
 }
 // Sprints d'un ticket, dans l'ordre de Jira : objets { name, state, startDate… } (API actuelle) ou chaînes « …[state=ACTIVE,name=…] » ;
 // state en minuscules : active, closed ou future ; start / end (AAAA-MM-JJ, fin réelle sinon prévue) seulement s'ils sont connus
-// (durée des sprints de la prévision de release) ; goal : objectif du sprint saisi dans Jira (sprint planning), s'il y en a un
+// (durée des sprints de la prévision de release) ; goal : objectif du sprint saisi dans Jira (sprint planning), s'il y en a un ;
+// id : identifiant numérique du sprint dans Jira, s'il est connu (mise à jour du sprint depuis le sprint planning)
 function sprintList(v) {
   const day = x => { const s = String(x || '').slice(0, 10); return isDate(s) ? s : ''; };
-  const one = (name, state, start, end, goal) => Object.assign({ name, state }, start ? { start } : {}, end ? { end } : {}, goal ? { goal } : {});
+  const sid = x => { const n = Number(x); return Number.isInteger(n) && n > 0 && n <= 2147483647 ? n : 0; };
+  const one = (name, state, start, end, goal, id) => Object.assign({ name, state }, start ? { start } : {}, end ? { end } : {}, goal ? { goal } : {}, id ? { id } : {});
   return (Array.isArray(v) ? v : v ? [v] : []).map(s => {
     if (typeof s !== 'string') return one(String((s && s.name) || ''), String((s && s.state) || '').toLowerCase(), day(s && s.startDate), day(s && s.completeDate) || day(s && s.endDate),
-      typeof (s && s.goal) === 'string' ? s.goal.trim().slice(0, 500) : '');
-    const g = k => (s.match(new RegExp(k + '=([^,\\]]*)')) || [])[1] || '';
-    return one(g('name'), g('state').toLowerCase(), day(g('startDate')), day(g('completeDate')) || day(g('endDate')));
+      typeof (s && s.goal) === 'string' ? s.goal.trim().slice(0, 500) : '', sid(s && s.id));
+    const g = k => (s.match(new RegExp('[\\[,]' + k + '=([^,\\]]*)')) || [])[1] || '';
+    return one(g('name'), g('state').toLowerCase(), day(g('startDate')), day(g('completeDate')) || day(g('endDate')), '', sid(g('id')));
   }).filter(s => s.name);
 }
 // Sprint(s) actif(s) d'un ticket, séparés par des virgules
