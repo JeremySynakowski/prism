@@ -271,6 +271,12 @@ ROADMAP
   date probable (la fin de toutes ses Epics / Features), sa date prévue
   et son voyant. Date prévue : celle saisie dans le tableau (ou dans
   « Gérer les releases »), sinon celle de la version Jira du même nom.
+  Chaque Epic / Feature rattachée a sa sous-ligne ; sa date prévue est
+  son champ « Date d'échéance » dans Jira. S'il est vide, la sous-ligne
+  affiche « ⚠ Échéance à renseigner dans Jira » et un encadré au-dessus
+  du tableau liste ces Epics / Features : renseignez la date dans Jira,
+  puis relisez le backlog. En attendant, la date prévue de sa release
+  sert au voyant.
   Voyant « En avance » (vert plein) : fini avant la date prévue, même au
   rythme bas ; vert : fini pile à la date prévue au rythme bas ; orange : tenu seulement au
   rythme haut ; rouge : en retard même au rythme haut ; gris : pas de
