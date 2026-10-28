@@ -140,17 +140,37 @@ function bindStorymap(v) {
 }
 function storymapExport() { return exportDoc('Story map', smHTML(smModel(), false)); }
 function slicesModal() {
-  const rows = () => S.slices.map((s, n) => `<div class="slice-row" data-sid="${s.id}"><input type="text" class="f-input" value="${esc(s.name)}" data-slicename="${s.id}">
-    <input type="date" class="f-input sl-date" value="${esc(s.date || '')}" data-slicedate="${s.id}" aria-label="${esc('Date prévue : ' + s.name)}" title="Date prévue (vide : celle de la version Jira du même nom)">
+  // Date de livraison : la release est clôturée ; l'effacer la rouvre (avertissement dans la ligne, message à la fermeture)
+  const was = new Map(S.slices.map(s => [s.id, relClosed(s)]));
+  const reopen = (s, v) => !!was.get(s.id) && !isDate(v);
+  const field = (label, html) => `<label class="sl-field"><span class="muted">${label}</span>${html}</label>`;
+  const rows = () => S.slices.map((s, n) => `<div class="slice-row" data-sid="${s.id}">${field('Nom', `<input type="text" class="f-input" value="${esc(s.name)}" data-slicename="${s.id}">`)}
+    ${field('Date prévue', `<input type="date" class="f-input sl-date" value="${esc(s.date || '')}" data-slicedate="${s.id}" aria-label="${esc('Date prévue : ' + s.name)}" title="Date prévue (vide : celle de la version Jira du même nom)">`)}
+    ${field('Date de livraison', `<input type="date" class="f-input sl-date" value="${esc(s.delivered || '')}" data-slicedeliv="${s.id}" aria-label="${esc('Date de livraison : ' + s.name)}" title="Saisie : la release est clôturée (« Terminée »)">`)}
     <button class="btn small" data-sl="up" ${n === 0 ? 'disabled' : ''}>▲</button><button class="btn small" data-sl="down" ${n === S.slices.length - 1 ? 'disabled' : ''}>▼</button>
-    <button class="btn small danger" data-sl="del">Supprimer</button></div>`).join('');
+    <button class="btn small danger" data-sl="del">Supprimer</button>
+    <p class="warnbox sl-reopen" ${reopen(s, s.delivered) ? '' : 'hidden'}>${esc(REL_REOPEN)}</p></div>`).join('');
   const m = modal('Tranches de release', `<p class="muted">De haut en bas : de la plus prioritaire (MVP) à la plus lointaine. Les stories d’une tranche supprimée retournent dans « À découper ».
-    Date prévue : jalon de la roadmap et date cible de la prévision de release (vide : celle de la version Jira du même nom, s’il y en a une).</p>
-    <div id="sl-list">${rows()}</div><button class="btn small" id="sl-add">+ Ajouter une tranche</button>`, [{ label: 'Fermer', cls: 'primary' }], () => { save(); render(); });
+    Date prévue : jalon de la roadmap et date cible de la prévision de release (vide : celle de la version Jira du même nom, s’il y en a une).
+    Date de livraison : la release est clôturée (« Terminée ») ; son jalon passe à cette date et elle n’accepte plus de rattachement.</p>
+    <div id="sl-list">${rows()}</div><button class="btn small" id="sl-add">+ Ajouter une tranche</button>`, [{ label: 'Fermer', cls: 'primary' }], () => {
+    S.slices.forEach(s => {
+      if (was.get(s.id) && !relClosed(s)) toast(`${s.name} : release rouverte`, 'ok');
+      else if (was.has(s.id) && !was.get(s.id) && relClosed(s)) toast(relClosedTxt(s), 'ok');
+    });
+    save(); render();
+  });
   const refresh = () => { $('#sl-list', m).innerHTML = rows(); };
-  $('#sl-add', m).onclick = () => { S.slices.push({ id: uid(), name: `Release ${S.slices.length + 1}`, date: '' }); refresh(); };
-  m.addEventListener('change', e => { const id = e.target.dataset.slicedate; if (id) S.slices.find(s => s.id === id).date = isDate(e.target.value) ? e.target.value : ''; });
-  m.addEventListener('input', e => { const id = e.target.dataset.slicename; if (id) S.slices.find(s => s.id === id).name = e.target.value; });
+  $('#sl-add', m).onclick = () => { S.slices.push({ id: uid(), name: `Release ${S.slices.length + 1}`, date: '', delivered: '' }); refresh(); };
+  const deliv = e => {
+    const id = e.target.dataset.slicedeliv; if (!id) return;
+    const s = S.slices.find(x => x.id === id), v = e.target.value;
+    $('.sl-reopen', e.target.closest('[data-sid]')).hidden = !reopen(s, v);
+    // Clôture refusée tant qu'une Epic / Feature rattachée est ouverte (message avec les clés) : champ vidé
+    if (e.type === 'change' && !relSetDelivered(s, v, true)) e.target.value = s.delivered || '';
+  };
+  m.addEventListener('change', e => { deliv(e); const id = e.target.dataset.slicedate; if (id) S.slices.find(s => s.id === id).date = isDate(e.target.value) ? e.target.value : ''; });
+  m.addEventListener('input', e => { deliv(e); const id = e.target.dataset.slicename; if (id) S.slices.find(s => s.id === id).name = e.target.value; });
   m.addEventListener('click', e => {
     const b = e.target.closest('[data-sl]'); if (!b) return;
     const id = b.closest('[data-sid]').dataset.sid, n = S.slices.findIndex(s => s.id === id);

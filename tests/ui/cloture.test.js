@@ -1,0 +1,244 @@
+// Clôture des releases (onglet Roadmap) : une release n'est jamais terminée toute seule. Toutes ses Epics / Features
+// terminées : voyant « Prête à clôturer » ; le PO la clôture en saisissant sa date de livraison (bouton « Clôturer » de la
+// prévision, fenêtre « Gérer les releases » ou fenêtre de son jalon), refusé tant qu’une Epic / Feature est ouverte. Release clôturée : « Livrée le … », voyant
+// « Terminée », plus de rattachement, jalon à la date de livraison ; ticket rouvert ensuite : signalé, non prévu. Epic / Feature
+// terminée : ligne sur fond vert et rattachement figé (prévision, frise, détail, action refusée). Effacer la date de
+// livraison rouvre la release, en le disant. Reprise des données sans date de livraison. Aucune écriture vers Jira.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const S = __dirname, SHOT = S + '/captures/cloture', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
+fs.mkdirSync(SHOT, { recursive: true });
+const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
+const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.stringify({ variant: v }), headers: { 'Content-Type': 'application/json' } });
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+(async () => {
+  await mock('prevision');
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1500, height: 1000 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
+  p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
+  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const cells = sel => p.evaluate(sel => {
+    const tr = document.querySelector(sel);
+    if (!tr) return null;
+    const o = { light: tr.dataset.light, cls: tr.className, text: tr.textContent.replace(/\s+/g, ' ').trim() };
+    tr.querySelectorAll('td[data-c]').forEach(td => { o[td.dataset.c] = td.textContent.replace(/\s+/g, ' ').trim(); });
+    return o;
+  }, sel);
+  const rel = id => cells(`#forecast tr[data-fc="s:${id}"]`);
+  const item = k => cells(`#forecast tr[data-fcitem="${k}"]`);
+  const day = k => p.evaluate(k => frDate(addDays(todayS(), k)), k);
+  const iso = k => p.evaluate(k => addDays(todayS(), k), k);
+  const pick = (sel, v) => p.locator(sel).selectOption(v);
+  const st = () => p.evaluate(() => S);
+  const opts = sel => p.$$eval(`${sel} option`, l => l.map(o => o.value));
+  // Une Epic / Feature et ses stories passent au statut donné (relecture simulée)
+  const setCat = (keys, cat) => p.evaluate(([keys, cat]) => {
+    const all = new Set(keys); Object.values(S.issues).forEach(i => { if (all.has(i.parent)) all.add(i.key); });
+    all.forEach(k => { S.issues[k].cat = cat; }); jiraDirty = true; save(); render();
+  }, [keys, cat]);
+
+  // 1. Connexion, lecture du backlog (SAFe : PAY-1 → PAY-10, PAY-11, PAY-12 ; PAY-2 → PAY-13, PAY-14)
+  await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
+  await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
+  await p.fill('[data-j="email"]', 'po@entreprise.com');
+  await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('.okbox:has-text("Connecté à")');
+  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
+  const [mvp, r2, r3] = await p.evaluate(() => S.slices.map(s => s.id));
+  ok('Nouvelles releases : pas de date de livraison', (await st()).slices.every(s => s.delivered === ''), JSON.stringify((await st()).slices));
+  await p.evaluate(() => { S.settings.roadmap.showDone = true; save(); });
+  await tab('roadmap');
+  await p.click('[data-act="fc-toggle"]');
+  await pick(`#forecast select[data-fcadd="${mvp}"]`, 'PAY-10');
+  await pick(`#forecast select[data-fcadd="${mvp}"]`, 'PAY-11');
+  await pick(`#forecast select[data-fcadd="${r2}"]`, 'PAY-12');
+  ok('Release avec du travail ouvert : ni « Terminée » ni « Prête à clôturer », bouton « Clôturer » proposé', !['done', 'ready'].includes((await rel(mvp)).light)
+    && await p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"]`).count() === 1, JSON.stringify(await rel(mvp)));
+
+  // 2. Epic / Feature terminée : fond vert, rattachement figé
+  await setCat(['PAY-10'], 'done');
+  let it = await item('PAY-10');
+  ok('Feature terminée : ligne marquée « terminée » dans la prévision', it.cls.includes('fc-done') && it.light === 'done', JSON.stringify(it));
+  const look = () => p.evaluate(() => {
+    const td = document.querySelector('#forecast tr[data-fcitem="PAY-10"] td[data-c="name"]'), cs = getComputedStyle(td);
+    const probe = document.createElement('i'); probe.style.background = 'var(--ok-soft)'; document.body.appendChild(probe);
+    const want = getComputedStyle(probe).backgroundColor; probe.remove();
+    return { bg: cs.backgroundColor, want, opacity: getComputedStyle(td.parentElement).opacity, color: cs.color, filter: getComputedStyle(td.parentElement).filter };
+  });
+  let lk = await look();
+  ok('Fond vert pâle (couleur « Terminé »), ni grisé ni atténué (clair)', lk.bg === lk.want && lk.bg === 'rgb(230, 244, 234)' && lk.opacity === '1' && lk.filter === 'none', JSON.stringify(lk));
+  await p.locator('#forecast tr[data-fcitem="PAY-10"]').hover();
+  ok('Fond vert gardé au survol', (await look()).bg === lk.want);
+  const sel10 = p.locator('#forecast select[data-fcrel="PAY-10"]');
+  ok('Prévision : menu de release inactif, infobulle, pas de « Retirer »', await sel10.isDisabled() && (await sel10.getAttribute('title')).includes('Terminée : rattachement figé')
+    && await p.locator('#forecast [data-act="rel-del"][data-key="PAY-10"]').count() === 0 && await p.locator('#forecast [data-act="rel-del"][data-key="PAY-11"]').count() === 1);
+  const rm10 = p.locator('select[data-rmrel="PAY-10"]');
+  ok('Frise : menu « Release » de la ligne inactif, infobulle', await rm10.count() === 1 && await rm10.isDisabled() && (await rm10.getAttribute('title')).includes('rattachement figé'));
+  await p.evaluate(() => openDrawer('PAY-10'));
+  const dr = p.locator('.drawer select[data-lrel]');
+  ok('Détail du ticket : champ « Release » inactif, infobulle et explication', await dr.isDisabled() && (await dr.getAttribute('title')).includes('rattachement figé')
+    && (await p.textContent('.drawer')).includes('Terminée : rattachement figé'));
+  await p.click('.drawer header [data-act="close-drawer"]');
+  await p.evaluate(([k, id]) => relSet(k, id), ['PAY-10', r2]);
+  await p.evaluate(k => relSet(k, ''), 'PAY-10');
+  ok('Action refusée pour un ticket terminé (changement et retrait)', (await st()).local['PAY-10'].release === mvp && (await p.textContent('#toast')).includes('rattachement figé'));
+  ok('Epic / Feature ouverte : menu actif', await p.locator('#forecast select[data-fcrel="PAY-11"]').isEnabled() && await p.locator('select[data-rmrel="PAY-11"]').isEnabled());
+  ok('Feature terminée sans release : menu actif (rien à figer)', (await p.evaluate(() => S.issues['PAY-16'].cat)) === 'done' && !(await st()).local['PAY-16']?.release
+    && await p.locator('select[data-rmrel="PAY-16"]').isEnabled());
+
+  // 3. Toutes les Epics / Features terminées : « Prête à clôturer », jamais terminée toute seule
+  await p.click('#forecast [data-act="rel-del"][data-key="PAY-11"]');
+  let r = await rel(mvp);
+  ok('Tout terminé : voyant « Prête à clôturer », pas « Terminée »', r.light === 'ready' && r.state.includes('Prête à clôturer') && !r.state.includes('Terminée')
+    && (await st()).slices[0].delivered === '', JSON.stringify(r));
+  ok('Prête à clôturer : bouton « Clôturer » mis en avant, la release reste ouverte au rattachement', await p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"].primary`).count() === 1
+    && await p.locator(`#forecast select[data-fcadd="${mvp}"]`).count() === 1);
+  ok('Légende : « Prête à clôturer » et « Terminée »', (await p.textContent('#forecast .fc-legend')).includes('Prête à clôturer') && (await p.textContent('#forecast .fc-legend')).includes('Terminée'));
+  await p.locator('#forecast').screenshot({ path: SHOT + '/01-prete-a-cloturer.png' });
+  await pick(`#forecast select[data-fcadd="${mvp}"]`, 'PAY-11');
+
+  // 4. Clôture refusée tant qu'une Epic / Feature rattachée est ouverte (PAY-11), aux trois endroits et dans la fonction
+  const btn = p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"]`);
+  ok('Epic / Feature ouverte : « Clôturer » inactif, infobulle « 1 Epic / Feature encore ouverte »', await btn.isDisabled()
+    && (await btn.getAttribute('title')).includes('1 Epic / Feature encore ouverte') && (await rel(mvp)).light !== 'ready', await btn.getAttribute('title'));
+  await p.evaluate(id => relCloseModal(id), mvp);
+  ok('Clôture refusée par la fonction de la prévision : pas de fenêtre, clé citée', await p.locator('.modal').count() === 0 && (await p.textContent('#toast')).includes('Clôture impossible : 1 Epic / Feature encore ouverte : PAY-11'));
+  await p.click('#forecast [data-act="sm-slices"]');
+  await p.fill(`.modal [data-slicedeliv="${mvp}"]`, await iso(-2));
+  await p.locator(`.modal [data-slicedeliv="${mvp}"]`).dispatchEvent('change');
+  ok('« Gérer les releases » : saisie refusée, champ vidé', await p.inputValue(`.modal [data-slicedeliv="${mvp}"]`) === '' && (await st()).slices[0].delivered === '');
+  await p.click('.modal footer .btn');
+  ok('« Gérer les releases » : release toujours ouverte', (await st()).slices[0].delivered === '' && (await rel(mvp)).light !== 'done');
+  await p.fill(`#forecast [data-reldate="${mvp}"]`, await iso(30));
+  await p.locator(`#forecast [data-reldate="${mvp}"]`).dispatchEvent('change');
+  await p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' }).click();
+  ok('Fenêtre du jalon : clôture refusée annoncée, clés listées', (await p.textContent('.modal #rel-block')).includes('PAY-11'));
+  await p.fill('.modal #rel-deliv', await iso(-2));
+  await p.locator('.modal footer button', { hasText: 'Enregistrer' }).click();
+  ok('Fenêtre du jalon : saisie refusée, fenêtre gardée ouverte', await p.locator('.modal #rel-deliv').count() === 1 && (await st()).slices[0].delivered === '');
+  await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
+  ok('Fonction d’enregistrement : même contrôle', await p.evaluate(id => relSetDelivered(relById(id), '2026-01-01'), mvp) === false && (await st()).slices[0].delivered === '');
+
+  // 5. Tout terminé : clôture depuis la prévision
+  await setCat(['PAY-11'], 'done');
+  const endBefore = await p.evaluate(() => relPlan().end.get('PAY-12'));
+  ok('Tout terminé : « Clôturer » actif', await btn.isEnabled() && (await rel(mvp)).light === 'ready');
+  await btn.click();
+  const body = (await p.textContent('.modal .body')).replace(/\s+/g, ' ');
+  ok('Fenêtre « Clôturer » : date du jour proposée, effets expliqués', await p.inputValue('.modal #rel-deliv') === await iso(0) && (await p.textContent('.modal header')).includes('MVP')
+    && body.includes('Terminée') && body.includes('Jira'), body);
+  await p.fill('.modal #rel-deliv', await iso(-2));
+  await p.locator('.modal footer button', { hasText: 'Clôturer' }).click();
+  r = await rel(mvp);
+  ok('Clôturée : date de livraison enregistrée', (await st()).slices[0].delivered === await iso(-2));
+  ok('Clôturée : « Livrée le … » à la place de la date probable, voyant « Terminée »', r.date === `Livrée le ${await day(-2)}` && r.light === 'done' && r.state.includes('Terminée'), JSON.stringify(r));
+  ok('Clôturée : ni « + Ajouter » ni « Clôturer »', await p.locator(`#forecast select[data-fcadd="${mvp}"]`).count() === 0 && await p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"]`).count() === 0);
+  ok('Plus de rattachement : release clôturée absente des menus de la prévision (sauf la sienne)', !(await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp)
+    && (await opts('#forecast select[data-fcrel="PAY-11"]')).includes(mvp));
+  ok('Plus de rattachement : absente du menu de la frise', !(await opts('select[data-rmrel="PAY-14"]')).includes(mvp) && (await opts('select[data-rmrel="PAY-14"]')).includes(r2));
+  await p.evaluate(() => openDrawer('PAY-13'));
+  ok('Plus de rattachement : absente du détail du ticket', !(await opts('.drawer select[data-lrel]')).includes(mvp));
+  await p.click('.drawer header [data-act="close-drawer"]');
+  await p.evaluate(([k, id]) => relSet(k, id), ['PAY-13', mvp]);
+  ok('Action refusée vers une release clôturée', !(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp);
+  const ms = p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' });
+  const msX = async d => p.evaluate(d => { const m = lastModel; return m.X(d) - 5; }, d);
+  ok('Frise : jalon à la date de livraison (et non plus à la date prévue)', await ms.count() === 1 && (await ms.getAttribute('title')).includes(`Livrée le ${await day(-2)}`)
+    && Math.abs(parseFloat(await ms.evaluate(e => e.style.left)) - await msX(await iso(-2))) < 1);
+  ok('Frise : bandeau de la release avec sa date de livraison', (await p.locator('.tl-left .r.g').first().textContent()).includes(`livrée le ${await day(-2)}`));
+
+  // Ticket rouvert dans Jira après la clôture : la release reste clôturée, le travail est signalé et non prévu
+  await setCat(['PAY-11'], 'indeterminate');
+  r = await rel(mvp); it = await item('PAY-11');
+  ok('Ticket rouvert après livraison : release toujours « Terminée », ligne avertie', r.light === 'done' && r.date.startsWith(`Livrée le ${await day(-2)}`) && r.date.includes('rouverts après livraison'), JSON.stringify(r));
+  ok('Ticket rouvert après livraison : Feature signalée, menu actif pour la déplacer', it.light === 'reopened' && it.state.includes('Rouverte après livraison') && it.date === '–'
+    && await p.locator('#forecast select[data-fcrel="PAY-11"]').isEnabled(), JSON.stringify(it));
+  const endAfter = await p.evaluate(() => relPlan().end.get('PAY-12'));
+  const own12 = await p.evaluate(() => Object.values(S.issues).filter(i => i.parent === 'PAY-12' && i.cat !== 'done').reduce((a, i) => a + (num(i.sp) || 0), 0));
+  ok('Travail rouvert non prévu : la release suivante ne l’attend pas', endAfter === own12 && endBefore === endAfter && !(await p.evaluate(() => relPlan().steps.some(s => s.i.parent === 'PAY-11'))),
+    JSON.stringify([endBefore, endAfter, own12]));
+  ok('Plus de voyant « Hors prévision »', !(await p.textContent('#forecast')).includes('Hors prévision') && !('out' in await p.evaluate(() => FC_LIGHTS)));
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.screenshot({ path: SHOT + '/02-frise.png' });
+  await p.locator('#forecast').screenshot({ path: SHOT + '/03-cloturee-clair.png' });
+  await p.emulateMedia({ colorScheme: 'dark' });
+  lk = await look();
+  ok('Fond vert pâle lisible en sombre', lk.bg === lk.want && lk.bg === 'rgb(29, 51, 36)' && lk.opacity === '1', JSON.stringify(lk));
+  await p.locator('#forecast').screenshot({ path: SHOT + '/04-cloturee-sombre.png' });
+  await p.emulateMedia({ colorScheme: 'light' });
+  await setCat(['PAY-11'], 'done');
+
+  // 6. Clôture depuis « Gérer les releases » (Release 3, sans rien de rattaché), puis effacement = réouverture annoncée
+  await p.click('#forecast [data-act="sm-slices"]');
+  ok('Gérer les releases : champ « Date de livraison » rempli pour la release clôturée', await p.inputValue(`.modal [data-slicedeliv="${mvp}"]`) === await iso(-2)
+    && (await p.locator(`.modal [data-slicedeliv="${r3}"]`).getAttribute('aria-label')).includes('Date de livraison'));
+  await p.fill(`.modal [data-slicedeliv="${r3}"]`, await iso(-1));
+  await p.locator(`.modal [data-slicedeliv="${r3}"]`).dispatchEvent('change');
+  await p.screenshot({ path: SHOT + '/05-gerer-releases.png' });
+  await p.click('.modal footer .btn');
+  r = await rel(r3);
+  ok('Clôture depuis « Gérer les releases »', (await st()).slices[2].delivered === await iso(-1) && r.light === 'done' && r.date === `Livrée le ${await day(-1)}`, JSON.stringify(r));
+  await p.click('#forecast [data-act="sm-slices"]');
+  ok('Pas d’avertissement tant que la date reste', await p.locator(`.modal [data-sid="${r3}"] .sl-reopen`).isHidden());
+  await p.fill(`.modal [data-slicedeliv="${r3}"]`, '');
+  await p.locator(`.modal [data-slicedeliv="${r3}"]`).dispatchEvent('input');
+  await p.locator(`.modal [data-slicedeliv="${r3}"]`).dispatchEvent('change');
+  const warn = p.locator(`.modal [data-sid="${r3}"] .sl-reopen`);
+  ok('Date de livraison effacée : avertissement « sera rouverte »', await warn.isVisible() && (await warn.textContent()).includes('rouverte'));
+  await p.click('.modal footer .btn');
+  ok('Effacée : release rouverte, et annoncée', (await st()).slices[2].delivered === '' && (await rel(r3)).light !== 'done' && (await p.textContent('#toast')).includes('rouverte'));
+
+  // 7. Clôture depuis la fenêtre du jalon (Release 2, sa Feature terminée)
+  await setCat(['PAY-12'], 'done');
+  await p.fill(`#forecast [data-reldate="${r2}"]`, await iso(40));
+  await p.locator(`#forecast [data-reldate="${r2}"]`).dispatchEvent('change');
+  await p.locator('.tl-canvas .ms.rel', { hasText: 'Release 2' }).click();
+  ok('Fenêtre du jalon : champ « Date de livraison » vide, pas de refus annoncé', await p.inputValue('.modal #rel-deliv') === '' && (await p.textContent('.modal .body')).includes('Date de livraison')
+    && await p.locator('.modal #rel-block').count() === 0);
+  await p.fill('.modal #rel-deliv', await iso(-1));
+  await p.screenshot({ path: SHOT + '/06-fenetre-jalon.png' });
+  await p.locator('.modal footer button', { hasText: 'Enregistrer' }).click();
+  r = await rel(r2);
+  const ms2 = p.locator('.tl-canvas .ms.rel', { hasText: 'Release 2' });
+  ok('Clôture depuis le jalon : date de livraison, voyant « Terminée », date prévue gardée', (await st()).slices[1].delivered === await iso(-1) && (await st()).slices[1].date === await iso(40) && r.light === 'done', JSON.stringify(r));
+  ok('Jalon déplacé à la date de livraison', (await ms2.getAttribute('title')).includes(`Livrée le ${await day(-1)}`)
+    && Math.abs(parseFloat(await ms2.evaluate(e => e.style.left)) - await msX(await iso(-1))) < 1);
+  await ms2.click();
+  await p.fill('.modal #rel-deliv', '');
+  await p.locator('.modal #rel-deliv').dispatchEvent('input');
+  ok('Fenêtre du jalon : effacer annonce la réouverture', await p.locator('.modal #rel-reopen').isVisible() && (await p.textContent('.modal #rel-reopen')).includes('rouverte'));
+  await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
+  ok('Annuler : la release reste clôturée', (await st()).slices[1].delivered === await iso(-1));
+
+  // 8. Reprise d'anciennes données sans date de livraison (ou abîmée), et données gardées au rechargement
+  await p.evaluate(async () => {
+    const s = clone(Object.assign({}, S)); delete s.issues; delete s.order;
+    s.slices = s.slices.map((x, n) => n === 0 ? { id: x.id, name: x.name, date: x.date, delivered: x.delivered } : n === 1 ? { id: x.id, name: x.name } : Object.assign({}, x, { delivered: 'pas une date' }));
+    await DB.put('state', 'main', s);
+  });
+  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  const sl = (await st()).slices;
+  ok('Reprise : date de livraison gardée, absente ou abîmée → release ouverte', sl[0].delivered === await iso(-2) && sl[1].delivered === '' && sl[2].delivered === '', JSON.stringify(sl));
+  await tab('roadmap');
+  ok('Reprise : la release sans date de livraison n’est pas terminée', (await rel(r2)).light !== 'done' && (await rel(mvp)).light === 'done');
+
+  // 9. Nom échappé dans la fenêtre « Clôturer »
+  await p.evaluate(id => { relById(id).name = '<b>R2</b>'; save(); render(); }, r2);
+  await p.click(`#forecast [data-act="rel-close"][data-id="${r2}"]`);
+  ok('Nom de release échappé dans la fenêtre « Clôturer »', (await p.textContent('.modal header')).includes('<b>R2</b>') && await p.locator('.modal b:text-is("R2")').count() === 0);
+  await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
+
+  // 10. Lecture seule
+  const log = (await readLog()).filter(l => l.p.startsWith('/jira/') || l.p === '/api/jira/wsjf');
+  ok('Aucune écriture vers Jira', log.length > 0 && log.every(l => l.m === 'GET' && l.p.startsWith('/jira/')), JSON.stringify(log.filter(l => l.m !== 'GET')));
+  ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });

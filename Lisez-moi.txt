@@ -320,7 +320,8 @@ ROADMAP
 - La frise est regroupée par release (« Regrouper par : Release », par
   défaut) : un bandeau par release, dans leur ordre, puis « Sans
   release » ; la date prévue de chaque release s'affiche en jalon (clic :
-  nom et date de la release). Dans un bandeau, les lignes sont rangées
+  nom, date prévue et date de livraison de la release ; une release
+  clôturée a son jalon à sa date de livraison). Dans un bandeau, les lignes sont rangées
   par date de début (à date égale, ordre du backlog).
 - Barres estimées (hachurées) : une Epic / Feature sans dates dans Jira
   mais rattachée à une release est placée d'après la vélocité de la
@@ -375,7 +376,9 @@ ROADMAP
   rythme bas ; vert : fini pile à la date prévue au rythme bas ; orange : tenu seulement au
   rythme haut ; rouge : en retard même au rythme haut ; gris : pas de
   date prévue, travaux non démarrés, vélocité inconnue, rien d'estimé ou
-  rien de rattaché (la légende est rappelée en haut du panneau). Le
+  rien de rattaché ; bleu « Prête à clôturer » : toutes ses Epics /
+  Features sont terminées ; « Terminée » : release clôturée (la légende
+  est rappelée en haut du panneau). Le
   détail du calcul est replié sous « Comment c'est calculé ? ». Il faut
   le champ « Story points » associé (onglet Jira).
 - Sous chaque release, une ligne par Epic / Feature rattachée, rangées
@@ -399,6 +402,31 @@ ROADMAP
   travail ouvert) n'a pas démarré.
 - La ligne de chaque release est sur fond coloré, pour la distinguer de
   ses Epics / Features.
+- Clôture d'une release : une release n'est jamais terminée toute
+  seule. Quand toutes ses Epics / Features sont terminées, son voyant
+  passe à « Prête à clôturer » : cliquez sur « Clôturer » (sur sa ligne)
+  et saisissez sa date de livraison (celle du jour est proposée). La
+  date de livraison se saisit aussi dans « Gérer les releases » ou dans
+  la fenêtre de son jalon (clic sur le jalon de la frise). Tant qu'une
+  de ses Epics / Features est ouverte, la clôture est refusée :
+  « Clôturer » est inactif (son infobulle dit combien restent
+  ouvertes) et les deux champs « Date de livraison » refusent la
+  saisie, en citant les clés encore ouvertes.
+- Release clôturée : « Livrée le jj/mm/aaaa » et voyant « Terminée » à
+  la place de la date probable ; plus de « + Ajouter », et elle n'est
+  plus proposée dans les menus « Release » (tableau, frise, détail du
+  ticket) ; son jalon passe à la date de livraison. Si un ticket est
+  rouvert dans Jira après la clôture, la release reste clôturée : sa
+  ligne signale « ⚠ n tickets rouverts après livraison » et l'Epic /
+  Feature concernée « ⚠ Rouverte après livraison » ; ce travail ne
+  retarde pas les releases suivantes (rattachez l'Epic / Feature à une
+  autre release pour le prévoir). Effacer la date de livraison rouvre
+  la release : un avertissement le signale avant l'enregistrement.
+- Epic / Feature terminée rattachée à une release : sa ligne est sur
+  fond vert et son rattachement est figé (« Terminée : rattachement
+  figé » : menu « Release » inactif dans le tableau, sur la frise et
+  dans le détail du ticket, pas de « Retirer »). Rien de tout cela n'est
+  écrit dans Jira.
 - Enchaînement : les releases se suivent dans l'ordre ; la date de
   Release 2 compte tout le travail restant de MVP, même non démarré (il
   occupera l'équipe). Dans une release, les Epics / Features sont

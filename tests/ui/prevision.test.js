@@ -94,8 +94,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const sub = (await p.textContent('#forecast .sub')).replace(/\s+/g, ' ');
   ok('Explication courte de ce que montre le tableau', sub.includes('date de fin probable') && sub.includes('Rattachez') && sub.length < 260, sub);
   const legend = await p.$$eval('#forecast .fc-legend li', l => l.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('Légende des voyants : en avance, vert, orange, rouge, gris', legend.length === 5 && legend[0].startsWith('En avance') && legend[1].startsWith('Dans les temps')
-    && legend[2].startsWith('À risque') && legend[3].startsWith('En retard') && legend[4].includes('Sans date prévue'), JSON.stringify(legend));
+  ok('Légende des voyants : en avance, vert, orange, rouge, gris, prête à clôturer, terminée', legend.length === 7 && legend[0].startsWith('En avance') && legend[1].startsWith('Dans les temps')
+    && legend[2].startsWith('À risque') && legend[3].startsWith('En retard') && legend[4].includes('Sans date prévue')
+    && legend[5].startsWith('Prête à clôturer') && legend[6].startsWith('Terminée'), JSON.stringify(legend));
   const origin = (await p.textContent('#forecast .fc-origin')).replace(/\s+/g, ' ');
   ok('Origine des lignes expliquée (releases rattachées, versions Jira)', origin.includes('fixVersion') && origin.includes('rattachées') && origin.includes('release'), origin);
   ok('Détail du calcul replié par défaut (« Comment c’est calculé ? »), « Gérer les releases » visible',
