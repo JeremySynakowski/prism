@@ -125,8 +125,19 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
   ok('Fonction d’enregistrement : même contrôle', await p.evaluate(id => relSetDelivered(relById(id), '2026-01-01'), mvp) === false && (await st()).slices[0].delivered === '');
 
-  // 5. Tout terminé : clôture depuis la prévision
+  // 5. Tout terminé : clôture depuis la prévision. PAY-11 : toutes ses stories terminées, mais son statut Jira reste
+  // « en cours » (cas courant d'une Epic / Feature) : elle compte comme terminée partout (clôture, fond vert, verrou)
   await setCat(['PAY-11'], 'done');
+  await p.evaluate(() => { S.issues['PAY-11'].cat = 'indeterminate'; jiraDirty = true; save(); render(); });
+  const it11 = await item('PAY-11');
+  ok('Stories toutes terminées, statut Jira encore en cours : ligne verte et rattachement figé (même règle que la clôture)', it11.cls.includes('fc-done')
+    && await p.locator('#forecast select[data-fcrel="PAY-11"]').isDisabled() && await p.locator('#forecast [data-act="rel-del"][data-key="PAY-11"]').count() === 0, JSON.stringify(it11));
+  await p.evaluate(() => relSet('PAY-11', ''));
+  ok('Stories toutes terminées : retrait refusé aussi par l’action', (await st()).local['PAY-11'].release === mvp);
+  await p.evaluate(() => openDrawer('PAY-11'));
+  ok('Stories toutes terminées : champ « Release » du détail inactif', await p.locator('.drawer select[data-lrel]').isDisabled());
+  await p.click('.drawer header [data-act="close-drawer"]');
+  ok('Stories toutes terminées : menu « Release » de la frise inactif', await p.locator('select[data-rmrel="PAY-11"]').isDisabled());
   const endBefore = await p.evaluate(() => relPlan().end.get('PAY-12'));
   ok('Tout terminé : « Clôturer » actif', await btn.isEnabled() && (await rel(mvp)).light === 'ready');
   await btn.click();
@@ -152,6 +163,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Frise : jalon à la date de livraison (et non plus à la date prévue)', await ms.count() === 1 && (await ms.getAttribute('title')).includes(`Livrée le ${await day(-2)}`)
     && Math.abs(parseFloat(await ms.evaluate(e => e.style.left)) - await msX(await iso(-2))) < 1);
   ok('Frise : bandeau de la release avec sa date de livraison', (await p.locator('.tl-left .r.g').first().textContent()).includes(`livrée le ${await day(-2)}`));
+  ok('Frise : release clôturée affichée « Terminée » (✓, jalon et bandeau en vert)', (await ms.textContent()).startsWith('✓') && await p.locator('.tl-canvas .ms.rel.done').count() === 1
+    && (await p.locator('.tl-left .r.g.done').first().textContent()).includes('✓ Terminée') && await p.locator('.tl-canvas .band.done').count() === 1
+    && await p.locator('.tl-canvas .ms.rel:not(.done)').count() === (await p.evaluate(() => S.slices.filter(s => !relClosed(s) && relMarkDate(s)).length)));
+  await p.locator('.tl-wrap').screenshot({ path: SHOT + '/05-roadmap-terminee.png' });
 
   // Ticket rouvert dans Jira après la clôture : la release reste clôturée, le travail est signalé et non prévu
   await setCat(['PAY-11'], 'indeterminate');
