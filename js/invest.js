@@ -309,7 +309,7 @@ function contextHTML(d) {
   const at = d.attachments || [];
   return `<details class="iv-context" ${IV.running ? 'open' : ''}><summary><b>📄 Contexte de l’analyse</b> · ${esc(d.key || 'Description libre')} · ${d.mode === 'jira' ? `ticket ${esc(lvl1Label())} lu dans Jira` : 'sans Jira'} · ${d.aiUsed ? 'IA' : 'moteur local'}</summary>
     <div class="iv-ctx-text">${esc(d.description || 'Aucune description')}</div>
-    ${at.length ? `<div style="margin-top:8px"><b style="font-size:12px">📎 Sources Jira et documents</b>${at.map(a => `<div class="attach"><span class="n">${esc(a.name)} <span class="muted">${esc(a.mimeType || 'fichier')}</span></span><span class="iv-tag ${/prêt|extrait/.test(String(a.status || '')) ? 'rv-accepted' : /IA/.test(String(a.status || '')) ? 'ai' : 'rv-pending'}">${esc(a.status || '')}</span></div>`).join('')}</div>` : ''}</details>`;
+    ${at.length ? `<div style="margin-top:8px"><b style="font-size:var(--t-xs)">📎 Sources Jira et documents</b>${at.map(a => `<div class="attach"><span class="n">${esc(a.name)} <span class="muted">${esc(a.mimeType || 'fichier')}</span></span><span class="iv-tag ${/prêt|extrait/.test(String(a.status || '')) ? 'rv-accepted' : /IA/.test(String(a.status || '')) ? 'ai' : 'rv-pending'}">${esc(a.status || '')}</span></div>`).join('')}</div>` : ''}</details>`;
 }
 function ivFeatInfoHTML() { const kf = ivKey() && iss(ivKey()); return kf ? `<p class="muted" style="margin:6px 0 0">${typeBadge(kf)} ${esc(kf.summary)} · ${stBadge(kf)}</p>` : ''; }
 function ivDocsHTML() {

@@ -17,9 +17,9 @@ function viewDocs() {
     const i = d.key && iss(d.key);
     return `<tr>
       <td><span class="kind">${d.kind}</span></td>
-      <td><button class="link" data-act="doc-preview" data-doc="${d.id}">${esc(d.name)}</button>${absentTag(d)}<div class="muted" style="font-size:12px">${fmtSize(d.size)} · ajouté le ${frDate(new Date(d.added).toISOString().slice(0, 10))}</div></td>
+      <td><button class="link" data-act="doc-preview" data-doc="${d.id}">${esc(d.name)}</button>${absentTag(d)}<div class="muted" style="font-size:var(--t-xs)">${fmtSize(d.size)} · ajouté le ${frDate(new Date(d.added).toISOString().slice(0, 10))}</div></td>
       <td><input list="keys" placeholder="Clé Jira (ex. PAY-12)" data-doclink="${d.id}" value="${esc(d.key || '')}" style="width:150px">
-        ${i ? `<div class="muted" style="font-size:12px">${esc(short(i.summary, 50))}</div>` : d.key ? '<div class="muted" style="font-size:12px">ticket absent de la dernière synchro</div>' : ''}</td>
+        ${i ? `<div class="muted" style="font-size:var(--t-xs)">${esc(short(i.summary, 50))}</div>` : d.key ? '<div class="muted" style="font-size:var(--t-xs)">ticket absent de la dernière synchro</div>' : ''}</td>
       <td style="white-space:nowrap"><button class="btn small" data-act="doc-download" data-doc="${d.id}">Télécharger</button>
         <button class="btn small danger" data-act="doc-delete" data-doc="${d.id}">Supprimer</button></td>
     </tr>`;

@@ -105,7 +105,7 @@ function smHTML(m, interactive) {
       const cards = c.stories.filter(s => m.sliceOf(s.key) === lane.id).map(s => {
         const w = wsjf(s.key);
         return `<div class="scard ${s.cat === 'done' ? 'done' : ''}" ${interactive ? `draggable="true" data-story="${esc(s.key)}" data-ci="${ci}"` : ''}>
-          <div>${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}" style="font-weight:500">${esc(s.summary)}</button>` : esc(s.summary)}</div>
+          <div>${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}" style="font-weight:400">${esc(s.summary)}</button>` : esc(s.summary)}</div>
           <div class="m"><span>${simple ? '' : `<span class="key">${esc(s.key)}</span>`}</span><span>${stBadge(s)}</span>${!simple && (sp(s.key) || w !== null) ? `<span>${sp(s.key) ? sp(s.key) + ' pts' : ''}${w !== null ? ' · W ' + fr1(w) : ''}</span>` : ''}</div></div>`;
       }).join('');
       h += `<td class="cell" ${interactive ? `data-cell="${ci}" data-lane="${esc(lane.id)}" data-akey="${esc(c.act ? c.act.key : '')}"${m.local && c.act ? ` data-lstep="${esc(c.lstep ? c.lstep.id : '')}"` : ''}` : ''}>${cards}</td>`;
