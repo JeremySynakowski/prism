@@ -603,7 +603,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('header.top').screenshot({ path: SHOT + '/00-bandeau.png' });
   const rowOf = k => p.locator('tbody tr', { has: p.locator('button.key', { hasText: new RegExp(`^${k}$`) }) });
   ok('Repères dans la liste WSJF : nouveau, modifié', (await rowOf('PAY-400').textContent()).includes('nouveau') && (await rowOf('PAY-107').textContent()).includes('modifié') && !(await rowOf('PAY-104').textContent()).includes('modifié'));
-  await p.click('header [data-act="changes"]');
+  await p.click('#sync-info'); await p.click('header [data-act="changes"]');   // dans le panneau de l'indicateur d'état
   const panel = await p.textContent('#changes');
   ok('Panneau des changements', ['Nouveaux (1)', 'Terminés (1)', 'Modifiés (3)', 'Sortis du backlog (1)', 'Payer en plusieurs fois', 'Story orpheline 3', 'Parent : PAY-11 → PAY-12', 'Version : R2 → R1'].every(t => panel.includes(t)), panel.replace(/\s+/g, ' ').slice(0, 400));
   await p.screenshot({ path: SHOT + '/10-changements.png', fullPage: true });
@@ -722,7 +722,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('settings'); await p.uncheck('[data-jopt="autoSync"]'); await p.selectOption('[data-syncevery]', '0');
 
   // 8. Sauvegarde / restauration / rechargement
-  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);
   const bkPath = SHOT + '/' + bk.suggestedFilename(); await bk.saveAs(bkPath);
   await tab('settings'); await p.click('[data-act="wipe"]'); await confirm();
   await p.waitForFunction(() => S.order.length === 0);

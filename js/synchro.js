@@ -213,13 +213,16 @@ function pcLine() {
     conflict: `Conflit : ${PC.msg}. Cliquez sur « ⇄ Conflit » dans le bandeau pour choisir la version à garder.`, err: `Erreur : ${PC.msg}` }[PC.state] || 'Activée.';
 }
 function pcPaint() {
-  const el = $('#pc-status'), line = $('#pc-line');
+  const el = $('#pc-status'), line = $('#pc-line'), row = $('#st-pc'), btn = $('#st-pc-btn');
   if (line) line.textContent = pcLine();
+  if (row) row.textContent = pcLine();
+  if (btn) btn.textContent = PC.conflict ? 'Choisir la version à garder' : 'Réglages ▸';
   if (!el) return;
-  el.hidden = !pcOn();
-  if (!pcOn()) return;
+  // Bandeau : seulement quand il faut agir (conflit, erreur) ; sinon l'état est dans le panneau de l'indicateur d'état
+  el.hidden = !pcOn() || !['conflict', 'err'].includes(PC.state);
+  if (el.hidden) return;
   el.className = 'pc-pill ' + PC.state;
-  el.textContent = { conflict: '⇄ Conflit', err: '⇄ Postes !', wait: '⇄ Postes…' }[PC.state] || '⇄ Postes';
+  el.textContent = PC.state === 'conflict' ? '⇄ Conflit' : '⇄ Postes !';
   el.title = `Synchronisation entre postes : ${pcLine()}`;
 }
 function viewPostes() {

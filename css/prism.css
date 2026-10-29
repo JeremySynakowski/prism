@@ -16,8 +16,8 @@
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--accent); }
-header.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); flex-wrap: wrap; }
-.brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+header.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); flex-wrap: wrap; }
+.brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; margin-right: 10px; }
 .brand .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 13px; }
 nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 nav.tabs button { border: 0; background: transparent; padding: 7px 8px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 600; }
@@ -34,9 +34,40 @@ nav.tabs button.on { background: var(--accent-soft); color: var(--accent); }
 .tab-group.shut .tab-menu { display: none; }
 nav.tabs .tab-menu button { text-align: left; width: 100%; }
 .top .spacer { flex: 1; }
-header.top { gap: 8px; } header.top > .btn { padding: 5px 10px; font-size: 13px; }
-header.top > .btn.icon-btn { font-size: 16px; line-height: 1.15; padding: 4px 10px; }
-.sync { font-size: 12px; color: var(--muted); }
+header.top > .btn { padding: 5px 12px; font-size: 13px; }
+/* Partie droite du bandeau : pastilles qui demandent d'agir (santé, conflit entre postes), indicateur d'état, « Synchroniser ».
+   L'indicateur d'état (Jira, heure de lecture, changements) ouvre un panneau : Jira, dernière lecture, postes, sauvegarde. */
+.hdr-status { position: relative; }
+.hdr-st-btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
+  padding: 5px 11px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.hdr-st-btn:hover, .hdr-st-btn[aria-expanded="true"] { background: var(--panel2); color: var(--text); }
+.hdr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--st-new); flex: none; }
+.hdr-st-btn.on .hdr-dot { background: var(--ok); }
+.hdr-st-btn.off { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.hdr-st-btn.off .hdr-dot { background: var(--warn); }
+.hdr-new { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+.hdr-caret { font-size: 10px; }
+.hdr-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 340px; padding: 4px 16px; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(16,24,40,.14); font-size: 13px; }
+.hdr-pop-sec { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.hdr-pop-sec:last-child { border-bottom: 0; }
+.hdr-pop h4 { margin: 0 0 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.hdr-pop p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.hdr-pop .sync-status { color: var(--text); font-size: 13px; }
+.hdr-pop-note { color: var(--muted); font-size: 12px; }
+/* Écran d'ordinateur : bandeau toujours sur une ligne ; s'il manque de place, le texte de l'indicateur d'état se raccourcit (« … »),
+   son infobulle et son panneau gardent tout */
+@media (min-width: 1100px) {
+  header.top { flex-wrap: nowrap; }
+  header.top > * { flex-shrink: 0; }
+  header.top > .spacer, header.top > .hdr-status { flex-shrink: 1; min-width: 0; }
+  .hdr-st-btn { max-width: 100%; }
+  #sync-short { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* Portable : quand un conflit entre postes s'ajoute, l'indicateur ne garde que sa pastille (texte lu par les lecteurs d'écran) */
+@media (max-width: 1366px) {
+  #pc-status:not([hidden]) ~ .hdr-status #sync-short { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 main { padding: 20px; max-width: 1600px; margin: 0 auto; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
 .panel h2 { margin: 0 0 4px; font-size: 18px; }
@@ -117,11 +148,11 @@ td.key, .key { font-family: Consolas, monospace; font-size: 12px; white-space: n
 .chg-item { padding: 7px 0; border-bottom: 1px solid var(--line); }
 .chg-item .muted { margin-top: 2px; font-size: 13px; }
 #changes details, #health details { margin-top: 12px; }
-.health-pill { border: 1px solid var(--line); background: var(--panel); color: var(--ok); border-radius: 999px; padding: 1px 5px; margin-left: -3px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.health-pill { border: 1px solid var(--line); background: var(--panel); color: var(--ok); border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 700; line-height: 1.45; cursor: pointer; white-space: nowrap; }
 .health-pill.bad { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
 .health-pill:hover { filter: brightness(.96); }
 /* Synchronisation entre postes (synchro.js) */
-.pc-pill { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.pc-pill { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 5px 10px; font-size: 13px; font-weight: 600; line-height: 1.45; cursor: pointer; white-space: nowrap; }
 .pc-pill.ok { color: var(--ok); }
 .pc-pill.conflict, .pc-pill.err { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
 .pc-pill:hover { filter: brightness(.96); }
