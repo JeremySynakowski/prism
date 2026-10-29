@@ -694,12 +694,13 @@ window.addEventListener('resize', discSpySoon);
 function bindDiscovery() { DISC_NAV.open = false; DISC_NAV.lock = null; discSpy(); }
 
 /* ---- Rendu de l'onglet ---- */
+const DISC_IMPORT_TIP = 'Ajouter une fiche exportée depuis Prism (fichier .json)';
 function viewDiscovery() {
   const f = discCur(); if (f) DISC.sel = f.id;
+  // Créer ou importer une fiche : dans la page (liste des fiches, ou invitation si aucune), pas dans le bloc titre, pour ne pas les montrer deux fois
   const head = pageHead({ title: 'Discovery', help: DISC_GUIDE_BTN, extra: discPathHTML(f),
-    actions: '<button class="btn" data-act="disc-import" title="Ajouter une fiche exportée depuis Prism (fichier .json)">Importer une fiche</button><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button>',
     sub: `Cadrez une opportunité et prouvez-la avant d’en faire un ticket ${esc(lvl1Label())} dans Jira.` });
-  if (!f) return `${head}<section class="panel"><div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import">Importer une fiche</button></div></section>`;
+  if (!f) return `${head}<section class="panel"><div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import" title="${DISC_IMPORT_TIP}">Importer une fiche</button></div></section>`;
   const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {}, list = DISC.learn ? S.discovery.filter(x => x.status === 'drop') : S.discovery;
   // Libellé d'un champ : infobulle (la question à se poser) et, pour une partie de la fiche, son « ? » vers le mode d'emploi
   const tt = k => DISC_FIELD_TIPS[k] ? ` title="${esc(DISC_FIELD_TIPS[k])}"` : '';
@@ -710,6 +711,7 @@ function viewDiscovery() {
   ${head}
   <div class="disc-grid">
     <section class="panel disc-list"><h3>Fiches <span class="muted">(${S.discovery.length})</span></h3>
+      <div class="toolbar list-act"><button class="btn primary small" data-act="disc-new">+ Nouvelle fiche</button><button class="btn small" data-act="disc-import" title="${DISC_IMPORT_TIP}">Importer une fiche</button></div>
       <button class="btn small" data-act="disc-learn" aria-pressed="${DISC.learn}" title="N’afficher que les fiches abandonnées, avec la raison de l’abandon" style="margin-bottom:8px">Abandonnées : ce qu’on a appris</button>
       ${list.length ? list.map(x => `<button class="disc-item ${x === f ? 'on' : ''}" data-act="disc-sel" data-id="${esc(x.id)}"><span class="disc-t">${esc(x.title || 'Sans titre')}</span>
         <span class="chips">${discChipsHTML(x)}</span>${DISC.learn ? `<small class="disc-learn">Appris : ${esc(short(discLearned(x), 200))}</small>` : ''}</button>`).join('') : '<p class="muted">Aucune fiche abandonnée.</p>'}

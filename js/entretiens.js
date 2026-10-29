@@ -178,7 +178,7 @@ function viewItwSynth(head) {
       <td><input type="text" class="f-input" list="itw-themes" data-itwt="${esc(l.key)}" data-id="${esc(x.id)}" value="${esc(l.theme)}" placeholder="Thème…" aria-label="Thème de la ligne « ${esc(short(l.text, 60))} »"></td></tr>`).join('')).join('');
   return `${head}
   <section class="panel"><h3>Thèmes</h3><p class="sub">Les thèmes qui reviennent chez le plus de participants d’abord. « Créer une fiche de cadrage » reprend le libellé du thème et y rattache ses entretiens, sans recopier leurs propos.</p><div id="itw-sum">${itwSumHTML()}</div></section>
-  <section class="panel"><h3>Lignes à classer</h3>
+  <section class="panel"><div class="toolbar"><h3 style="margin:0">Lignes à classer</h3><span class="grow"></span><button class="btn primary small" data-act="itw-new">+ Nouvel entretien</button></div>
     <p class="sub">Douleurs, besoins et opportunités repérées de tous les entretiens. Choisissez un thème existant ou tapez-en un nouveau, puis Entrée. Effacez-le pour le retirer.</p>
     <datalist id="itw-themes">${itwThemeOpts()}</datalist>
     ${rows ? `<table class="grid" id="itw-lines"><thead><tr><th>Type</th><th>Ligne</th><th>Thème</th></tr></thead><tbody>${rows}</tbody></table>`
@@ -203,8 +203,9 @@ function viewInterviews() {
   const x = itwCur(); if (x) ITW.sel = x.id;
   const intro = `Une synthèse par entretien utilisateur : qui (sous pseudonyme), quand, ce qu’il a dit, ses douleurs, ses besoins et les opportunités repérées. Rattachez-la aux fiches de cadrage qu’elle nourrit, puis citez-la en preuve de leurs hypothèses (« H2 étayée par P3, P7 »). Les entretiens restent dans ce navigateur. Rien n’est envoyé à Jira ni au fournisseur d’IA.`;
   const warn = `<div class="warnbox" id="itw-warn">Utilisez un pseudonyme (P1, P2…) et un segment, jamais le nom, l’adresse e-mail ou l’entreprise du participant : pas de données personnelles. Les entretiens partent dans les sauvegardes et la synchronisation entre postes.</div>`;
+  // « + Nouvel entretien » est dans la page (liste, synthèse ou invitation si aucun), pas dans le bloc titre, pour ne pas l'afficher deux fois
   const head = pageHead({ title: 'Entretiens', help: ITW_HELP_BTN, sub: intro, extra: warn,
-    actions: `${x ? `<button class="btn" data-act="itw-synth" title="${ITW.synth ? 'Revenir à la saisie des entretiens' : 'Regrouper par thème les douleurs, besoins et opportunités de tous les entretiens'}">${ITW.synth ? 'Retour aux entretiens' : 'Synthèse'}</button>` : ''}<button class="btn primary" data-act="itw-new">+ Nouvel entretien</button>` });
+    actions: `${x ? `<button class="btn" data-act="itw-synth" title="${ITW.synth ? 'Revenir à la saisie des entretiens' : 'Regrouper par thème les douleurs, besoins et opportunités de tous les entretiens'}">${ITW.synth ? 'Retour aux entretiens' : 'Synthèse'}</button>` : ''}` });
   if (x && ITW.synth) return viewItwSynth(head);
   if (!x) return head + '<section class="panel"><div class="empty">Aucun entretien pour l’instant.<br><br><button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div></section>';
   const txt = (k, label, ph) => `<label class="f" for="itw-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="itw-${k}" data-itw="${k}" placeholder="${esc(ph)}">${esc(x[k] || '')}</textarea>`;
@@ -212,6 +213,7 @@ function viewInterviews() {
   return `${head}
   <div class="disc-grid">
     <section class="panel disc-list itw-list"><h3>Entretiens <span class="muted">(${S.interviews.length})</span></h3>
+      <div class="toolbar list-act"><button class="btn primary small" data-act="itw-new">+ Nouvel entretien</button></div>
       ${itwSorted().map(y => { const n = itwFiches(y).length; return `<button class="disc-item itw-item ${y === x ? 'on' : ''}" data-act="itw-sel" data-id="${esc(y.id)}"><span class="disc-t">${esc(itwName(y))}</span>
         <span class="chips">${y.date ? `<span class="chip">${esc(frDate(y.date))}</span>` : ''}${n ? `<span class="disc-st">${esc(n > 1 ? n + ' fiches' : '1 fiche')}</span>` : ''}</span><small class="itw-seg">${esc(y.segment || '')}</small></button>`; }).join('')}
     </section>
