@@ -8,7 +8,7 @@ const SET_HELP = () => [
   ['save', 'Enregistrement', `<p>Tout réglage est enregistré dès que vous le modifiez, dans le navigateur de ce poste : pas de bouton « Enregistrer ».</p>`],
   ['sections', 'Les sections', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », tranches.</dd>
     <dt>Synchronisation avec Jira</dt><dd>Lecture automatique du backlog, à l’ouverture et à la fréquence choisie.</dd>
-    <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille ⚕︎ du bandeau ; décochez celles qui ne vous concernent pas.</dd>
+    <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille de santé du bandeau ; décochez celles qui ne vous concernent pas.</dd>
     <dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>
     <dt>Synchronisation entre postes</dt><dd>Vos données recopiées dans un dossier OneDrive, pour travailler sur plusieurs postes.</dd></dl>`],
   ['data', 'Vos données', `<p>« Exporter une sauvegarde » crée un fichier .json de toutes vos données, documents compris ; « Restaurer une sauvegarde » le recharge, y compris sur un autre poste.</p>
@@ -43,7 +43,7 @@ function viewSettings() {
   </section>
   <section class="panel">
     <h2>Santé du backlog</h2>
-    <p class="sub">Règles appliquées aux tickets lus dans Jira : la pastille ⚕︎ du bandeau compte les tickets à corriger, détaillés en cliquant dessus. Décochez les règles qui ne vous concernent pas.</p>
+    <p class="sub">Règles appliquées aux tickets lus dans Jira : la pastille de santé du bandeau compte les tickets à corriger, détaillés en cliquant dessus. Décochez les règles qui ne vous concernent pas.</p>
     <div class="grid3">${HEALTH_RULES.map(r => `<label class="chk" title="${esc(r.hint)}"><input type="checkbox" data-hrule="${r.id}" ${healthOff().includes(r.id) ? '' : 'checked'}> ${esc(r.label)}</label>`).join('')}</div>
     <div class="grid3"><div><label class="f">Ticket ancien : ouvert depuis plus de (jours)</label>
       <input type="number" min="1" class="f-input" data-hdays="1" value="${esc(s.health.oldDays)}"></div>

@@ -41,6 +41,24 @@ const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP', date: '', delivered: '' 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* Icônes de l'interface : SVG en ligne (trait de la couleur du texte, 16 × 16), sans dépendance ; à la place des emoji, dont le dessin
+   et la couleur changent d'un poste à l'autre. Décoratives (aria-hidden) : le texte voisin porte le sens ; ico(nom, libellé) pour une
+   icône seule, lue par les lecteurs d'écran. */
+const ICONS = {
+  sync: '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2v3.5H10"/>',
+  warn: '<path d="M8 2.2 14.6 13.6H1.4z"/><path d="M8 6.4v3.4"/><path d="M8 11.8v.1"/>',
+  health: '<path d="M1.5 8.5h3l1.5-3.5 2.5 7 1.5-3.5h4.5"/>',
+  cut: '<circle cx="4.5" cy="11.8" r="2"/><circle cx="11.5" cy="11.8" r="2"/><path d="M5.9 10.3 12.5 2.5M10.1 10.3 3.5 2.5"/>',
+  edit: '<path d="M10.6 2.4l3 3-8.1 8.1H2.5v-3z"/><path d="M9 4l3 3"/>',
+  ai: '<path class="f" d="M7 1.5c.5 3 1.5 4 4.5 4.5-3 .5-4 1.5-4.5 4.5-.5-3-1.5-4-4.5-4.5 3-.5 4-1.5 4.5-4.5z"/><path class="f" d="M12.5 9.5c.25 1.4.6 1.75 2 2-1.4.25-1.75.6-2 2-.25-1.4-.6-1.75-2-2 1.4-.25 1.75-.6 2-2z"/>',
+  check: '<path d="M3 8.5l3.2 3.2L13 4.8"/>',
+  x: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  undo: '<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/>',
+  note: '<path d="M4 1.5h5.5l3 3v10H4z"/><path d="M6.5 8h4M6.5 11h4"/>',
+  info: '<circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><path d="M8 4.8v.1"/>',
+};
+const ico = (n, label = '') => `<svg class="ico" viewBox="0 0 16 16" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${ICONS[n] || ''}</svg>`;
 function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
 const clone = o => JSON.parse(JSON.stringify(o));
 const num = v => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;

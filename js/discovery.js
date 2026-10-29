@@ -221,7 +221,7 @@ function discHypAlerts(h) {
   return [discHypRunning(h) && !String(h.criterion || '').trim() && 'Expérience lancée sans critère de succès : fixez-le avant de regarder les résultats',
     discHypLate(h) && `Date de fin passée sans verdict (fin prévue le ${frDate(h.end)}) : rendez le verdict ou prolongez l’expérience`].filter(Boolean);
 }
-const discHypAlertsHTML = h => discHypAlerts(h).map(t => `<p class="disc-hyp-alert">⚠ ${esc(t)}</p>`).join('');
+const discHypAlertsHTML = h => discHypAlerts(h).map(t => `<p class="disc-hyp-alert">${ico('warn')} ${esc(t)}</p>`).join('');
 function discHypAlertPaint(h) { const el = $(`[data-alerts="${CSS.escape(h.id)}"]`); if (el) el.innerHTML = discHypAlertsHTML(h); }
 
 function discHypAdd() {
@@ -396,7 +396,7 @@ function discGuideSections() {
       <li><b>④ Découper en User Stories</b> : le découpage INVEST rattaché à la fiche.</li>
       <li><b>⑤ Mesurer</b> : apparaît quand le ticket est terminé dans Jira ; c’est le bilan des critères de succès.</li></ol>
       <p>Une étape faite est verte ; une étape sautée est orange (« À compléter »), sans rien bloquer. Validée, clé Jira et découpage : la fiche porte la pastille « Discovery terminée ».</p>
-      <p><b>Se repérer dans la fiche :</b> un clic sur une étape de la frise mène à la partie où elle se joue. La barre en haut de la fiche reste visible pendant le défilement : ses liens (Problème, Job… Delivery, Bilan) mènent à chaque partie, celle à l’écran est mise en évidence, et « Copier pour Jira » et « ✂ Découper » y restent à portée de main. Sur un petit écran, la liste des parties se déplie avec le bouton de gauche.</p>
+      <p><b>Se repérer dans la fiche :</b> un clic sur une étape de la frise mène à la partie où elle se joue. La barre en haut de la fiche reste visible pendant le défilement : ses liens (Problème, Job… Delivery, Bilan) mènent à chaque partie, celle à l’écran est mise en évidence, et « Copier pour Jira » et « Découper » y restent à portée de main. Sur un petit écran, la liste des parties se déplie avec le bouton de gauche.</p>
       ${tip('<b>Quand ouvrir une fiche ?</b> Quand une idée, une demande ou un retour d’entretien représente plus que quelques jours de travail et que vous n’êtes pas sûr qu’il en vaille la peine. Une petite correction évidente va directement dans le backlog.')}`, 'Démarrer'],
     ['problem', 'Problème et persona', `<p><b>Énoncé du problème</b> : ce que vivent les utilisateurs aujourd’hui, constaté et chiffré si possible. Pas de solution dedans.</p>
       ${ex(true, '« Au-delà de 150 € de panier, 38 % des clients abandonnent sur la page de paiement ; 6 clients interrogés sur 8 citent le montant à régler en une fois. »')}
@@ -446,7 +446,7 @@ function discGuideSections() {
       <li>Saisissez sa clé dans « Clé Jira du ticket ${T} » (ex. PAY-12) : la fiche affiche le ticket et son statut, et le détail du ticket dans Prism affiche un lien « Cadrage Discovery ».</li></ol>
       <p>Tant que la fiche n’est pas « Validée », un avertissement le rappelle, sans empêcher la copie. Le nom du ticket (${T}) suit la hiérarchie lue dans Jira : le type juste au-dessus des Stories.</p>
       ${next('La clé fait l’étape ③ de la frise et, une fois le ticket terminé, ouvre le bilan ⑤.')}`, 'Passer à Jira'],
-    ['cut', 'Découpage INVEST', `<p>« ✂ Découper », dans la barre en haut de la fiche, ouvre le Découpage INVEST avec le texte de la fiche en description libre (sans les hypothèses ni les entretiens). Lancez « Générer les User Stories », avec l’IA configurée ou le moteur local.</p>
+    ['cut', 'Découpage INVEST', `<p>« Découper », dans la barre en haut de la fiche, ouvre le Découpage INVEST avec le texte de la fiche en description libre (sans les hypothèses ni les entretiens). Lancez « Générer les User Stories », avec l’IA configurée ou le moteur local.</p>
       <p>Une analyse menée à son terme est rattachée à la fiche : le bouton la retrouve et, si la fiche a changé, reprend le texte à jour pour relancer. Dans « Passage à la Delivery » : « Découpage du … : n US, dont n acceptée(s) ».</p>
       ${tip('<b>IA :</b> avec l’IA, le texte de la fiche part chez le fournisseur d’IA configuré : n’y mettez pas de données personnelles. Le moteur local, lui, reste sur votre poste.')}
       ${next('Validée, clé Jira et découpage : « Discovery terminée ». Les User Stories se copient, ou s’exportent en CSV pour Jira, depuis le Découpage INVEST.')}`, 'Passer à Jira'],
@@ -470,7 +470,7 @@ function discGuideSections() {
       <b>Critères de succès</b> Abandon inférieur à 25 % après 3 mois ; au moins 15 % des paniers éligibles payés en plusieurs fois ; impayés inférieurs à 1,5 %.</div>
       <ol class="disc-help-ul"><li>Entretiens P2 et P5 rattachés ; H1 (désirabilité) testée par un smoke test : 4,2 % de clics pour 3 % attendus, <span class="disc-hc v-confirmed">Confirmée</span>.</li>
       <li>Décision « Validée », raison et hypothèses notées.</li>
-      <li>« Copier pour Jira », ticket ${T} créé, clé PAY-12 saisie ; « ✂ Découper en User Stories » : 6 US.</li>
+      <li>« Copier pour Jira », ticket ${T} créé, clé PAY-12 saisie ; « Découper en User Stories » : 6 US.</li>
       <li>Trois mois après la livraison de PAY-12 : bilan des trois critères, par exemple abandon à 27 %, Partiel.</li></ol>
       ${tip('<b>Pour l’essayer :</b> « Importer une fiche », puis <code>exemples\\fiche-cadrage-paiement-fractionne.json</code> (les champs de cadrage ; les hypothèses sont à ajouter).')}`, 'Repères'],
     ['errors', 'Erreurs courantes', `<ul class="disc-help-ul"><li><b>Écrire la solution dans le problème</b> : « Il manque le paiement en 3 fois » empêche d’explorer d’autres pistes.</li>
@@ -641,7 +641,7 @@ const discItwChip = x => { const n = itwOfFiche(x).length; return n ? `<span cla
 /* ---- Repères de la fiche : barre collante en haut de la fiche ----
    Une ligne sous le bandeau, plutôt qu'un sommaire latéral : la page a déjà deux colonnes (liste des fiches, fiche),
    et une barre garde toute la largeur aux champs. Elle porte les parties (la partie visible est mise en évidence)
-   et les deux actions principales, « Copier pour Jira » et « ✂ Découper », rangées là seulement (pas de doublon en bas).
+   et les deux actions principales, « Copier pour Jira » et « Découper », rangées là seulement (pas de doublon en bas).
    Petit écran : la liste des parties se replie derrière un bouton qui affiche la partie visible.
    Chaque partie de la fiche porte data-anchor (le bouton qui y mène, data-part) ; les étapes de la frise y mènent aussi (DISC_STEP_PART). */
 const DISC_PARTS = [['problem', 'Problème'], ['job', 'Job'], ['outcome', 'Résultat'], ['solution', 'Solution'], ['behaviors', 'Comportements'], ['success', 'Critères'],
@@ -656,7 +656,7 @@ function discNavHTML(f) {
   return `<nav class="disc-nav" aria-label="Parties de la fiche">
     <button type="button" class="disc-nav-tog" data-act="disc-nav-tog" aria-expanded="false" aria-controls="disc-nav-links" title="Aller à une autre partie de la fiche"><b class="disc-nav-cur">${esc(DISC_PARTS[0][1])}</b> ▾</button>
     <div class="disc-nav-links" id="disc-nav-links">${discNavLinks(f)}</div>
-    <span class="disc-nav-acts"><button class="btn small primary" data-act="disc-copy" title="Copier une description de ticket ${T} à coller dans Jira">Copier pour Jira</button><button class="btn small" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">✂ Découper<span class="disc-nav-long"> en User Stories</span></button></span></nav>`;
+    <span class="disc-nav-acts"><button class="btn small primary" data-act="disc-copy" title="Copier une description de ticket ${T} à coller dans Jira">Copier pour Jira</button><button class="btn small" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">${ico('cut')} Découper<span class="disc-nav-long"> en User Stories</span></button></span></nav>`;
 }
 // Hauteur du bandeau (collant, sur plusieurs lignes en petit écran) : la barre se colle juste dessous
 const discTopH = () => { const h = $('header.top'); return h ? h.getBoundingClientRect().height : 0; };

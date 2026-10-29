@@ -91,7 +91,7 @@ function runHTML() {
   const sec = Math.floor(((r.state === 'running' ? Date.now() : r.ended || Date.now()) - r.started) / 1000);
   const elapsed = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
   return `<div class="iv-run ${r.state}">
-    <div class="iv-run-top"><div><div class="iv-run-title">${r.state === 'running' ? '<span class="spinner"></span> Analyse en cours' : r.state === 'done' ? '✓ Analyse terminée' : '⚠ Analyse interrompue'}</div>
+    <div class="iv-run-top"><div><div class="iv-run-title">${r.state === 'running' ? '<span class="spinner"></span> Analyse en cours' : r.state === 'done' ? `${ico('check')} Analyse terminée` : `${ico('warn')} Analyse interrompue`}</div>
       <div class="muted">${esc(r.message)}</div></div>
       <div class="iv-clock">Écoulé : <b>${elapsed}</b><small>${esc(r.eta)}</small></div></div>
     <div class="iv-steps">${RUN_STEPS.map(([t, d], n) => { const k = n + 1, st = r.state === 'done' || k < r.stage ? 'done' : k === r.stage ? (r.state === 'error' ? 'error' : 'active') : ''; return `<div class="iv-step ${st}"><span class="ic">${st === 'done' ? '✓' : st === 'error' ? '!' : k}</span><b>${esc(n ? t : t + ' ' + lvl1Label())}</b><span>${d}</span></div>`; }).join('')}</div>
@@ -144,7 +144,7 @@ async function ivAnalyze() {
     const result = Object.assign({}, d); delete result.stories;
     IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories }; ivResetUi(); saveAnalysis();
     const disc = discLinkAnalysis(input, IV.cur.featureKey);
-    let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` ⚠ ${d.contextWarning}`; if (disc) extra += ' ' + disc;
+    let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` Attention : ${d.contextWarning}`; if (disc) extra += ' ' + disc;
     IV.msg = { kind: 'ok', text: `Analyse terminée : ${stories.length} US validée(s), ${d.qualityRejected || 0} rejetée(s) par le contrôle qualité, ${d.documentsAnalyzed || 0} document(s) analysé(s), ${d.imageDocuments || 0} image(s), ${d.fileDocuments || 0} fichier(s) transmis à l’IA.${extra}` };
     ok = true;
   } catch (e) {
@@ -283,9 +283,9 @@ function editFormHtml(x, i) {
 function storyCardHTML(x, i) {
   const u = IV.ui, st = x.reviewStatus || 'pending', isAi = Boolean(x.quality && String(x.quality).includes('IA')), ready = aiReady(), busy = u.busy === i;
   const head = `<div class="iv-head"><span class="iv-id">${esc(x.id || 'US')}</span><span class="iv-title">${esc(x.title || '')}</span>
-    <span class="iv-tag ${isAi ? 'ai' : ''}">${isAi ? '✦ IA' : 'LOCAL'}</span><span class="iv-tag rv-${st}">${REVIEW_LABELS[st]}</span>
+    <span class="iv-tag ${isAi ? 'ai' : ''}">${isAi ? `${ico('ai')} IA` : 'LOCAL'}</span><span class="iv-tag rv-${st}">${REVIEW_LABELS[st]}</span>
     ${x.edited ? '<span class="iv-tag ed">MODIFIÉE</span>' : ''}${x.regenerated ? '<span class="iv-tag ed">RÉGÉNÉRÉE</span>' : ''}
-    ${x.splitGroup ? `<span class="iv-tag ai" title="Issue du découpage de : ${esc(x.splitFrom && (x.splitFrom.title || x.splitFrom.story) || '')}">✂ DÉCOUPAGE ${x.splitPart}/${x.splitTotal}</span>` : ''}</div>`;
+    ${x.splitGroup ? `<span class="iv-tag ai" title="Issue du découpage de : ${esc(x.splitFrom && (x.splitFrom.title || x.splitFrom.story) || '')}">${ico('cut')} DÉCOUPAGE ${x.splitPart}/${x.splitTotal}</span>` : ''}</div>`;
   if (st === 'rejected') return `<div class="iv-story rejected">${head}<div class="toolbar" style="padding:8px 14px;margin:0"><span class="muted" style="flex:1">${esc(x.story || '')}</span><button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}">Rétablir</button></div></div>`;
   if (u.editing === i) return `<div class="iv-story ${st}">${head}${editFormHtml(x, i)}</div>`;
   const note = u.notes[i];
@@ -296,12 +296,12 @@ function storyCardHTML(x, i) {
     <div class="toolbar" style="margin:8px 0 0"><button class="btn primary small" data-act="iv-story" data-op="split-run" data-index="${i}" ${busy ? 'disabled' : ''}>${busy ? 'Découpage en cours…' : 'Lancer le découpage'}</button><button class="btn small" data-act="iv-story" data-op="split-cancel" data-index="${i}" ${busy ? 'disabled' : ''}>Annuler</button></div></div>` : '';
   const b = (op, label, extra = '', cls = '') => `<button class="btn small ${cls}" data-act="iv-story" data-op="${op}" data-index="${i}" ${extra}>${label}</button>`;
   const aiAttr = ready && !busy ? '' : `disabled title="Activez l’analyse IA et renseignez une clé API"`;
-  const actions = `<div class="toolbar" style="margin:12px 0 0">${st !== 'accepted' ? b('accept', '✓ Accepter', '', 'ok') : ''}${b('reject', '✗ Rejeter')}${b('edit', '✎ Modifier')}
-    ${b('regen-open', '↻ Régénérer', aiAttr)}${b('split-open', '✂ Découper', aiAttr)}${x.previous ? b('undo', '↶ Version précédente') : ''}${x.splitGroup ? b('unsplit', '↶ Annuler le découpage') : ''}
+  const actions = `<div class="toolbar" style="margin:12px 0 0">${st !== 'accepted' ? b('accept', `${ico('check')} Accepter`, '', 'ok') : ''}${b('reject', `${ico('x')} Rejeter`)}${b('edit', `${ico('edit')} Modifier`)}
+    ${b('regen-open', `${ico('sync')} Régénérer`, aiAttr)}${b('split-open', `${ico('cut')} Découper`, aiAttr)}${x.previous ? b('undo', `${ico('undo')} Version précédente`) : ''}${x.splitGroup ? b('unsplit', `${ico('undo')} Annuler le découpage`) : ''}
     <span class="grow"></span>${b('csv', 'Exporter (CSV)', 'title="Exporter cette seule US pour l’importeur CSV de Jira"')}${b('copy-title', 'Copier le titre')}${b('copy-desc', 'Copier la description', '', 'primary')}</div>`;
   const src = (x.sourceEvidence || []).filter(Boolean).join(' | ') || x.requirement || x.source || '';
   const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? '✓' : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">💡 ${esc(x.notes)}</div>` : ''}</details>`;
-  return `<div class="iv-story ${st}">${head}<div class="iv-body"><div class="tpl">${TEMPLATE_SECTIONS.map(sec => { const c = sectionContentHtml(sec, x); return `<div class="tpl-sec tone-${sec.tone}"><div class="tpl-label">${sec.icon} ${esc(sec.label)}</div>${c || '<div class="muted">—</div>'}</div>`; }).join('')}</div>
+  return `<div class="iv-story ${st}">${head}<div class="iv-body"><div class="tpl">${TEMPLATE_SECTIONS.map(sec => { const c = sectionContentHtml(sec, x); return `<div class="tpl-sec tone-${sec.tone}"><div class="tpl-label">${ico(TONE_ICON[sec.tone] || 'note')} ${esc(sec.label)}</div>${c || '<div class="muted">—</div>'}</div>`; }).join('')}</div>
     ${invest}${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin-top:10px">${esc(note.text)}</div>` : ''}${regen}${split}${actions}</div></div>`;
 }
 function contextHTML(d) {
@@ -343,7 +343,7 @@ function paintInvest() { [['#iv-featinfo', ivFeatInfoHTML], ['#iv-docs', ivDocsH
 const IV_HELP_BTN = '<button class="btn small disc-help-btn" data-act="iv-help" title="Avec ou sans IA, documents métier, revue des User Stories, passage dans Jira">Comment ça marche ?</button>';
 const IV_HELP = () => [
   ['why', 'À quoi ça sert', `<p>Découper un ticket ${esc(lvl1Label())} en User Stories <b>INVEST</b> (indépendantes, négociables, porteuses de valeur, estimables, petites, testables), rédigées au format du template de l’équipe.</p>
-    <p>Choisissez le ticket dans la liste, saisissez sa clé, ou décrivez la ${esc(lvl1Label())} si elle n’existe pas encore dans Jira, puis « ✦ Générer les User Stories ».</p>`],
+    <p>Choisissez le ticket dans la liste, saisissez sa clé, ou décrivez la ${esc(lvl1Label())} si elle n’existe pas encore dans Jira, puis « Générer les User Stories ».</p>`],
   ['engine', 'Avec ou sans IA', `<dl class="disc-help-dl"><dt>Sans IA</dt><dd>Le moteur local de Prism propose un premier découpage, à partir des comportements attendus (un par ligne : un acteur, une action).</dd>
     <dt>Avec l’IA</dt><dd>Cochez « Activer l’analyse IA avancée », choisissez le fournisseur et collez votre clé API, puis « Tester l’IA ».</dd></dl>
     <p class="disc-help-tip">La clé IA reste dans ce navigateur, hors sauvegardes. Le contenu du ticket et des documents part chez le fournisseur choisi : respectez les règles de votre entreprise.</p>`],
@@ -378,7 +378,7 @@ function viewInvest() {
       ${feats.length ? `<select class="f-input" data-ivpick="1" ${IV.running ? 'disabled' : ''} style="margin-bottom:8px"><option value="">Choisir un ticket ${esc(lvl1Label())} du backlog Jira…</option>${feats.map(i => `<option value="${esc(i.key)}" ${key === i.key ? 'selected' : ''}>${esc(i.key + ' · ' + short(i.summary, 70))}</option>`).join('')}</select>` : ''}
       <textarea class="f-input" rows="7" data-iv="input" ${IV.running ? 'disabled' : ''} placeholder="Clé ou URL Jira (ex. PAY-12)&#10;&#10;ou décrivez votre ${esc(lvl1Label())} ici…">${esc(IV.running && view && view.title ? view.title + '\n\nTraitement en cours…' : IV.input)}</textarea>
       <div id="iv-featinfo">${ivFeatInfoHTML()}</div>
-      <div class="toolbar" style="margin:10px 0 0"><button class="btn primary" data-act="iv-go" ${IV.running ? 'disabled' : ''}>✦ Générer les User Stories</button>
+      <div class="toolbar" style="margin:10px 0 0"><button class="btn primary" data-act="iv-go" ${IV.running ? 'disabled' : ''}>${ico('ai')} Générer les User Stories</button>
         <button class="btn" data-act="iv-reset" title="Effacer le ticket ${esc(lvl1Label())}, la sélection de documents, la progression et le résultat affiché">↺ Tout réinitialiser</button></div>
       ${IV.msg ? `<div class="${IV.msg.kind === 'err' ? 'errbox' : IV.msg.kind === 'ok' ? 'okbox' : 'hint'}" style="margin-top:10px">${esc(IV.msg.text)}</div>` : ''}
     </section>
