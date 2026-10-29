@@ -1,8 +1,8 @@
 // Inspection de l'interface (développement uniquement, utilisé par l'agent ui-ux-prism) : ouvre Prism contre le faux
 // serveur avec des données de démonstration (variante « sprint »), photographie chaque onglet et chaque panneau du
-// tiroir, en clair et en sombre (et en largeur de téléphone avec --mobile), et signale les erreurs JavaScript et les
+// tiroir, en clair et en sombre (et en largeur de portable avec --portable ; Prism ne vise pas le téléphone), et signale les erreurs JavaScript et les
 // débordements horizontaux. Captures dans tests/ui/captures/inspection/. Aucun test : rien n'échoue.
-// Usage (par inspecter.sh) : node inspecter.js [onglet…] [--mobile] [--clair] [--sombre] [--style=essai.css]
+// Usage (par inspecter.sh) : node inspecter.js [onglet…] [--portable] [--clair] [--sombre] [--style=essai.css]
 // --style : feuille de style ajoutée à la page le temps des captures, pour montrer une proposition sans modifier le projet.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -14,7 +14,7 @@ const wanted = args.filter(a => !a.startsWith('--'));
 const tabs = wanted.length ? TABS.filter(t => wanted.includes(t)) : TABS, panels = wanted.length ? Object.keys(PANELS).filter(k => wanted.includes(k)) : Object.keys(PANELS);
 const themes = flag('--clair') ? ['light'] : flag('--sombre') ? ['dark'] : ['light', 'dark'];
 const style = (args.find(a => a.startsWith('--style=')) || '').slice(8);
-const sizes = [['bureau', 1440, 1000], ...(flag('--mobile') ? [['mobile', 390, 844]] : [])];
+const sizes = [['bureau', 1440, 1000], ...(flag('--portable') ? [['portable', 1366, 768]] : [])];
 fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
