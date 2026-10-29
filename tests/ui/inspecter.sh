@@ -1,7 +1,7 @@
 #!/bin/bash
 # Inspection de l'interface (développement uniquement) : lance le faux serveur, photographie les écrans de Prism
 # avec des données de démonstration (tests/ui/captures/inspection/) et signale erreurs JavaScript et débordements.
-# Usage : tests/ui/inspecter.sh [onglet…] [--mobile] [--clair | --sombre] [--style=essai.css]
+# Usage : tests/ui/inspecter.sh [onglet…] [--portable] [--clair | --sombre] [--style=essai.css]
 #   onglets : home wsjf roadmap storymap invest planning review discovery interviews experiences refinement docs jira settings
 #   panneaux du tiroir : sante sprint changements
 #   --style=essai.css : feuille ajoutée le temps des captures (montrer une proposition sans modifier le projet)
