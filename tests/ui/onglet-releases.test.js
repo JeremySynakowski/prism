@@ -59,6 +59,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('« Releases → » ouvre l’onglet Releases', await on('releases') === 1 && await p.locator('#forecast').count() === 1 && await p.locator('#forecast tr[data-fc]').count() > 0);
   ok('Onglet Releases : titre, « Voir sur la frise → » et aide', await p.locator('#view .page-head h2', { hasText: 'Releases' }).count() === 1
     && await p.locator('#view .page-head [data-act="goto"][data-tab="roadmap"]', { hasText: 'Voir sur la frise' }).count() === 1 && await p.locator('#view .page-head [data-act="rel-help"]').count() === 1);
+  const h2 = await p.$$eval('#view h2', l => l.map(x => x.textContent.trim()));
+  ok('Onglet Releases : un seul titre (pas de « Prévision de release » en double sous « Releases »)', h2.length === 1 && h2[0] === 'Releases' && await p.locator('#forecast h2').count() === 0, h2.join(' | '));
   ok('Onglet Releases : pas de frise', await p.locator('#tl-scroll, .bar').count() === 0);
   // Fonctionnement inchangé : rattacher une Epic depuis le tableau, puis la retrouver sur la frise
   await p.locator(`#forecast select[data-fcadd="${mvp}"]`).selectOption('PAY-1');

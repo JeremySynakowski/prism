@@ -416,7 +416,7 @@ function relAddHTML(s) {
     ${typesPresent().filter(t => by.has(t.name)).map(t => `<optgroup label="${esc(t.name)}">${by.get(t.name).map(opt).join('')}</optgroup>`).join('')}</select>`;
 }
 function forecastHTML() {
-  const head = '<h2>Prévision de release</h2>';
+  const head = '';   // titre porté par l'en-tête de l'onglet Releases (viewReleases)
   if (!J().fields.sp) return `<section class="panel" id="forecast">${head}<div class="hint">Associez le champ « Story points » (onglet Jira, « Champs Jira utilisés ») puis relisez le backlog : la prévision repose sur les estimations.</div></section>`;
   const v = fcVelocity(), today = todayS(), rels = relRows(v, today), all = fcVersions().map(sc => fcRow(sc, v, today));
   const vers = all.filter(r => r.open), doneV = all.filter(r => !r.open && r.n).length;
