@@ -58,6 +58,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Version R1 : points restants, terminés, non estimés', r && r.open === '8' && r.done === '9' && r.left === '10' && r.unest.startsWith('1 / 8') && r.unest.includes('13 %'), JSON.stringify(r));
   ok('Version R1 : 1 sprint, date probable dans 14 jours, après la date Jira → rouge', r.sprints === '1 sprint' && r.date === await day(14) && r.target.includes(await day(10)) && r.target.includes('Jira') && r.light === 'late'
     && r.state.includes('En retard'), JSON.stringify(r));
+  // Portable (~1250 px) : le tableau tient dans le panneau, sans défilement horizontal
+  await p.setViewportSize({ width: 1250, height: 800 });
+  const fit = await p.evaluate(() => { const w = $('#forecast .tablewrap'); return [w.scrollWidth, w.clientWidth]; });
+  ok('Portable : tableau de prévision sans défilement horizontal', fit[0] <= fit[1] + 1, fit.join(' / '));
+  await p.setViewportSize({ width: 1500, height: 1000 });
   // R2 : 37 points restants → 3 sprints (16 / sprint) à 4 sprints (10 / sprint) ; prévue dans 50 jours → orange
   r = await row('v:R2');
   ok('Version R2 : fourchette 3 à 4 sprints, entre les deux dates → orange', r && r.left === '37' && r.done === '19' && r.sprints === '3 à 4 sprints'
@@ -90,6 +95,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   });
   ok('Titres des colonnes alignés comme leurs données (nombres à droite)', align.length === 9 && align.every(([, a, b]) => a === b)
     && ['Ouverts', 'Points terminés', 'Points restants', 'Non estimés'].every(t => align.find(x => x[0] === t)[1] === 'right'), JSON.stringify(align));
+  // Groupes de colonnes séparés par un filet ; zéro en gris
+  const grp = await p.evaluate(() => ['open', 'sprints', 'target'].map(c => getComputedStyle(document.querySelector(`#forecast thead th[data-c="${c}"]`)).borderLeftStyle));
+  ok('Groupes de colonnes séparés par un filet (ouverts, calendrier, date prévue)', grp.every(s => s === 'solid'), grp.join(' '));
+  ok('Zéro en gris, autres chiffres normaux', await p.locator('#forecast tr[data-fc="v:R3"] td[data-c="done"] .muted').textContent() === '0'
+    && await p.locator('#forecast tr[data-fc="v:R3"] td[data-c="left"] .muted').count() === 0);
   // Explication : ce que montre le tableau, légende des voyants, origine des lignes
   const sub = (await p.textContent('#forecast .sub')).replace(/\s+/g, ' ');
   ok('Explication courte de ce que montre le tableau', sub.includes('date de fin probable') && sub.includes('Rattachez') && sub.length < 260, sub);
