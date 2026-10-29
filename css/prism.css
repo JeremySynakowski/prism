@@ -21,6 +21,8 @@
   --backdrop: rgba(15,20,30,.35); --backdrop-modal: rgba(15,20,30,.45);
   /* Composants : surfaces plates (bordure fine, ombre réservée à ce qui flotte), rayons des cartes, des contrôles et des pastilles */
   --shadow-raise: 0 1px 2px rgba(16,24,40,.12); --r-card: 10px; --r-ctl: 6px; --r-tag: 4px;
+  /* Contrôles natifs du navigateur (barres de défilement, listes, calendriers) dessinés dans le thème affiché */
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -37,6 +39,7 @@
     --shadow: none; --shadow-raise: 0 1px 2px rgba(0,0,0,.5); --shadow-lift: 0 6px 18px rgba(0,0,0,.45);
     --shadow-pop: 0 10px 30px rgba(0,0,0,.45); --shadow-drawer: -8px 0 24px rgba(0,0,0,.5); --shadow-modal: 0 20px 50px rgba(0,0,0,.6);
     --backdrop: rgba(0,0,0,.5); --backdrop-modal: rgba(0,0,0,.6);
+    color-scheme: dark;
   }
 }
 /* Typographie : police système de Windows 11 (Segoe UI Variable, repli sur Segoe UI), une échelle de tailles, deux poids (400 et 600) */
@@ -139,7 +142,8 @@ main { padding: 20px; max-width: 1600px; margin: 0 auto; }
 .btn.danger { color: var(--danger); border-color: var(--danger-soft); }
 .btn.danger:hover { background: var(--danger-soft); }
 .btn.small { padding: 3px 8px; min-height: 26px; font-size: var(--t-xs); }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
+/* Bouton inactif : texte atténué mais lisible, sans fond, bordure en tirets (ne ressemble ni à un bouton actif ni à une étiquette) */
+.btn:disabled, .btn:disabled:hover { opacity: 1; background: transparent; border-color: var(--line-strong); border-style: dashed; color: var(--muted); font-weight: 400; filter: none; cursor: not-allowed; }
 .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel2); overflow: hidden; }
 .seg button { border: 0; border-radius: var(--r-tag); background: transparent; padding: 5px 11px; cursor: pointer; font-weight: 400; color: var(--muted); }
 .seg button:hover { color: var(--text); }
@@ -417,7 +421,9 @@ td.cell { background: var(--panel2); border-radius: 10px; padding: 6px; min-heig
 .scard { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; cursor: grab; box-shadow: var(--shadow); font-size: var(--t-sm); }
 .scard .m { display: flex; justify-content: space-between; gap: 2px 8px; font-size: var(--t-2xs); color: var(--muted); align-items: center; flex-wrap: wrap; margin-top: 3px; }
 .scard .m span { white-space: nowrap; }
-.scard.done { opacity: .6; }
+/* Story terminée : fond atténué et bordure en tirets, texte en --muted (contraste AA) plutôt qu'une opacité qui le rend illisible */
+.scard.done { background: var(--panel2); border-style: dashed; box-shadow: none; }
+.scard.done > :first-child, .scard.done > :first-child .link { color: var(--muted); }
 
 /* Documents */
 .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 26px; text-align: center; color: var(--muted); cursor: pointer; }
@@ -794,3 +800,8 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .rv-fb-add select { max-width: 200px; }
 .chip.rv-k-idea { background: var(--ok-soft); color: var(--ok); }
 .chip.rv-k-prio { background: var(--warn-soft); color: var(--warn); }
+/* Mouvement réduit (réglage du système) : pas de transition ni d'animation décorative ; le sablier (.spinner) tourne toujours, plus lentement */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+  .spinner { animation-duration: 2s !important; animation-iteration-count: infinite !important; }
+}
