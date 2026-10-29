@@ -421,17 +421,45 @@ function forecastHTML() {
   const v = fcVelocity(), today = todayS(), rels = relRows(v, today), all = fcVersions().map(sc => fcRow(sc, v, today));
   const vers = all.filter(r => r.open), doneV = all.filter(r => !r.open && r.n).length;
   const dd = s => s ? frDate(s) : '';
-  const cell = (c, html, cls = '') => `<td data-c="${c}"${cls ? ` class="${cls}"` : ''}>${html}</td>`;
-  const unestCell = (n, open) => { const pct = open ? Math.round(n / open * 100) : 0; return cell('unest', n ? `${n} / ${open} <span class="muted">(${pct} %)</span>` : '<span class="muted">0</span>', `num${pct >= 20 ? ' fc-warn' : ''}`); };
+  const cell = (c, html, cls = '', tip = '') => `<td data-c="${c}"${cls ? ` class="${cls}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${html}</td>`;
+  const sm = (html, cls = '') => `<div class="fc-sm${cls ? ' ' + cls : ''}">${html}</div>`;
+  const nb = n => n > 1 ? 's' : '';
+  // Chaque chiffre avec son unité (« 1 ticket ouvert », « 0 pt », « 19 pts ») ; zéro en gris
+  const ptsU = n => `${fcPts(n)}&nbsp;pt${n >= 2 ? 's' : ''}`;
+  const tk = (n, adj) => `${n}&nbsp;ticket${nb(n)} ${adj}${nb(n)}`;
+  // Avancement : tickets terminés sur le total (barre, puis texte : l'information ne tient pas qu'à la couleur), points terminés
+  const prog = r => {
+    if (!r.n) return cell('prog', '<span class="muted">–</span>', '', 'Aucun ticket');
+    const d = r.n - r.open, pc = Math.round(d / r.n * 100);
+    return cell('prog', `<div><b>${d}</b>&nbsp;/ ${r.n}&nbsp;ticket${nb(r.n)} terminé${nb(r.n)}</div><span class="fc-bar" aria-hidden="true"><i style="width:${pc}%"></i></span>${sm(r.done ? `${ptsU(r.done)} terminé${r.done >= 2 ? 's' : ''}` : '0&nbsp;pt terminé')}`);
+  };
+  // Reste : points des tickets ouverts, nombre de tickets ouverts, dont sans estimation (non comptés)
+  const rest = r => {
+    if (!r.n) return cell('rest', '<span class="muted">–</span>', 'num', 'Aucun ticket');
+    if (!r.open) return cell('rest', `<span class="muted">0&nbsp;pt</span>${sm('rien d’ouvert')}`, 'num');
+    const pct = Math.round(r.unest / r.open * 100);
+    return cell('rest', `${r.left ? ptsU(r.left) : '<span class="muted">0&nbsp;pt</span>'}${sm(tk(r.open, 'ouvert'), 'fc-nw')}${r.unest ? sm(`dont ${r.unest} sans estimation`, pct >= 20 ? 'fc-warn' : '') : ''}`, 'num',
+      r.unest ? `${r.unest} ticket${nb(r.unest)} ouvert${nb(r.unest)} sans story points (${pct} %) : non compté${nb(r.unest)}, la date probable est donc optimiste` : '');
+  };
+  const sprintsTxt = r => r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
+  const dateTxt = r => r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)}&nbsp;– ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
+  // Pas de date probable : un tiret, et pourquoi en infobulle
+  const NODATE = { done: 'Tout est terminé', unknown: 'Vélocité inconnue : voir « Réglages » au-dessus du tableau', noest: 'Aucun point restant estimé',
+    empty: 'Aucune Epic / Feature rattachée', ready: 'Toutes ses Epics / Features sont terminées' };
+  const REL_DATE = 'Fin de tout son travail réuni : celui de toutes ses Epics / Features, après le travail restant des releases qui la précèdent. Chaque Epic / Feature est comptée seule, depuis le début de la release : elle peut être en avance alors que la release est en retard.';
+  const fin = (r, tip = '') => {
+    if (r.light === 'notstarted') return cell('date', '<span class="muted fc-ns">Travaux non démarrés</span>', '', 'Aucune story en cours ou terminée : pas de date probable tant que les travaux n’ont pas démarré');
+    if (r.opt === undefined) return cell('date', '<span class="muted">–</span>', '', NODATE[r.light] || '');
+    return cell('date', `${dateTxt(r)}${sm(`dans ${sprintsTxt(r)}`)}`, '', tip || (r.pes && r.pes !== r.opt ? 'Au rythme le plus rapide de l’équipe, puis au plus lent' : ''));
+  };
+  // Date prévue : sa source en infobulle (pas de « (Jira) » répété)
+  const jiraDate = (d, tip) => `<span title="${esc(tip)}">${dd(d)}</span>`;
   const target = r => {
-    if (r.sc.kind === 'version') return r.sc.jira ? `${dd(r.sc.jira)} <span class="muted">(Jira)</span>`
+    if (r.sc.kind === 'version') return r.sc.jira ? jiraDate(r.sc.jira, 'Date de la version dans Jira')
       : `<input type="date" class="f-input" data-fcdate="${esc(r.sc.id)}" value="${esc(r.target)}" aria-label="${esc('Date prévue : ' + r.sc.name)}">`;
     const s = r.sc.rel, jira = !isDate(s.date) && relJiraDate(s);
-    return `<input type="date" class="f-input" data-reldate="${esc(s.id)}" value="${esc(s.date)}" aria-label="${esc('Date prévue : ' + s.name)}">${jira ? `<div class="muted fc-jira">(Jira : ${dd(jira)})</div>` : ''}`;
+    return `<input type="date" class="f-input" data-reldate="${esc(s.id)}" value="${esc(s.date)}" aria-label="${esc('Date prévue : ' + s.name)}">${jira ? `<div class="muted fc-jira" title="Date de la version Jira du même nom, faute de date saisie">(Jira : ${dd(jira)})</div>` : ''}`;
   };
-  const sprintsTxt = r => r.optN === undefined ? '–' : r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
-  const dateTxt = r => r.light === 'notstarted' ? '<span class="muted fc-ns">Travaux non démarrés</span>' : r.opt === undefined ? '<span class="muted">–</span>'
-    : r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)}&nbsp;– ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
   const tips = { ready: 'Toutes ses Epics / Features sont terminées : clôturez-la en saisissant sa date de livraison (« Clôturer »)' };
   const REOPENED = 'Ticket rouvert dans Jira après la livraison : la release reste clôturée et ce travail n’est pas prévu. Rattachez l’Epic / Feature à une autre release pour le prévoir.';
   const light = (r, extra = '') => {
@@ -439,44 +467,42 @@ function forecastHTML() {
     const tip = tips[r.light] || (r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '');
     return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>${extra}`);
   };
-  // Zéro en gris : les chiffres utiles ressortent
-  const pts = n => n ? fcPts(n) : '<span class="muted">0</span>';
-  const figures = (r, open) => `${cell('open', open, 'num')}${cell('done', pts(r.done), 'num')}${cell('left', pts(r.left), 'num')}${unestCell(r.unest, r.open)}
-      ${cell('sprints', r.light === 'notstarted' ? '<span class="muted">–</span>' : sprintsTxt(r))}`;
   // Version Jira : tous ses chiffres
   const tr = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}">
       ${cell('name', `Version <b>${esc(r.sc.name)}</b>${fcFromHTML(r)}`)}
-      ${figures(r, r.open)}${cell('date', dateTxt(r))}${cell('target', target(r))}${light(r)}
+      ${prog(r)}${rest(r)}${fin(r)}${cell('target', target(r))}${light(r)}
     </tr>`;
-  // Release : pas un ticket, donc pas de chiffres ; sa date probable (fin de ses Epics / Features), sa date prévue, son voyant
+  // Release : totaux de ses Epics / Features, sa date probable (fin de tout son travail réuni), sa date prévue, son voyant
   const relHead = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}" class="fc-rel">
       ${cell('name', `<div class="fc-relname"><b>${esc(r.sc.name)}</b>${r.delivered ? '' : `<button class="btn small${r.light === 'ready' ? ' primary' : ''}" data-act="rel-close" data-id="${esc(r.sc.rel.id)}"
-        title="${esc(r.block ? `Clôture impossible : ${r.block}` : 'Saisir sa date de livraison : la release passe à « Terminée » ; ensuite, seule une Epic / Feature terminée peut y être rattachée')}"${r.block ? ' disabled' : ''}>Clôturer</button>`}</div>`)}${['open', 'done', 'left', 'unest'].map(c => cell(c, '', 'num')).join('')}${cell('sprints', '')}
-      ${cell('date', r.delivered ? `<b class="fc-deliv">Livrée le ${dd(r.delivered)}</b>${r.open ? `<div class="fc-nodue fc-reopened" title="${esc(REOPENED)}">${ico('warn')} ${r.open} ticket${r.open > 1 ? 's' : ''} rouvert${r.open > 1 ? 's' : ''} après livraison</div>` : ''}`
-        : r.items.length ? dateTxt(r) : '')}${cell('target', target(r))}${light(r)}
+        title="${esc(r.block ? `Clôture impossible : ${r.block}` : 'Saisir sa date de livraison : la release passe à « Terminée » ; ensuite, seule une Epic / Feature terminée peut y être rattachée')}"${r.block ? ' disabled' : ''}>Clôturer</button>`}</div>`)}${prog(r)}${rest(r)}
+      ${r.delivered ? cell('date', `<b class="fc-deliv">Livrée le ${dd(r.delivered)}</b>${r.open ? `<div class="fc-nodue fc-reopened" title="${esc(REOPENED)}">${ico('warn')} ${r.open} ticket${r.open > 1 ? 's' : ''} rouvert${r.open > 1 ? 's' : ''} après livraison</div>` : ''}`)
+        : fin(r, REL_DATE)}${cell('target', target(r))}${light(r)}
     </tr>`;
-  // Sous-ligne d'une Epic / Feature rattachée : US ouvertes / total, points, sprints, date probable, date prévue (« Date
-  // d'échéance » lue dans Jira ; absente : alerte, et celle de la release pour le voyant), voyant ; changer de release ou retirer
-  const itemTarget = x => x.own ? `${dd(x.own)} <span class="muted">(Jira)</span>`
+  // Sous-ligne d'une Epic / Feature rattachée : avancement, reste, date probable, date prévue (« Date d'échéance » lue dans
+  // Jira ; absente : alerte, et celle de la release pour le voyant), voyant ; changer de release ou retirer
+  const itemTarget = x => x.own ? jiraDate(x.own, 'Date d’échéance lue dans Jira')
     : `${x.nodue ? `<span class="fc-nodue" title="${esc('Renseignez le champ « Date d’échéance » de ' + x.i.key + ' dans Jira, puis relisez le backlog')}">${ico('warn')} Échéance à renseigner dans Jira</span>` : '<span class="muted">–</span>'}${x.target ? `<div class="muted fc-jira" title="Date prévue de la release, faute de date d’échéance dans Jira">(release : ${dd(x.target)})</div>` : ''}`;
   // Epic / Feature terminée : fond vert, menu inactif et pas de « Retirer » (rattachement figé)
   const itemTr = (x, s) => `<tr class="fc-sub${x.frozen ? ' fc-done' : ''}" data-fcitem="${esc(x.i.key)}" data-light="${x.light}">
       ${cell('name', `<div class="fc-item">${typeBadge(x.i)} <button class="link" data-act="open" data-key="${esc(x.i.key)}">${esc(x.i.key)}</button> <span class="fc-title" title="${esc(x.i.summary)}">${esc(short(x.i.summary, 60))}</span></div>
         <div class="fc-acts"><select data-fcrel="${esc(x.i.key)}" aria-label="${esc('Release de ' + x.i.key)}"${x.frozen ? ` disabled title="${esc(REL_FROZEN)}"` : ''}>${relOptions(s.id, 'Sans release')}</select>
         ${x.frozen ? `<span class="muted fc-frozen">${esc(REL_FROZEN)}</span>` : `<button class="btn small" data-act="rel-del" data-key="${esc(x.i.key)}">Retirer</button>`}</div>`)}
-      ${figures(x, `${x.open} / ${x.n}`)}${cell('date', dateTxt(x))}
+      ${prog(x)}${rest(x)}${fin(x)}
       ${cell('target', itemTarget(x))}
       ${light(x, relDoneInfo(x.i))}</tr>`;
   // Release clôturée : « + Ajouter » limité aux Epics / Features terminées (relAddHTML), ligne absente s'il n'y en a pas
+  const COLS = 6;
   const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${r.delivered && r.items.length && !relAddHTML(r.sc.rel) ? ''
-    : `<tr class="fc-add" data-rel="${esc(r.sc.rel.id)}"><td colspan="9">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée.</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;
-  const grp = t => `<tr class="grp"><td colspan="9"><b>${t}</b></td></tr>`;
+    : `<tr class="fc-add" data-rel="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée.</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;
+  const grp = t => `<tr class="grp"><td colspan="${COLS}"><b>${t}</b></td></tr>`;
   const rows = (rels.length ? grp('Releases') + rels.map(relTr).join('') : '') + (vers.length ? grp('Versions Jira') + vers.map(tr).join('') : '');
   // Alerte au-dessus du tableau : Epics / Features rattachées, non terminées, sans « Date d'échéance » dans Jira
   const nodue = rels.flatMap(r => r.items).filter(x => x.nodue);
   const nodueHTML = nodue.length ? `<div class="warnbox fc-nodue-box"><b>${nodue.length} ${esc(relBigLabel())} sans « Date d’échéance » dans Jira</b> : renseignez-la dans Jira, puis relisez le backlog. En attendant, la date prévue de sa release sert au voyant.
       <div>${nodue.map(x => `<button class="link" data-act="open" data-key="${esc(x.i.key)}">${esc(x.i.key)}</button> ${esc(short(x.i.summary, 40))}`).join(' · ')}</div></div>` : '';
-  const th = (t, tip = '', isNum = false, c = '') => `<th${c ? ` data-c="${c}"` : ''}${isNum ? ' class="num"' : ''}${tip ? ` title="${esc(tip)}"` : ''}>${t}</th>`;
+  // En-têtes : explication en infobulle (soulignés en pointillés)
+  const th = (t, tip = '', isNum = false, c = '') => `<th${c ? ` data-c="${c}"` : ''} ${isNum || tip ? ` class="${[isNum ? 'num' : '', tip ? 'th-help' : ''].join(' ').trim()}"` : ''}${tip ? ` title="${esc(tip)}"` : ''}>${t}</th>`;
   const lg = (l, t) => `<li><span class="fc-light ${l}">${esc(FC_LIGHTS[l])}</span> ${t}</li>`;
   return `<section class="panel" id="forecast">${head}
     <p class="sub">Rattachez vos Epics / Features à une release (MVP, Release 2…) : Prism estime leur date de fin probable au rythme de l’équipe et la compare à la date prévue.
@@ -495,7 +521,7 @@ function forecastHTML() {
     <details class="fc-origin muted"><summary>Comment c’est calculé ?</summary>
       <ul>
         <li>Rattachement : ici, dans le détail d’un ticket ou sur la frise. Une Epic rattachée emmène ses Features : elles la suivent, sauf celles rattachées à une autre release.</li>
-        <li>Chiffres par Epic / Feature. La release ne garde que sa date probable (fin de toutes ses Epics / Features), sa date prévue et son voyant.</li>
+        <li>Chiffres par Epic / Feature ; la ligne de la release en fait le total. Sa date probable est la fin de tout son travail réuni : elle peut être en retard alors que chacune de ses Epics / Features, comptée seule, est en avance.</li>
         <li>Date prévue d’une release : celle saisie, sinon celle de la version Jira du même nom (jalon sur la roadmap). Date prévue d’une Epic / Feature : son champ « Date d’échéance » dans Jira ; s’il est vide, une alerte demande de le renseigner, et celle de sa release sert en attendant.</li>
         <li>Date probable : seulement une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.
           Une release dont une Epic / Feature n’a pas démarré n’a pas de date probable non plus.</li>
@@ -507,9 +533,9 @@ function forecastHTML() {
     </details>
     ${nodueHTML}
     <div class="tablewrap"><table class="grid fc-table">
-      <thead><tr>${th('Périmètre')}${th('Ouverts', 'Stories, bugs et tâches non terminés (Epic / Feature : ouverts / total)', true, 'open')}${th('Points terminés', '', true)}${th('Points restants', '', true)}${th('Non estimés', 'Tickets ouverts sans story points', true)}
-        ${th('Sprints restants', 'Depuis aujourd’hui, avec le travail restant des releases qui précèdent', false, 'sprints')}${th('Date probable')}${th('Date prévue', '', false, 'target')}${th('Voyant')}</tr></thead>
-      <tbody>${rows || `<tr><td colspan="9" class="empty">Aucune release à prévoir pour l’instant.<br>Créez vos releases (MVP, Release 2…) avec « Gérer les releases » puis rattachez-y vos Epics / Features ;
+      <thead><tr>${th('Périmètre', 'Release et ses Epics / Features rattachées, ou version Jira')}${th('Avancement', 'Tickets terminés (stories, bugs, tâches) sur le total, et leurs points', false, 'prog')}${th('Reste', 'Points des tickets ouverts ; ceux sans estimation ne sont pas comptés (date alors optimiste)', true, 'rest')}
+        ${th('Fin probable', 'Au rythme de l’équipe (du plus rapide au plus lent), et sprints restants depuis aujourd’hui, avec le travail restant des releases qui précèdent', false, 'date')}${th('Date prévue', 'Release : saisie ici, sinon date de la version Jira du même nom. Epic / Feature : sa « Date d’échéance » Jira. Version : sa date dans Jira, sinon saisie ici', false, 'target')}${th('Voyant', 'Fin probable comparée à la date prévue (voir la légende)', false, 'state')}</tr></thead>
+      <tbody>${rows || `<tr><td colspan="${COLS}" class="empty">Aucune release à prévoir pour l’instant.<br>Créez vos releases (MVP, Release 2…) avec « Gérer les releases » puis rattachez-y vos Epics / Features ;
         ou, dans Jira, renseignez une version (fixVersion) sur des tickets puis relisez le backlog.</td></tr>`}</tbody>
     </table></div>
     ${doneV ? `<p class="muted">${doneV} version${doneV > 1 ? 's' : ''} terminée${doneV > 1 ? 's' : ''} masquée${doneV > 1 ? 's' : ''}.</p>` : ''}
