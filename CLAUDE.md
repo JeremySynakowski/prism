@@ -34,13 +34,14 @@ Prism est le compagnon du Product Owner pour **Jira Cloud, en lecture seule sauf
 - Mettre à jour `README.md` et `Lisez-moi.txt` (mode d'emploi utilisateur) quand un comportement visible ou un fichier change.
 
 ## Agents spécialisés
-- `.claude/agents/backlog-po.md` (gestion de backlog : tickets déjà dans Jira) et `.claude/agents/discovery-po.md` (Discovery : avant Jira). Deux temps : « proposition » (aucune modification), puis « réalisation » de l'évolution choisie par l'utilisateur.
-- En réalisation, chacun travaille sur sa branche (`backlog/…`, `discovery/…`) partie d'`origin/main`, pousse cette branche et ouvre une pull request : **jamais de push ni de fusion sur `main`**, l'utilisateur valide et fusionne.
+- `.claude/agents/backlog-po.md` (gestion de backlog : tickets déjà dans Jira), `.claude/agents/discovery-po.md` (Discovery : avant Jira) et `.claude/agents/ui-ux-prism.md` (ergonomie, design et accessibilité de toute l'interface ; inspecte l'application par `tests/ui/inspecter.sh`). Deux temps : « proposition » (aucune modification), puis « réalisation » de l'évolution choisie par l'utilisateur.
+- En réalisation, chacun travaille sur sa branche (`backlog/…`, `discovery/…`, `ux/…`) partie d'`origin/main`, pousse cette branche et ouvre une pull request : **jamais de push ni de fusion sur `main`**, l'utilisateur valide et fusionne.
 
 ## Tests
 - Tout lancer : `tests/run-all.sh` (ou `tests/run-all.sh serveur` / `tests/run-all.sh ui`). Les suites de l'interface y tournent en même temps, autant que de cœurs (`PRISM_TESTS_EN_MEME_TEMPS` pour choisir ; une après l'autre avec `PRISM_TESTS_UN_PAR_UN=1` ou si `PRISM_TEST_PORT` est imposé) ; une nouvelle suite s'ajoute à la liste `suites` de `run_ui`. Sous WSL, les suites PowerShell passent par `powershell.exe` ; les bibliothèques manquantes de Chromium sont téléchargées dans `tests/ui/.deps` si besoin.
 - `tests/server/Template.Tests.ps1` : fonctions du moteur. `tests/server/E2E.Tests.ps1` : vrai serveur + faux Jira + fausse IA (Windows uniquement).
 - Chaque passage choisit des ports libres (faux serveur de l'interface : `PRISM_TEST_PORT` pour l'imposer ; serveur, faux Jira et fausse IA du test de bout en bout) : deux suites peuvent tourner en même temps, dans deux copies du projet.
+- `tests/ui/inspecter.sh` (hors des suites, rien n'échoue) : captures de chaque onglet et panneau avec des données de démonstration, en clair et en sombre (`--mobile` : largeur de téléphone ; `--style=essai.css` : feuille ajoutée le temps des captures), dans `tests/ui/captures/inspection/` ; signale erreurs JavaScript et débordements horizontaux.
 - `tests/ui/*.test.js` : Playwright contre `tests/ui/mock-server.py`, faux serveur qui imite `serveur-prism.ps1` ; les tests lisent son journal des requêtes par la route de test `GET /__test/log` (pas de fichier : sur le disque Windows vu depuis WSL, un fichier lu pendant sa réécriture échoue ou bloque). **Toute route ou tout type de fichier ajouté au serveur doit aussi l'être dans le faux serveur.**
 - Ajouter un test pour chaque comportement nouveau. Lancer `tests/run-all.sh` avant de déclarer une tâche terminée.
 - La CI (`.github/workflows/tests.yml`) lance les mêmes suites à chaque push sur `main` et à chaque pull request.
