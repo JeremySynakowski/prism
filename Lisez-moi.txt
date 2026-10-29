@@ -498,6 +498,18 @@ STORY MAP
   d'autant plus vite que vous êtes près du bord.
 - « Gérer les tranches » (nom, ordre et date prévue de chaque release),
   « Tranches depuis les versions Jira », export HTML et impression.
+- Release livrée (date de livraison saisie) : elle sort de la grille.
+  Un bandeau vert replié la résume au-dessus (« ✓ MVP · livrée le … ·
+  6 stories », avec les stories pas terminées signalées) ; cliquez
+  dessus pour voir ses stories, en lecture seule. Ses stories (celles
+  de sa tranche, et celles sans tranche dont l'Epic / Feature est
+  rattachée à cette release) ne sont plus à placer. Rien ne la modifie
+  plus depuis la story map : ni glisser-déposer vers elle ou depuis
+  elle, ni tranche changée dans le détail du ticket, ni nom, date
+  prévue, place ou suppression dans « Gérer les tranches » (une release
+  ouverte ne passe pas au-dessus d'elle), ni « Tranches depuis les
+  versions Jira ». Pour la modifier, rouvrez-la en effaçant sa date de
+  livraison : elle revient dans la grille comme avant.
 
 DISCOVERY
 - Fiches de cadrage d'une opportunité, avant qu'elle n'existe dans Jira :
