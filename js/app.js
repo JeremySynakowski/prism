@@ -287,7 +287,7 @@ document.addEventListener('change', async e => {
     save(); renderDrawer(); if (tab === 'roadmap') paintRank(); return;
   }
   if (d.lh) { L(drawerKey).horizon = el.value === '' ? null : +el.value; save(); return; }
-  if (d.lslice) { L(drawerKey).slice = el.value || null; save(); return; }
+  if (d.lslice) { if (smSetSlice(drawerKey, el.value)) save(); else renderDrawer(); return; }
   if (d.lf || d.rm === 'title') { save(); return; }
   if (d.doclink) {
     const doc = S.docs.find(x => x.id === d.doclink), v = el.value.trim().toUpperCase();
