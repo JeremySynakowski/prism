@@ -38,12 +38,19 @@
     <button data-tab="settings">Réglages</button>
   </nav>
   <div class="spacer"></div>
-  <span class="sync" id="sync-info"></span>
-  <button class="btn" data-act="jira-sync" title="Relire les tickets dans Jira">↻ Synchroniser</button>
-  <span class="sync-status" id="sync-status"></span>
   <button class="health-pill" id="health-badge" data-act="health" hidden></button>
   <button class="pc-pill" id="pc-status" data-act="pc-status" hidden></button>
-  <button class="btn icon-btn" data-act="backup" aria-label="Exporter une sauvegarde" title="Exporter une sauvegarde : un fichier JSON de toutes vos données, à garder ou à restaurer sur un autre poste. Inutile pour enregistrer votre travail : Prism enregistre tout automatiquement.">⤓</button>
+  <div class="hdr-status">
+    <button class="hdr-st-btn" id="sync-info" data-act="status-pop" aria-expanded="false" aria-controls="status-pop"><i class="hdr-dot" aria-hidden="true"></i><span id="sync-short"></span><span class="hdr-new" id="sync-new" hidden></span><span class="hdr-caret" aria-hidden="true">▾</span></button>
+    <div class="hdr-pop" id="status-pop" role="region" aria-label="État de Prism : Jira, dernière lecture, synchronisation entre postes, sauvegarde" hidden>
+      <div class="hdr-pop-sec"><h4>Jira</h4><p id="st-jira"></p></div>
+      <div class="hdr-pop-sec"><h4>Dernière lecture</h4><p class="sync-status" id="sync-status"></p><p class="hdr-pop-note" id="sync-next" hidden></p></div>
+      <div class="hdr-pop-sec"><h4>Synchronisation entre postes</h4><p id="st-pc"></p><button class="btn small" data-act="pc-status" id="st-pc-btn">Réglages</button></div>
+      <div class="hdr-pop-sec"><h4>Sauvegarde</h4><p class="hdr-pop-note">Prism enregistre tout automatiquement. Une sauvegarde sert à garder une copie ou à reprendre vos données sur un autre poste.</p>
+        <button class="btn small" data-act="backup" aria-label="Exporter une sauvegarde" title="Exporter une sauvegarde : un fichier JSON de toutes vos données, à garder ou à restaurer sur un autre poste. Inutile pour enregistrer votre travail : Prism enregistre tout automatiquement.">⤓ Exporter une sauvegarde</button></div>
+    </div>
+  </div>
+  <button class="btn" data-act="jira-sync" title="Relire les tickets dans Jira">↻ Synchroniser</button>
 </header>
 <main id="view"></main>
 <div id="drawer-root"></div>

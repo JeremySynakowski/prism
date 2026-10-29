@@ -202,7 +202,7 @@ function parseCsv(t) {
   await tab('invest'); await p.click('[data-act="iv-reset"]'); await confirm();
   await p.uncheck('[data-ivai="enabled"]');
   ok('Sans IA : régénérer et découper désactivés', true);
-  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);
   const bkTxt = fs.readFileSync(await bk.path(), 'utf8');
   ok('Sauvegarde : analyses incluses, clé IA exclue', bkTxt.includes('"analyses"') && bkTxt.includes('Choisir le paiement') && !bkTxt.includes('sk-ant-test'));
   await p.click('[data-act="jira-sync"]');
