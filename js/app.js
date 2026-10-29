@@ -353,6 +353,9 @@ document.addEventListener('keydown', e => {
   if (drawerKey) closeDrawer();
 });
 // Plein écran quitté par le navigateur (Échap, F11) : le mode présentation de la séance se ferme aussi
+// Fenêtre redimensionnée : la frise de la roadmap est recalculée pour remplir son cadre (bindRoadmap)
+let resizeTimer = 0;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
 const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };

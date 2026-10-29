@@ -3,7 +3,10 @@
 
 /* ------------------------------ Roadmap ------------------------------ */
 const SIDE = 330, HEAD_H = 48, MS_H = 34, GROUP_H = 30, ROW_H = 36;
+// Pixels par jour : minimum lisible de chaque échelle. La frise s'étire pour remplir la largeur de son cadre (tlAvail,
+// mesurée à l'affichage et au redimensionnement de la fenêtre) ; elle ne défile que si la période l'exige.
 const PPD = { month: 4, quarter: 1.6, pi: 2.4 };
+let tlAvail = 0;
 function rmTypes() { const t = S.settings.roadmap.types; return t || typesPresent().filter(x => x.level >= 1).map(x => x.name); }
 function roadmapIssues() {
   const rm = S.settings.roadmap, types = rmTypes();
@@ -99,8 +102,8 @@ function msLayout(lo, hi, X) {
   });
   return { marks, msH: Math.max(MS_H, MS_PAD + Math.max(1, ends.length) * MS_LANE) };
 }
-function tlModel() {
-  const rm = S.settings.roadmap, ppd = PPD[rm.scale] || 4;
+function tlModel(avail = 0) {
+  const rm = S.settings.roadmap;
   const dated = [], undated = [];
   // Travaux non démarrés (ns) : la ligne reste sur la frise, sans barre
   roadmapIssues().forEach(i => { const d = itemDates(i); (d.s && d.e || d.ns ? dated : undated).push({ i, ...d }); });
@@ -111,7 +114,7 @@ function tlModel() {
   if (!rm.to) hi = monthEnd(addDays(hi, 12));
   if (d2n(hi) - d2n(lo) < 90) hi = monthEnd(addDays(lo, 90));
   if (d2n(hi) - d2n(lo) > 1900) hi = addDays(lo, 1900);
-  const n0 = d2n(lo), W = Math.round((d2n(hi) - n0 + 1) * ppd);
+  const n0 = d2n(lo), days = d2n(hi) - n0 + 1, ppd = Math.max(PPD[rm.scale] || 4, avail / days), W = Math.round(days * ppd);
   const X = s => (d2n(s) - n0) * ppd;
   const inRange = dated.filter(r => r.ns || (r.e >= lo && r.s <= hi));
   const parents = new Set(inRange.map(r => r.i.parent).filter(Boolean));
@@ -389,7 +392,7 @@ function viewRoadmap() {
   const rm = S.settings.roadmap, types = rmTypes();
   let body;
   if (rm.view === 'timeline') {
-    const m = lastModel = tlModel();
+    const m = lastModel = tlModel(tlAvail);
     body = (m.rows.length ? tlHTML(m, true) : `<div class="empty">Aucun élément daté dans la période.${m.undated.length ? ' Planifiez les éléments ci-dessous.' : ''}</div>`) + legendHTML() +
       (m.outside ? `<p class="muted">${m.outside} élément(s) hors de la période affichée.</p>` : '') +
       (m.undated.length ? `<div id="rm-undated"><h3 style="margin-top:18px">Sans dates <span class="muted">(${m.undated.length})</span></h3>
@@ -435,6 +438,13 @@ function bindRoadmap(v) {
   $$('details.rm-menu', v).forEach(d => d.addEventListener('toggle', () => { RM_MENU[d.dataset.menu] = d.open; }));
   const sc = $('#tl-scroll', v);
   if (sc) {
+    // Largeur du cadre changée (premier affichage, fenêtre, panneau « Classement ») : frise recalculée pour le remplir
+    // (la même date reste au bord gauche)
+    if (Math.abs(sc.clientWidth - tlAvail) > 1) {
+      const ppd0 = lastModel.ppd; tlAvail = sc.clientWidth; render();
+      if (tlScroll !== null && lastModel.ppd !== ppd0) { tlScroll = tlScroll * lastModel.ppd / ppd0; const sc2 = $('#tl-scroll'); if (sc2) sc2.scrollLeft = tlScroll; }
+      return;
+    }
     if (tlScroll === null) { const t = todayS(); tlScroll = lastModel && t >= lastModel.lo && t <= lastModel.hi ? Math.max(0, lastModel.X(t) - sc.clientWidth * 0.35) : 0; }
     sc.scrollLeft = tlScroll;
     sc.addEventListener('scroll', () => { tlScroll = sc.scrollLeft; });
