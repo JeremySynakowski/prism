@@ -2,7 +2,8 @@
 'use strict';
 
 /* =====================================================================
-   Page d'arrivée : changements depuis la lecture précédente, santé du backlog,
+   Page d'arrivée en tableau de bord : une rangée d'indicateurs (avancement du backlog, charge du prochain sprint,
+   santé, prochaine échéance, Discovery), puis les cartes : changements depuis la lecture précédente, santé du backlog,
    prochain sprint, top WSJF, prochains jalons, Discovery. Uniquement des données déjà lues ou saisies :
    aucun appel à Jira, rien n'est enregistré.
    ===================================================================== */
@@ -11,13 +12,91 @@ const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
 const homeKey = k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`;
 const homeCard = (id, title, body, more = '') => `<section class="panel home-card" id="home-${id}"><h3>${title}</h3>${body}${more ? `<div class="home-more">${more}</div>` : ''}</section>`;
 const homeOk = t => `<p class="home-ok">✓ ${t}</p>`;
+const homePct = (n, t) => t ? Math.round(n / t * 100) : 0;
+// Barre empilée : segments [libellé, nombre, classe de couleur], légende avec les nombres (la couleur n'est jamais seule)
+function homeStack(segs) {
+  const l = segs.filter(([, n]) => n), t = l.reduce((a, [, n]) => a + n, 0);
+  if (!t) return '';
+  return `<span class="home-stack" role="img" aria-label="${esc(l.map(([x, n]) => `${x} : ${n}`).join(', '))}">${l.map(([x, n, c]) =>
+    `<i class="${c}" style="flex:${n}" title="${esc(`${x} : ${n} (${homePct(n, t)} %)`)}"></i>`).join('')}</span>
+    <span class="home-legend">${l.map(([x, n, c]) => `<span><i class="${c}"></i>${n} ${esc(x)}</span>`).join('')}</span>`;
+}
+// Barre de progression simple (0 à 100)
+const homeBar = (pct, cls = '', tip = '') => `<span class="home-bar ${cls}"${tip ? ` title="${esc(tip)}"` : ''}><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
+// Indicateur cliquable de la rangée du haut
+const homeKpi = (id, act, label, value, sub, viz = '', cls = '') => `<button class="home-kpi ${cls}" id="kpi-${id}" ${act}>
+  <span class="home-kpi-l">${label}</span><span class="home-kpi-v">${value}</span>${viz}<span class="home-kpi-s">${sub}</span></button>`;
 
-// En-tête : lecture du backlog, connexion Jira, synchronisation entre postes
-function homeState() {
-  const at = S.lastSync ? new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
-  return [at ? `Backlog lu le ${at}` : 'Backlog jamais lu',
-    jiraSess.authenticated ? '<span class="home-on">● Jira connecté</span>' : '○ Jira non connecté',
-    pcOn() ? (PC.conflict ? '<span class="home-warn">Conflit de synchronisation entre postes</span>' : 'Synchronisation entre postes active') : ''].filter(Boolean).join(' · ');
+/* ------------------------- Rangée d'indicateurs ------------------------- */
+// Tickets de travail (stories, bugs, tâches, hors sous-tâches) par catégorie de statut Jira
+function homeKpiBacklog() {
+  const l = ordered().filter(i => !i.subtask && i.level <= 0), n = c => l.filter(i => i.cat === c).length;
+  const todo = n('new'), doing = n('indeterminate'), done = n('done');
+  return homeKpi('backlog', 'data-act="goto" data-tab="wsjf"', 'Backlog', `${todo + doing}<small> ouverts</small>`,
+    `${homePct(done, l.length)} % terminés sur ${plural(l.length, 'ticket')}`,
+    homeStack([['à faire', todo, 'c-new'], ['en cours', doing, 'c-ind'], ['terminés', done, 'c-done']]));
+}
+// Charge du prochain sprint face à la fourchette de vélocité (zone hachurée sur la jauge)
+function homeKpiSprint(r) {
+  const act = 'data-act="sprint"';
+  if (r.need) return homeKpi('sprint', act, 'Prochain sprint', '–', 'Champ « Sprint » à associer ou backlog à relire');
+  const x = r.future[0], v = r.vel;
+  if (!x) return homeKpi('sprint', act, 'Prochain sprint', '–', 'Aucun sprint à venir');
+  if (!x.verdict) return homeKpi('sprint', act, esc(x.name), `${fcPts(x.pts)}<small> pts</small>`, 'Vélocité inconnue : pas de comparaison');
+  const max = Math.max(x.pts, v.high) * 1.1, at = n => (n / max * 100).toFixed(1);
+  const gauge = `<span class="home-gauge ${x.verdict}" role="img" aria-label="${esc(`${fcPts(x.pts)} points pour une capacité de ${sprVel(v)}`)}">
+    <b style="left:${at(v.low)}%;width:${(at(v.high) - at(v.low)).toFixed(1)}%" title="${esc('Capacité estimée : ' + sprVel(v) + ' pts')}"></b><i style="width:${at(x.pts)}%"></i></span>`;
+  return homeKpi('sprint', act, esc(x.name), `${fcPts(x.pts)}<small> / ${sprVel(v)} pts</small>`,
+    `<span class="spr-v ${x.verdict}">${SPR_VERDICT[x.verdict]}</span>${x.notReady.length ? ` · <span class="home-warn">${plural(x.notReady.length, 'ticket')} pas prêt${x.notReady.length > 1 ? 's' : ''}</span>` : ''}`, gauge);
+}
+// Part des tickets suivis sans défaut de santé (anneau)
+function homeKpiHealth(h) {
+  const t = ordered().filter(i => !i.subtask).length, n = h.keys.size, pct = homePct(t - n, t);
+  const ring = `<span class="home-ring ${pct >= 80 ? 'good' : pct >= 50 ? 'mid' : 'bad'}" style="--p:${pct}" role="img" aria-label="${pct} % des tickets sans défaut"><span>${pct}<small>%</small></span></span>`;
+  return homeKpi('health', 'data-act="health"', 'Santé du backlog', `${n}<small> à corriger</small>`, n ? `${pct} % des ${t} tickets sans défaut` : 'Rien à signaler', ring, 'has-ring');
+}
+// Prochain jalon ou release ouverte datée
+function homeKpiNext(next) {
+  const act = 'data-act="goto" data-tab="roadmap"';
+  if (!next) return homeKpi('next', act, 'Prochaine échéance', '–', 'Aucun jalon à venir');
+  const k = d2n(next.date) - d2n(todayS());
+  return homeKpi('next', act, 'Prochaine échéance', k ? `J-${k}` : 'Aujourd’hui', `<b>${esc(next.label)}</b> · ${frDate(next.date)}`, '', k <= 7 ? 'soon' : '');
+}
+// Fiches de cadrage par statut (sans les abandonnées)
+function homeKpiDiscovery() {
+  const all = S.discovery.filter(f => f.status !== 'drop'), by = v => all.filter(f => f.status === v).length, x = expStats();
+  const cls = { explore: 'c-new', test: 'c-ind', valid: 'c-done' };
+  return homeKpi('discovery', 'data-act="goto" data-tab="discovery"', 'Discovery', `${all.length}<small> fiche${all.length > 1 ? 's' : ''}</small>`,
+    x.total ? `${plural(x.run, 'expérience')} en cours` : all.length ? 'Aucune hypothèse à tester' : 'Aucune fiche de cadrage',
+    homeStack(DISC_STATUS.filter(([v]) => cls[v]).map(([v, l]) => [l.toLowerCase(), by(v), cls[v]])));
+}
+
+// Message d'accueil : salutation (nom du compte Jira), date, semaine, jour du sprint en cours, et seulement si besoin
+// une alerte de lecture ancienne. Le reste (état de Jira, heure de lecture, synchronisation) est dans le bandeau.
+const HOME_STALE = 1;   // jours sans lecture du backlog avant l'alerte
+// Numéro de semaine ISO 8601 (semaine du jeudi)
+function homeWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+// « jour 6 sur 14 du Sprint 12 » : premier sprint en cours dont les dates sont connues
+function homeSprintDay(r) {
+  const x = r && !r.need && r.active.find(s => isDate(s.start) && isDate(s.end));
+  if (!x) return '';
+  const t = d2n(todayS()), len = Math.max(1, d2n(x.end) - d2n(x.start)), k = Math.min(len, t - d2n(x.start) + 1);
+  return t >= d2n(x.start) && t <= d2n(x.end) ? `jour ${k} sur ${len} du ${esc(x.name)}` : '';
+}
+function homeHello(r) {
+  const now = new Date(), name = jiraSess.authenticated ? String(jiraSess.name || '').trim() : '';
+  const hi = `${now.getHours() >= 18 ? 'Bonsoir' : 'Bonjour'}${name ? ' ' + esc(name) : ''}`;
+  const day = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const line = [`Nous sommes le ${esc(day)}`, `semaine ${homeWeek(now)}`, homeSprintDay(r)].filter(Boolean).join(' · ');
+  const age = S.lastSync ? Math.floor((Date.now() - S.lastSync) / DAY) : 0;
+  const stale = age >= HOME_STALE ? `<p class="home-stale" id="home-stale"><span class="home-warn">⚠</span> Backlog lu il y a ${plural(age, 'jour')} : pensez à le relire (↻ Synchroniser, en haut).</p>` : '';
+  // « ↻ Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
+  const jira = jiraSess.authenticated ? '' : '<button class="btn primary small" data-act="goto" data-tab="jira">Connecter Jira</button>';
+  return `<section class="home-head"><div><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}</div>${jira}</section>`;
 }
 // ① Changements constatés par la dernière lecture (S.changes, voir jira.js)
 function homeChanges() {
@@ -33,15 +112,16 @@ function homeChanges() {
     `<p>${counts}</p>${list ? `<ul class="home-list">${list}</ul>` : ''}`, '<button class="btn small" data-act="changes">Voir les changements →</button>');
 }
 // ② Santé du backlog : une ligne par règle en défaut (healthReport, voir sante.js)
-function homeHealth() {
-  const h = healthReport(), n = h.keys.size;
-  const body = n ? `<ul class="home-list">${h.groups.map(({ r, items }) => `<li><span class="home-warn">⚠</span> ${esc(r.label)} : <b>${items.length}</b></li>`).join('')}</ul>`
+function homeHealth(h) {
+  const n = h.keys.size;
+  const top = Math.max(1, ...h.groups.map(g => g.items.length));
+  const body = n ? `<ul class="home-list">${h.groups.map(({ r, items }) => `<li><span class="home-warn">⚠</span> ${esc(r.label)} : <b>${items.length}</b>${homeBar(homePct(items.length, top), 'warn')}</li>`).join('')}</ul>`
     : homeOk('Rien à signaler selon les règles activées');
   return homeCard('health', `À traiter <span class="muted">(${plural(n, 'ticket')} à corriger)</span>`, body, '<button class="btn small" data-act="health">Ouvrir la santé du backlog →</button>');
 }
 // ③ Prochain sprint (voir sprint.js) : le premier sprint à venir, le nombre d'autres, le risque de débordement du sprint en cours
-function homeSprint() {
-  const more = '<button class="btn small" data-act="sprint">Le sprint est-il prêt ? →</button>', r = sprintReport();
+function homeSprint(r) {
+  const more = '<button class="btn small" data-act="sprint">Le sprint est-il prêt ? →</button>';
   if (r.need) return homeCard('sprint', 'Prochain sprint', `<p class="muted">${esc(r.need)}</p>`);
   const x = r.future[0], v = r.vel, risky = r.active.reduce((a, s) => a + s.risky.length, 0), n = r.future.length - 1;
   const head = x ? `<p><b>${esc(x.name)}</b>${x.start ? ` <span class="muted">· début le ${frDate(x.start)}</span>` : ''}<br>${plural(x.items.length, 'ticket')} · ${sprVerdictHTML(x, v)}</p>`
@@ -58,21 +138,31 @@ function homeSprint() {
 function homeWsjf() {
   const types = wsjfTypes(), list = ordered().filter(i => !i.subtask && i.cat !== 'done' && famOf(i) === 'big' && types.includes(i.type) && wsjf(i.key) !== null)
     .sort((a, b) => wsjf(b.key) - wsjf(a.key)).slice(0, HOME_TOP);
-  const body = list.length ? `<ol class="home-list home-rank">${list.map(i => `<li>${homeKey(i.key)} ${esc(short(i.summary, 50))} <span class="home-right home-score">${scoreHTML(i.key)}</span></li>`).join('')}</ol>`
+  const best = list.length ? wsjf(list[0].key) : 0;
+  const body = list.length ? `<ol class="home-list home-rank">${list.map(i => `<li>${homeKey(i.key)} ${esc(short(i.summary, 50))} <span class="home-right home-score">${scoreHTML(i.key)}</span>${homeBar(homePct(wsjf(i.key), best), 'wsjf')}</li>`).join('')}</ol>`
     : '<p class="muted">Aucun epic ni feature ouvert n’est encore noté.</p>';
   return homeCard('wsjf', `Top ${HOME_TOP} WSJF <span class="muted">· ${FAMS.big}</span>`, body, '<button class="btn small" data-act="goto" data-tab="wsjf">Prioriser →</button>');
 }
 // ⑤ Prochains jalons de la roadmap (aujourd'hui compris), précédés des releases livrées depuis HOME_DELIVERED jours
 // (texte vert, « Livrée le … ») ; une release ouverte et datée est un jalon à venir
 const HOME_DELIVERED = 30;
-function homeMilestones() {
+// Jalons et releases ouvertes datées à venir (aujourd'hui compris), du plus proche au plus lointain ;
+// une release porte son avancement (tickets de travail terminés)
+function homeUpcoming() {
+  const t = todayS(), rels = S.slices.filter(r => !relClosed(r)).map(r => ({ label: r.name, date: relDate(r), kind: 'Release', rel: r.id }));
+  return [...S.milestones, ...rels].filter(m => isDate(m.date) && m.date >= t).sort((a, b) => a.date.localeCompare(b.date));
+}
+function homeRelBar(id) {
+  const c = fcCount(fcWork(relItems(id)));
+  return c.n ? `<span class="home-rel">${homeBar(homePct(c.n - c.open, c.n), 'rel', `${c.n - c.open} tickets terminés sur ${c.n}`)}<span class="muted">${homePct(c.n - c.open, c.n)} %</span></span>` : '';
+}
+function homeMilestones(up) {
   const t = todayS(), from = addDays(t, -HOME_DELIVERED);
   const done = S.slices.filter(r => relClosed(r) && r.delivered >= from).sort((a, b) => a.delivered.localeCompare(b.delivered));
-  const rels = S.slices.filter(r => !relClosed(r)).map(r => ({ label: r.name, date: relDate(r), kind: 'Release' }));
-  const list = [...S.milestones, ...rels].filter(m => isDate(m.date) && m.date >= t).sort((a, b) => a.date.localeCompare(b.date)).slice(0, HOME_MS);
+  const list = up.slice(0, HOME_MS);
   const when = d => { const k = d2n(d) - d2n(t); return k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : `dans ${k} j`; };
   const doneLi = r => `<li class="home-ms-done" title="Release clôturée"><b>✓ ${esc(r.name)}</b> <span>Release livrée</span><span class="home-right">Livrée le ${frDate(r.delivered)}</span></li>`;
-  const body = list.length || done.length ? `<ul class="home-list">${done.map(doneLi).join('')}${list.map(m => `<li><b>${esc(m.label)}</b> <span class="muted">${esc(m.kind || '')}</span><span class="home-right">${frDate(m.date)} · ${when(m.date)}</span></li>`).join('')}</ul>`
+  const body = list.length || done.length ? `<ul class="home-list">${done.map(doneLi).join('')}${list.map(m => `<li><b>${esc(m.label)}</b> <span class="muted">${esc(m.kind || '')}</span><span class="home-right">${frDate(m.date)} · ${when(m.date)}</span>${m.rel ? homeRelBar(m.rel) : ''}</li>`).join('')}</ul>`
     : '<p class="muted">Aucun jalon à venir : ajoutez-en dans la Roadmap.</p>';
   return homeCard('milestones', 'Prochains jalons', body, '<button class="btn small" data-act="goto" data-tab="roadmap">Roadmap →</button>');
 }
@@ -101,17 +191,9 @@ function homeDiscovery() {
     more + (x.total ? ' <button class="btn small" data-act="goto" data-tab="experiences">Expériences →</button>' : ''));
 }
 function viewHome() {
-  const shortcuts = [
-    '<button class="btn" data-act="home-disc-new">+ Nouvelle fiche de cadrage</button>',
-    `<button class="btn" data-act="goto" data-tab="invest">✂ Découper un ticket ${esc(lvl1Label())}</button>`,
-    // « ↻ Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
-    jiraSess.authenticated ? '' : '<button class="btn" data-act="goto" data-tab="jira">Connecter Jira</button>',
-  ].join('');
-  const backlog = S.order.length ? `<div class="home-grid">${homeChanges()}${homeHealth()}${homeSprint()}${homeWsjf()}${homeMilestones()}</div>`
-    : `<section class="panel">${needJira()}</section>`;
-  return `
-  <section class="panel home-head"><h2>Bonjour</h2><p class="sub" id="home-state">${homeState()}</p>
-    <div class="toolbar">${shortcuts}</div></section>
-  ${backlog}
-  ${homeDiscovery()}`;
+  if (!S.order.length) return `${homeHello(null)}<section class="panel">${needJira()}</section>${homeDiscovery()}`;
+  const h = healthReport(), r = sprintReport(), up = homeUpcoming();
+  return `${homeHello(r)}
+  <div class="home-kpis" id="home-kpis">${homeKpiBacklog()}${homeKpiSprint(r)}${homeKpiHealth(h)}${homeKpiNext(up[0])}${homeKpiDiscovery()}</div>
+  <div class="home-grid">${homeChanges()}${homeHealth(h)}${homeSprint(r)}${homeWsjf()}${homeMilestones(up)}${homeDiscovery()}</div>`;
 }

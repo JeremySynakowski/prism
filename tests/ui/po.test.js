@@ -751,7 +751,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     save(); go('home');
   });
   const home = async id => (await p.textContent('#home-' + id)).replace(/\s+/g, ' ');
-  ok('Accueil : état du backlog et de Jira', /Backlog lu le \d\d\/\d\d\/\d{4}/.test(await p.textContent('#home-state')), await p.textContent('#home-state'));
+  const hello = (await p.textContent('#home-hello')).trim(), dayLine = (await p.textContent('#home-day')).replace(/\s+/g, ' ');
+  ok('Accueil : salutation au nom du compte Jira', /^Bon(jour|soir) Jérémy Test$/.test(hello), hello);
+  ok('Accueil : date du jour et numéro de semaine', /^Nous sommes le \S+ \d{1,2} \S+ \d{4} · semaine \d{1,2}/.test(dayLine), dayLine);
+  ok('Accueil : ni raccourcis ni état de Jira dans l’en-tête (déjà dans le bandeau)', await p.locator('.home-head button').count() === 0 && !dayLine.includes('Jira'));
+  ok('Accueil : pas d’alerte quand le backlog vient d’être lu', await p.locator('#home-stale').count() === 0);
+  await p.evaluate(() => { S.lastSync = Date.now() - 3 * DAY - 60000; render(); });
+  ok('Accueil : alerte quand le backlog n’a pas été lu depuis des jours', (await p.textContent('#home-stale')).includes('Backlog lu il y a 3 jours'), await p.textContent('#home-stale'));
+  await p.evaluate(() => { S.lastSync = Date.now(); render(); });
   ok('Accueil : changements depuis la lecture précédente', (await home('changes')).includes('2 changements') && (await home('changes')).includes('Nouveaux : 1')
     && (await home('changes')).includes('Modifiés : 1') && await p.locator('#home-changes [data-act="open"][data-key="PAY-100"]').count() === 1, await home('changes'));
   await p.click('#home-changes [data-act="changes"]');
@@ -768,6 +775,22 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.drawer [data-act="close-drawer"]').click();
   const ms = await p.$$eval('#home-milestones li', l => l.map(x => x.textContent));
   ok('Accueil : prochains jalons, dans l’ordre, sans les jalons passés', ms.length === 4 && !ms.join().includes('Jalon passé') && ms[0].includes('MEP v2.3') && ms[0].includes('aujourd’hui') && ms[1].includes('PI Planning <b>4</b>') && ms[1].includes('dans 12 j'), ms.join(' | '));
+  // Tableau de bord : rangée d'indicateurs cliquables
+  const kpi = async id => (await p.textContent('#kpi-' + id)).replace(/\s+/g, ' ');
+  const kOpen = await p.evaluate(() => ordered().filter(i => !i.subtask && i.level <= 0 && i.cat !== 'done').length);
+  ok('Accueil : cinq indicateurs en tête', await p.locator('#home-kpis .home-kpi').count() === 5);
+  ok('Accueil : indicateur Backlog, tickets ouverts et barre par statut', (await kpi('backlog')).includes(`${kOpen} ouverts`) && await p.locator('#kpi-backlog .home-stack i').count() >= 1, await kpi('backlog'));
+  ok('Accueil : indicateur Santé, même nombre que la carte, anneau en %', (await kpi('health')).includes(`${hn[0]} à corriger`) && /\d+ ?%/.test(await p.textContent('#kpi-health .home-ring')), await kpi('health'));
+  ok('Accueil : indicateur Prochaine échéance (jalon du jour)', (await kpi('next')).includes('Aujourd’hui') && (await kpi('next')).includes('MEP v2.3'), await kpi('next'));
+  ok('Accueil : indicateur Discovery, fiches hors abandonnées', (await kpi('discovery')).includes('2 fiches'), await kpi('discovery'));
+  ok('Accueil : barres du top WSJF, la première pleine', await p.locator('#home-wsjf .home-bar').count() === shownTop.length
+    && (await p.getAttribute('#home-wsjf .home-bar i >> nth=0', 'style')).includes('width:100%'));
+  await p.click('#kpi-health');
+  ok('Accueil : l’indicateur Santé ouvre le panneau de santé', await p.evaluate(() => drawerKey === HEALTH));
+  await p.locator('.drawer [data-act="close-drawer"]').click();
+  await p.click('#kpi-next');
+  ok('Accueil : l’indicateur Prochaine échéance ouvre la Roadmap', await p.locator('nav.tabs button.on[data-tab="roadmap"]').count() === 1);
+  await tab('home');
   const disc = await home('discovery');
   ok('Accueil : Discovery par statut et fiches en attente', disc.includes('3 fiches') && disc.includes('Validée : 1') && disc.includes('En test : 1') && disc.includes('Abandonnée : 1')
     && disc.includes('validée, ticket Feature à créer dans Jira') && disc.includes('Paiement fractionné · à découper') && !disc.includes('Abandonnée · '), disc);
@@ -776,8 +799,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : une fiche s’ouvre dans l’onglet Discovery', await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1 && await p.inputValue('[data-disc="title"]') === 'Paiement fractionné');
   await tab('home');
   await p.screenshot({ path: SHOT + '/accueil.png', fullPage: true });
-  await p.locator('.home-head [data-act="home-disc-new"]').click();
-  ok('Accueil : « + Nouvelle fiche de cadrage » crée une fiche dans l’onglet Discovery', await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1 && (await st()).discovery.length === 4);
+  await p.locator('#home-discovery [data-act="home-disc-new"]').click();
+  ok('Accueil : « + Nouvelle fiche » crée une fiche dans l’onglet Discovery', await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1 && (await st()).discovery.length === 4);
   const homeH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
   ok('Bandeau sur une seule ligne avec l’onglet Accueil', homeH < 70, homeH + ' px');
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
