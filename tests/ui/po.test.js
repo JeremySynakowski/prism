@@ -270,15 +270,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     if (w === 700) await p.screenshot({ path: SHOT + '/03h-roadmap-barre-etroite.png', clip: { x: 0, y: 60, width: 700, height: 300 } });
   }
   await p.setViewportSize({ width: 1500, height: 950 });
-  // déplacement d'une barre
+  // déplacement d'une barre (la frise s'étire pour remplir son cadre : pixels par jour lus dans le modèle)
+  const ppdW = await p.evaluate(() => lastModel.ppd);
   const bar = p.locator('.bar[data-bar="PAY-11"]');
   const bb = await bar.boundingBox();
   await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down();
-  await p.mouse.move(bb.x + bb.width / 2 + 120, bb.y + bb.height / 2, { steps: 6 }); await p.mouse.up();
+  await p.mouse.move(bb.x + bb.width / 2 + 30 * ppdW, bb.y + bb.height / 2, { steps: 6 }); await p.mouse.up();
   s = await st();
   ok('Déplacer une barre (≈ +30 jours)', s.local['PAY-11'] && s.local['PAY-11'].start === '2026-12-01' && s.local['PAY-11'].end === '2027-03-02', JSON.stringify(s.local['PAY-11']));
   const bar2 = p.locator('.bar[data-bar="PAY-11"] .h.r'); const bb2 = await bar2.boundingBox();
-  await p.mouse.move(bb2.x + 3, bb2.y + 5); await p.mouse.down(); await p.mouse.move(bb2.x + 3 - 40, bb2.y + 5, { steps: 4 }); await p.mouse.up();
+  await p.mouse.move(bb2.x + 3, bb2.y + 5); await p.mouse.down(); await p.mouse.move(bb2.x + 3 - 10 * ppdW, bb2.y + 5, { steps: 4 }); await p.mouse.up();
   s = await st();
   ok('Étirer la fin d’une barre (−10 jours)', s.local['PAY-11'].start === '2026-12-01' && s.local['PAY-11'].end === '2027-02-20', JSON.stringify(s.local['PAY-11']));
   // clic sur barre = tiroir

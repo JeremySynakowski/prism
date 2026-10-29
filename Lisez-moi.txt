@@ -327,7 +327,10 @@ ROADMAP
   regroupements, vue parties prenantes, prévision, export, erreurs
   courantes).
 - Vue « Chronologie » : frise par mois, trimestres ou PI (cadence des PI
-  dans Réglages), repère « Aujourd'hui ». Un titre coupé dans la colonne
+  dans Réglages), repère « Aujourd'hui ». La frise occupe toute la
+  largeur disponible, quelle que soit l'échelle, et s'ajuste quand la
+  fenêtre change de taille ; elle ne défile que si la période affichée
+  est trop longue pour rester lisible. Un titre coupé dans la colonne
   de gauche s'affiche en entier au survol.
 - Fin d'une barre reprise de Jira (« Date d'échéance », sinon date de la
   version). Le début n'est jamais lu dans Jira : vous le placez sur la
