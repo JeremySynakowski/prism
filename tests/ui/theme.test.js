@@ -1,5 +1,5 @@
-// Thème : toute couleur passe par les jetons de :root (css/prism.css), et les paires de texte principales atteignent 4,5:1 (WCAG AA)
-// en clair comme en sombre.
+// Thème : toute couleur passe par les jetons de :root (css/prism.css), les paires de texte principales atteignent 4,5:1 (WCAG AA)
+// en clair comme en sombre ; typographie par les jetons (polices, échelle de tailles, deux poids).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const S = __dirname, ROOT = S + '/../..', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
@@ -20,6 +20,19 @@ for (const f of jsFiles) fs.readFileSync(ROOT + '/' + f, 'utf8').split('\n').for
     || /\b(?:rgba?|hsla?)\(/.test(l)) jsHits.push(`${f}:${i + 1}`);
 });
 ok('HTML et JS : aucune couleur en dur (passer par var(--…))', !jsHits.length, jsHits.join(' | '));
+
+// Typographie : tailles prises dans l'échelle (--t-…), deux poids seulement (400 et 600), polices par les jetons
+const sizeHits = [], weightHits = [], fontHits = [];
+const scan = (f, txt, tokensOnly) => txt.split('\n').forEach((l, i) => {
+  if (/font-size:\s*[0-9.]+(?:px|rem|em|pt)/.test(l)) sizeHits.push(`${f}:${i + 1}`);
+  for (const m of l.matchAll(/font-weight:\s*([\w]+)/g)) if (!['400', '600', 'inherit', 'normal'].includes(m[1])) weightHits.push(`${f}:${i + 1} (${m[1]})`);
+  if (/(?<![-\w])font-family:(?!\s*(?:var\(|inherit))|(?<![-\w])font:(?!\s*(?:inherit|var\())[^;]*[a-z]{3,}/i.test(l)) fontHits.push(`${f}:${i + 1} ${l.trim().slice(0, 60)}`);
+});
+scan('css/prism.css', tokens);
+for (const f of jsFiles) scan(f, fs.readFileSync(ROOT + '/' + f, 'utf8').replace(/<script[^>]*src=[^>]*>/g, ''));
+ok('Typographie : tailles de police par l’échelle (var(--t-…))', !sizeHits.length, sizeHits.join(' | '));
+ok('Typographie : deux poids seulement (400 et 600)', !weightHits.length, weightHits.join(' | '));
+ok('Typographie : familles de police par les jetons (--font, --font-title, --font-mono)', !fontHits.length, fontHits.join(' | '));
 
 // 2. Contrastes des paires de jetons, en clair et en sombre
 const PAIRS = [
@@ -66,6 +79,12 @@ const PAIRS = [
     });
     const realBad = real.filter(([, r]) => r < 4.5).map(([c, r]) => `${c} : ${r.toFixed(2)}:1`);
     ok(`Contrastes ${name} : pastille d'avertissement, bouton principal, types, étiquette IA à 4,5:1 au moins`, !realBad.length, realBad.join(' | '));
+    if (scheme === 'light') {
+      const ty = await p.evaluate(() => ({ body: getComputedStyle(document.body).fontFamily, size: getComputedStyle(document.body).fontSize,
+        b: getComputedStyle(document.querySelector('main').appendChild(document.createElement('b'))).fontWeight }));
+      ok('Typographie : Segoe UI Variable en tête, repli Segoe UI, corps à 14 px', /^"?Segoe UI Variable Text"?, "?Segoe UI"?/.test(ty.body) && ty.size === '14px', JSON.stringify(ty));
+      ok('Typographie : le gras vaut 600', ty.b === '600', ty.b);
+    }
     ok(`Aucune erreur JavaScript (${name})`, !errors.length, errors.join(' | '));
     await ctx.close();
   }

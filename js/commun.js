@@ -108,7 +108,7 @@ function exportDoc(title, inner, extraCSS = '') {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title><style>${css}
 body{padding:24px;background:var(--panel)} .xhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:16px}
-.xhead h1{margin:0;font-size:22px} ${extraCSS}
+.xhead h1{margin:0;font-size:var(--t-2xl);font-family:var(--font-title)} ${extraCSS}
 @media print{body{padding:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.tl-scroll,.sm-scroll,.board{overflow:visible}@page{size:landscape;margin:10mm}.fit{zoom:var(--fit,1)}}
 </style></head><body><div class="xhead"><h1>${esc(title)}</h1><span class="muted">Mise à jour du ${frDate(todayS())}</span></div>
 <div class="fit">${inner}</div>
