@@ -284,6 +284,24 @@ async function jiraFields() {
     save(); render(); toast(`${j.allFields.length} champ(s) personnalisé(s) trouvé(s)`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
+/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
+const JIRA_HELP_BTN = '<button class="btn small disc-help-btn" data-act="jira-help" title="Se connecter, choisir le backlog, associer les champs, ce que Prism écrit dans Jira">Comment ça marche ?</button>';
+const JIRA_HELP = () => [
+  ['connect', 'Se connecter', `<dl class="disc-help-dl"><dt>Adresse</dt><dd>Celle de votre Jira Cloud : https://votre-entreprise.atlassian.net.</dd>
+    <dt>E-mail et token API</dt><dd>Votre e-mail Atlassian et un token créé sur id.atlassian.com › Sécurité › Tokens d’API.</dd></dl>
+    <p>Le token reste dans le serveur de Prism, sur ce poste : il n’est jamais envoyé à la page ni mis dans les sauvegardes. Mémorisé, il est chiffré par Windows.</p>`],
+  ['backlog', 'Le backlog à lire', `<p>Indiquez la clé du projet (ex. PAY), ou une requête JQL pour un périmètre plus précis. Gardez <b>ORDER BY rank</b> : Prism suit l’ordre du backlog Jira.</p>
+    <p>Incluez les tickets terminés : ils servent à l’avancement des epics et features, et à la vélocité.</p>
+    <p class="disc-help-tip">Ensuite, « ↻ Synchroniser » (en haut de l’écran) relit Jira depuis n’importe quel onglet ; la lecture automatique se règle dans Réglages.</p>`],
+  ['fields', 'Les champs', `<p>Les noms des champs varient d’une entreprise à l’autre : « Charger les champs Jira », puis vérifiez l’association.</p>
+    <dl class="disc-help-dl"><dt>Équipe, story points, sprint</dt><dd>Regroupements de la roadmap, estimations, sprints et vélocité.</dd>
+    <dt>Champs WSJF</dt><dd>Leurs valeurs servent de point de départ à vos notes.</dd></dl>`],
+  ['write', 'Ce que Prism écrit', `<p>Prism lit Jira. Il n’y écrit que deux choses, à votre demande, après aperçu et confirmation :</p>
+    <ul class="disc-help-ul"><li>« Envoyer vers Jira » (onglet WSJF) : vos notes et le score WSJF, dans les champs associés ici.</li>
+    <li>« Figer l’engagement » (Sprint planning) : le sprint des tickets retenus.</li></ul>
+    <p>Il ne crée jamais de ticket et ne change jamais l’ordre du backlog.</p>`],
+];
+function jiraHelp() { helpModal('jira-help', 'Jira : comment ça marche', JIRA_HELP(), null, [{ label: 'Fermer' }]); }
 function viewJira() {
   const j = J(), f = j.fields, all = j.allFields || [];
   const sel = (k, types) => {
@@ -293,7 +311,8 @@ function viewJira() {
       ${f[k] && !opts.some(x => x.id === f[k]) ? `<option value="${esc(f[k])}" selected>${esc(f[k])}</option>` : ''}</select>`;
   };
   const tp = typesPresent();
-  return `
+  return `${pageHead({ title: 'Jira', help: JIRA_HELP_BTN,
+    sub: 'Connexion à Jira Cloud et paramétrage de la lecture du backlog. Au quotidien, relisez Jira avec « ↻ Synchroniser », en haut de l’écran.' })}
   ${HAS_PROXY ? '' : `<div class="warnbox"><b>Connexion Jira indisponible.</b> Prism a été ouvert directement. Fermez cet onglet et lancez <b>Lancer-Prism.cmd</b>.</div>`}
   <section class="panel">
     <h2>Connexion à Jira Cloud</h2>

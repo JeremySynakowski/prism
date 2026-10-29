@@ -210,7 +210,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const rows = await p.evaluate(() => $$('#view .rm-tb').map(tb => [...tb.children].filter(c => c.offsetParent && !c.classList.contains('grow')).map(c => Math.round(c.getBoundingClientRect().top + c.offsetHeight / 2))));
   ok('Barre de la roadmap : deux rangées, aucune ne passe à la ligne à 1 500 px', rows.length === 2 && rows.every(r => r.length > 2 && Math.max(...r) - Math.min(...r) <= 4), JSON.stringify(rows));
   const tb1 = await p.locator('.rm-tb').first().textContent();
-  ok('Rangée du haut : vue et actions (+ Jalon, Prévision de release, Classement, Exporter)', ['Chronologie', 'Maintenant / Ensuite / Plus tard', '+ Jalon', 'Prévision de release', 'Classement', 'Exporter'].every(t => tb1.includes(t)), tb1.replace(/\s+/g, ' '));
+  ok('Rangée du haut (en-tête) : actions (+ Jalon, Prévision de release, Classement, Exporter) et aide', await p.locator('.page-head .rm-tb [data-rm="title"]').count() === 1 && ['+ Jalon', 'Prévision de release', 'Classement', 'Exporter', 'Comment ça marche ?'].every(t => tb1.includes(t)), tb1.replace(/\s+/g, ' '));
+  const tb2 = await p.locator('.rm-tb').nth(1).textContent();
+  ok('Rangée d’affichage : vue (Chronologie, Maintenant / Ensuite / Plus tard)', ['Chronologie', 'Maintenant / Ensuite / Plus tard'].every(t => tb2.includes(t)), tb2.replace(/\s+/g, ' '));
   ok('Rangée d’affichage : échelle, regroupement, menu « Affichage »', await p.locator('.rm-tb').nth(1).locator('[data-act="rm-set"][data-k="scale"]').count() === 3
     && await p.locator('.rm-tb').nth(1).locator('[data-rmsel="group"]').isVisible() && await rmM('display').locator('summary').isVisible());
   ok('Menus fermés au départ : export, impression, versions, période, options et types repliés', !await p.locator('[data-act="rm-export"]').isVisible() && !await p.locator('[data-act="rm-print"]').isVisible()
@@ -239,7 +241,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // Aide : phrase d'accroche courte et « Comment ça marche ? »
   const und0 = (await p.locator('#rm-undated .sub').textContent()).replace(/\s+/g, ' ').trim();
   ok('« Sans dates » : une phrase d’accroche courte', und0.length <= 110 && !(await p.textContent('#view')).includes('Ni date de début ni échéance'), und0);
-  ok('Rangée d’affichage : accroche courte sur les barres', (await p.locator('.rm-tb').nth(1).textContent()).includes('Glissez ou étirez une barre'));
+  ok('En-tête : accroche courte sur les barres', (await p.locator('.page-head-sub').textContent()).includes('Glissez ou étirez une barre'));
   await p.click('.rm-tb [data-act="rm-help"]');
   await p.waitForSelector('#rm-help');
   const helpTabs = (await p.locator('#rm-help [role="tab"]').allTextContents()).map(x => x.trim());
@@ -334,7 +336,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // vue colonnes
   await p.click('[data-act="rm-set"][data-k="view"][data-v="board"]');
   ok('Vue Maintenant / Ensuite : ni échelle ni période, menu « Affichage » et aide présents', await p.locator('[data-act="rm-set"][data-k="scale"]').count() === 0 && await p.locator('[data-rmsel="from"]').count() === 0
-    && await rmM('display').count() === 1 && await p.locator('[data-rmopt="simple"]').count() === 1 && (await p.locator('.rm-tb').nth(1).textContent()).includes('Glissez les cartes entre les colonnes'));
+    && await rmM('display').count() === 1 && await p.locator('[data-rmopt="simple"]').count() === 1 && (await p.locator('.page-head-sub').textContent()).includes('Glissez les cartes entre les colonnes'));
   await p.click('.rm-tb [data-act="rm-help"]');
   ok('Aide depuis la vue en colonnes : ouverte sur « Les deux vues »', (await p.locator('#rm-help [role="tab"][aria-selected="true"]').textContent()).trim() === 'Les deux vues');
   await p.click('.modal-back button:has-text("Fermer")');

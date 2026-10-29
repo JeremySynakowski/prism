@@ -119,6 +119,10 @@ fiches de cadrage, les Entretiens, les Expériences et le Refinement. Survolez l
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
 
+Chaque onglet, sauf l'Accueil, commence par le même en-tête : son titre,
+une phrase qui dit à quoi il sert, ses actions principales et, toujours
+en haut à droite, « Comment ça marche ? », qui ouvre son aide.
+
 Les messages de Prism (lecture terminée, erreur…) s'affichent en bas à
 droite, trois au plus ; un même message n'est pas répété. Les messages
 de réussite disparaissent vite ; les erreurs, en rouge, restent plus
@@ -303,10 +307,12 @@ WSJF (PRIORISATION)
   Jira prévient les observateurs des tickets modifiés, comme d'habitude.
 
 ROADMAP
-- En haut de l'onglet, deux rangées : la vue (« Chronologie » ou
-  « Maintenant / Ensuite / Plus tard ») et les actions (« + Jalon »,
-  « Prévision de release », « Classement », « Exporter ▾ ») ; puis
-  l'affichage : échelle, « Regrouper par » et « Affichage ▾ » (période
+- En haut de l'onglet, l'en-tête : le titre de la roadmap (cliquez
+  dessus pour le modifier ; il est repris à l'export) et les actions
+  (« + Jalon », « Prévision de release », « Classement », « Exporter ▾ »).
+  Puis, en tête de la roadmap, l'affichage : la vue (« Chronologie » ou
+  « Maintenant / Ensuite / Plus tard »), l'échelle, « Regrouper par » et
+  « Affichage ▾ » (période
   Du… au…, Dépendances, Afficher les terminés, Vue parties prenantes,
   types affichés ; le chiffre sur le bouton compte les réglages
   modifiés). Un clic à côté ou Échap referme un menu.

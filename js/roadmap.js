@@ -385,7 +385,7 @@ function rmHelpSections() {
 }
 function rmHelp(start) { helpModal('rm-help', 'Roadmap : comment ça marche', rmHelpSections(), start); }
 function viewRoadmap() {
-  if (!S.order.length) return `<section class="panel"><h2>Roadmap</h2>${needJira()}</section>`;
+  if (!S.order.length) return pageNeedJira({ title: 'Roadmap', help: rmHelpBtn(''), sub: 'Planifiez vos Epics et Features dans le temps, par release et par jalon.' });
   const rm = S.settings.roadmap, types = rmTypes();
   let body;
   if (rm.view === 'timeline') {
@@ -400,34 +400,32 @@ function viewRoadmap() {
           <td style="text-align:right"><button class="btn small" data-act="tl-place" data-key="${esc(r.i.key)}">Placer sur la frise</button></td></tr>`).join('')}</tbody></table></div></div>` : '');
   } else body = boardHTML();
   const tl = rm.view === 'timeline';
-  return `
-  <section class="panel">
-    <div class="toolbar rm-tb">
-      <input type="text" data-rm="title" value="${esc(rm.title)}" style="font-weight:700;font-size:16px;min-width:220px" aria-label="Titre de la roadmap">
-      <div class="seg" role="group" aria-label="Vue">
-        <button class="${tl ? 'on' : ''}" data-act="rm-set" data-k="view" data-v="timeline">Chronologie</button>
-        <button class="${tl ? '' : 'on'}" data-act="rm-set" data-k="view" data-v="board">Maintenant / Ensuite / Plus tard</button>
-      </div>
-      <span class="grow"></span>
-      <span class="rm-btns" role="group" aria-label="Jalons"><button class="btn" data-act="ms-new">+ Jalon</button>${rmMenuHTML('ms', '▾',
+  // En-tête : titre modifiable, actions de la roadmap, aide ; puis, dans la carte, la rangée d'affichage (vue, échelle, regroupement)
+  const head = pageHead({ topClass: 'rm-tb',
+    titleHtml: `<h2 class="page-head-title"><input type="text" data-rm="title" value="${esc(rm.title)}" aria-label="Titre de la roadmap" title="Titre de la roadmap (repris à l’export) : cliquez pour le modifier"></h2>`,
+    actions: `<span class="rm-btns" role="group" aria-label="Jalons"><button class="btn" data-act="ms-new">+ Jalon</button>${rmMenuHTML('ms', '▾',
         '<button class="rm-item" data-act="ms-versions" title="Créer un jalon pour chaque version Jira ayant une date de livraison">Versions Jira → jalons</button>',
         'title="Autres actions sur les jalons" aria-label="Autres actions sur les jalons"', 'right')}</span>
       <button class="btn" data-act="fc-toggle" aria-pressed="${S.settings.forecast.show ? 'true' : 'false'}" title="Date probable de chaque release et version Jira, d’après la vélocité (cliquez de nouveau pour la masquer)">${S.settings.forecast.show ? '✓ ' : ''}Prévision de release</button>
       <button class="btn" data-act="rm-rank" aria-pressed="${rm.rank.show ? 'true' : 'false'}" title="Classe les epics ou les stories, dans l’ordre Jira ou WSJF, à côté de la roadmap (cliquez de nouveau pour le masquer)">${rm.rank.show ? '✓ ' : ''}Classement</button>
       ${rmMenuHTML('export', 'Exporter ▾',
         '<button class="rm-item" data-act="rm-export" title="Page HTML autonome, à envoyer ou à archiver">Exporter en HTML</button><button class="rm-item" data-act="rm-print" title="Ouvre l’impression : choisissez « Enregistrer au format PDF » pour un PDF">Imprimer / PDF</button>',
-        'title="Exporter la roadmap affichée en HTML, l’imprimer ou l’enregistrer en PDF"', 'right')}
-    </div>
+        'title="Exporter la roadmap affichée en HTML, l’imprimer ou l’enregistrer en PDF"', 'right')}`,
+    help: rmHelpBtn(tl ? '' : 'views'),
+    sub: `<span class="rm-hint">${tl ? 'Glissez ou étirez une barre pour changer ses dates.' : 'Glissez les cartes entre les colonnes.'}</span>` });
+  return `${head}
+  <section class="panel">
     <div class="toolbar rm-tb">
+      <div class="seg" role="group" aria-label="Vue">
+        <button class="${tl ? 'on' : ''}" data-act="rm-set" data-k="view" data-v="timeline">Chronologie</button>
+        <button class="${tl ? '' : 'on'}" data-act="rm-set" data-k="view" data-v="board">Maintenant / Ensuite / Plus tard</button>
+      </div>
       ${tl ? `
       <div class="seg" role="group" aria-label="Échelle">
         ${[['month', 'Mois'], ['quarter', 'Trimestres'], ['pi', 'PI']].map(([v, l]) => `<button class="${rm.scale === v ? 'on' : ''}" data-act="rm-set" data-k="scale" data-v="${v}">${l}</button>`).join('')}
       </div>
       <label class="chk">Regrouper par <select data-rmsel="group">${GROUPS.map(([v, l]) => `<option value="${v}" ${rm.group === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       ${rmDisplayHTML(rm, types, tl)}
-      <span class="muted rm-hint">${tl ? 'Glissez ou étirez une barre pour changer ses dates.' : 'Glissez les cartes entre les colonnes.'}</span>
-      <span class="grow"></span>
-      ${rmHelpBtn(tl ? '' : 'views')}
     </div>
     ${rm.rank.show ? `<div class="rm-split"><div class="rm-main">${body}</div>${rankHTML()}</div>` : body}
   </section>

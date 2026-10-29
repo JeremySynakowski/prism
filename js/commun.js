@@ -181,3 +181,16 @@ function confirmBox(msg) {
     ], () => res(false));
   });
 }
+
+/* En-tête commun des onglets (l'Accueil garde son bandeau) : titre, phrase d'explication, actions de la page,
+   et l'aide « Comment ça marche ? » toujours au même endroit, en haut à droite.
+   o = { title (texte, échappé ici) ou titleHtml, sub (HTML déjà échappé), actions (HTML), help (bouton d'aide), extra (HTML sous l'explication),
+       topClass (classe ajoutée à la ligne du titre) } */
+function pageHead(o) {
+  return `<section class="panel page-head">
+    <div class="page-head-top${o.topClass ? ' ' + o.topClass : ''}">${o.titleHtml || `<h2>${esc(o.title)}</h2>`}<span class="grow"></span>${o.actions ? `<div class="page-head-act">${o.actions}</div>` : ''}${o.help || ''}</div>
+    ${o.sub ? `<p class="sub page-head-sub">${o.sub}</p>` : ''}${o.extra || ''}
+  </section>`;
+}
+// Onglet qui a besoin du backlog Jira, pas encore lu : son en-tête, puis l'invitation à connecter Jira
+const pageNeedJira = o => pageHead(o) + `<section class="panel">${needJira()}</section>`;

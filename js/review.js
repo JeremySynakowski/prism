@@ -154,8 +154,8 @@ function rvFbHTML(m) {
     <button class="btn" data-act="rv-fb-add">Ajouter</button></div>`;
 }
 function viewReview() {
-  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Sprint review</h2><span class="grow"></span>${RV_HELP_BTN}</div>
-    <p class="sub">Préparez et menez la sprint review : ce qui a été terminé, l’objectif du sprint, les retours des parties prenantes et ce que cela change pour les releases. Rien n’est écrit dans Jira.</p></section>`;
+  const head = pageHead({ title: 'Sprint review', help: RV_HELP_BTN,
+    sub: 'Préparez et menez la sprint review : ce qui a été terminé, l’objectif du sprint, les retours des parties prenantes et ce que cela change pour les releases. Rien n’est écrit dans Jira.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
   const need = sprintNeed();
   if (need) return head + `<section class="panel"><div class="hint">${esc(need)}</div></section>`;

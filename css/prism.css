@@ -42,6 +42,23 @@ main { padding: 20px; max-width: 1600px; margin: 0 auto; }
 .panel h2 { margin: 0 0 4px; font-size: 18px; }
 .panel h3 { margin: 0 0 8px; font-size: 15px; }
 .sub { color: var(--muted); margin: 0 0 14px; }
+/* En-tête commun des onglets (pageHead, commun.js) : dans la lignée du bandeau de l'Accueil, en plus discret
+   (dégradé léger, sans cercles) ; titre, explication, actions de la page et aide « Comment ça marche ? » toujours en haut à droite */
+.panel.page-head { padding: 18px 24px 16px; margin-bottom: 20px; border-radius: 14px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent-soft) 75%, var(--panel)), var(--panel) 65%); }
+.page-head-top { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.page-head-top > .grow { flex: 1; }
+.page-head h2 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.page-head-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.page-head-top > .disc-help-btn { font-size: 13px; padding: 6px 12px; background: var(--panel); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.page-head-top > .disc-help-btn:hover { background: var(--accent-soft); }
+.page-head .page-head-sub { margin: 6px 0 0; max-width: 120ch; }
+.page-head > .warnbox, .page-head > .disc-path { margin: 12px 0 0; }
+/* Roadmap : titre modifiable, présenté comme un titre (cadre au survol et à la saisie) */
+.page-head-title input[type=text] { font: inherit; font-size: 22px; font-weight: 700; letter-spacing: -.01em; min-width: 240px; max-width: 100%;
+  padding: 2px 8px; margin-left: -9px; border: 1px solid transparent; background: transparent; border-radius: 8px; }
+.page-head-title input[type=text]:hover { border-color: var(--line); background: var(--panel); }
+.page-head-title input[type=text]:focus { background: var(--panel); }
 .muted { color: var(--muted); }
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .toolbar .grow { flex: 1; }

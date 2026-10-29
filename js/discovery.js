@@ -696,8 +696,10 @@ function bindDiscovery() { DISC_NAV.open = false; DISC_NAV.lock = null; discSpy(
 /* ---- Rendu de l'onglet ---- */
 function viewDiscovery() {
   const f = discCur(); if (f) DISC.sel = f.id;
-  const intro = `<p class="sub">Cadrez une opportunité et prouvez-la avant d’en faire un ticket ${esc(lvl1Label())} dans Jira.</p>${discPathHTML(f)}`;
-  if (!f) return `<section class="panel"><h2>Discovery</h2>${intro}<div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import">Importer une fiche</button> ${DISC_GUIDE_BTN}</div></section>`;
+  const head = pageHead({ title: 'Discovery', help: DISC_GUIDE_BTN, extra: discPathHTML(f),
+    actions: '<button class="btn" data-act="disc-import" title="Ajouter une fiche exportée depuis Prism (fichier .json)">Importer une fiche</button><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button>',
+    sub: `Cadrez une opportunité et prouvez-la avant d’en faire un ticket ${esc(lvl1Label())} dans Jira.` });
+  if (!f) return `${head}<section class="panel"><div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import">Importer une fiche</button></div></section>`;
   const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {}, list = DISC.learn ? S.discovery.filter(x => x.status === 'drop') : S.discovery;
   // Libellé d'un champ : infobulle (la question à se poser) et, pour une partie de la fiche, son « ? » vers le mode d'emploi
   const tt = k => DISC_FIELD_TIPS[k] ? ` title="${esc(DISC_FIELD_TIPS[k])}"` : '';
@@ -705,7 +707,7 @@ function viewDiscovery() {
   const txt = (k, label, ph) => `${lab(k, esc(label))}<textarea class="f-input" rows="3" id="disc-${k}" data-disc="${k}" placeholder="${esc(ph)}"${tt(k)}>${esc(f[k] || '')}</textarea>`;
   const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}"${tt(k)}>${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"${tt(k)}></div>`;
   return `
-  <section class="panel"><div class="toolbar" style="justify-content:space-between;margin-bottom:4px"><h2 style="margin:0">Discovery</h2><span class="grow"></span>${DISC_GUIDE_BTN}<button class="btn" data-act="disc-import" title="Ajouter une fiche exportée depuis Prism (fichier .json)">Importer une fiche</button><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button></div>${intro}</section>
+  ${head}
   <div class="disc-grid">
     <section class="panel disc-list"><h3>Fiches <span class="muted">(${S.discovery.length})</span></h3>
       <button class="btn small" data-act="disc-learn" aria-pressed="${DISC.learn}" title="N’afficher que les fiches abandonnées, avec la raison de l’abandon" style="margin-bottom:8px">Abandonnées : ce qu’on a appris</button>

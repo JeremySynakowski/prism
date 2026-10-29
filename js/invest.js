@@ -339,16 +339,29 @@ function ivResultsHTML() {
   </section>`;
 }
 function paintInvest() { [['#iv-featinfo', ivFeatInfoHTML], ['#iv-docs', ivDocsHTML], ['#iv-results', ivResultsHTML]].forEach(([id, f]) => { const el = $(id); if (el) el.innerHTML = f(); }); }
+/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
+const IV_HELP_BTN = '<button class="btn small disc-help-btn" data-act="iv-help" title="Avec ou sans IA, documents métier, revue des User Stories, passage dans Jira">Comment ça marche ?</button>';
+const IV_HELP = () => [
+  ['why', 'À quoi ça sert', `<p>Découper un ticket ${esc(lvl1Label())} en User Stories <b>INVEST</b> (indépendantes, négociables, porteuses de valeur, estimables, petites, testables), rédigées au format du template de l’équipe.</p>
+    <p>Choisissez le ticket dans la liste, saisissez sa clé, ou décrivez la ${esc(lvl1Label())} si elle n’existe pas encore dans Jira, puis « ✦ Générer les User Stories ».</p>`],
+  ['engine', 'Avec ou sans IA', `<dl class="disc-help-dl"><dt>Sans IA</dt><dd>Le moteur local de Prism propose un premier découpage, à partir des comportements attendus (un par ligne : un acteur, une action).</dd>
+    <dt>Avec l’IA</dt><dd>Cochez « Activer l’analyse IA avancée », choisissez le fournisseur et collez votre clé API, puis « Tester l’IA ».</dd></dl>
+    <p class="disc-help-tip">La clé IA reste dans ce navigateur, hors sauvegardes. Le contenu du ticket et des documents part chez le fournisseur choisi : respectez les règles de votre entreprise.</p>`],
+  ['docs', 'Documents métier', `<p>Les pièces jointes du ticket sont lues dans Jira. Ajoutez vos specs, comptes rendus ou maquettes : ils sont rangés dans l’onglet Documents, rattachés au ticket, et nourrissent le découpage.</p>`],
+  ['review', 'Revue et passage dans Jira', `<p>Chaque User Story passe un contrôle qualité. Acceptez-la, modifiez-la, régénérez-la ou découpez-la encore.</p>
+    <p>Puis copiez-collez-les dans Jira, ou « Exporter pour Jira (CSV) » pour l’importeur CSV de Jira. Prism ne crée rien dans Jira : c’est vous qui importez.</p>`],
+];
+function ivHelp() { helpModal('iv-help', 'Découpage INVEST : comment ça marche', IV_HELP(), null, [{ label: 'Fermer' }]); }
 function viewInvest() {
   const a = S.settings.ai, prov = AI_PROVIDERS[a.provider] || AI_PROVIDERS.custom, key = ivKey();
   const feats = ordered().filter(i => i.level >= 1 && !i.subtask);
   const view = IV.early && IV.running ? IV.early : IV.cur && IV.cur.result;
   const hist = Object.values(S.analyses).filter(x => x && Array.isArray(x.stories)).sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt)));
-  return `
+  return `${pageHead({ title: `Découpage INVEST d’un ticket ${lvl1Label()}`, help: IV_HELP_BTN,
+    actions: `<label class="chk iv-switch"><input type="checkbox" data-ivai="enabled" ${a.enabled ? 'checked' : ''} ${IV.running ? 'disabled' : ''}> Activer l’analyse IA avancée</label>`,
+    sub: `Transforme un ticket ${esc(lvl1Label())} de Jira (ou une description) en User Stories au format du template de l’équipe, à copier-coller dans Jira ou à importer en CSV. Sans IA, un moteur local fait un premier découpage.` })}
   <section class="panel">
-    <div class="toolbar" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">Découpage INVEST d’un ticket ${esc(lvl1Label())}</h2>
-      <label class="chk iv-switch"><input type="checkbox" data-ivai="enabled" ${a.enabled ? 'checked' : ''} ${IV.running ? 'disabled' : ''}> Activer l’analyse IA avancée</label></div>
-    <p class="sub">Transforme un ticket ${esc(lvl1Label())} de Jira (ou une description) en User Stories au format du template de l’équipe, à copier-coller dans Jira ou à importer en CSV. Sans IA, un moteur local fait un premier découpage.</p>
+    <h3>Fournisseur d’IA</h3>
     <div class="iv-ai">
       <div><label class="f">Fournisseur</label><select class="f-input" data-ivai="provider" ${IV.running ? 'disabled' : ''}>${[['openrouter', 'OpenRouter · gratuit'], ['openai', 'OpenAI'], ['anthropic', 'Anthropic Claude'], ['custom', 'Endpoint compatible']].map(([v, l]) => `<option value="${v}" ${a.provider === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div><label class="f">Endpoint API</label><input type="text" class="f-input" data-ivai="endpoint" value="${esc(a.endpoint)}" placeholder="${esc(prov.endpoint || 'https://…')}" ${IV.running ? 'disabled' : ''}></div>

@@ -187,11 +187,24 @@ function viewItwSynth(head) {
 }
 
 /* ---- Rendu de l'onglet ---- */
+/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
+const ITW_HELP_BTN = '<button class="btn small disc-help-btn" data-act="itw-help" title="Saisir un entretien, le rattacher aux fiches, citer une preuve, la synthèse par thème">Comment ça marche ?</button>';
+const ITW_HELP = () => [
+  ['why', 'À quoi ça sert', `<p>Garder une synthèse d’une page par entretien utilisateur, et s’en servir comme preuve : une hypothèse « étayée par P3, P7 » vaut mieux qu’une intuition.</p>`],
+  ['write', 'Saisir un entretien', `<dl class="disc-help-dl"><dt>Participant</dt><dd>Un pseudonyme (P1, P2…) et un segment, jamais un nom, un e-mail ou une entreprise.</dd>
+    <dt>Ce qu’il a dit</dt><dd>Les citations marquantes, ses douleurs, ses besoins, les opportunités repérées : une idée par ligne.</dd></dl>`],
+  ['link', 'Fiches et preuves', `<p>Rattachez l’entretien aux fiches de cadrage qu’il nourrit. Dans une fiche, chaque hypothèse peut citer des entretiens en preuve ; citer un entretien le rattache à la fiche.</p>`],
+  ['synth', 'Synthèse par thème', `<p>« Synthèse » reprend les douleurs, besoins et opportunités de tous les entretiens. Donnez un thème à chaque ligne : les thèmes s’affichent du plus fréquent au moins fréquent, avec les participants et les segments concernés.</p>
+    <p>« Créer une fiche de cadrage » depuis un thème prérempli son titre et rattache les entretiens, sans recopier leurs propos.</p>`],
+  ['privacy', 'Confidentialité', `<p>Les entretiens restent dans ce navigateur. Ils partent dans les sauvegardes et la synchronisation entre postes, mais jamais vers Jira ni vers l’IA, ni dans l’export d’une fiche.</p>`],
+];
+function itwHelp() { helpModal('itw-help', 'Entretiens : comment ça marche', ITW_HELP(), null, [{ label: 'Fermer' }]); }
 function viewInterviews() {
   const x = itwCur(); if (x) ITW.sel = x.id;
-  const intro = `<p class="sub">Une synthèse par entretien utilisateur : qui (sous pseudonyme), quand, ce qu’il a dit, ses douleurs, ses besoins et les opportunités repérées. Rattachez-la aux fiches de cadrage qu’elle nourrit, puis citez-la en preuve de leurs hypothèses (« H2 étayée par P3, P7 »). Les entretiens restent dans ce navigateur. Rien n’est envoyé à Jira ni au fournisseur d’IA.</p>
-    <div class="warnbox" id="itw-warn">Utilisez un pseudonyme (P1, P2…) et un segment, jamais le nom, l’adresse e-mail ou l’entreprise du participant : pas de données personnelles. Les entretiens partent dans les sauvegardes et la synchronisation entre postes.</div>`;
-  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Entretiens</h2><span class="grow"></span>${x ? `<button class="btn" data-act="itw-synth" title="${ITW.synth ? 'Revenir à la saisie des entretiens' : 'Regrouper par thème les douleurs, besoins et opportunités de tous les entretiens'}">${ITW.synth ? 'Retour aux entretiens' : 'Synthèse'}</button>` : ''}<button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div>${intro}</section>`;
+  const intro = `Une synthèse par entretien utilisateur : qui (sous pseudonyme), quand, ce qu’il a dit, ses douleurs, ses besoins et les opportunités repérées. Rattachez-la aux fiches de cadrage qu’elle nourrit, puis citez-la en preuve de leurs hypothèses (« H2 étayée par P3, P7 »). Les entretiens restent dans ce navigateur. Rien n’est envoyé à Jira ni au fournisseur d’IA.`;
+  const warn = `<div class="warnbox" id="itw-warn">Utilisez un pseudonyme (P1, P2…) et un segment, jamais le nom, l’adresse e-mail ou l’entreprise du participant : pas de données personnelles. Les entretiens partent dans les sauvegardes et la synchronisation entre postes.</div>`;
+  const head = pageHead({ title: 'Entretiens', help: ITW_HELP_BTN, sub: intro, extra: warn,
+    actions: `${x ? `<button class="btn" data-act="itw-synth" title="${ITW.synth ? 'Revenir à la saisie des entretiens' : 'Regrouper par thème les douleurs, besoins et opportunités de tous les entretiens'}">${ITW.synth ? 'Retour aux entretiens' : 'Synthèse'}</button>` : ''}<button class="btn primary" data-act="itw-new">+ Nouvel entretien</button>` });
   if (x && ITW.synth) return viewItwSynth(head);
   if (!x) return head + '<section class="panel"><div class="empty">Aucun entretien pour l’instant.<br><br><button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div></section>';
   const txt = (k, label, ph) => `<label class="f" for="itw-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="itw-${k}" data-itw="${k}" placeholder="${esc(ph)}">${esc(x[k] || '')}</textarea>`;
