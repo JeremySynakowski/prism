@@ -125,6 +125,15 @@ de réussite disparaissent vite ; les erreurs, en rouge, restent plus
 longtemps : cliquez dessus (ou sur ×) pour les fermer.
 
 ACCUEIL
+- Tableau de bord : en haut, cinq indicateurs ; cliquez sur l'un d'eux
+  pour ouvrir le détail. « Backlog » : tickets ouverts et barre à faire /
+  en cours / terminés. « Prochain sprint » : points engagés face à la
+  capacité estimée (zone hachurée), et le verdict. « Santé du backlog » :
+  tickets à corriger, et anneau de la part des tickets sans défaut.
+  « Prochaine échéance » : jours restants avant le prochain jalon ou la
+  prochaine release (« J-3 »). « Discovery » : fiches de cadrage par statut.
+  Dans « Prochains jalons », une release montre la part de ses tickets
+  terminés.
 - Ce qui demande votre attention, sans rien lire de plus dans Jira :
   « Depuis la dernière lecture » (tickets nouveaux, terminés, modifiés,
   sortis du backlog), « À traiter » (tickets à corriger, par règle de
