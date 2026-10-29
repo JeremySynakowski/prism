@@ -373,9 +373,9 @@ const log = readLog;
   await p.mouse.click(5, 500);
   ok('Aide : un clic à l’extérieur ferme la fenêtre ; rien n’est enregistré', await p.locator('#disc-help').count() === 0 && (await st()).discovery[0].hypotheses.length === 0);
   // Mode d'emploi global de la fiche de cadrage : sommaire en groupes, une section à la fois, « ? » par partie
-  ok('Mode d’emploi : bouton visible en haut de l’onglet', await p.locator('section.panel .toolbar [data-act="disc-guide"]:not([data-sec])').count() === 1
-    && (await p.textContent('.toolbar [data-act="disc-guide"]:not([data-sec])')).includes('Comment ça marche ?'));
-  await p.locator('.toolbar [data-act="disc-guide"]:not([data-sec])').click();
+  ok('Mode d’emploi : bouton visible en haut de l’onglet', await p.locator('section.page-head .page-head-top [data-act="disc-guide"]:not([data-sec])').count() === 1
+    && (await p.textContent('.page-head-top [data-act="disc-guide"]:not([data-sec])')).includes('Comment ça marche ?'));
+  await p.locator('.page-head-top [data-act="disc-guide"]:not([data-sec])').click();
   await p.waitForSelector('#disc-guide');
   const gTabs = (await p.locator('#disc-guide [role="tab"]').allTextContents()).map(t => t.trim());
   const gWant = ['Parcours', 'Problème et persona', 'Job à accomplir', 'Résultat visé', 'Solution retenue', 'Comportements et hors périmètre', 'Critères de succès',

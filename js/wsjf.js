@@ -124,8 +124,10 @@ const WSJF_HELP = () => [
 ];
 function wsjfHelp() { helpModal('wsjf-help', 'Priorisation WSJF : comment ça marche', WSJF_HELP(), null, [{ label: 'Fermer' }]); }
 
+const wsjfHead = () => ({ title: 'Priorisation WSJF du backlog Jira', help: WSJF_HELP_BTN,
+  sub: 'Notez chaque ticket : Prism calcule son score et propose l’ordre qui livre le plus de valeur au plus tôt.' });
 function viewWsjf() {
-  if (!S.order.length) return `<section class="panel"><h2>Priorisation WSJF</h2>${needJira()}</section>`;
+  if (!S.order.length) return pageNeedJira(wsjfHead());
   const w = S.settings.wsjf, types = wsjfTypes(), fam = wsjfFamily(), fields = famFields(fam);
   const groups = wsjfList(), all = groups.flatMap(g => g.list);
   const scored = all.filter(i => wsjf(i.key) !== null).length, cols = 7 + fields.length;
@@ -143,10 +145,8 @@ function viewWsjf() {
     </tr>`;
   }).join('')).join('');
   const famTypes = typesPresent().filter(t => famOfType(t.name, t.level) === fam), tips = wsjfTips(fam);
-  return `
+  return `${pageHead(wsjfHead())}
   <section class="panel">
-    <div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Priorisation WSJF du backlog Jira</h2><span class="grow"></span>${WSJF_HELP_BTN}</div>
-    <p class="sub">Notez chaque ticket : Prism calcule son score et propose l’ordre qui livre le plus de valeur au plus tôt.</p>
     <div class="stats">
       <div class="stat"><b>${all.length}</b><span>tickets affichés</span></div>
       <div class="stat"><b>${scored}</b><span>notés</span></div>

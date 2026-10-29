@@ -24,10 +24,9 @@ function viewDocs() {
         <button class="btn small danger" data-act="doc-delete" data-doc="${d.id}">Supprimer</button></td>
     </tr>`;
   }).join('');
-  return `
+  return `${pageHead({ title: 'Documents', help: DOC_HELP_BTN,
+    sub: 'Specs, comptes rendus, maquettes… rattachés à un ticket Jira (epic, feature ou story). Ils restent sur votre poste.' })}
   <section class="panel">
-    <h2>Documents</h2>
-    <p class="sub">Specs, comptes rendus, maquettes… rattachés à un ticket Jira (epic, feature ou story). Ils restent sur votre poste.</p>
     <div class="drop" id="drop" data-act="pick-docs"><b>Glissez vos fichiers ici</b> ou cliquez pour les choisir<br><small>Word, PDF, images, Excel… (une sauvegarde .json de l’outil est proposée à la restauration)</small></div>
   </section>
   <section class="panel">
@@ -36,6 +35,19 @@ function viewDocs() {
     ${S.docs.length ? `<div class="tablewrap"><table class="grid"><thead><tr><th>Type</th><th>Fichier</th><th>Ticket Jira</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Aucun document pour l’instant.</p>'}
   </section>`;
 }
+/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
+const DOC_HELP_BTN = '<button class="btn small disc-help-btn" data-act="doc-help" title="Ajouter, rattacher à un ticket, retrouver, où vont les fichiers">Comment ça marche ?</button>';
+const DOC_HELP = () => [
+  ['why', 'À quoi ça sert', `<p>Gardez à portée de main les specs, comptes rendus et maquettes de vos tickets, sans les chercher dans un dossier partagé.</p>
+    <p>Un document rattaché à un ticket apparaît dans son détail (clic sur la clé, n’importe où dans Prism) et sert au découpage INVEST comme document métier.</p>`],
+  ['add', 'Ajouter', `<ul class="disc-help-ul"><li>Glissez vos fichiers dans le cadre, ou cliquez dessus pour les choisir.</li>
+    <li>Saisissez ensuite la clé du ticket (ex. PAY-12) dans la colonne « Ticket Jira » : la liste propose les tickets lus.</li>
+    <li>Depuis le détail d’un ticket, les fichiers ajoutés lui sont rattachés directement.</li></ul>
+    <p class="disc-help-tip">Une sauvegarde de Prism (.json) déposée ici est proposée à la restauration.</p>`],
+  ['where', 'Où vont les fichiers', `<p>Ils restent <b>dans le navigateur de ce poste</b> : rien n’est envoyé dans Jira.</p>
+    <p>Ils partent dans les sauvegardes, mais pas dans la synchronisation entre postes : sur un autre poste, un document est marqué « absent sur ce poste ».</p>`],
+];
+function docHelp() { helpModal('doc-help', 'Documents : comment ça marche', DOC_HELP(), null, [{ label: 'Fermer' }]); }
 function bindDocs(v) {
   const drop = $('#drop', v);
   ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));

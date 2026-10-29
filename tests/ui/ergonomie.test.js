@@ -159,6 +159,39 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Aide WSJF : Échap ferme la fenêtre', await p.locator('#wsjf-help').count() === 0);
   ok('Aide WSJF : aucune requête vers Jira en écriture', !(await (await p.request.get(ORIGIN + '/__test/log')).text()).includes('/api/jira/wsjf'));
 
+  // 4 bis. En-tête commun des onglets : titre, explication, aide « Comment ça marche ? » toujours en haut à droite
+  const HEADS = { wsjf: ['Priorisation WSJF du backlog Jira', 'wsjf-help'], roadmap: [null, 'rm-help'], storymap: ['Story map', 'sm-help'], invest: ['Découpage INVEST', 'iv-help'],
+    planning: ['Sprint planning', 'pl-help'], review: ['Sprint review', 'rv-help'], discovery: ['Discovery', 'disc-guide'], interviews: ['Entretiens', 'itw-help'],
+    experiences: ['Expériences', 'exp-help'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], jira: ['Jira', 'jira-help'], settings: ['Réglages', 'set-help'] };
+  for (const [t, [title, act]] of Object.entries(HEADS)) {
+    await tab(t);
+    const h = await p.evaluate(() => {
+      const ph = $$('#view .page-head'), head = ph[0], top = head && $('.page-head-top', head), help = top && top.lastElementChild;
+      const hb = help && help.getBoundingClientRect(), pb = head && head.getBoundingClientRect();
+      return { n: ph.length, first: !!head && $('#view').firstElementChild === head, h2: head && $('h2', head) ? $('h2', head).textContent.trim() : '',
+        firstH2: $('#view h2') && head && head.contains($('#view h2')), sub: head && $('.page-head-sub', head) ? $('.page-head-sub', head).textContent.trim() : '',
+        help: help ? help.dataset.act : '', helpTxt: help ? help.textContent.trim() : '', right: hb && pb ? Math.round(pb.right - hb.right) : -1 };
+    });
+    ok(`En-tête commun (${t}) : un seul, en tête de l’onglet, titre et explication`, h.n === 1 && h.first && h.firstH2 && (title === null || h.h2.startsWith(title)) && h.sub.length > 10, JSON.stringify(h));
+    ok(`En-tête commun (${t}) : « Comment ça marche ? » en haut à droite`, h.help === act && h.helpTxt === 'Comment ça marche ?' && h.right >= 0 && h.right <= 40, JSON.stringify(h));
+    await p.click('#view .page-head-top > .disc-help-btn');
+    await p.waitForSelector('#modal-root .disc-help-root');
+    const mt = await p.textContent('#modal-root .modal header');
+    ok(`Aide (${t}) : fenêtre à sommaire ouverte`, /comment ça marche|mode d’emploi/i.test(mt) && await p.locator('#modal-root .disc-help-root [role="tab"]').count() >= 1, mt);
+    await p.keyboard.press('Escape');
+    ok(`Aide (${t}) : Échap la ferme`, await p.locator('#modal-root .disc-help-root').count() === 0);
+  }
+  await tab('home');
+  ok('Accueil : bandeau d’accueil inchangé, sans en-tête commun', await p.locator('#view .home-head').count() === 1 && await p.locator('#view .page-head').count() === 0);
+  await tab('roadmap');
+  ok('Roadmap : titre modifiable dans l’en-tête', await p.locator('.page-head h2 input[data-rm="title"]').count() === 1 && (await p.getAttribute('.page-head [data-rm="title"]', 'aria-label')) === 'Titre de la roadmap');
+  await p.fill('.page-head [data-rm="title"]', 'Roadmap paiement');
+  await p.waitForFunction(() => S.settings.roadmap.title === 'Roadmap paiement');
+  ok('Roadmap : le titre saisi dans l’en-tête est enregistré', await p.evaluate(() => S.settings.roadmap.title) === 'Roadmap paiement');
+  await p.fill('.page-head [data-rm="title"]', 'Roadmap produit');
+  await p.screenshot({ path: SHOT + '/entete-roadmap.png', clip: { x: 0, y: 0, width: 1500, height: 260 } });
+  await tab('storymap'); await p.screenshot({ path: SHOT + '/entete-storymap.png', clip: { x: 0, y: 0, width: 1500, height: 260 } });
+
   // 5. Petit écran : toasts en bas au centre, sur toute la largeur
   await p.setViewportSize({ width: 390, height: 800 });
   await p.evaluate(() => toast('Message sur petit écran', 'ok'));

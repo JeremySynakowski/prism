@@ -2,11 +2,28 @@
 'use strict';
 
 /* ----------------------------- Réglages ----------------------------- */
+/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
+const SET_HELP_BTN = '<button class="btn small disc-help-btn" data-act="set-help" title="Ce que règle chaque section, où vont vos données">Comment ça marche ?</button>';
+const SET_HELP = () => [
+  ['save', 'Enregistrement', `<p>Tout réglage est enregistré dès que vous le modifiez, dans le navigateur de ce poste : pas de bouton « Enregistrer ».</p>`],
+  ['sections', 'Les sections', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », tranches.</dd>
+    <dt>Synchronisation avec Jira</dt><dd>Lecture automatique du backlog, à l’ouverture et à la fréquence choisie.</dd>
+    <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille ⚕︎ du bandeau ; décochez celles qui ne vous concernent pas.</dd>
+    <dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>
+    <dt>Synchronisation entre postes</dt><dd>Vos données recopiées dans un dossier OneDrive, pour travailler sur plusieurs postes.</dd></dl>`],
+  ['data', 'Vos données', `<p>« Exporter une sauvegarde » crée un fichier .json de toutes vos données, documents compris ; « Restaurer une sauvegarde » le recharge, y compris sur un autre poste.</p>
+    <p>Le token Jira et la clé IA ne sont jamais dans une sauvegarde.</p>
+    <p class="disc-help-tip">« Effacer toutes les données » demande une confirmation et ne touche pas à Jira.</p>`],
+];
+function setHelp() { helpModal('set-help', 'Réglages : comment ça marche', SET_HELP(), null, [{ label: 'Fermer' }]); }
+
 function viewSettings() {
   const s = S.settings;
-  return `
+  return `${pageHead({ title: 'Réglages', help: SET_HELP_BTN,
+    sub: 'Les réglages de Prism sur ce poste : roadmap et story map, lecture de Jira, santé du backlog, prévision de release, synchronisation entre postes et données.' })}
   <section class="panel">
-    <h2>Réglages</h2>
+    <h2>Roadmap et story map</h2>
+    <p class="sub">Cadence des PI, colonnes de la vue « Maintenant / Ensuite / Plus tard » et tranches de la story map.</p>
     <div class="grid3">
       <div><h3>Cadence des PI (échelle « PI » de la roadmap)</h3>
         <label class="f">Début d’un PI de référence</label><input type="date" class="f-input" data-pi="start" value="${esc(s.pi.start)}">

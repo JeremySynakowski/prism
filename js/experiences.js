@@ -36,8 +36,8 @@ function expCard({ f, h, i }) {
 }
 function viewExperiences() {
   const all = expAll(), st = expStats();
-  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Expériences</h2><span class="grow"></span>${EXP_HELP_BTN}</div>
-    <p class="sub">Les hypothèses de toutes les fiches de cadrage, de la priorité au verdict. Tout se saisit dans la fiche : début et fin prévue de l’expérience, verdict, puis la learning card.</p></section>`;
+  const head = pageHead({ title: 'Expériences', help: EXP_HELP_BTN,
+    sub: 'Les hypothèses de toutes les fiches de cadrage, de la priorité au verdict. Tout se saisit dans la fiche : début et fin prévue de l’expérience, verdict, puis la learning card.' });
   if (!all.length) return `${head}<section class="panel"><div class="empty">Aucune hypothèse pour l’instant dans les fiches de cadrage (hors fiches abandonnées).<br><br>
     <button class="btn primary" data-act="goto" data-tab="discovery">Fiches de cadrage</button></div></section>`;
   const alerts = st.alerts ? `<div class="warnbox" id="exp-alerts">${expS(st.alerts, 'alerte')} : ${[

@@ -278,8 +278,8 @@ function plCommitHTML(m) {
   return `<p class="okbox" id="pl-commit">Engagement figé le ${frDate(c.at)} : ${plural(c.items.length, 'ticket')}, ${sprPt(pts)}${String(c.goal || '').trim() ? ` · objectif « ${esc(c.goal.trim())} »` : ''}.</p>`;
 }
 function viewPlanning() {
-  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Sprint planning</h2><span class="grow"></span>${PL_HELP_BTN}</div>
-    <p class="sub">Préparez votre proposition pour le sprint : un objectif, la capacité de l’équipe et les tickets pris dans l’ordre du backlog. En figeant l’engagement, vous pouvez mettre à jour le sprint dans Jira, après aperçu et confirmation.</p></section>`;
+  const head = pageHead({ title: 'Sprint planning', help: PL_HELP_BTN,
+    sub: 'Préparez votre proposition pour le sprint : un objectif, la capacité de l’équipe et les tickets pris dans l’ordre du backlog. En figeant l’engagement, vous pouvez mettre à jour le sprint dans Jira, après aperçu et confirmation.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
   const need = sprintNeed();
   if (need) return head + `<section class="panel"><div class="hint">${esc(need)}</div></section>`;

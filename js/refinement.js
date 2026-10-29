@@ -295,13 +295,27 @@ function refStep(d) {
 
 /* ---- Rendu de l'onglet ---- */
 function bindRefinement(v) { $$('textarea.map-card', v).forEach(mapFit); }
+/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
+const REF_HELP_BTN = '<button class="btn small disc-help-btn" data-act="ref-help" title="Préparer la séance, l’Example Mapping, le statut des Stories, présenter, copier les critères">Comment ça marche ?</button>';
+const REF_HELP = () => [
+  ['prep', 'Préparer la séance', `<p>« + Nouvelle séance », puis composez l’ordre du jour : ajoutez des Stories par leur clé ou leur titre. Prism suggère les Stories pas prêtes repérées par la santé du backlog. L’ordre se modifie à tout moment.</p>`],
+  ['map', 'Example Mapping', `<p>Pour chaque Story, en séance avec le développeur et le testeur :</p>
+    <dl class="disc-help-dl"><dt>Règles (bleu)</dt><dd>Les règles métier que la Story doit respecter.</dd>
+    <dt>Exemples (vert)</dt><dd>Des cas concrets sous chaque règle ; une règle sans exemple est signalée.</dd>
+    <dt>Questions (rouge)</dt><dd>Ce que personne ne sait encore : notez la réponse, puis cochez « Résolue ».</dd></dl>
+    <p class="disc-help-tip">L’Example Mapping reste attaché à la Story : revue dans une autre séance, elle garde ses règles.</p>`],
+  ['status', 'Statut et présentation', `<p>Donnez à chaque Story son statut dans la séance : « Prête », « À revoir » ou « Reportée ».</p>
+    <p>« Présenter la séance » l’affiche en plein écran, Story par Story (flèches du clavier ; Échap pour sortir).</p>`],
+  ['jira', 'Vers Jira', `<p>« Copier les critères d’acceptation » copie les règles, les exemples et les questions ouvertes, à coller à la main dans la Story Jira. Prism n’écrit rien dans Jira.</p>`],
+];
+function refHelp() { helpModal('ref-help', 'Refinement : comment ça marche', REF_HELP(), null, [{ label: 'Fermer' }]); }
 function viewRefinement() {
   const s = refCur(); if (s) REF.sel = s.id;
   const k = s ? refStoryKey(s) : null;
   if (REF.show && k) return refShowHTML(s);
   REF.show = false;
-  const intro = `<p class="sub">Une séance de refinement (« Three Amigos » : PO, développeur, testeur) passe en revue les Stories de son ordre du jour. Pour chacune, l’Example Mapping pose ses règles métier, des exemples concrets sous chaque règle et les questions sans réponse. L’Example Mapping reste attaché à la Story : revue dans une autre séance, elle garde ses règles. Les séances restent dans ce navigateur (et dans les sauvegardes) ; rien n’est écrit dans Jira : les critères d’acceptation se copient puis se collent à la main.</p>`;
-  const head = `<section class="panel"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Refinement</h2><span class="grow"></span><button class="btn primary" data-act="ref-new">+ Nouvelle séance</button></div>${intro}</section>`;
+  const intro = `Une séance de refinement (« Three Amigos » : PO, développeur, testeur) passe en revue les Stories de son ordre du jour. Pour chacune, l’Example Mapping pose ses règles métier, des exemples concrets sous chaque règle et les questions sans réponse. L’Example Mapping reste attaché à la Story : revue dans une autre séance, elle garde ses règles. Les séances restent dans ce navigateur (et dans les sauvegardes) ; rien n’est écrit dans Jira : les critères d’acceptation se copient puis se collent à la main.`;
+  const head = pageHead({ title: 'Refinement', help: REF_HELP_BTN, sub: intro, actions: '<button class="btn primary" data-act="ref-new">+ Nouvelle séance</button>' });
   if (!s) return head + '<section class="panel"><div class="empty">Aucune séance de refinement pour l’instant.<br><br><button class="btn primary" data-act="ref-new">+ Nouvelle séance</button></div></section>';
   const items = refItems(s), ready = items.filter(x => x.status === 'ready').length;
   return `${head}

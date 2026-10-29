@@ -114,6 +114,21 @@ function smHTML(m, interactive) {
   });
   return h + '</table>';
 }
+/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
+const SM_HELP_BTN = '<button class="btn small disc-help-btn" data-act="sm-help" title="Lire la story map, les niveaux, les tranches, l’export">Comment ça marche ?</button>';
+const SM_HELP = () => [
+  ['read', 'Lire la story map', `<p>De gauche à droite, le parcours de l’utilisateur ; de haut en bas, ce qu’on livre d’abord.</p>
+    <dl class="disc-help-dl"><dt>1re ligne : les activités</dt><dd>Le niveau le plus haut de Jira (souvent les Epics).</dd>
+    <dt>2e ligne : les étapes</dt><dd>En 3 niveaux, le niveau suivant (souvent les Features). Sans ce niveau dans Jira, des étapes propres à Prism.</dd>
+    <dt>Dessous : les stories</dt><dd>Rangées par tranche de release, sous leur parent.</dd></dl>
+    <p class="disc-help-tip">« Structure » (sous la barre d’outils) change les types de chaque ligne ; « 2 niveaux » retire la ligne des étapes.</p>`],
+  ['slices', 'Les tranches', `<p>Les tranches (MVP, Release 2…) sont les releases de la roadmap. « Gérer les tranches » les crée, les renomme et les ordonne ; « Tranches depuis les versions Jira » en crée une par version.</p>
+    <p>Glissez une story d’une tranche à l’autre pour préparer le découpage des releases. Ce rangement reste dans Prism et ne change pas la prévision de release.</p>
+    <p>Le rattachement d’une story à son parent se modifie dans Jira.</p>
+    <p>Une release livrée (date de livraison saisie) sort de la grille : un bandeau vert la résume au-dessus, dépliable en lecture seule. Pour la modifier, rouvrez-la en effaçant sa date de livraison.</p>`],
+  ['share', 'Partager', `<p>« Vue parties prenantes » allège les cartes pour une présentation. « Exporter en HTML » crée une page autonome à envoyer ; « Imprimer / PDF » ouvre l’impression (choisissez « Enregistrer au format PDF »).</p>`],
+];
+function smHelp() { helpModal('sm-help', 'Story map : comment ça marche', SM_HELP(), null, [{ label: 'Fermer' }]); }
 // Releases livrées : une ligne repliée par release, en vert avec ✓ (comme la roadmap et l'Accueil), dépliable en lecture seule
 function smDoneHTML(m, interactive) {
   if (!m.done.length) return '';
@@ -128,24 +143,23 @@ function smDoneHTML(m, interactive) {
   }).join('')}</div>`;
 }
 function viewStorymap() {
-  if (!S.order.length) return `<section class="panel"><h2>Story map</h2>${needJira()}</section>`;
+  if (!S.order.length) return pageNeedJira({ title: 'Story map', help: SM_HELP_BTN, sub: 'Le parcours de l’utilisateur, de gauche à droite, et ses stories rangées par tranche de release.' });
   const sm = S.settings.storymap, m = smModel(), tp = typesPresent();
   const { act, levels, local } = m, { stepTypes } = smLevels();
   const acts = ordered().filter(i => act.includes(i.type));
   const typeSel = (k, cur) => `<select data-smtypes="${k}" multiple size="${Math.min(4, tp.length)}" style="min-width:160px">${tp.map(t => `<option value="${esc(t.name)}" ${cur.includes(t.name) ? 'selected' : ''}>${esc(t.name)} (niv. ${t.level})</option>`).join('')}</select>`;
-  return `
+  return `${pageHead({ title: 'Story map', help: SM_HELP_BTN,
+    actions: `<button class="btn" data-act="sm-slices">Gérer les tranches</button>
+      <button class="btn" data-act="sm-versions" title="Une tranche par version Jira ; les stories sans tranche y sont rangées">Tranches depuis les versions Jira</button>
+      <button class="btn" data-act="sm-export">Exporter en HTML</button>
+      <button class="btn primary" data-act="sm-print">Imprimer / PDF</button>`,
+    sub: `Glissez les stories d’une tranche à l’autre (MVP, Release 2…)${local ? ' et d’une étape à l’autre' : ''}. Le rattachement à ${local || levels === 2 ? 'une activité' : 'une feature'} se modifie dans Jira.` })}
   <section class="panel">
     <div class="toolbar">
-      <h2 style="margin:0">Story map</h2>
       <select data-smsel="filter" aria-label="Activité"><option value="">Toutes les activités (${acts.length})</option>${acts.map(a => `<option value="${esc(a.key)}" ${sm.filter === a.key ? 'selected' : ''}>${esc(a.key + ' · ' + short(a.summary, 50))}</option>`).join('')}</select>
       <div class="seg" role="group" aria-label="Niveaux de la story map">${[2, 3].map(n => `<button class="${levels === n ? 'on' : ''}" data-act="sm-levels" data-v="${n}" title="${n === 2 ? 'Activités → stories' : 'Activités → étapes → stories'}">${n} niveaux</button>`).join('')}</div>
       <label class="chk"><input type="checkbox" data-smopt="showDone" ${sm.showDone ? 'checked' : ''}> Afficher les terminées</label>
       <label class="chk"><input type="checkbox" data-smopt="simple" ${sm.simple ? 'checked' : ''}> Vue parties prenantes</label>
-      <span class="grow"></span>
-      <button class="btn" data-act="sm-slices">Gérer les tranches</button>
-      <button class="btn" data-act="sm-versions" title="Une tranche par version Jira ; les stories sans tranche y sont rangées">Tranches depuis les versions Jira</button>
-      <button class="btn" data-act="sm-export">Exporter en HTML</button>
-      <button class="btn primary" data-act="sm-print">Imprimer / PDF</button>
     </div>
     <details style="margin-bottom:12px"><summary class="muted" style="cursor:pointer">Structure : <b>${esc(act.join(', ') || '—')}</b> → ${levels === 3 ? `<b>${local ? 'étapes Prism' : esc(m.step.join(', '))}</b> → ` : ''}stories (modifier)</summary>
       <div class="toolbar" style="margin-top:8px;align-items:flex-start">
@@ -155,7 +169,6 @@ function viewStorymap() {
         <button class="btn small" data-act="sm-auto">Revenir à la détection automatique</button></div>
       </div></details>
     ${local ? `<div class="hint">Pas de niveau Jira entre ${esc(act.join(', ') || 'les activités')} et les stories : les étapes sont propres à Prism (rien n’est écrit dans Jira). Créez-les avec « Étapes… » sur chaque activité, puis glissez-y les stories.</div>` : ''}
-    <p class="sub">Glissez les stories d’une tranche à l’autre (MVP, Release 2…)${local ? ' et d’une étape à l’autre' : ''}. Le rattachement à ${local || levels === 2 ? 'une activité' : 'une feature'} se modifie dans Jira.</p>
     ${smDoneHTML(m, true)}
     ${m.cols.length ? `<div class="sm-scroll">${smHTML(m, true)}</div>` : '<div class="empty">Aucune activité trouvée avec cette structure.</div>'}
   </section>`;
