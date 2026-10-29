@@ -95,6 +95,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   });
   ok('Titres des colonnes alignés comme leurs données (nombres à droite)', align.length === 9 && align.every(([, a, b]) => a === b)
     && ['Ouverts', 'Points terminés', 'Points restants', 'Non estimés'].every(t => align.find(x => x[0] === t)[1] === 'right'), JSON.stringify(align));
+  // Groupes de colonnes séparés par un filet ; zéro en gris
+  const grp = await p.evaluate(() => ['open', 'sprints', 'target'].map(c => getComputedStyle(document.querySelector(`#forecast thead th[data-c="${c}"]`)).borderLeftStyle));
+  ok('Groupes de colonnes séparés par un filet (ouverts, calendrier, date prévue)', grp.every(s => s === 'solid'), grp.join(' '));
+  ok('Zéro en gris, autres chiffres normaux', await p.locator('#forecast tr[data-fc="v:R3"] td[data-c="done"] .muted').textContent() === '0'
+    && await p.locator('#forecast tr[data-fc="v:R3"] td[data-c="left"] .muted').count() === 0);
   // Explication : ce que montre le tableau, légende des voyants, origine des lignes
   const sub = (await p.textContent('#forecast .sub')).replace(/\s+/g, ' ');
   ok('Explication courte de ce que montre le tableau', sub.includes('date de fin probable') && sub.includes('Rattachez') && sub.length < 260, sub);
