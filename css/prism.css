@@ -571,12 +571,10 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 @media (max-width: 700px) { .ref-show { padding: 16px; } .ref-head.big .ref-title { font-size: 22px; } }
 
 /* ---- Accueil : tableau de bord ---- */
-.home-head { background: linear-gradient(120deg, var(--accent-soft), var(--panel) 65%); border-left: 4px solid var(--accent); }
-.home-hello { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.home-hello h2 { font-size: 24px; }
-.home-day { color: var(--muted); font-weight: 600; }
-.home-day::first-letter { text-transform: uppercase; }
-.home-head .toolbar { margin: 0; }
+.home-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 4px 2px 18px; }
+.home-head h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+.home-day { margin: 2px 0 0; color: var(--muted); }
+.home-stale { margin: 6px 0 0; font-size: 13px; }
 /* Rangée d'indicateurs : tuiles cliquables (chiffre clé, petit visuel, détail) */
 .home-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
 .home-kpi { position: relative; display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; padding: 14px 16px 12px; min-height: 128px;

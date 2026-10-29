@@ -40,6 +40,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : autre sprint à venir signalé', card.includes('1 autre sprint à venir'), card);
   ok('Accueil : sprint en cours, tickets qui risquent de déborder', card.includes('Sprint 12') && card.includes('2 tickets risquent de déborder'), card);
   ok('Accueil : capacité présentée comme une estimation', card.includes('estim'), card);
+  const hd = await txt('#home-day');
+  ok('Accueil : jour du sprint en cours dans l’en-tête (Sprint 12, commencé il y a 12 jours)', hd.includes('jour 13 sur 14 du Sprint 12'), hd);
   const kpi = await txt('#kpi-sprint');
   ok('Accueil : indicateur du sprint, points face à la capacité et verdict', kpi.includes('Sprint 13') && kpi.includes('17 / 10 à 16 pts') && kpi.includes('Trop chargé')
     && kpi.includes('3 tickets pas prêts') && await p.locator('#kpi-sprint .home-gauge.over').count() === 1, kpi);

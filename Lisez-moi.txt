@@ -125,6 +125,11 @@ de réussite disparaissent vite ; les erreurs, en rouge, restent plus
 longtemps : cliquez dessus (ou sur ×) pour les fermer.
 
 ACCUEIL
+- En tête : « Bonjour » suivi de votre nom (celui de votre compte Jira),
+  la date du jour, le numéro de semaine et, s'il y a un sprint en cours,
+  le jour où il en est (« jour 6 sur 14 du Sprint 12 »). Si le backlog n'a
+  pas été relu depuis plus d'un jour, un avertissement vous le rappelle.
+  « Connecter Jira » s'y affiche tant que Jira n'est pas connecté.
 - Tableau de bord : en haut, cinq indicateurs ; cliquez sur l'un d'eux
   pour ouvrir le détail. « Backlog » : tickets ouverts et barre à faire /
   en cours / terminés. « Prochain sprint » : points engagés face à la
@@ -146,9 +151,8 @@ ACCUEIL
   « Expériences » : nombre en cours, à tester d'abord, et alertes).
 - Cliquez sur une clé pour ouvrir le détail du ticket, sur une fiche
   pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
-  l'onglet correspondant. Raccourcis : nouvelle fiche de cadrage,
-  découpage d'une Feature (et « Connecter Jira » tant que Jira n'est pas
-  connecté ; pour relire Jira, « ↻ Synchroniser » est dans le bandeau).
+  l'onglet correspondant (« + Nouvelle fiche » est dans le bloc Discovery ;
+  pour relire Jira, « ↻ Synchroniser » est dans le bandeau).
 - « Prochain sprint » : le premier sprint à venir (champ « Sprint »
   associé dans l'onglet Jira), son nombre de tickets et ses points
   comparés à la vélocité de l'équipe : « Trop chargé », « Dans la

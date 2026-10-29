@@ -71,12 +71,32 @@ function homeKpiDiscovery() {
     homeStack(DISC_STATUS.filter(([v]) => cls[v]).map(([v, l]) => [l.toLowerCase(), by(v), cls[v]])));
 }
 
-// En-tête : lecture du backlog, connexion Jira, synchronisation entre postes
-function homeState() {
-  const at = S.lastSync ? new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
-  return [at ? `Backlog lu le ${at}` : 'Backlog jamais lu',
-    jiraSess.authenticated ? '<span class="home-on">● Jira connecté</span>' : '○ Jira non connecté',
-    pcOn() ? (PC.conflict ? '<span class="home-warn">Conflit de synchronisation entre postes</span>' : 'Synchronisation entre postes active') : ''].filter(Boolean).join(' · ');
+// Message d'accueil : salutation (nom du compte Jira), date, semaine, jour du sprint en cours, et seulement si besoin
+// une alerte de lecture ancienne. Le reste (état de Jira, heure de lecture, synchronisation) est dans le bandeau.
+const HOME_STALE = 1;   // jours sans lecture du backlog avant l'alerte
+// Numéro de semaine ISO 8601 (semaine du jeudi)
+function homeWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+// « jour 6 sur 14 du Sprint 12 » : premier sprint en cours dont les dates sont connues
+function homeSprintDay(r) {
+  const x = r && !r.need && r.active.find(s => isDate(s.start) && isDate(s.end));
+  if (!x) return '';
+  const t = d2n(todayS()), len = Math.max(1, d2n(x.end) - d2n(x.start)), k = Math.min(len, t - d2n(x.start) + 1);
+  return t >= d2n(x.start) && t <= d2n(x.end) ? `jour ${k} sur ${len} du ${esc(x.name)}` : '';
+}
+function homeHello(r) {
+  const now = new Date(), name = jiraSess.authenticated ? String(jiraSess.name || '').trim() : '';
+  const hi = `${now.getHours() >= 18 ? 'Bonsoir' : 'Bonjour'}${name ? ' ' + esc(name) : ''}`;
+  const day = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const line = [`Nous sommes le ${esc(day)}`, `semaine ${homeWeek(now)}`, homeSprintDay(r)].filter(Boolean).join(' · ');
+  const age = S.lastSync ? Math.floor((Date.now() - S.lastSync) / DAY) : 0;
+  const stale = age >= HOME_STALE ? `<p class="home-stale" id="home-stale"><span class="home-warn">⚠</span> Backlog lu il y a ${plural(age, 'jour')} : pensez à le relire (↻ Synchroniser, en haut).</p>` : '';
+  // « ↻ Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
+  const jira = jiraSess.authenticated ? '' : '<button class="btn primary small" data-act="goto" data-tab="jira">Connecter Jira</button>';
+  return `<section class="home-head"><div><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}</div>${jira}</section>`;
 }
 // ① Changements constatés par la dernière lecture (S.changes, voir jira.js)
 function homeChanges() {
@@ -171,18 +191,9 @@ function homeDiscovery() {
     more + (x.total ? ' <button class="btn small" data-act="goto" data-tab="experiences">Expériences →</button>' : ''));
 }
 function viewHome() {
-  const shortcuts = [
-    '<button class="btn" data-act="home-disc-new">+ Nouvelle fiche de cadrage</button>',
-    `<button class="btn" data-act="goto" data-tab="invest">✂ Découper un ticket ${esc(lvl1Label())}</button>`,
-    // « ↻ Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
-    jiraSess.authenticated ? '' : '<button class="btn primary" data-act="goto" data-tab="jira">Connecter Jira</button>',
-  ].join('');
-  const day = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const head = `<section class="panel home-head"><div class="home-hello"><h2>Bonjour</h2><span class="home-day">${esc(day)}</span></div>
-    <p class="sub" id="home-state">${homeState()}</p><div class="toolbar">${shortcuts}</div></section>`;
-  if (!S.order.length) return `${head}<section class="panel">${needJira()}</section>${homeDiscovery()}`;
+  if (!S.order.length) return `${homeHello(null)}<section class="panel">${needJira()}</section>${homeDiscovery()}`;
   const h = healthReport(), r = sprintReport(), up = homeUpcoming();
-  return `${head}
+  return `${homeHello(r)}
   <div class="home-kpis" id="home-kpis">${homeKpiBacklog()}${homeKpiSprint(r)}${homeKpiHealth(h)}${homeKpiNext(up[0])}${homeKpiDiscovery()}</div>
   <div class="home-grid">${homeChanges()}${homeHealth(h)}${homeSprint(r)}${homeWsjf()}${homeMilestones(up)}${homeDiscovery()}</div>`;
 }
