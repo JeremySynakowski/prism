@@ -66,6 +66,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await setCat(['PAY-10'], 'done');
   let it = await item('PAY-10');
   ok('Feature terminée : ligne marquée « terminée » dans la prévision', it.cls.includes('fc-done') && it.light === 'done', JSON.stringify(it));
+  ok('Feature terminée : colonne « Reste » vide (ni « 0 pt » ni « rien d’ouvert »), avancement et voyant gardés', it.rest === '' && /tickets? terminés?/.test(it.prog) && it.state.includes('Terminée'), JSON.stringify(it));
   const look = () => p.evaluate(() => {
     const td = document.querySelector('#forecast tr[data-fcitem="PAY-10"] td[data-c="name"]'), cs = getComputedStyle(td);
     const probe = document.createElement('i'); probe.style.background = 'var(--ok-soft)'; document.body.appendChild(probe);
@@ -137,6 +138,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await setCat(['PAY-11'], 'done');
   await p.evaluate(() => { S.issues['PAY-11'].cat = 'indeterminate'; jiraDirty = true; save(); render(); });
   const it11 = await item('PAY-11');
+  ok('Stories toutes terminées, statut Jira encore en cours : colonne « Reste » vide aussi', it11.rest === '', JSON.stringify(it11));
   ok('Stories toutes terminées, statut Jira encore en cours : ligne verte et rattachement figé (même règle que la clôture)', it11.cls.includes('fc-done')
     && await p.locator('#forecast select[data-fcrel="PAY-11"]').isDisabled() && await p.locator('#forecast [data-act="rel-del"][data-key="PAY-11"]').count() === 0, JSON.stringify(it11));
   await p.evaluate(() => relSet('PAY-11', ''));

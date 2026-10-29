@@ -31,6 +31,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     const o = { light: tr.dataset.light, text: tr.textContent.replace(/\s+/g, ' ').trim() };
     // Texte affiché de chaque cellule (lignes séparées par une espace) : « 49 pts 12 tickets ouverts dont 1 sans estimation »
     tr.querySelectorAll('td[data-c]').forEach(td => { o[td.dataset.c] = td.innerText.replace(/\s+/g, ' ').trim(); });
+    const bar = tr.querySelector('td[data-c="prog"] .fc-bar[data-pct]'); if (bar) o.bar = bar.dataset.pct;   // barre d'avancement d'une release
     return o;
   }, sel);
   // Prévision dans l'onglet Releases, frise dans l'onglet Roadmap : view() ouvre l'onglet s'il n'est pas affiché
@@ -69,9 +70,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Ajout depuis le tableau : rattachement enregistré dans Prism', (await st()).local['PAY-1'].release === mvp);
   r = await rel(mvp);
   let it = await item('PAY-1');
-  // Ligne de release : totaux de ses Epics / Features (ici une seule)
-  const sameFigures = (r, it) => r.prog === it.prog && r.rest === it.rest;
-  ok('Ligne de release : totaux de ses Epics / Features ; date probable (fin de ses Epics / Features) et voyant', sameFigures(r, it) && r.date.includes(await day(56)) && r.date.includes(await day(70))
+  // Ligne de release : pas d'avancement chiffré, une barre (moyenne de ses Epics / Features : ici une seule, même pourcentage de tickets terminés)
+  const sameFigures = (r, it) => { const m = /^(\d+) \/ (\d+) ticket/.exec(it.prog); return r.prog === '' && r.rest === '' && !!m && r.bar === String(Math.round(m[1] / m[2] * 100)); };
+  ok('Ligne de release : barre d’avancement sans chiffre ; date probable (fin de ses Epics / Features) et voyant', sameFigures(r, it) && r.date.includes(await day(56)) && r.date.includes(await day(70))
     && r.date.endsWith('dans 4 à 5 sprints') && r.light === 'nodate' && r.state.includes('Sans date prévue'), JSON.stringify(r));
   ok('Sous-ligne de l’Epic : clé, titre, tickets terminés / total, points, non estimés', it && it.text.includes('PAY-1') && it.text.includes('Payer avec son mobile')
     && it.prog === '3 / 15 tickets terminés 6 pts terminés' && it.rest === '49 pts 12 tickets ouverts dont 1 sans estimation', JSON.stringify(it));
@@ -167,7 +168,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await setCat(['PAY-110'], 'new');
   r = await rel(r2);
   ok('Release dont aucune Epic / Feature n’a démarré : « Travaux non démarrés » à la place de la date probable', r.light === 'notstarted' && r.date === 'Travaux non démarrés'
-    && r.state === 'Non démarrée' && r.rest === '57 pts 15 tickets ouverts' && r.prog.startsWith('0 / 15 tickets terminés'), JSON.stringify(r));
+    && r.state === 'Non démarrée' && r.rest === '' && r.prog === '' && r.bar === '0', JSON.stringify(r));
   await p.locator('#forecast').screenshot({ path: SHOT + '/05-non-demarrees-prevision.png' });
   await setCat(['PAY-110', 'PAY-115', 'PAY-120'], 'indeterminate');
   r = await rel(r2);
@@ -286,7 +287,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => jiraSync()); await p.waitForFunction(() => !jiraBusy && S.order.length === 42, null, { timeout: 15000 });
   await tab('releases');
   r = await rel(mvp); it = await item('PAY-1');
-  ok('Scrum : l’Epic rattachée apporte ses stories', r.rest === it.rest && it.rest.startsWith('49 pts 12 tickets ouverts') && it.prog.startsWith('3 / 15 tickets terminés') && it.date.endsWith('dans 4 à 5 sprints'), JSON.stringify([r, it]));
+  ok('Scrum : l’Epic rattachée apporte ses stories', r.rest === '' && r.bar === '20' && it.rest.startsWith('49 pts 12 tickets ouverts') && it.prog.startsWith('3 / 15 tickets terminés') && it.date.endsWith('dans 4 à 5 sprints'), JSON.stringify([r, it]));
   const label = (await p.locator(`#forecast select[data-fcadd="${r3}"] option`).first().textContent()).trim();
   ok('Scrum : libellé du niveau au-dessus des stories (« Epic »)', label === '+ Ajouter une Epic' && await p.locator(`#forecast select[data-fcadd="${r3}"] optgroup`).count() === 1, label);
   await pick(`#forecast select[data-fcadd="${r3}"]`, 'PAY-2');

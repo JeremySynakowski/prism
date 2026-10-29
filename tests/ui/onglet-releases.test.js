@@ -65,6 +65,26 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // Fonctionnement inchangé : rattacher une Epic depuis le tableau, puis la retrouver sur la frise
   await p.locator(`#forecast select[data-fcadd="${mvp}"]`).selectOption('PAY-1');
   ok('Rattacher depuis l’onglet Releases (même tableau)', await p.locator('#forecast tr[data-fcitem="PAY-1"]').count() === 1 && await p.evaluate(() => S.local['PAY-1'].release) === mvp);
+  // Règle métier : la ligne d'une release ne porte aucun chiffre d'avancement ni de reste, seulement une barre qui fait la
+  // moyenne de l'avancement de ses Epics / Features (PAY-1 : 3 tickets terminés sur 15, soit 20 %)
+  const relRow = p.locator(`#forecast tr[data-fc="s:${mvp}"]`);
+  const relTxt = await relRow.evaluate(tr => ['prog', 'rest'].map(c => tr.querySelector(`td[data-c="${c}"]`).textContent.trim()));
+  const bar = relRow.locator('td[data-c="prog"] .fc-bar');
+  ok('Ligne de release : ni « tickets terminés », ni points, ni reste', relTxt.every(t => t === '') && !/\d+\s*(pts?|tickets?)\b/.test(await relRow.textContent()), JSON.stringify(relTxt));
+  ok('Ligne de release : une barre, moyenne de ses Epics / Features (20 %), libellé accessible', await bar.count() === 1 && await bar.getAttribute('data-pct') === '20'
+    && await bar.evaluate(e => e.querySelector('i').style.width) === '20%' && (await bar.getAttribute('aria-label')) === 'Avancement des Epics / Features : 20 %', await bar.getAttribute('aria-label'));
+  // Deux Epics / Features : moyenne simple, non pondérée (PAY-12 rattachée à part : PAY-1 garde 3 / 10 = 30 %, PAY-12 0 / 5 = 0 %)
+  await p.locator(`#forecast select[data-fcadd="${mvp}"]`).selectOption('PAY-12');
+  ok('Release à deux Epics / Features : moyenne de leur avancement, (30 + 0) / 2 = 15 %', await bar.getAttribute('data-pct') === '15', await bar.getAttribute('data-pct'));
+  // Une Epic / Feature terminée compte pour 100 % : (30 + 100) / 2 = 65 %
+  await p.evaluate(() => { S.issues['PAY-12'].cat = 'done'; jiraDirty = true; save(); render(); });
+  ok('Epic / Feature terminée comptée pour 100 % : (30 + 100) / 2 = 65 %', await bar.getAttribute('data-pct') === '65', await bar.getAttribute('data-pct'));
+  ok('Epic / Feature terminée : sa colonne « Reste » est vide', (await p.textContent('#forecast tr[data-fcitem="PAY-12"] td[data-c="rest"]')).trim() === '');
+  await p.evaluate(() => { S.issues['PAY-12'].cat = 'new'; delete L('PAY-12').release; jiraDirty = true; save(); render(); });
+  // Release clôturée : barre pleine
+  await p.evaluate(id => { relById(id).delivered = todayS(); save(); render(); }, mvp);
+  ok('Release clôturée : barre pleine', await bar.getAttribute('data-pct') === '100');
+  await p.evaluate(id => { relById(id).delivered = ''; save(); render(); }, mvp);
   await p.screenshot({ path: SHOT + '/onglet.png', fullPage: true });
 
   // 6. Aide propre à l'onglet

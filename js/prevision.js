@@ -441,6 +441,14 @@ function forecastHTML() {
     return cell('rest', `${r.left ? ptsU(r.left) : '<span class="muted">0&nbsp;pt</span>'}${sm(tk(r.open, 'ouvert'), 'fc-nw')}${r.unest ? sm(`dont ${r.unest} sans estimation`, pct >= 20 ? 'fc-warn' : '') : ''}`, 'num',
       r.unest ? `${r.unest} ticket${nb(r.unest)} ouvert${nb(r.unest)} sans story points (${pct} %) : non compté${nb(r.unest)}, la date probable est donc optimiste` : '');
   };
+  // Release : pas d'avancement chiffré (propre aux Epics / Features), seulement une barre, moyenne de l'avancement de ses
+  // Epics / Features (une terminée compte pour 100 %) ; pleine une fois clôturée, absente sans Epic / Feature rattachée
+  const relProg = r => {
+    if (!r.items.length) return cell('prog', '');
+    const pc = r.delivered ? 100 : Math.round(r.items.reduce((a, x) => a + (relItemDone(x.i) ? 100 : x.n ? (x.n - x.open) / x.n * 100 : 0), 0) / r.items.length);
+    const lbl = `Avancement des ${relBigLabel().split(' / ').map(t => t + 's').join(' / ')}${r.delivered ? ' : release livrée' : ''} : ${pc} %`;
+    return cell('prog', `<span class="fc-bar fc-relbar" role="img" aria-label="${esc(lbl)}" title="${esc(lbl + (r.delivered ? '' : ' (moyenne de leur avancement, une terminée compte pour 100 %)'))}" data-pct="${pc}"><i style="width:${pc}%"></i></span>`);
+  };
   const sprintsTxt = r => r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
   const dateTxt = r => r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)}&nbsp;– ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
   // Pas de date probable : un tiret, et pourquoi en infobulle
@@ -472,10 +480,10 @@ function forecastHTML() {
       ${cell('name', `Version <b>${esc(r.sc.name)}</b>${fcFromHTML(r)}`)}
       ${prog(r)}${rest(r)}${fin(r)}${cell('target', target(r))}${light(r)}
     </tr>`;
-  // Release : totaux de ses Epics / Features, sa date probable (fin de tout son travail réuni), sa date prévue, son voyant
+  // Release : barre d'avancement de ses Epics / Features (sans chiffre), sa date probable (fin de tout son travail réuni), sa date prévue, son voyant
   const relHead = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}" class="fc-rel">
       ${cell('name', `<div class="fc-relname"><b>${esc(r.sc.name)}</b>${r.delivered ? '' : `<button class="btn small${r.light === 'ready' ? ' primary' : ''}" data-act="rel-close" data-id="${esc(r.sc.rel.id)}"
-        title="${esc(r.block ? `Clôture impossible : ${r.block}` : 'Saisir sa date de livraison : la release passe à « Terminée » ; ensuite, seule une Epic / Feature terminée peut y être rattachée')}"${r.block ? ' disabled' : ''}>Clôturer</button>`}</div>`)}${prog(r)}${rest(r)}
+        title="${esc(r.block ? `Clôture impossible : ${r.block}` : 'Saisir sa date de livraison : la release passe à « Terminée » ; ensuite, seule une Epic / Feature terminée peut y être rattachée')}"${r.block ? ' disabled' : ''}>Clôturer</button>`}</div>`)}${relProg(r)}${cell('rest', '', 'num')}
       ${r.delivered ? cell('date', `<b class="fc-deliv">Livrée le ${dd(r.delivered)}</b>${r.open ? `<div class="fc-nodue fc-reopened" title="${esc(REOPENED)}">${ico('warn')} ${r.open} ticket${r.open > 1 ? 's' : ''} rouvert${r.open > 1 ? 's' : ''} après livraison</div>` : ''}`)
         : fin(r, REL_DATE)}${cell('target', target(r))}${light(r)}
     </tr>`;
@@ -483,12 +491,12 @@ function forecastHTML() {
   // Jira ; absente : alerte, et celle de la release pour le voyant), voyant ; changer de release ou retirer
   const itemTarget = x => x.own ? jiraDate(x.own, 'Date d’échéance lue dans Jira')
     : `${x.nodue ? `<span class="fc-nodue" title="${esc('Renseignez le champ « Date d’échéance » de ' + x.i.key + ' dans Jira, puis relisez le backlog')}">${ico('warn')} Échéance à renseigner dans Jira</span>` : '<span class="muted">–</span>'}${x.target ? `<div class="muted fc-jira" title="Date prévue de la release, faute de date d’échéance dans Jira">(release : ${dd(x.target)})</div>` : ''}`;
-  // Epic / Feature terminée : fond vert, menu inactif et pas de « Retirer » (rattachement figé)
+  // Epic / Feature terminée : fond vert, « Reste » vide, menu inactif et pas de « Retirer » (rattachement figé)
   const itemTr = (x, s) => `<tr class="fc-sub${x.frozen ? ' fc-done' : ''}" data-fcitem="${esc(x.i.key)}" data-light="${x.light}">
       ${cell('name', `<div class="fc-item">${typeBadge(x.i)} <button class="link" data-act="open" data-key="${esc(x.i.key)}">${esc(x.i.key)}</button> <span class="fc-title" title="${esc(x.i.summary)}">${esc(short(x.i.summary, 60))}</span></div>
         <div class="fc-acts"><select data-fcrel="${esc(x.i.key)}" aria-label="${esc('Release de ' + x.i.key)}"${x.frozen ? ` disabled title="${esc(REL_FROZEN)}"` : ''}>${relOptions(s.id, 'Sans release')}</select>
         ${x.frozen ? `<span class="muted fc-frozen">${esc(REL_FROZEN)}</span>` : `<button class="btn small" data-act="rel-del" data-key="${esc(x.i.key)}">Retirer</button>`}</div>`)}
-      ${prog(x)}${rest(x)}${fin(x)}
+      ${prog(x)}${relItemDone(x.i) ? cell('rest', '', 'num') : rest(x)}${fin(x)}
       ${cell('target', itemTarget(x))}
       ${light(x, relDoneInfo(x.i))}</tr>`;
   // Release clôturée : « + Ajouter » limité aux Epics / Features terminées (relAddHTML), ligne absente s'il n'y en a pas
@@ -521,7 +529,7 @@ function forecastHTML() {
     <details class="fc-origin muted"><summary>Comment c’est calculé ?</summary>
       <ul>
         <li>Rattachement : ici, dans le détail d’un ticket ou sur la frise. Une Epic rattachée emmène ses Features : elles la suivent, sauf celles rattachées à une autre release.</li>
-        <li>Chiffres par Epic / Feature ; la ligne de la release en fait le total. Sa date probable est la fin de tout son travail réuni : elle peut être en retard alors que chacune de ses Epics / Features, comptée seule, est en avance.</li>
+        <li>Chiffres par Epic / Feature. La ligne de la release n’a pas d’avancement chiffré : une barre seule, moyenne de l’avancement de ses Epics / Features (une terminée compte pour 100 %). Sa date probable est la fin de tout son travail réuni : elle peut être en retard alors que chacune de ses Epics / Features, comptée seule, est en avance.</li>
         <li>Date prévue d’une release : celle saisie, sinon celle de la version Jira du même nom (jalon sur la roadmap). Date prévue d’une Epic / Feature : son champ « Date d’échéance » dans Jira ; s’il est vide, une alerte demande de le renseigner, et celle de sa release sert en attendant.</li>
         <li>Date probable : seulement une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.
           Une release dont une Epic / Feature n’a pas démarré n’a pas de date probable non plus.</li>
@@ -586,7 +594,7 @@ function viewReleases() {
 function relHelpSections() {
   const tip = html => `<p class="disc-help-tip">${html}</p>`;
   return [
-    ['forecast', 'Tient-on la release ?', `<p>Une ligne par release (MVP, Release 2…), même vide : sa date probable (fin de toutes ses Epics / Features), sa date prévue et son voyant. Dessous, une sous-ligne par Epic / Feature rattachée porte les chiffres : US ouvertes / total, points terminés et restants, tickets non estimés, sprints restants, date probable, date prévue et voyant. Les versions Jira (fixVersion) suivent, pour information.</p>
+    ['forecast', 'Tient-on la release ?', `<p>Une ligne par release (MVP, Release 2…), même vide : une barre d’avancement sans chiffre (moyenne de ses Epics / Features, une terminée comptant pour 100 %), sa date probable (fin de toutes ses Epics / Features), sa date prévue et son voyant. Dessous, une sous-ligne par Epic / Feature rattachée porte les chiffres : US ouvertes / total, points terminés et restants, tickets non estimés, sprints restants, date probable, date prévue et voyant. Les versions Jira (fixVersion) suivent, pour information.</p>
       <p>Le voyant compare la date probable à la date prévue : « En avance », « Dans les temps », « À risque », « En retard » (légende au-dessus du tableau). La date probable n’apparaît qu’une fois les travaux démarrés (au moins une story en cours ou terminée), sinon « Travaux non démarrés ».</p>
       <p>Date prévue d’une Epic / Feature : son champ « Date d’échéance » dans Jira. S’il est vide, une alerte demande de le renseigner dans Jira (puis relisez le backlog) ; la date prévue de sa release sert en attendant.</p>`, 'Lire'],
     ['attach', 'Rattacher', `<p>Créez vos releases avec « Gérer les releases » (dans l’ordre où elles seront livrées), puis rattachez-y vos Epics / Features : « + Ajouter » sous une release, le menu de la sous-ligne pour en changer, « Retirer » pour l’en sortir. Le rattachement se fait aussi dans le détail du ticket (champ « Release ») ou sur la frise de la Roadmap (menu « Release » au bout de la ligne).</p>

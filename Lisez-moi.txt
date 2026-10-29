@@ -403,13 +403,19 @@ RELEASES
   connecter Jira.
 - « Tient-on la release ? ». Le tableau « Prévision de release »
   reprend toutes vos releases, même vides, dans leur
-  ordre. La ligne d'une release fait le total de ses Epics / Features
-  et montre sa date probable : la fin de tout son travail réuni (elle
+  ordre. La ligne d'une release ne porte aucun chiffre d'avancement
+  (tickets et points sont ceux de ses Epics / Features) : dans
+  « Avancement », seulement une barre, la moyenne de l'avancement de
+  ses Epics / Features (une terminée compte pour 100 % ; pourcentage au
+  survol) ; barre pleine une fois la release clôturée, pas de barre
+  sans Epic / Feature rattachée. Elle montre aussi sa date probable : la fin de tout son travail réuni (elle
   peut donc être en retard alors que chacune de ses Epics / Features,
   comptée seule, est en avance : l'infobulle de la date le rappelle),
   sa date prévue et son voyant. Six colonnes : Périmètre, Avancement
   (tickets terminés sur le total, avec une barre, et points terminés),
-  Reste (points restants, tickets ouverts, dont sans estimation), Fin
+  Reste (points restants, tickets ouverts, dont sans estimation ; vide
+  sur la ligne d'une release et sur celle d'une Epic / Feature
+  terminée), Fin
   probable (date et sprints restants), Date prévue, Voyant ; chaque
   chiffre porte son unité (« 1 ticket ouvert », « 19 pts »). Chaque
   en-tête explique sa colonne au survol, et les en-têtes restent
