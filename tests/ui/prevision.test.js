@@ -58,6 +58,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Version R1 : points restants, terminés, non estimés', r && r.open === '8' && r.done === '9' && r.left === '10' && r.unest.startsWith('1 / 8') && r.unest.includes('13 %'), JSON.stringify(r));
   ok('Version R1 : 1 sprint, date probable dans 14 jours, après la date Jira → rouge', r.sprints === '1 sprint' && r.date === await day(14) && r.target.includes(await day(10)) && r.target.includes('Jira') && r.light === 'late'
     && r.state.includes('En retard'), JSON.stringify(r));
+  // Portable (~1250 px) : le tableau tient dans le panneau, sans défilement horizontal
+  await p.setViewportSize({ width: 1250, height: 800 });
+  const fit = await p.evaluate(() => { const w = $('#forecast .tablewrap'); return [w.scrollWidth, w.clientWidth]; });
+  ok('Portable : tableau de prévision sans défilement horizontal', fit[0] <= fit[1] + 1, fit.join(' / '));
+  await p.setViewportSize({ width: 1500, height: 1000 });
   // R2 : 37 points restants → 3 sprints (16 / sprint) à 4 sprints (10 / sprint) ; prévue dans 50 jours → orange
   r = await row('v:R2');
   ok('Version R2 : fourchette 3 à 4 sprints, entre les deux dates → orange', r && r.left === '37' && r.done === '19' && r.sprints === '3 à 4 sprints'

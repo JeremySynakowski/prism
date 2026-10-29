@@ -431,7 +431,7 @@ function forecastHTML() {
   };
   const sprintsTxt = r => r.optN === undefined ? '–' : r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
   const dateTxt = r => r.light === 'notstarted' ? '<span class="muted fc-ns">Travaux non démarrés</span>' : r.opt === undefined ? '<span class="muted">–</span>'
-    : r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)} – ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
+    : r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)}&nbsp;– ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
   const tips = { ready: 'Toutes ses Epics / Features sont terminées : clôturez-la en saisissant sa date de livraison (« Clôturer »)' };
   const REOPENED = 'Ticket rouvert dans Jira après la livraison : la release reste clôturée et ce travail n’est pas prévu. Rattachez l’Epic / Feature à une autre release pour le prévoir.';
   const light = (r, extra = '') => {

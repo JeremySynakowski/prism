@@ -280,7 +280,10 @@ td.key, .key { font-family: var(--font-mono); font-size: var(--t-xs); white-spac
 .fc-from ul { margin: 4px 0 0; padding-left: 18px; }
 .fc-from .link { font-size: var(--t-xs); }
 .fc-table td.fc-warn { color: var(--warn); font-weight: 600; }
-.fc-table td[data-c="sprints"], .fc-table td[data-c="date"] { white-space: nowrap; }
+/* Tableau large : tenir sans défilement sur un portable (~1200 px) — en-têtes sur deux lignes, sprints et dates repliables */
+table.grid.fc-table th, table.grid.fc-table th.num { white-space: normal; vertical-align: bottom; letter-spacing: .03em; }
+table.grid.fc-table th, table.grid.fc-table td { padding-left: 6px; padding-right: 6px; }
+.fc-table td[data-c="sprints"], .fc-table td[data-c="date"] { min-width: 90px; }
 .fc-table input[type="date"] { width: auto; padding: 3px 6px; }
 .fc-light { display: inline-block; border-radius: 999px; font-size: var(--t-xs); font-weight: 600; padding: 2px 10px; white-space: nowrap; background: var(--panel2); color: var(--muted); }
 .fc-light.ok { background: var(--ok-soft); color: var(--ok); }
@@ -357,6 +360,7 @@ td.key, .key { font-family: var(--font-mono); font-size: var(--t-xs); white-spac
 .fc-nodue { color: var(--warn); font-weight: 600; font-size: var(--t-xs); white-space: nowrap; }
 /* Ticket rouvert après livraison : avertissement sur deux lignes au besoin, sans élargir le tableau */
 .fc-table .fc-reopened { display: block; white-space: normal; max-width: 150px; }
+.fc-table td .fc-nodue { display: inline-block; white-space: normal; max-width: 150px; }
 .fc-acts { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
 .fc-acts select { font-size: var(--t-xs); padding: 1px 4px; }
 .fc-table tr.fc-add td { padding-left: 22px; font-size: var(--t-sm); }
