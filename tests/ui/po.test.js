@@ -667,7 +667,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Retour au panneau de santé', await p.locator('#health').count() === 1);
   await p.locator('#health [data-rule="carried"] [data-act="open"][data-key="PAY-105"]').click();
   const dr105 = (await p.textContent('.drawer')).replace(/\s+/g, ' ');
-  ok('Tiroir : historique des sprints et pastille « reporté »', dr105.includes('Sprint 9 (terminé), Sprint 10 (terminé), Sprint 11 (terminé), Sprint 12 (en cours)') && dr105.includes('↻ 3 sprints'), dr105.slice(0, 600));
+  ok('Tiroir : historique des sprints et pastille « reporté »', dr105.includes('Sprint 9 (terminé), Sprint 10 (terminé), Sprint 11 (terminé), Sprint 12 (en cours)') && dr105.includes('3 sprints')
+    && (await p.textContent('.drawer .chip.carried')).trim() === '3 sprints' && await p.locator('.drawer .chip.carried svg.ico[aria-hidden="true"]').count() === 1, dr105.slice(0, 600));
   await p.locator('.drawer .body').screenshot({ path: SHOT + '/14-tiroir-sprints.png' });
   await p.click('.drawer header [data-act="health"]');
   await p.click('.drawer header [data-act="close-drawer"]');
@@ -686,15 +687,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.check('[data-hrule="wsjf"]'); await p.fill('[data-hdays]', '90'); await p.locator('[data-hdays]').blur();
   await p.fill('[data-hsprints]', '2'); await p.locator('[data-hsprints]').blur();
-  // Pastille « ↻ N sprints » dans la liste WSJF (seulement à partir du seuil)
+  // Pastille « N sprints » (icône de reprise) dans la liste WSJF (seulement à partir du seuil)
   const fam0 = (await st()).settings.wsjf.family;
   await tab('wsjf'); await p.click('[data-act="wsjf-family"][data-v="work"]');
-  ok('Liste WSJF : pastille des tickets reportés', (await rowOf('PAY-105').textContent()).includes('↻ 3 sprints') && (await rowOf('PAY-106').textContent()).includes('↻ 2 sprints')
-    && !(await rowOf('PAY-107').textContent()).includes('↻'), (await rowOf('PAY-105').textContent()).replace(/\s+/g, ' '));
+  const carried = async k => (await rowOf(k).locator('.chip.carried').count()) ? (await rowOf(k).locator('.chip.carried').textContent()).trim() : '';
+  ok('Liste WSJF : pastille des tickets reportés', await carried('PAY-105') === '3 sprints' && await carried('PAY-106') === '2 sprints'
+    && await carried('PAY-107') === '' && await rowOf('PAY-105').locator('.chip.carried svg.ico').count() === 1, (await rowOf('PAY-105').textContent()).replace(/\s+/g, ' '));
   await rowOf('PAY-105').screenshot({ path: SHOT + '/15-wsjf-reporte.png' });
   // Tickets enregistrés avant cette version : pas d'historique des sprints, pas d'erreur
   const oldData = await p.evaluate(() => { Object.values(S.issues).forEach(i => { delete i.sprints; }); invalidateModel(); render(); openDrawer('PAY-105');
-    const h = healthReport(); return { carried: h.groups.some(g => g.r.id === 'carried'), note: h.notes.some(n => n.includes('historique des sprints')), chip: $('.drawer').textContent.includes('↻') }; });
+    const h = healthReport(); return { carried: h.groups.some(g => g.r.id === 'carried'), note: h.notes.some(n => n.includes('historique des sprints')), chip: !!$('.drawer .chip.carried') }; });
   ok('Données anciennes sans historique des sprints : règle en attente de relecture, sans erreur', !oldData.carried && oldData.note && !oldData.chip, JSON.stringify(oldData));
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.click(`[data-act="wsjf-family"][data-v="${fam0}"]`);

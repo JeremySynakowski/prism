@@ -2,6 +2,8 @@
 'use strict';
 
 /* ---- Template US de l'équipe (repris à l'identique du Splitter) ---- */
+// Icône de chaque ton de section à l'écran (invest.js) ; sec.icon reste l'emoji écrit dans la description exportée vers Jira
+const TONE_ICON = { info: 'info', success: 'check', warning: 'warn', note: 'note' };
 const TEMPLATE_SECTIONS = [
   { key: 'context', label: 'Pourquoi faisons-nous cette US ? / Quel contexte ? / Faits générateurs', icon: 'ℹ️', tone: 'info', type: 'text' },
   { key: 'objective', label: 'Objectif :', icon: '✅', tone: 'success', type: 'objective' },

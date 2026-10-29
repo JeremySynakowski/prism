@@ -116,7 +116,7 @@ function plAdd(raw) {
     return l.length === 1 ? plAdd(l[0].key) : toast(l.length ? 'Plusieurs tickets correspondent : choisissez-le dans la liste' : `Aucun ticket trouvé pour « ${q} »`, 'err');
   }
   const i = iss(k);
-  if (!i) return toast(`${k} introuvable dans le backlog lu : vérifiez la clé, ou relisez le backlog (↻ Synchroniser) s’il vient d’être créé`, 'err');
+  if (!i) return toast(`${k} introuvable dans le backlog lu : vérifiez la clé, ou relisez le backlog (« Synchroniser ») s’il vient d’être créé`, 'err');
   if (i.subtask) return toast(`${k} est une sous-tâche : elle suit son ticket parent dans le sprint`, 'err');
   if (plKeys(s.name).includes(k)) return toast(`${k} est déjà proposé`, 'ok');
   plToggle(k, true); toast(`${k} ajouté à la proposition`, 'ok');
@@ -130,7 +130,7 @@ function plSync(s, m) {
   if (!add.length && !rem.length) return;
   const x = sprintIndex().get(s.name);
   if (!x || !x.id) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>L’engagement est figé dans Prism.</p>
-    ${x ? `<p>Prism ne connaît pas encore l’identifiant du sprint « ${esc(s.name)} » dans Jira : <b>relisez le backlog (↻ Synchroniser), puis figez à nouveau</b> pour mettre le sprint à jour.</p>`
+    ${x ? `<p>Prism ne connaît pas encore l’identifiant du sprint « ${esc(s.name)} » dans Jira : <b>relisez le backlog (« Synchroniser »), puis figez à nouveau</b> pour mettre le sprint à jour.</p>`
       : `<p>Le sprint « ${esc(s.name)} » n’existe pas dans les tickets lus, et Prism ne crée pas de sprint. <b>Créez le sprint dans Jira, relisez le backlog, puis figez à nouveau.</b></p>
         <p class="muted">Prism reconnaît un sprint par les tickets qui y sont : placez-y au moins un ticket dans Jira avant de relire.</p>`}</div>`);
   const li = k => { const i = iss(k), o = i ? plOthers(i, s.name) : []; return `<li><b>${esc(k)}</b> ${esc(short(i ? i.summary : '', 70))}${o.length ? ` <span class="muted">(actuellement dans ${esc(o.join(', '))})</span>` : ''}</li>`; };
@@ -180,7 +180,7 @@ async function plSend(s, x, add, rem, md) {
   save(); render();
   modal('Sprint mis à jour dans Jira', `<div id="pl-sync-res">${stop ? `<div class="errbox">${esc(stop)}</div>` : ''}<p>${plural(done.length, 'ticket')} mis à jour dans Jira.</p>
     ${failed.length ? `<p>${plural(failed.length, 'ticket')} non mis à jour :</p><ul>${failed.map(y => `<li><b>${esc(y.key)}</b> : ${esc(y.error)}</li>`).join('')}</ul>` : ''}
-    <p class="muted">Relisez le backlog (↻ Synchroniser) pour vérifier le sprint dans Jira.</p></div>`);
+    <p class="muted">Relisez le backlog (« Synchroniser ») pour vérifier le sprint dans Jira.</p></div>`);
 }
 async function plDelete() {
   const s = plCur(), p = s && plOf(s.name); if (!p) return;
@@ -234,7 +234,7 @@ const PL_HELP = () => [
     <p>« Copier le plan » donne un texte à envoyer aux parties prenantes.</p>`],
   ['jira', 'Et Jira ?', `<p>Prism indique les écarts avec le sprint Jira (« à placer dans le sprint Jira », « dans le sprint Jira mais pas proposés »).</p>
     <p>Quand vous figez l’engagement et que le sprint Jira diffère, Prism affiche un <b>aperçu</b> : les tickets à ajouter au sprint dans Jira, et ceux à en retirer (renvoyés dans le backlog Jira). <b>« Mettre à jour Jira »</b> les déplace, puis donne le résultat ticket par ticket ; <b>« Annuler »</b> n’envoie rien, l’engagement reste figé dans Prism.</p>
-    <p>Seul le sprint des tickets change : ni l’ordre du backlog, ni aucun autre champ. Avec l’envoi des notes WSJF, c’est la seule écriture de Prism dans Jira. Relisez ensuite le backlog (↻ Synchroniser) pour vérifier.</p>
+    <p>Seul le sprint des tickets change : ni l’ordre du backlog, ni aucun autre champ. Avec l’envoi des notes WSJF, c’est la seule écriture de Prism dans Jira. Relisez ensuite le backlog (« Synchroniser ») pour vérifier.</p>
     <p>Prism ne crée pas de sprint. Un sprint pas encore créé dans Jira (ou encore vide) peut être préparé sous son nom : il sera reconnu dès que des tickets y seront placés ; créez-le dans Jira, relisez le backlog, puis figez à nouveau.</p>`],
 ];
 const plHelp = sec => helpModal('pl-help-root', 'Sprint planning : comment ça marche ?', PL_HELP(), sec, [{ label: 'Fermer' }]);
@@ -247,7 +247,7 @@ function plRowsHTML(m) {
     const i = x.i, sp = num(i.sp);
     if (x.on) cum += sp || 0;
     const cap = x.on && hi !== null && !line && cum > hi ? (line = true, `<tr class="pl-cap"><td colspan="8">▲ Capacité haute atteinte (${fcPts(hi)} pts) : les tickets proposés en dessous risquent de ne pas tenir dans le sprint</td></tr>`) : '';
-    const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">⚠ Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : '<span class="home-ok">✓ Prêt</span>';
+    const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">${ico('warn')} Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : '<span class="home-ok">✓ Prêt</span>';
     const f = fcFeat(i), other = plOthers(i, m.s.name);
     return `${cap}<tr data-pl-row="${esc(i.key)}" class="${x.on ? 'on' : ''}">
       <td><input type="checkbox" data-plkey="${esc(i.key)}" ${x.on ? 'checked' : ''} aria-label="${esc('Proposer ' + i.key)}"></td>
@@ -266,7 +266,7 @@ function plSumHTML(m) {
   const keys = l => l.map(k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`).join(', ');
   return `<div class="pl-sum" id="pl-sum"><p><b>${plural(n, 'ticket')} proposé${n > 1 ? 's' : ''} · ${sprPt(m.pts)}</b> ${verdict}</p>
     ${m.unest ? `<p class="muted">${plural(m.unest, 'ticket')} non estimé${m.unest > 1 ? 's' : ''} : la charge réelle est plus élevée.</p>` : ''}
-    ${m.notReady.length ? `<p><span class="home-warn">⚠</span> ${plural(m.notReady.length, 'ticket')} pas prêt${m.notReady.length > 1 ? 's' : ''} : ${keys(m.notReady.map(x => x.i.key))}</p>` : n ? '<p class="home-ok">✓ Tous les tickets proposés sont prêts</p>' : ''}
+    ${m.notReady.length ? `<p><span class="home-warn">${ico('warn')}</span> ${plural(m.notReady.length, 'ticket')} pas prêt${m.notReady.length > 1 ? 's' : ''} : ${keys(m.notReady.map(x => x.i.key))}</p>` : n ? '<p class="home-ok">✓ Tous les tickets proposés sont prêts</p>' : ''}
     ${m.toAdd.length ? `<p id="pl-toadd">À placer dans le sprint Jira : ${keys(m.toAdd)}</p>` : ''}
     ${m.notProposed.length ? `<p id="pl-notprop">Dans le sprint Jira mais pas proposés : ${keys(m.notProposed)}</p>` : ''}
     ${m.missing.length ? `<p class="muted">${plural(m.missing.length, 'ticket')} proposé${m.missing.length > 1 ? 's' : ''} absent${m.missing.length > 1 ? 's' : ''} du backlog lu : ${esc(m.missing.join(', '))}</p>` : ''}</div>`;

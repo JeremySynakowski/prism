@@ -22,7 +22,7 @@ const sprVel = v => v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPt
 const sprWhen = d => { const k = d2n(d) - d2n(todayS()); return k === 0 ? 'aujourd’hui' : k > 0 ? `dans ${k} j` : `il y a ${-k} j`; };
 function sprintNeed() {
   if (!J().fields.sprint) return 'Associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») pour voir si le prochain sprint est prêt.';
-  if (!Object.values(S.issues).some(i => Array.isArray(i.sprints))) return 'Relisez le backlog (↻ Synchroniser) pour connaître les sprints des tickets.';
+  if (!Object.values(S.issues).some(i => Array.isArray(i.sprints))) return 'Relisez le backlog (« Synchroniser ») pour connaître les sprints des tickets.';
   return '';
 }
 // Tous les sprints connus par les tickets lus : Map nom → { name, state, start, end, goal, id } (sprint planning, sprint review) ;

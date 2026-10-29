@@ -93,8 +93,8 @@ function homeHello(r) {
   const day = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const line = [`Nous sommes le ${esc(day)}`, `semaine ${homeWeek(now)}`, homeSprintDay(r)].filter(Boolean).join(' · ');
   const age = S.lastSync ? Math.floor((Date.now() - S.lastSync) / DAY) : 0;
-  const stale = age >= HOME_STALE ? `<p class="home-stale" id="home-stale"><span class="home-warn">⚠</span> Backlog lu il y a ${plural(age, 'jour')} : pensez à le relire (↻ Synchroniser, en haut).</p>` : '';
-  // « ↻ Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
+  const stale = age >= HOME_STALE ? `<p class="home-stale" id="home-stale"><span class="home-warn">${ico('warn')}</span> Backlog lu il y a ${plural(age, 'jour')} : pensez à le relire (« Synchroniser », en haut).</p>` : '';
+  // « Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
   const jira = jiraSess.authenticated ? '' : '<button class="btn primary small" data-act="goto" data-tab="jira">Connecter Jira</button>';
   return `<section class="home-head"><div><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}</div>${jira}</section>`;
 }
@@ -115,7 +115,7 @@ function homeChanges() {
 function homeHealth(h) {
   const n = h.keys.size;
   const top = Math.max(1, ...h.groups.map(g => g.items.length));
-  const body = n ? `<ul class="home-list">${h.groups.map(({ r, items }) => `<li><span class="home-warn">⚠</span> ${esc(r.label)} : <b>${items.length}</b>${homeBar(homePct(items.length, top), 'warn')}</li>`).join('')}</ul>`
+  const body = n ? `<ul class="home-list">${h.groups.map(({ r, items }) => `<li><span class="home-warn">${ico('warn')}</span> ${esc(r.label)} : <b>${items.length}</b>${homeBar(homePct(items.length, top), 'warn')}</li>`).join('')}</ul>`
     : homeOk('Rien à signaler selon les règles activées');
   return homeCard('health', `À traiter <span class="muted">(${plural(n, 'ticket')} à corriger)</span>`, body, '<button class="btn small" data-act="health">Ouvrir la santé du backlog →</button>');
 }
@@ -127,7 +127,7 @@ function homeSprint(r) {
   const head = x ? `<p><b>${esc(x.name)}</b>${x.start ? ` <span class="muted">· début le ${frDate(x.start)}</span>` : ''}<br>${plural(x.items.length, 'ticket')} · ${sprVerdictHTML(x, v)}</p>`
     : `<p class="muted">${esc(sprNoFuture)}</p>`;
   const list = [
-    x ? (x.notReady.length ? `<span class="home-warn">⚠</span> ${plural(x.notReady.length, 'ticket')} pas prêt${x.notReady.length > 1 ? 's' : ''}` : '<span class="home-ok">✓ Tous les tickets sont prêts</span>') : '',
+    x ? (x.notReady.length ? `<span class="home-warn">${ico('warn')}</span> ${plural(x.notReady.length, 'ticket')} pas prêt${x.notReady.length > 1 ? 's' : ''}` : '<span class="home-ok">✓ Tous les tickets sont prêts</span>') : '',
     n > 0 ? `<span class="muted">${n} autre${n > 1 ? 's' : ''} sprint${n > 1 ? 's' : ''} à venir</span>` : '',
     r.active.length ? `Sprint en cours : ${r.active.map(s => esc(s.name)).join(', ')} · ${risky ? `<span class="home-warn">${plural(risky, 'ticket')} risque${risky > 1 ? 'nt' : ''} de déborder</span>` : 'rien ne semble déborder'}` : '',
   ].filter(Boolean).map(t => `<li>${t}</li>`).join('');
@@ -181,11 +181,11 @@ function homeDiscovery() {
   const done = all.filter(discDone).length;
   // Tickets livrés (terminés dans le backlog lu) dont le bilan n'est pas fait : étape ⑤ « Mesurer »
   const ship = all.filter(f => f.status !== 'drop' && discShipped(f) && !discRevDone(f)), k = ship.length;
-  const bilan = k ? `<p id="home-bilan"><span class="home-warn">⚠</span> ${plural(k, 'ticket')} ${esc(lvl1Label())} livré${k > 1 ? 's' : ''} sans bilan : ${ship.map(f =>
+  const bilan = k ? `<p id="home-bilan"><span class="home-warn">${ico('warn')}</span> ${plural(k, 'ticket')} ${esc(lvl1Label())} livré${k > 1 ? 's' : ''} sans bilan : ${ship.map(f =>
     `<button class="link" data-act="disc-open" data-id="${esc(f.id)}">${esc(f.title || 'Sans titre')}</button>`).join(', ')}</p>` : '';
   // Expériences (voir experiences.js) : en cours, à tester d'abord, alertes ; seulement s'il y a des hypothèses
   const x = expStats();
-  const exp = x.total ? `<p id="home-exp">Expériences : ${x.run} en cours · ${x.first} à tester d’abord${x.alerts ? ` · <span class="home-warn">⚠ ${plural(x.alerts, 'alerte')}</span>` : ''}</p>` : '';
+  const exp = x.total ? `<p id="home-exp">Expériences : ${x.run} en cours · ${x.first} à tester d’abord${x.alerts ? ` · <span class="home-warn">${ico('warn')} ${plural(x.alerts, 'alerte')}</span>` : ''}</p>` : '';
   return homeCard('discovery', `Discovery <span class="muted">(${plural(all.length, 'fiche')})</span>`,
     `<p>${counts}${done ? ` <span class="disc-st done">${done} Discovery terminée${done > 1 ? 's' : ''}</span>` : ''}</p>${list ? `<ul class="home-list">${list}</ul>` : homeOk('Aucune fiche en attente d’une étape')}${bilan}${exp}`,
     more + (x.total ? ' <button class="btn small" data-act="goto" data-tab="experiences">Expériences →</button>' : ''));

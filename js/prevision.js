@@ -435,7 +435,7 @@ function forecastHTML() {
   const tips = { ready: 'Toutes ses Epics / Features sont terminées : clôturez-la en saisissant sa date de livraison (« Clôturer »)' };
   const REOPENED = 'Ticket rouvert dans Jira après la livraison : la release reste clôturée et ce travail n’est pas prévu. Rattachez l’Epic / Feature à une autre release pour le prévoir.';
   const light = (r, extra = '') => {
-    if (r.light === 'reopened') return cell('state', `<span class="fc-nodue fc-reopened" title="${esc(REOPENED)}">⚠ Rouverte après livraison</span>`);
+    if (r.light === 'reopened') return cell('state', `<span class="fc-nodue fc-reopened" title="${esc(REOPENED)}">${ico('warn')} Rouverte après livraison</span>`);
     const tip = tips[r.light] || (r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '');
     return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>${extra}`);
   };
@@ -450,13 +450,13 @@ function forecastHTML() {
   const relHead = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}" class="fc-rel">
       ${cell('name', `<div class="fc-relname"><b>${esc(r.sc.name)}</b>${r.delivered ? '' : `<button class="btn small${r.light === 'ready' ? ' primary' : ''}" data-act="rel-close" data-id="${esc(r.sc.rel.id)}"
         title="${esc(r.block ? `Clôture impossible : ${r.block}` : 'Saisir sa date de livraison : la release passe à « Terminée » ; ensuite, seule une Epic / Feature terminée peut y être rattachée')}"${r.block ? ' disabled' : ''}>Clôturer</button>`}</div>`)}${['open', 'done', 'left', 'unest'].map(c => cell(c, '', 'num')).join('')}${cell('sprints', '')}
-      ${cell('date', r.delivered ? `<b class="fc-deliv">Livrée le ${dd(r.delivered)}</b>${r.open ? `<div class="fc-nodue fc-reopened" title="${esc(REOPENED)}">⚠ ${r.open} ticket${r.open > 1 ? 's' : ''} rouvert${r.open > 1 ? 's' : ''} après livraison</div>` : ''}`
+      ${cell('date', r.delivered ? `<b class="fc-deliv">Livrée le ${dd(r.delivered)}</b>${r.open ? `<div class="fc-nodue fc-reopened" title="${esc(REOPENED)}">${ico('warn')} ${r.open} ticket${r.open > 1 ? 's' : ''} rouvert${r.open > 1 ? 's' : ''} après livraison</div>` : ''}`
         : r.items.length ? dateTxt(r) : '')}${cell('target', target(r))}${light(r)}
     </tr>`;
   // Sous-ligne d'une Epic / Feature rattachée : US ouvertes / total, points, sprints, date probable, date prévue (« Date
   // d'échéance » lue dans Jira ; absente : alerte, et celle de la release pour le voyant), voyant ; changer de release ou retirer
   const itemTarget = x => x.own ? `${dd(x.own)} <span class="muted">(Jira)</span>`
-    : `${x.nodue ? `<span class="fc-nodue" title="${esc('Renseignez le champ « Date d’échéance » de ' + x.i.key + ' dans Jira, puis relisez le backlog')}">⚠ Échéance à renseigner dans Jira</span>` : '<span class="muted">–</span>'}${x.target ? `<div class="muted fc-jira" title="Date prévue de la release, faute de date d’échéance dans Jira">(release : ${dd(x.target)})</div>` : ''}`;
+    : `${x.nodue ? `<span class="fc-nodue" title="${esc('Renseignez le champ « Date d’échéance » de ' + x.i.key + ' dans Jira, puis relisez le backlog')}">${ico('warn')} Échéance à renseigner dans Jira</span>` : '<span class="muted">–</span>'}${x.target ? `<div class="muted fc-jira" title="Date prévue de la release, faute de date d’échéance dans Jira">(release : ${dd(x.target)})</div>` : ''}`;
   // Epic / Feature terminée : fond vert, menu inactif et pas de « Retirer » (rattachement figé)
   const itemTr = (x, s) => `<tr class="fc-sub${x.frozen ? ' fc-done' : ''}" data-fcitem="${esc(x.i.key)}" data-light="${x.light}">
       ${cell('name', `<div class="fc-item">${typeBadge(x.i)} <button class="link" data-act="open" data-key="${esc(x.i.key)}">${esc(x.i.key)}</button> <span class="fc-title" title="${esc(x.i.summary)}">${esc(short(x.i.summary, 60))}</span></div>
@@ -498,7 +498,7 @@ function forecastHTML() {
         <li>Date probable : seulement une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.
           Une release dont une Epic / Feature n’a pas démarré n’a pas de date probable non plus.</li>
         <li>Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent, même non démarré. Dans une release, les Epics / Features sont indépendantes : chacune part du début de sa release avec son seul travail ; la release finit avec tout son travail.</li>
-        <li>Une release n’est jamais terminée toute seule : quand toutes ses Epics / Features sont terminées, elle est « Prête à clôturer ». « Clôturer » (ou « Gérer les releases », ou un clic sur son jalon) enregistre sa date de livraison : « Terminée », jalon à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation (fausse manipulation). La clôture est refusée tant qu’une de ses Epics / Features est ouverte. Un ticket rouvert dans Jira après la livraison est signalé (« ⚠ Rouverte après livraison ») : la release reste clôturée et ce travail ne retarde pas les releases suivantes. Effacer la date de livraison rouvre la release.</li>
+        <li>Une release n’est jamais terminée toute seule : quand toutes ses Epics / Features sont terminées, elle est « Prête à clôturer ». « Clôturer » (ou « Gérer les releases », ou un clic sur son jalon) enregistre sa date de livraison : « Terminée », jalon à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation (fausse manipulation). La clôture est refusée tant qu’une de ses Epics / Features est ouverte. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison ») : la release reste clôturée et ce travail ne retarde pas les releases suivantes. Effacer la date de livraison rouvre la release.</li>
         <li>Une Epic / Feature terminée garde sa release (fond vert) : son rattachement est figé.</li>
         <li>Versions Jira (champ fixVersion des tickets) : pour information, chacune comptée depuis aujourd’hui.</li>
       </ul>

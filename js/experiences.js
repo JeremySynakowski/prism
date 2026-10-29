@@ -32,7 +32,7 @@ function expCard({ f, h, i }) {
       <b>H${i + 1}</b><span class="chip">${esc(discLabel(DISC_HYP_TYPES, h.type))}</span>${g === 'done' ? `<span class="disc-hc v-${esc(h.verdict)}">${esc(discLabel(DISC_VERDICTS, h.verdict))}</span>` : ''}</div>
     <p class="exp-t">${esc(short(String(h.text || '').trim() || 'Hypothèse sans texte', 240))}</p>
     ${line('Expérience', h.method)}${line('Critère', h.criterion)}${g !== 'first' && g !== 'later' ? dates : ''}${g === 'done' ? line('Résultat', h.result) + line('Nous avons appris', h.learned) + line('Donc nous allons', h.next) : ''}
-    ${discHypAlerts(h).map(t => `<p class="exp-alert">⚠ ${esc(t)}</p>`).join('')}</article>`;
+    ${discHypAlerts(h).map(t => `<p class="exp-alert">${ico('warn')} ${esc(t)}</p>`).join('')}</article>`;
 }
 function viewExperiences() {
   const all = expAll(), st = expStats();

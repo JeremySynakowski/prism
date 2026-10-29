@@ -46,7 +46,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    la remet selon son niveau.
 5. « Enregistrer et lire le backlog » vérifie le paramétrage. L'onglet
    Jira ne sert ensuite qu'au paramétrage : au quotidien, le bouton
-   « ↻ Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
+   « Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
    onglet. Vos notes (WSJF, dates, tranches…) sont conservées d'une
    synchronisation à l'autre.
    Synchronisation automatique : onglet Réglages, section « Synchronisation
@@ -83,7 +83,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    dans le sprint, dont terminés, et tickets ajoutés au sprint ou retirés
    depuis la lecture précédente (Prism constate ces mouvements entre deux
    lectures : relisez Jira régulièrement pendant le sprint).
-7. À gauche de l'indicateur, la pastille « ⚕ 12 » donne la santé du backlog : le
+7. À gauche de l'indicateur, la pastille de santé (icône de pouls, « 12 ») donne la santé du backlog : le
    nombre de tickets à corriger (99+ au-delà de 99 ; le nombre exact est
    dans l'infobulle, « Santé du backlog : 12 tickets à corriger »). Cliquez dessus : un panneau les regroupe par règle :
    sans parent, sans estimation (story points, si le champ est associé),
@@ -100,7 +100,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    « Santé du backlog » : activez ou désactivez chaque règle et choisissez
    l'ancienneté d'un ticket ancien et le nombre de sprints terminés à
    partir duquel un ticket est « reporté ». Ces tickets portent une
-   pastille « ↻ 3 sprints » dans l'onglet WSJF et dans leur détail, qui
+   pastille « 3 sprints » (icône de reprise) dans l'onglet WSJF et dans leur détail, qui
    liste aussi leurs sprints (terminé, en cours, à venir). Les tickets lus
    avant cette version n'ont leur historique de sprints qu'après la
    prochaine lecture du backlog.
@@ -162,7 +162,7 @@ ACCUEIL
 - Cliquez sur une clé pour ouvrir le détail du ticket, sur une fiche
   pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
   l'onglet correspondant (« + Nouvelle fiche » est dans le bloc Discovery ;
-  pour relire Jira, « ↻ Synchroniser » est dans le bandeau).
+  pour relire Jira, « Synchroniser » est dans le bandeau).
 - « Prochain sprint » : le premier sprint à venir (champ « Sprint »
   associé dans l'onglet Jira), son nombre de tickets et ses points
   comparés à la vélocité de l'équipe : « Trop chargé », « Dans la
@@ -393,7 +393,7 @@ ROADMAP
   « Gérer les releases »), sinon celle de la version Jira du même nom.
   Chaque Epic / Feature rattachée a sa sous-ligne ; sa date prévue est
   son champ « Date d'échéance » dans Jira. S'il est vide, la sous-ligne
-  affiche « ⚠ Échéance à renseigner dans Jira » et un encadré au-dessus
+  affiche « Échéance à renseigner dans Jira » et un encadré au-dessus
   du tableau liste ces Epics / Features : renseignez la date dans Jira,
   puis relisez le backlog. En attendant, la date prévue de sa release
   sert au voyant.
@@ -444,8 +444,8 @@ ROADMAP
   « Release » où elle est marquée « (livrée) »), après confirmation ;
   une Epic / Feature pas terminée est refusée. Si un ticket est
   rouvert dans Jira après la clôture, la release reste clôturée : sa
-  ligne signale « ⚠ n tickets rouverts après livraison » et l'Epic /
-  Feature concernée « ⚠ Rouverte après livraison » ; ce travail ne
+  ligne signale « n tickets rouverts après livraison » et l'Epic /
+  Feature concernée « Rouverte après livraison » ; ce travail ne
   retarde pas les releases suivantes (rattachez l'Epic / Feature à une
   autre release pour le prévoir). Effacer la date de livraison rouvre
   la release : un avertissement le signale avant l'enregistrement.
@@ -756,7 +756,7 @@ DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
   (Étant donné que / Lorsque / Alors), infos techniques, règles métier,
   liens, puis analyse INVEST.
 - Point d'entrée le plus simple : dans le détail d'une Feature (roadmap,
-  story map…), bouton « ✂ Découper en User Stories ».
+  story map…), bouton « Découper en User Stories ».
 - La Feature, sa description et ses pièces jointes sont lues dans Jira.
   Ajoutez vos documents métier (PDF, Word, Excel, PowerPoint, images…) :
   ils sont rangés dans la bibliothèque, rattachés à la Feature.

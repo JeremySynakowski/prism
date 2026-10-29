@@ -1,5 +1,5 @@
 // Thème : toute couleur passe par les jetons de :root (css/prism.css), les paires de texte principales atteignent 4,5:1 (WCAG AA)
-// en clair comme en sombre ; typographie par les jetons (polices, échelle de tailles, deux poids) ; composants plats de la direction « Fluent sobre ».
+// en clair comme en sombre ; typographie par les jetons (polices, échelle de tailles, deux poids) ; composants plats de la direction « Fluent sobre » ; icônes SVG à la place des emoji.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const S = __dirname, ROOT = S + '/../..', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
@@ -33,6 +33,15 @@ for (const f of jsFiles) scan(f, fs.readFileSync(ROOT + '/' + f, 'utf8').replace
 ok('Typographie : tailles de police par l’échelle (var(--t-…))', !sizeHits.length, sizeHits.join(' | '));
 ok('Typographie : deux poids seulement (400 et 600)', !weightHits.length, weightHits.join(' | '));
 ok('Typographie : familles de police par les jetons (--font, --font-title, --font-mono)', !fontHits.length, fontHits.join(' | '));
+
+// Icônes : SVG en ligne (ico(), commun.js) à la place des emoji. Seul le gabarit des US (invest-template.js) garde ses emoji :
+// ils sont écrits dans la description exportée vers Jira (contenu, pas interface).
+const EMOJI = /[⚠⚕↻✂✦↶✅📝ℹ]|\p{Extended_Pictographic}️/u;
+const emojiHits = [];
+for (const f of jsFiles.filter(f => f !== 'js/invest-template.js')) fs.readFileSync(ROOT + '/' + f, 'utf8').split('\n').forEach((l, i) => {
+  if (EMOJI.test(l)) emojiHits.push(`${f}:${i + 1} ${l.trim().slice(0, 50)}`);
+});
+ok('Icônes : plus d’emoji dans l’interface (HTML et JS)', !emojiHits.length, emojiHits.join(' | '));
 
 // 2. Contrastes des paires de jetons, en clair et en sombre
 const PAIRS = [
@@ -84,6 +93,17 @@ const PAIRS = [
         b: getComputedStyle(document.querySelector('main').appendChild(document.createElement('b'))).fontWeight }));
       ok('Typographie : Segoe UI Variable en tête, repli Segoe UI, corps à 14 px', /^"?Segoe UI Variable Text"?, "?Segoe UI"?/.test(ty.body) && ty.size === '14px', JSON.stringify(ty));
       ok('Typographie : le gras vaut 600', ty.b === '600', ty.b);
+      const ic = await p.evaluate(() => {
+        const d = document.createElement('div'); d.innerHTML = ico('warn') + ico('sync', 'Synchroniser') + ico('inconnue'); document.querySelector('main').appendChild(d);
+        const [a, b] = d.querySelectorAll('svg'), r = a.getBoundingClientRect();
+        const out = { deco: a.getAttribute('aria-hidden') === 'true' && !a.hasAttribute('role'), labelled: b.getAttribute('role') === 'img' && b.getAttribute('aria-label') === 'Synchroniser' && !b.hasAttribute('aria-hidden'),
+          size: Math.round(r.width), stroke: getComputedStyle(a).stroke === getComputedStyle(d).color, unknown: d.querySelectorAll('svg')[2].innerHTML === '',
+          esc: ico('x', '<img>').includes('&lt;img&gt;'), sync: !!document.querySelector('header [data-act="jira-sync"] svg.ico[aria-hidden="true"]') };
+        d.remove(); return out;
+      });
+      ok('Icônes : décoratives (aria-hidden) par défaut, libellé accessible si demandé, libellé échappé', ic.deco && ic.labelled && ic.esc, JSON.stringify(ic));
+      ok('Icônes : à la taille du texte, de la couleur du texte', ic.size >= 14 && ic.size <= 20 && ic.stroke, JSON.stringify(ic));
+      ok('Icônes : nom inconnu sans erreur ; bouton « Synchroniser » du bandeau avec son icône', ic.unknown && ic.sync, JSON.stringify(ic));
     }
     // Composants : surfaces plates, ombre réservée à ce qui flotte, cibles de 32 px, segment choisi lisible sans la couleur
     const co = await p.evaluate(() => {
