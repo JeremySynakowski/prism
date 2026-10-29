@@ -120,7 +120,7 @@ LES ONGLETS
 En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
-Roadmap, Story map, Découpage INVEST, Sprint planning et Sprint review ; « Discovery » regroupe les
+Roadmap, Releases, Story map, Découpage INVEST, Sprint planning et Sprint review ; « Discovery » regroupe les
 fiches de cadrage, les Entretiens, les Expériences et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
@@ -263,7 +263,7 @@ SPRINT REVIEW (menu Gestion du backlog)
   ticket concerné si besoin, puis « Ajouter » (ou Entrée) ; × le
   supprime.
 - Releases : voyant et date probable de chaque release de la prévision
-  de release (onglet Roadmap), recalculés avec ce qui vient d'être
+  de release (onglet Releases), recalculés avec ce qui vient d'être
   terminé.
 - « Copier le compte rendu » : texte à envoyer après la réunion
   (objectif et verdict, chiffres, terminés, non terminés, retours,
@@ -315,7 +315,7 @@ WSJF (PRIORISATION)
 ROADMAP
 - En haut de l'onglet, l'en-tête : le titre de la roadmap (cliquez
   dessus pour le modifier ; il est repris à l'export) et les actions
-  (« + Jalon », « Prévision de release », « Classement », « Exporter ▾ »).
+  (« + Jalon », « Releases → », « Classement », « Exporter ▾ »).
   Puis, en tête de la roadmap, l'affichage : la vue (« Chronologie » ou
   « Maintenant / Ensuite / Plus tard »), l'échelle, « Regrouper par » et
   « Affichage ▾ » (période
@@ -325,7 +325,8 @@ ROADMAP
 - « Comment ça marche ? » : aide détaillée de la roadmap (vues, dates,
   barres estimées, « Sans dates », releases et jalons, dépendances,
   regroupements, vue parties prenantes, prévision, export, erreurs
-  courantes).
+  courantes). La prévision de release a son propre onglet, « Releases » :
+  la section « Prévision de release » de l'aide y renvoie.
 - Vue « Chronologie » : frise par mois, trimestres ou PI (cadence des PI
   dans Réglages), repère « Aujourd'hui ». La frise occupe toute la
   largeur disponible, quelle que soit l'échelle, et s'ajuste quand la
@@ -340,7 +341,7 @@ ROADMAP
   prend l'enveloppe de ses features.
 - Releases (MVP, Release 2… : les tranches de « Gérer les releases ») :
   rattachez-y vos Epics / Features (une release chacune), au choix dans
-  le tableau « Prévision de release », dans le détail du ticket (champ
+  l'onglet Releases, dans le détail du ticket (champ
   « Release ») ou sur la frise (menu « Release » au bout de chaque
   ligne ; « ↳ MVP » : release héritée de l'Epic). Une Epic rattachée
   emmène ses Features, sauf celles rattachées à une autre release (le
@@ -388,15 +389,33 @@ ROADMAP
   classement suit. Ces choix sont mémorisés ; le classement ne figure ni
   dans l'export ni à l'impression, et l'ordre du backlog Jira n'est
   jamais modifié.
-- Bouton « Prévision de release » : « tient-on la release ? ». Un tableau
-  sous la roadmap reprend toutes vos releases, même vides, dans leur
-  ordre. La ligne d'une release fait le total de ses Epics / Features
-  et montre sa date probable : la fin de tout son travail réuni (elle
+- « Exporter en HTML » : fichier autonome à partager ; « Imprimer / PDF ».
+
+RELEASES
+- Onglet du menu « Gestion du backlog », juste après « Roadmap » (avant,
+  c'était le panneau « Prévision de release » ouvert sous la roadmap :
+  le contenu et le fonctionnement sont les mêmes). En haut, l'en-tête :
+  « Voir sur la frise → » ouvre la Roadmap (releases datées en jalons,
+  Epics / Features dans le bandeau de leur release) ; sur la Roadmap,
+  « Releases → » ramène ici. « Comment ça marche ? » ouvre l'aide de
+  l'onglet (lire la prévision, rattacher, clôturer une release, vélocité
+  et calcul). Tant que le backlog n'a pas été lu, l'onglet invite à
+  connecter Jira.
+- « Tient-on la release ? ». Le tableau « Prévision de release »
+  reprend toutes vos releases, même vides, dans leur
+  ordre. La ligne d'une release ne porte aucun chiffre d'avancement
+  (tickets et points sont ceux de ses Epics / Features) : dans
+  « Avancement », seulement une barre, la moyenne de l'avancement de
+  ses Epics / Features (une terminée compte pour 100 % ; pourcentage au
+  survol) ; barre pleine une fois la release clôturée, pas de barre
+  sans Epic / Feature rattachée. Elle montre aussi sa date probable : la fin de tout son travail réuni (elle
   peut donc être en retard alors que chacune de ses Epics / Features,
   comptée seule, est en avance : l'infobulle de la date le rappelle),
   sa date prévue et son voyant. Six colonnes : Périmètre, Avancement
   (tickets terminés sur le total, avec une barre, et points terminés),
-  Reste (points restants, tickets ouverts, dont sans estimation), Fin
+  Reste (points restants, tickets ouverts, dont sans estimation ; vide
+  sur la ligne d'une release et sur celle d'une Epic / Feature
+  terminée), Fin
   probable (date et sprints restants), Date prévue, Voyant ; chaque
   chiffre porte son unité (« 1 ticket ouvert », « 19 pts »). Chaque
   en-tête explique sa colonne au survol, et les en-têtes restent
@@ -414,7 +433,7 @@ ROADMAP
   date prévue, travaux non démarrés, vélocité inconnue, rien d'estimé ou
   rien de rattaché ; bleu « Prête à clôturer » : toutes ses Epics /
   Features sont terminées ; « Terminée » : release clôturée (la légende
-  est rappelée en haut du panneau). Le
+  est rappelée en haut du tableau). Le
   détail du calcul est replié sous « Comment c'est calculé ? ». Il faut
   le champ « Story points » associé (onglet Jira).
 - Sous chaque release, une ligne par Epic / Feature rattachée, rangées
@@ -500,7 +519,6 @@ ROADMAP
   section « Prévision de release » (basse et haute, en points par
   sprint ; durée d'un sprint en semaines). La source utilisée est
   toujours écrite au-dessus du tableau. Rien n'est écrit dans Jira.
-- « Exporter en HTML » : fichier autonome à partager ; « Imprimer / PDF ».
 
 STORY MAP
 - 1re ligne : les epics (activités) ; 2e ligne : les features (étapes) ;

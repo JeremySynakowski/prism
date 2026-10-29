@@ -30,7 +30,7 @@ const DEFAULT_SETTINGS = {
              from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'],
              rank: { show: false, level: null, sort: 'jira', showDone: false } },   // classement à côté de la roadmap (level : niveau de hiérarchie, null = le plus haut)
   pi: { start: '', weeks: 10, first: 1 },
-  // Prévision de release (onglet Roadmap) : vélocité de l'historique des sprints (« auto », sinon la saisie) ou saisie (« manual »),
+  // Prévision de release (onglet Releases ; show : ancien affichage du panneau dans la Roadmap, gardé mais inutilisé) : vélocité de l'historique des sprints (« auto », sinon la saisie) ou saisie (« manual »),
   // sprints terminés pris en compte, vélocité saisie basse / haute, durée d'un sprint si Jira ne la donne pas, dates prévues saisies par périmètre
   forecast: { show: false, source: 'auto', sprints: 3, low: null, high: null, weeks: 2, targets: {} },
   storymap: { act: null, step: null, levels: null, filter: '', showDone: true, simple: false },   // levels : 2 ou 3 niveaux (null = selon la hiérarchie Jira)

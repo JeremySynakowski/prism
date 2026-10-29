@@ -5,7 +5,7 @@
    Sprint review : le PO présente aux parties prenantes ce qui a été terminé dans le sprint, dit si l'objectif est
    atteint, recueille leurs retours et montre ce que cela change pour les releases. Calculé sur les tickets déjà lus
    (historique du champ « Sprint », statuts, story points), l'engagement figé au sprint planning (S.scrum.plans,
-   planning.js) et la prévision de release (relRows, prevision.js). Le verdict, les notes et les retours restent dans
+   planning.js) et la prévision de release (relRows, prevision.js, onglet Releases). Le verdict, les notes et les retours restent dans
    Prism (S.scrum.reviews, voir scrumClean dans stockage.js) : rien n'est écrit dans Jira.
    ===================================================================== */
 const RV = { sel: null };   // sprint affiché
@@ -103,10 +103,10 @@ function rvRelTxt(r) {
 function rvRelHTML() {
   if (!J().fields.sp) return '<p class="muted">Associez le champ « Story points » (onglet Jira) pour voir la prévision des releases.</p>';
   const l = rvRels();
-  if (!l.length) return `<p class="muted">Aucune ${esc(relBigLabel())} rattachée à une release : rattachez-les dans la prévision de release (onglet Roadmap) pour montrer ce que le sprint change aux dates.</p>`;
+  if (!l.length) return `<p class="muted">Aucune ${esc(relBigLabel())} rattachée à une release : rattachez-les dans l’onglet Releases pour montrer ce que le sprint change aux dates.</p>`;
   return `<ul class="home-list">${l.map(r => `<li data-rel="${esc(r.sc.rel.id)}"><b>${esc(r.sc.name)}</b> <span class="fc-light ${r.light}">${esc(FC_LIGHTS[r.light])}</span>
     <span class="muted">${esc(rvRelTxt(r).split(', ').slice(1).join(', '))}</span></li>`).join('')}</ul>
-    <p><button class="btn small" data-act="goto" data-tab="roadmap">Prévision de release →</button></p>`;
+    <p><button class="btn small" data-act="goto" data-tab="releases">Releases →</button></p>`;
 }
 
 /* ---- Aide « Comment ça marche ? » (fenêtre à sommaire helpModal, discovery.js) ---- */

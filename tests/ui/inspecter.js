@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, OUT = __dirname + '/captures/inspection';
 const args = process.argv.slice(2), flag = f => args.includes(f);
-const TABS = ['home', 'wsjf', 'roadmap', 'storymap', 'invest', 'planning', 'review', 'discovery', 'interviews', 'experiences', 'refinement', 'docs', 'jira', 'settings'];
+const TABS = ['home', 'wsjf', 'roadmap', 'releases', 'storymap', 'invest', 'planning', 'review', 'discovery', 'interviews', 'experiences', 'refinement', 'docs', 'jira', 'settings'];
 const PANELS = { sante: 'openHealth()', sprint: 'openSprint()', changements: 'openChanges()' };
 const wanted = args.filter(a => !a.startsWith('--'));
 const tabs = wanted.length ? TABS.filter(t => wanted.includes(t)) : TABS, panels = wanted.length ? Object.keys(PANELS).filter(k => wanted.includes(k)) : Object.keys(PANELS);

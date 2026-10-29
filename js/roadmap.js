@@ -363,15 +363,14 @@ function rmHelpSections() {
       <ul class="disc-help-ul"><li><b>« Placer sur la frise »</b> : une barre de 8 semaines à partir d’aujourd’hui, à déplacer et étirer ensuite ;</li>
       <li><b>le menu « Release »</b> de la ligne : rattachée à une release, elle reçoit une barre estimée dès que ses travaux ont démarré ;</li>
       <li><b>des dates dans Jira</b>, puis une nouvelle lecture du backlog.</li></ul>`, 'Planifier'],
-    ['releases', 'Releases et jalons', `<p><b>Releases</b> (MVP, Release 2…) : créées avec « Gérer les releases » (panneau « Prévision de release » ou story map). Rattachez-y une Epic / Feature avec le menu « Release » au bout de sa ligne (« ↳ MVP » : release héritée de son Epic), dans son détail ou dans le tableau de prévision. Une release datée s’affiche en jalon ; un clic dessus change son nom, sa date prévue et sa date de livraison.</p>
-      <p><b>Clôturer une release</b> : elle n’est jamais terminée toute seule. Une fois toutes ses Epics / Features terminées, saisissez sa <b>date de livraison</b> (« Clôturer » dans la prévision, « Gérer les releases » ou la fenêtre de son jalon) : elle passe à « Terminée », son jalon se place à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation, pour corriger une fausse manipulation. Effacer la date de livraison la rouvre.</p>
+    ['releases', 'Releases et jalons', `<p><b>Releases</b> (MVP, Release 2…) : créées avec « Gérer les releases » (onglet « Releases » ou story map). Rattachez-y une Epic / Feature avec le menu « Release » au bout de sa ligne (« ↳ MVP » : release héritée de son Epic), dans son détail ou dans l’onglet « Releases ». Une release datée s’affiche en jalon ; un clic dessus change son nom, sa date prévue et sa date de livraison.</p>
+      <p><b>Clôturer une release</b> : elle n’est jamais terminée toute seule. Une fois toutes ses Epics / Features terminées, saisissez sa <b>date de livraison</b> (« Clôturer » dans l’onglet « Releases », « Gérer les releases » ou la fenêtre de son jalon) : elle passe à « Terminée », son jalon se place à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation, pour corriger une fausse manipulation. Effacer la date de livraison la rouvre.</p>
       <p>Une Epic / Feature <b>terminée</b> (statut Jira terminé, ou toutes ses stories terminées) garde sa release : son menu « Release » est inactif (« Terminée : rattachement figé »).</p>
       <p><b>Jalons</b> : « + Jalon » (date, libellé, type : ${MS_KINDS.map(esc).join(', ')}) ; un clic sur un jalon le modifie ou le supprime. Le ▾ à côté de « + Jalon » propose « Versions Jira → jalons » : un jalon par version Jira ayant une date de livraison.</p>
       ${tip('Un jalon qui porte le nom d’une release devient sa date prévue : pas de doublon.')}`, 'Planifier'],
-    ['forecast', 'Prévision de release', `<p>Le bouton « Prévision de release » ouvre, sous la roadmap, le panneau qui répond à « tient-on la release ? » : pour chaque release et chacune de ses Epics / Features, la date probable d’après la vélocité, comparée à la date prévue, avec un voyant.</p>
-      <p>Date prévue d’une Epic / Feature : son champ « Date d’échéance » dans Jira. S’il est vide, une alerte demande de le renseigner dans Jira (puis relisez le backlog) ; la date prévue de sa release sert en attendant.</p>
-      <p>Toutes ses Epics / Features terminées, une release est « <b>Prête à clôturer</b> » : « Clôturer » demande sa date de livraison. « Clôturer » reste inactif tant qu’une de ses Epics / Features est ouverte (l’infobulle dit combien). Clôturée, elle affiche « Livrée le … » et « Terminée » ; un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison »), sans rouvrir la release. Les Epics / Features terminées ont leur ligne sur fond vert. Sur la frise, une release clôturée a son jalon et son bandeau en vert, avec « ✓ Terminée » ; une Epic / Feature terminée a sa barre (ou son repère) en vert et une coche ✓, sur la frise et dans la colonne de gauche, avec dessous sa date de clôture Jira (« Clôturée le … », champ « Résolu »), ou « À clôturer dans Jira » si seules ses stories sont terminées.</p>
-      <p>Le détail du calcul est dans le panneau lui-même (« Comment c’est calculé ? »). Le même calcul place les barres estimées de la frise.</p>`, 'Planifier'],
+    ['forecast', 'Prévision de release', `<p>« Tient-on la release ? » : la prévision de release a son propre onglet, l’onglet « Releases » (menu « Gestion du backlog », juste après « Roadmap » ; bouton « Releases → » de l’en-tête). Pour chaque release et chacune de ses Epics / Features : la date probable d’après la vélocité, comparée à la date prévue, avec un voyant ; on y rattache les Epics / Features et on y clôture les releases.</p>
+      <p>Sur la frise, une release clôturée a son jalon et son bandeau en vert, avec « ✓ Terminée » ; une Epic / Feature terminée a sa barre (ou son repère) en vert et une coche ✓, sur la frise et dans la colonne de gauche, avec dessous sa date de clôture Jira (« Clôturée le … », champ « Résolu »), ou « À clôturer dans Jira » si seules ses stories sont terminées. Le calcul de la prévision place aussi les barres estimées de la frise.</p>
+      <p><button type="button" class="btn small" data-act="rel-help">Aide de l’onglet Releases →</button></p>`, 'Planifier'],
     ['simple', 'Vue parties prenantes', `<p>« Affichage ▾ », case « Vue parties prenantes » : la roadmap masque les clés Jira, l’avancement, les scores et les menus « Release ». Il reste les titres, les barres et les jalons.</p>
       <p>Pour une réunion, un écran partagé, ou avant d’exporter et d’imprimer : l’export reprend cette vue.</p>`, 'Partager'],
     ['export', 'Export et impression', `<p>« Exporter ▾ » :</p>
@@ -409,7 +408,7 @@ function viewRoadmap() {
     actions: `<span class="rm-btns" role="group" aria-label="Jalons"><button class="btn" data-act="ms-new">+ Jalon</button>${rmMenuHTML('ms', '▾',
         '<button class="rm-item" data-act="ms-versions" title="Créer un jalon pour chaque version Jira ayant une date de livraison">Versions Jira → jalons</button>',
         'title="Autres actions sur les jalons" aria-label="Autres actions sur les jalons"', 'right')}</span>
-      <button class="btn" data-act="fc-toggle" aria-pressed="${S.settings.forecast.show ? 'true' : 'false'}" title="Date probable de chaque release et version Jira, d’après la vélocité (cliquez de nouveau pour la masquer)">${S.settings.forecast.show ? '✓ ' : ''}Prévision de release</button>
+      <button class="btn" data-act="goto" data-tab="releases" title="Onglet Releases : date probable de chaque release et version Jira, d’après la vélocité">Releases →</button>
       <button class="btn" data-act="rm-rank" aria-pressed="${rm.rank.show ? 'true' : 'false'}" title="Classe les epics ou les stories, dans l’ordre Jira ou WSJF, à côté de la roadmap (cliquez de nouveau pour le masquer)">${rm.rank.show ? '✓ ' : ''}Classement</button>
       ${rmMenuHTML('export', 'Exporter ▾',
         '<button class="rm-item" data-act="rm-export" title="Page HTML autonome, à envoyer ou à archiver">Exporter en HTML</button><button class="rm-item" data-act="rm-print" title="Ouvre l’impression : choisissez « Enregistrer au format PDF » pour un PDF">Imprimer / PDF</button>',
@@ -431,8 +430,7 @@ function viewRoadmap() {
       ${rmDisplayHTML(rm, types, tl)}
     </div>
     ${rm.rank.show ? `<div class="rm-split"><div class="rm-main">${body}</div>${rankHTML()}</div>` : body}
-  </section>
-  ${S.settings.forecast.show ? forecastHTML() : ''}`;
+  </section>`;
 }
 function bindRoadmap(v) {
   $$('details.rm-menu', v).forEach(d => d.addEventListener('toggle', () => { RM_MENU[d.dataset.menu] = d.open; }));

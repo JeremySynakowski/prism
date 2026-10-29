@@ -1,4 +1,4 @@
-// Prévision de release (onglet Roadmap) : pour chaque release (Epics / Features rattachées) et chaque version Jira,
+// Prévision de release (onglet Releases) : pour chaque release (Epics / Features rattachées) et chaque version Jira,
 // points restants / terminés, tickets non estimés, date probable en fourchette (vélocité basse / haute)
 // comparée à la date prévue, voyant en avance / vert / orange / rouge. Vélocité tirée de l'historique des sprints
 // (variante « prevision » du faux serveur) ou saisie dans Réglages. Aucune écriture vers Jira.
@@ -44,12 +44,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const sp9 = await p.evaluate(() => S.issues['PAY-129'].sprints);
   ok('Dates des sprints lues avec l’historique (même champ, aucune requête de plus)', sp9.length === 2 && sp9.every(s => /^\d{4}-\d{2}-\d{2}$/.test(s.start) && /^\d{4}-\d{2}-\d{2}$/.test(s.end)), JSON.stringify(sp9));
 
-  // 2. Onglet Roadmap : panneau masqué par défaut, ouvert par le bouton
-  await tab('roadmap');
-  ok('Panneau de prévision masqué par défaut', await p.locator('#forecast').count() === 0 && await p.getAttribute('[data-act="fc-toggle"]', 'aria-pressed') === 'false');
-  await p.click('[data-act="fc-toggle"]');
-  ok('Bouton « Prévision de release » : panneau affiché, choix mémorisé', await p.locator('#forecast').count() === 1 && (await p.evaluate(() => S.settings.forecast.show)) === true
-    && await p.getAttribute('[data-act="fc-toggle"]', 'aria-pressed') === 'true');
+  // 2. Onglet Releases : le tableau de prévision
+  await tab('releases');
+  ok('Onglet Releases : tableau de prévision affiché', await p.locator('#forecast').count() === 1);
   const vel = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('Vélocité calculée sur les 3 derniers sprints terminés (le sprint 8 est écarté)', vel.includes('10 à 16 points par sprint') && vel.includes('3 derniers sprints terminés')
     && vel.includes('Sprint 9 : 10') && vel.includes('Sprint 10 : 12') && vel.includes('Sprint 11 : 16') && !vel.includes('Sprint 8'), vel);
@@ -128,12 +125,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { const [mvp] = S.slices; L('PAY-117').slice = mvp.id; L('PAY-200').slice = mvp.id; save(); render(); });
   const [mvpId] = await p.evaluate(() => S.slices.map(s => 's:' + s.id));
   r = await row(mvpId);
-  ok('Release sans Epic rattachée : affichée, vide, malgré des stories posées sur la story map', r && r.light === 'empty' && r.rest === '–' && r.prog === '–' && r.date === '–' && r.dateTip.includes('Aucune Epic') && r.name.includes('MVP'), JSON.stringify(r));
+  ok('Release sans Epic rattachée : affichée, vide, malgré des stories posées sur la story map', r && r.light === 'empty' && r.rest === '' && r.prog === '' && await p.locator(`#forecast tr[data-fc="${mvpId}"] .fc-bar`).count() === 0 && r.date === '–' && r.dateTip.includes('Aucune Epic') && r.name.includes('MVP'), JSON.stringify(r));
   await p.evaluate(() => { L('PAY-13').release = S.slices[0].id; save(); render(); });
   r = await row(mvpId);
   const it = await cellsOf('#forecast tr[data-fcitem="PAY-13"]');
   ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.rest === '19 pts 5 tickets ouverts' && it.prog === '0 / 5 tickets terminés 0 pt terminé' && it.date === `${await day(28)} dans 2 sprints`, JSON.stringify(it));
-  ok('Ligne de la release : totaux de ses Epics / Features, date probable et voyant', r.rest === it.rest && r.prog === it.prog && r.date === it.date && r.light === 'nodate', JSON.stringify(r));
+  // Règle métier : une release ne porte pas d'avancement chiffré, seulement une barre (moyenne de ses Epics / Features)
+  const relBar = await p.locator(`#forecast tr[data-fc="${mvpId}"] td[data-c="prog"] .fc-bar`);
+  ok('Ligne de la release : ni chiffre d’avancement ni reste, une barre ; date probable et voyant', r.rest === '' && r.prog === '' && await relBar.count() === 1
+    && await relBar.getAttribute('data-pct') === '0' && (await relBar.getAttribute('aria-label')).includes('Avancement des') && r.date === it.date && r.light === 'nodate', JSON.stringify(r));
   ok('Date probable de la release expliquée : fin de tout son travail réuni, peut être en retard malgré ses Features', r.dateTip.includes('tout son travail réuni') && r.dateTip.includes('en avance alors que la release est en retard'), r.dateTip);
   await p.locator('#forecast').screenshot({ path: SHOT + '/01-prevision.png' });
 
@@ -148,29 +148,29 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('settings');
   ok('Réglages : section « Prévision de release »', (await p.textContent('#view')).includes('Prévision de release') && await p.locator('[data-fc="sprints"]').count() === 1);
   await setFc('sprints', 2);
-  await tab('roadmap');
+  await tab('releases');
   let v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('2 derniers sprints : vélocité 12 à 16', v.includes('12 à 16 points par sprint') && v.includes('2 derniers sprints terminés') && !v.includes('Sprint 9'), v);
   await tab('settings'); await setFc('sprints', 4);
-  await tab('roadmap');
+  await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('4 derniers sprints : le sprint 8 (3 points) compte', v.includes('3 à 16 points par sprint') && v.includes('Sprint 8 : 3'), v);
   await tab('settings'); await setFc('sprints', 3);
 
   // 4. Vélocité saisie : au choix du PO
   await setFc('source', 'manual');
-  await tab('roadmap');
+  await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('Vélocité saisie choisie mais vide : vélocité inconnue', v.includes('Vélocité inconnue') && (await row('v:R2')).light === 'unknown', v);
   await tab('settings');
   await setFc('low', 5); await setFc('high', 8);
-  await tab('roadmap');
+  await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
   ok('Vélocité saisie dans Réglages : 5 à 8 points, source indiquée', v.includes('5 à 8 points par sprint') && v.includes('saisie dans Réglages') && !v.includes('Sprint 9'), v);
   ok('R2 avec 5 à 8 points : 5 à 8 sprints', r.date.endsWith('dans 5 à 8 sprints') && r.date.includes(await day(70)) && r.date.includes(await day(112)) && r.light === 'late', JSON.stringify(r));
   await tab('settings'); await setFc('weeks', 3); await setFc('source', 'auto');
-  await tab('roadmap');
+  await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('Retour à l’historique : durée des sprints Jira prioritaire sur la durée saisie', v.includes('10 à 16 points par sprint') && v.includes('sprints de 14 jours'), v);
 
@@ -181,7 +181,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 21 jours') && r.date.endsWith('dans 5 à 8 sprints')
     && r.date.includes(await day(105)) && r.date.includes(await day(168)), v + ' ' + JSON.stringify(r));
   await tab('settings'); await setFc('low', ''); await setFc('high', '');
-  await tab('roadmap');
+  await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R1');
   ok('Ni historique ni vélocité saisie : vélocité inconnue, points toujours affichés', v.includes('Vélocité inconnue') && r.light === 'unknown' && r.rest.startsWith('10 pts ') && r.date === '–' && r.dateTip.includes('Vélocité inconnue'), v + ' ' + JSON.stringify(r));
@@ -189,8 +189,6 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { i.fixVersions = []; }); S.slices = []; jiraDirty = true; save(); render(); });
   const empty = (await p.textContent('#forecast tbody')).replace(/\s+/g, ' ');
   ok('Tableau vide : comment faire apparaître une release ou une version', empty.includes('fixVersion') && empty.includes('Gérer les releases') && empty.includes('rattachez') && await p.locator('#forecast [data-act="sm-slices"]').count() === 1, empty);
-  await p.click('[data-act="fc-toggle"]');
-  ok('Bouton de nouveau : panneau masqué', await p.locator('#forecast').count() === 0 && (await p.evaluate(() => S.settings.forecast.show)) === false);
 
   // 6. Lecture seule
   const log = (await readLog()).filter(l => l.p.startsWith('/jira/') || l.p === '/api/jira/wsjf');
