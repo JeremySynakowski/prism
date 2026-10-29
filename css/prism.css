@@ -132,6 +132,8 @@ main { padding: 20px; max-width: 1600px; margin: 0 auto; }
 .muted { color: var(--muted); }
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .toolbar .grow { flex: 1; }
+/* Actions d'une liste (créer, importer), sous son titre : à la place d'un doublon dans le bloc titre de la page */
+.list-act { margin-bottom: 8px; }
 .btn { border: 1px solid var(--line-strong); background: var(--panel); padding: 5px 12px; min-height: 32px; border-radius: var(--r-ctl); cursor: pointer; font-weight: 400; white-space: nowrap; }
 .btn:hover { background: var(--panel2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }

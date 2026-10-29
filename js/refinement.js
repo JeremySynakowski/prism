@@ -315,12 +315,14 @@ function viewRefinement() {
   if (REF.show && k) return refShowHTML(s);
   REF.show = false;
   const intro = `Une séance de refinement (« Three Amigos » : PO, développeur, testeur) passe en revue les Stories de son ordre du jour. Pour chacune, l’Example Mapping pose ses règles métier, des exemples concrets sous chaque règle et les questions sans réponse. L’Example Mapping reste attaché à la Story : revue dans une autre séance, elle garde ses règles. Les séances restent dans ce navigateur (et dans les sauvegardes) ; rien n’est écrit dans Jira : les critères d’acceptation se copient puis se collent à la main.`;
-  const head = pageHead({ title: 'Refinement', help: REF_HELP_BTN, sub: intro, actions: '<button class="btn primary" data-act="ref-new">+ Nouvelle séance</button>' });
+  // « + Nouvelle séance » est dans la page (liste des séances, ou invitation si aucune), pas dans le bloc titre, pour ne pas l'afficher deux fois
+  const head = pageHead({ title: 'Refinement', help: REF_HELP_BTN, sub: intro });
   if (!s) return head + '<section class="panel"><div class="empty">Aucune séance de refinement pour l’instant.<br><br><button class="btn primary" data-act="ref-new">+ Nouvelle séance</button></div></section>';
   const items = refItems(s), ready = items.filter(x => x.status === 'ready').length;
   return `${head}
   <div class="disc-grid">
     <section class="panel disc-list"><h3>Séances <span class="muted">(${refSessions().length})</span></h3>
+      <div class="toolbar list-act"><button class="btn primary small" data-act="ref-new">+ Nouvelle séance</button></div>
       ${refSorted().map(x => `<button class="disc-item ${x === s ? 'on' : ''}" data-act="ref-sel" data-id="${esc(x.id)}"><span class="disc-t">${esc(refName(x))}</span>
         <span class="chips"><span class="chip">${refNS(refItems(x).length)}</span>${refItems(x).length ? `<span class="muted">${refItems(x).filter(y => y.status === 'ready').length} prête(s)</span>` : ''}</span></button>`).join('')}
     </section>
