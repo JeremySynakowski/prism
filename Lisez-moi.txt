@@ -468,7 +468,10 @@ RELEASES
   de ses Epics / Features est ouverte, la clôture est refusée :
   « Clôturer » est inactif (son infobulle dit combien restent
   ouvertes) et les deux champs « Date de livraison » refusent la
-  saisie, en citant les clés encore ouvertes.
+  saisie, en citant les clés encore ouvertes. Une release sans aucune
+  Epic / Feature rattachée ne peut pas non plus être clôturée
+  (infobulle « Aucune Epic / Feature rattachée ») ; une release vide
+  déjà clôturée le reste.
 - Release clôturée : « Livrée le jj/mm/aaaa » et voyant « Terminée » à
   la place de la date probable ; son jalon passe à la date de
   livraison. Pour corriger une fausse manipulation, on peut encore y
