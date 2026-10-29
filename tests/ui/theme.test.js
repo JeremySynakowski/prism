@@ -1,5 +1,5 @@
 // Thème : toute couleur passe par les jetons de :root (css/prism.css), les paires de texte principales atteignent 4,5:1 (WCAG AA)
-// en clair comme en sombre ; typographie par les jetons (polices, échelle de tailles, deux poids).
+// en clair comme en sombre ; typographie par les jetons (polices, échelle de tailles, deux poids) ; composants plats de la direction « Fluent sobre ».
 const { chromium } = require('playwright');
 const fs = require('fs');
 const S = __dirname, ROOT = S + '/../..', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
@@ -42,7 +42,7 @@ const PAIRS = [
   ['warn', 'panel'], ['warn', 'warn-soft'],
   ['danger', 'panel'], ['danger', 'danger-soft'], ['on-danger', 'danger'], ['on-danger', 'today'],
   ['info', 'panel'], ['info', 'info-soft'], ['note', 'panel'], ['note', 'note-soft'],
-  ['ms', 'panel'], ['ms', 'ms-soft'], ['text', 'ms-soft'], ['text', 'info-soft'], ['muted', 'ms-soft'], ['muted', 'info-soft'],
+  ['ms', 'panel'], ['ms', 'bg'], ['text', 'info-soft'], ['muted', 'info-soft'],
   ['on-bar', 'st-new'], ['on-bar', 'st-ind'], ['on-bar', 'st-done'], ['toast-text', 'toast-bg'],
 ];
 (async () => {
@@ -85,6 +85,20 @@ const PAIRS = [
       ok('Typographie : Segoe UI Variable en tête, repli Segoe UI, corps à 14 px', /^"?Segoe UI Variable Text"?, "?Segoe UI"?/.test(ty.body) && ty.size === '14px', JSON.stringify(ty));
       ok('Typographie : le gras vaut 600', ty.b === '600', ty.b);
     }
+    // Composants : surfaces plates, ombre réservée à ce qui flotte, cibles de 32 px, segment choisi lisible sans la couleur
+    const co = await p.evaluate(() => {
+      const box = document.createElement('div');
+      box.innerHTML = '<div class="panel">x</div><div class="modal">x</div><button class="btn">Bouton</button>'
+        + '<div class="seg"><button class="on">Choisi</button><button>Autre</button></div>';
+      document.querySelector('main').appendChild(box);
+      const st = sel => getComputedStyle(box.querySelector(sel));
+      const out = { panel: st('.panel').boxShadow, modal: st('.modal').boxShadow, btn: box.querySelector('.btn').getBoundingClientRect().height,
+        onW: st('.seg .on').fontWeight, offW: st('.seg button:not(.on)').fontWeight, onBg: st('.seg .on').backgroundColor, segBg: st('.seg').backgroundColor };
+      box.remove(); return out;
+    });
+    ok(`Composants ${name} : cartes sans ombre, fenêtre avec ombre`, co.panel === 'none' && co.modal !== 'none', JSON.stringify(co));
+    ok(`Composants ${name} : boutons de 32 px de haut au moins`, co.btn >= 32, String(co.btn));
+    ok(`Composants ${name} : segment choisi en semi-gras et en relief (pas seulement par la couleur)`, co.onW === '600' && co.offW === '400' && co.onBg !== co.segBg, JSON.stringify(co));
     ok(`Aucune erreur JavaScript (${name})`, !errors.length, errors.join(' | '));
     await ctx.close();
   }
