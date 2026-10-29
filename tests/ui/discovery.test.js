@@ -17,6 +17,9 @@ const log = readLog;
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   // Onglet : directement, ou via le menu « Gestion du backlog » / « Discovery » (ouvert au survol)
+  // Fond attendu en thème sombre : celui du jeton --panel (css/prism.css), qui ne doit pas être le blanc du thème clair
+  const panelBg = () => p.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--panel)'; document.body.appendChild(d);
+    const c = getComputedStyle(d).backgroundColor; d.remove(); return c === 'rgb(255, 255, 255)' ? 'thème clair appliqué' : c; });
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const fiche = async () => (await st()).discovery[0];
@@ -138,7 +141,7 @@ const log = readLog;
   await p.screenshot({ path: SHOT + '/01-fiche-reperes.png' });
   await p.emulateMedia({ colorScheme: 'dark' });
   const navBg = await p.evaluate(() => getComputedStyle($('.disc-nav')).backgroundColor);
-  ok('Barre de repères : thème sombre (variables du thème)', navBg === 'rgb(26, 32, 41)', navBg);
+  ok('Barre de repères : thème sombre (variables du thème)', navBg === await panelBg(), navBg);
   await p.screenshot({ path: SHOT + '/01-fiche-reperes-sombre.png' });
   await p.emulateMedia({ colorScheme: 'light' });
   // Petit écran : pas de sommaire latéral, barre repliable
@@ -345,7 +348,7 @@ const log = readLog;
   await p.screenshot({ path: SHOT + '/10-aide-hypotheses.png' });
   await p.emulateMedia({ colorScheme: 'dark' });
   const helpBg = await p.evaluate(() => getComputedStyle($('.modal-back .modal')).backgroundColor);
-  ok('Aide : thème sombre (variables du thème)', helpBg === 'rgb(26, 32, 41)', helpBg);
+  ok('Aide : thème sombre (variables du thème)', helpBg === await panelBg(), helpBg);
   await p.screenshot({ path: SHOT + '/10-aide-hypotheses-sombre.png' });
   await p.locator('#disc-help [role="tab"]', { hasText: 'Matrice' }).click();
   await p.screenshot({ path: SHOT + '/10-aide-matrice-sombre.png' });
@@ -404,7 +407,7 @@ const log = readLog;
   await p.screenshot({ path: SHOT + '/11-mode-emploi-exemple.png' });
   await p.emulateMedia({ colorScheme: 'dark' });
   const gBg = await p.evaluate(() => getComputedStyle($('.modal-back .modal')).backgroundColor);
-  ok('Mode d’emploi : thème sombre (variables du thème)', gBg === 'rgb(26, 32, 41)', gBg);
+  ok('Mode d’emploi : thème sombre (variables du thème)', gBg === await panelBg(), gBg);
   await p.locator('#disc-guide [role="tab"]', { hasText: 'Résultat visé' }).click();
   await p.screenshot({ path: SHOT + '/11-mode-emploi-sombre.png' });
   await p.emulateMedia({ colorScheme: 'light' });

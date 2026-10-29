@@ -1,0 +1,75 @@
+// Thème : toute couleur passe par les jetons de :root (css/prism.css), et les paires de texte principales atteignent 4,5:1 (WCAG AA)
+// en clair comme en sombre.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const S = __dirname, ROOT = S + '/../..', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+
+// 1. Aucune couleur écrite en dur hors des déclarations de jetons
+const COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black)\b(?![-\w])/i;
+const css = fs.readFileSync(ROOT + '/css/prism.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// Blocs de jetons : « :root { … } » et sa redéfinition sombre « :root:not([data-theme="light"]) { … } » (pas les règles « :root… .classe »)
+const tokens = css.replace(/:root(?::not\(\[data-theme="light"\]\))?\s*\{[^}]*\}/g, '');
+const cssHits = tokens.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => COLOR.test(l.replace(/white-space/g, '')));
+ok('CSS : aucune couleur en dur hors des jetons de :root', !cssHits.length, cssHits.map(([n, l]) => `${n}: ${l.trim().slice(0, 90)}`).join(' | '));
+const jsFiles = ['prism.html', ...fs.readdirSync(ROOT + '/js').filter(f => f.endsWith('.js')).map(f => 'js/' + f)];
+const jsHits = [];
+for (const f of jsFiles) fs.readFileSync(ROOT + '/' + f, 'utf8').split('\n').forEach((l, i) => {
+  // Attribut SVG (fill="#fff") ou propriété de style (color: #c00) suivi d'une couleur hexadécimale, ou fonction de couleur
+  if (/\b(?:fill|stroke|color|background(?:-color)?|border(?:-color)?|stop-color)\s*[:=]\s*["'`]?\s*#[0-9a-f]{3,8}\b/i.test(l)
+    || /\b(?:rgba?|hsla?)\(/.test(l)) jsHits.push(`${f}:${i + 1}`);
+});
+ok('HTML et JS : aucune couleur en dur (passer par var(--…))', !jsHits.length, jsHits.join(' | '));
+
+// 2. Contrastes des paires de jetons, en clair et en sombre
+const PAIRS = [
+  ['text', 'bg'], ['text', 'panel'], ['text', 'panel2'], ['muted', 'bg'], ['muted', 'panel'], ['muted', 'panel2'],
+  ['accent', 'panel'], ['accent', 'bg'], ['accent', 'accent-soft'], ['muted', 'accent-soft'], ['text', 'accent-soft'], ['on-accent', 'accent'],
+  ['ok', 'panel'], ['ok', 'ok-soft'], ['on-ok', 'ok'],
+  ['warn', 'panel'], ['warn', 'warn-soft'],
+  ['danger', 'panel'], ['danger', 'danger-soft'], ['on-danger', 'danger'], ['on-danger', 'today'],
+  ['info', 'panel'], ['info', 'info-soft'], ['note', 'panel'], ['note', 'note-soft'],
+  ['ms', 'panel'], ['ms', 'ms-soft'], ['text', 'ms-soft'], ['text', 'info-soft'], ['muted', 'ms-soft'], ['muted', 'info-soft'],
+  ['on-bar', 'st-new'], ['on-bar', 'st-ind'], ['on-bar', 'st-done'], ['toast-text', 'toast-bg'],
+];
+(async () => {
+  const b = await chromium.launch();
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: scheme });
+    const p = await ctx.newPage();
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    await p.goto(URL0); await p.waitForSelector('nav.tabs');
+    const res = await p.evaluate(pairs => {
+      const cs = getComputedStyle(document.documentElement);
+      const rgb = n => { const v = cs.getPropertyValue('--' + n).trim(); const m = v.match(/^#([0-9a-f]{6})$/i); return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : null; };
+      const lum = c => { const [r, g, b] = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      return pairs.map(([f, g]) => {
+        const a = rgb(f), c = rgb(g);
+        if (!a || !c) return { f, g, ratio: 0, missing: true };
+        const l1 = lum(a), l2 = lum(c);
+        return { f, g, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) };
+      });
+    }, PAIRS);
+    const name = scheme === 'light' ? 'clair' : 'sombre';
+    const bad = res.filter(r => r.ratio < 4.5).map(r => r.missing ? `--${r.f} / --${r.g} : jeton absent ou pas en #rrggbb` : `--${r.f} sur --${r.g} : ${r.ratio.toFixed(2)}:1`);
+    ok(`Contrastes ${name} : ${PAIRS.length} paires de jetons à 4,5:1 au moins`, !bad.length, bad.join(' | '));
+    // Contraste réel d'éléments affichés : l'orange sur orange pâle (avertissement) et le bouton principal
+    const real = await p.evaluate(() => {
+      const box = document.createElement('div');
+      box.innerHTML = '<span class="home-stale">Lecture ancienne</span><button class="btn primary">Envoyer</button><span class="type t-big">Epic</span><span class="iv-tag ai">IA</span>';
+      document.querySelector('main').appendChild(box);
+      const parse = s => s.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+      const lum = c => { const [r, g, b] = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const out = [...box.children].map(el => { const s = getComputedStyle(el), l1 = lum(parse(s.color)), l2 = lum(parse(s.backgroundColor)); return [el.className, (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)]; });
+      box.remove(); return out;
+    });
+    const realBad = real.filter(([, r]) => r < 4.5).map(([c, r]) => `${c} : ${r.toFixed(2)}:1`);
+    ok(`Contrastes ${name} : pastille d'avertissement, bouton principal, types, étiquette IA à 4,5:1 au moins`, !realBad.length, realBad.join(' | '));
+    ok(`Aucune erreur JavaScript (${name})`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });
