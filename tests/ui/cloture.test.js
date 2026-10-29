@@ -1,4 +1,4 @@
-// Clôture des releases (onglet Roadmap) : une release n'est jamais terminée toute seule. Toutes ses Epics / Features
+// Clôture des releases (onglets Releases et Roadmap) : une release n'est jamais terminée toute seule. Toutes ses Epics / Features
 // terminées : voyant « Prête à clôturer » ; le PO la clôture en saisissant sa date de livraison (bouton « Clôturer » de la
 // prévision, fenêtre « Gérer les releases » ou fenêtre de son jalon), refusé tant qu’une Epic / Feature est ouverte. Release clôturée : « Livrée le … », voyant
 // « Terminée », rattachement d’une Epic / Feature terminée seulement (après confirmation), jalon à la date de livraison ; ticket rouvert ensuite : signalé, non prévu. Epic / Feature
@@ -28,8 +28,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     tr.querySelectorAll('td[data-c]').forEach(td => { o[td.dataset.c] = td.textContent.replace(/\s+/g, ' ').trim(); });
     return o;
   }, sel);
-  const rel = id => cells(`#forecast tr[data-fc="s:${id}"]`);
-  const item = k => cells(`#forecast tr[data-fcitem="${k}"]`);
+  // Prévision dans l'onglet Releases, frise dans l'onglet Roadmap : view() ouvre l'onglet s'il n'est pas affiché
+  const view = async t => { if (!await p.locator(`nav.tabs button.on[data-tab="${t}"]`).count()) await tab(t); };
+  const rel = async id => { await view('releases'); return cells(`#forecast tr[data-fc="s:${id}"]`); };
+  const item = async k => { await view('releases'); return cells(`#forecast tr[data-fcitem="${k}"]`); };
   const day = k => p.evaluate(k => frDate(addDays(todayS(), k)), k);
   const iso = k => p.evaluate(k => addDays(todayS(), k), k);
   const pick = (sel, v) => p.locator(sel).selectOption(v);
@@ -53,8 +55,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const [mvp, r2, r3] = await p.evaluate(() => S.slices.map(s => s.id));
   ok('Nouvelles releases : pas de date de livraison', (await st()).slices.every(s => s.delivered === ''), JSON.stringify((await st()).slices));
   await p.evaluate(() => { S.settings.roadmap.showDone = true; save(); });
-  await tab('roadmap');
-  await p.click('[data-act="fc-toggle"]');
+  await tab('releases');
   await pick(`#forecast select[data-fcadd="${mvp}"]`, 'PAY-10');
   await pick(`#forecast select[data-fcadd="${mvp}"]`, 'PAY-11');
   await pick(`#forecast select[data-fcadd="${r2}"]`, 'PAY-12');
@@ -78,6 +79,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const sel10 = p.locator('#forecast select[data-fcrel="PAY-10"]');
   ok('Prévision : menu de release inactif, infobulle, pas de « Retirer »', await sel10.isDisabled() && (await sel10.getAttribute('title')).includes('Terminée : rattachement figé')
     && await p.locator('#forecast [data-act="rel-del"][data-key="PAY-10"]').count() === 0 && await p.locator('#forecast [data-act="rel-del"][data-key="PAY-11"]').count() === 1);
+  await view('roadmap');
   const rm10 = p.locator('select[data-rmrel="PAY-10"]');
   ok('Frise : menu « Release » de la ligne inactif, infobulle', await rm10.count() === 1 && await rm10.isDisabled() && (await rm10.getAttribute('title')).includes('rattachement figé'));
   await p.evaluate(() => openDrawer('PAY-10'));
@@ -88,11 +90,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(([k, id]) => relSet(k, id), ['PAY-10', r2]);
   await p.evaluate(k => relSet(k, ''), 'PAY-10');
   ok('Action refusée pour un ticket terminé (changement et retrait)', (await st()).local['PAY-10'].release === mvp && (await p.textContent('#toast')).includes('rattachement figé'));
-  ok('Epic / Feature ouverte : menu actif', await p.locator('#forecast select[data-fcrel="PAY-11"]').isEnabled() && await p.locator('select[data-rmrel="PAY-11"]').isEnabled());
+  await view('releases');
+  const fc11 = await p.locator('#forecast select[data-fcrel="PAY-11"]').isEnabled();
+  await view('roadmap');
+  ok('Epic / Feature ouverte : menu actif', fc11 && await p.locator('select[data-rmrel="PAY-11"]').isEnabled());
   ok('Feature terminée sans release : menu actif (rien à figer)', (await p.evaluate(() => S.issues['PAY-16'].cat)) === 'done' && !(await st()).local['PAY-16']?.release
     && await p.locator('select[data-rmrel="PAY-16"]').isEnabled());
 
   // 3. Toutes les Epics / Features terminées : « Prête à clôturer », jamais terminée toute seule
+  await view('releases');
   await p.click('#forecast [data-act="rel-del"][data-key="PAY-11"]');
   let r = await rel(mvp);
   ok('Tout terminé : voyant « Prête à clôturer », pas « Terminée »', r.light === 'ready' && r.state.includes('Prête à clôturer') && !r.state.includes('Terminée')
@@ -117,6 +123,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('« Gérer les releases » : release toujours ouverte', (await st()).slices[0].delivered === '' && (await rel(mvp)).light !== 'done');
   await p.fill(`#forecast [data-reldate="${mvp}"]`, await iso(30));
   await p.locator(`#forecast [data-reldate="${mvp}"]`).dispatchEvent('change');
+  await view('roadmap');
   await p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' }).click();
   ok('Fenêtre du jalon : clôture refusée annoncée, clés listées', (await p.textContent('.modal #rel-block')).includes('PAY-11'));
   await p.fill('.modal #rel-deliv', await iso(-2));
@@ -137,8 +144,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => openDrawer('PAY-11'));
   ok('Stories toutes terminées : champ « Release » du détail inactif', await p.locator('.drawer select[data-lrel]').isDisabled());
   await p.click('.drawer header [data-act="close-drawer"]');
+  await view('roadmap');
   ok('Stories toutes terminées : menu « Release » de la frise inactif', await p.locator('select[data-rmrel="PAY-11"]').isDisabled());
   const endBefore = await p.evaluate(() => relPlan().end.get('PAY-12'));
+  await view('releases');
   ok('Tout terminé : « Clôturer » actif', await btn.isEnabled() && (await rel(mvp)).light === 'ready');
   await btn.click();
   const body = (await p.textContent('.modal .body')).replace(/\s+/g, ' ');
@@ -163,8 +172,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Confirmation acceptée : Epic / Feature terminée rattachée à la release livrée, puis figée', (await st()).local['PAY-15'].release === mvp
     && await p.locator('#forecast select[data-fcrel="PAY-15"]').isDisabled());
   await p.evaluate(() => { delete L('PAY-15').release; save(); render(); });
-  ok('Menus « Release » : la release clôturée reste proposée, marquée « (livrée) »', (await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp)
-    && (await p.locator(`#forecast select[data-fcrel="PAY-12"] option[value="${mvp}"]`).textContent()).includes('(livrée)') && (await opts('select[data-rmrel="PAY-14"]')).includes(mvp));
+  const fc12 = (await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp) && (await p.locator(`#forecast select[data-fcrel="PAY-12"] option[value="${mvp}"]`).textContent()).includes('(livrée)');
+  await view('roadmap');
+  ok('Menus « Release » : la release clôturée reste proposée, marquée « (livrée) »', fc12 && (await opts('select[data-rmrel="PAY-14"]')).includes(mvp));
   await p.evaluate(() => openDrawer('PAY-13'));
   ok('Détail du ticket : la release clôturée est proposée aussi', (await opts('.drawer select[data-lrel]')).includes(mvp));
   await p.locator('.drawer select[data-lrel]').selectOption(mvp);
@@ -173,6 +183,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.evaluate(([k, id]) => relSet(k, id), ['PAY-13', mvp]);
   ok('Action refusée vers une release clôturée pour un ticket pas terminé', !(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp);
+  await view('roadmap');
   const ms = p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' });
   const msX = async d => p.evaluate(d => { const m = lastModel; return m.X(d) - 5; }, d);
   ok('Frise : jalon à la date de livraison (et non plus à la date prévue)', await ms.count() === 1 && (await ms.getAttribute('title')).includes(`Livrée le ${await day(-2)}`)
@@ -202,6 +213,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => openDrawer('PAY-10'));
   ok('Détail du ticket : « Clôture Jira »', (await p.textContent('.drawer .kv')).includes(`Clôture Jira`) && (await p.textContent('.drawer .kv')).includes(`Clôturée le ${await day(-3)}`));
   await p.click('.drawer header [data-act="close-drawer"]');
+  await view('roadmap');
   await p.locator('.tl-wrap').screenshot({ path: SHOT + '/05-roadmap-terminee.png' });
   // Accueil, « Prochains jalons » : release livrée depuis moins de 30 jours en tête, texte vert, « Livrée le … »
   await p.evaluate(() => { S.milestones.push({ id: 'ms-test', label: 'Démo client', date: addDays(todayS(), 5), kind: 'Démo' }); save(); });
@@ -230,7 +242,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     JSON.stringify([endBefore, endAfter, own12]));
   ok('Plus de voyant « Hors prévision »', !(await p.textContent('#forecast')).includes('Hors prévision') && !('out' in await p.evaluate(() => FC_LIGHTS)));
   await p.evaluate(() => window.scrollTo(0, 0));
+  await view('roadmap');
   await p.screenshot({ path: SHOT + '/02-frise.png' });
+  await view('releases');
   await p.locator('#forecast').screenshot({ path: SHOT + '/03-cloturee-clair.png' });
   await p.emulateMedia({ colorScheme: 'dark' });
   lk = await look();
@@ -263,6 +277,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await setCat(['PAY-12'], 'done');
   await p.fill(`#forecast [data-reldate="${r2}"]`, await iso(40));
   await p.locator(`#forecast [data-reldate="${r2}"]`).dispatchEvent('change');
+  await view('roadmap');
   await p.locator('.tl-canvas .ms.rel', { hasText: 'Release 2' }).click();
   ok('Fenêtre du jalon : champ « Date de livraison » vide, pas de refus annoncé', await p.inputValue('.modal #rel-deliv') === '' && (await p.textContent('.modal .body')).includes('Date de livraison')
     && await p.locator('.modal #rel-block').count() === 0);
@@ -272,6 +287,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   r = await rel(r2);
   const ms2 = p.locator('.tl-canvas .ms.rel', { hasText: 'Release 2' });
   ok('Clôture depuis le jalon : date de livraison, voyant « Terminée », date prévue gardée', (await st()).slices[1].delivered === await iso(-1) && (await st()).slices[1].date === await iso(40) && r.light === 'done', JSON.stringify(r));
+  await view('roadmap');
   ok('Jalon déplacé à la date de livraison', (await ms2.getAttribute('title')).includes(`Livrée le ${await day(-1)}`)
     && Math.abs(parseFloat(await ms2.evaluate(e => e.style.left)) - await msX(await iso(-1))) < 1);
   await ms2.click();
@@ -290,7 +306,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
   const sl = (await st()).slices;
   ok('Reprise : date de livraison gardée, absente ou abîmée → release ouverte', sl[0].delivered === await iso(-2) && sl[1].delivered === '' && sl[2].delivered === '', JSON.stringify(sl));
-  await tab('roadmap');
+  await tab('releases');
   ok('Reprise : la release sans date de livraison n’est pas terminée', (await rel(r2)).light !== 'done' && (await rel(mvp)).light === 'done');
 
   // 9. Nom échappé dans la fenêtre « Clôturer »

@@ -210,7 +210,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const rows = await p.evaluate(() => $$('#view .rm-tb').map(tb => [...tb.children].filter(c => c.offsetParent && !c.classList.contains('grow')).map(c => Math.round(c.getBoundingClientRect().top + c.offsetHeight / 2))));
   ok('Barre de la roadmap : deux rangées, aucune ne passe à la ligne à 1 500 px', rows.length === 2 && rows.every(r => r.length > 2 && Math.max(...r) - Math.min(...r) <= 4), JSON.stringify(rows));
   const tb1 = await p.locator('.rm-tb').first().textContent();
-  ok('Rangée du haut (en-tête) : actions (+ Jalon, Prévision de release, Classement, Exporter) et aide', await p.locator('.page-head .rm-tb [data-rm="title"]').count() === 1 && ['+ Jalon', 'Prévision de release', 'Classement', 'Exporter', 'Comment ça marche ?'].every(t => tb1.includes(t)), tb1.replace(/\s+/g, ' '));
+  ok('Rangée du haut (en-tête) : actions (+ Jalon, Releases, Classement, Exporter) et aide', await p.locator('.page-head .rm-tb [data-rm="title"]').count() === 1 && ['+ Jalon', 'Releases →', 'Classement', 'Exporter', 'Comment ça marche ?'].every(t => tb1.includes(t)), tb1.replace(/\s+/g, ' '));
   const tb2 = await p.locator('.rm-tb').nth(1).textContent();
   ok('Rangée d’affichage : vue (Chronologie, Maintenant / Ensuite / Plus tard)', ['Chronologie', 'Maintenant / Ensuite / Plus tard'].every(t => tb2.includes(t)), tb2.replace(/\s+/g, ' '));
   ok('Rangée d’affichage : échelle, regroupement, menu « Affichage »', await p.locator('.rm-tb').nth(1).locator('[data-act="rm-set"][data-k="scale"]').count() === 3
@@ -592,7 +592,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Menus fermés par défaut', !(await menu('backlog').isVisible()) && !(await menu('discovery').isVisible()));
   await p.hover('nav.tabs .tab-group[data-group="backlog"]');
   ok('Survol : le menu « Gestion du backlog » s’ouvre', await menu('backlog').isVisible()
-    && (await menu('backlog').textContent()).replace(/\s+/g, ' ').includes('Priorisation WSJF Roadmap Story map Découpage INVEST'));
+    && (await menu('backlog').textContent()).replace(/\s+/g, ' ').includes('Priorisation WSJF Roadmap Releases Story map Découpage INVEST'));
   await p.screenshot({ path: SHOT + '/00-menu.png', clip: { x: 0, y: 0, width: 1500, height: 260 } });
   await p.click('nav.tabs button[data-tab="roadmap"]');
   ok('Choix dans le menu : onglet affiché et menu refermé', await p.locator('nav.tabs button.on[data-tab="roadmap"]').count() === 1 && !(await menu('backlog').isVisible())

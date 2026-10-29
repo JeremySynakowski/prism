@@ -65,13 +65,13 @@ const ACT = {
   'wsjf-push': () => wsjfPush(),
   'wsjf-help': () => wsjfHelp(),
   'rm-set': a => { S.settings.roadmap[a.dataset.k] = a.dataset.v; if (a.dataset.k === 'scale') tlScroll = null; save(); render(); },
-  'fc-toggle': () => { const f = S.settings.forecast; f.show = !f.show; save(); render(); },
   'fc-settings': () => { go('settings'); const el = $('#fc-settings'); if (el) el.scrollIntoView(); },
   'rm-rank': () => { const r = S.settings.roadmap.rank; r.show = !r.show; save(); render(); },
   'rm-rank-set': a => { S.settings.roadmap.rank[a.dataset.k] = a.dataset.k === 'level' ? +a.dataset.v : a.dataset.v; save(); render(); },
   'rm-export': () => download(new Blob([roadmapExport()], { type: 'text/html' }), `roadmap-${todayS()}.html`),
   'rm-print': () => printDoc(roadmapExport()),
   'rm-help': a => rmHelp(a.dataset.sec),
+  'rel-help': a => relHelp(a.dataset.sec),
   'tl-place': a => { const l = L(a.dataset.key), s = todayS(); l.start = s; l.end = addDays(s, 55); save(); render(); },
   'ms-new': () => msModal(null),
   'ms-edit': a => msModal(S.milestones.find(m => m.id === a.dataset.ms)),
@@ -358,7 +358,7 @@ let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */

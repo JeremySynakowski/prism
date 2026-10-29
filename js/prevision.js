@@ -1,4 +1,4 @@
-/* Prism — Releases (Epics / Features rattachées, date prévue, barres estimées) et prévision de release (onglet Roadmap). */
+/* Prism — Releases (Epics / Features rattachées, date prévue, barres estimées) et prévision de release (onglet Releases). */
 'use strict';
 
 /* ------------------------------ Releases ------------------------------ */
@@ -546,7 +546,7 @@ function fcSettingsHTML() {
   const f = FC(), v = x => x === null || x === undefined ? '' : esc(x);
   return `<section class="panel" id="fc-settings">
     <h2>Prévision de release</h2>
-    <p class="sub">Panneau « Prévision de release » de l’onglet Roadmap. Par défaut, la vélocité vient de l’historique des sprints lu dans Jira (points des tickets terminés, champ « Sprint » associé) ; la vélocité saisie ici sert quand cet historique manque, ou toujours si vous la choisissez.</p>
+    <p class="sub">Tableau de prévision de l’onglet Releases. Par défaut, la vélocité vient de l’historique des sprints lu dans Jira (points des tickets terminés, champ « Sprint » associé) ; la vélocité saisie ici sert quand cet historique manque, ou toujours si vous la choisissez.</p>
     <div class="grid3">
       <div><label class="f">Vélocité utilisée</label><select class="f-input" data-fc="source">
         <option value="auto" ${f.source !== 'manual' ? 'selected' : ''}>Historique des sprints Jira (sinon la vélocité saisie)</option>
@@ -573,3 +573,31 @@ function fcSetTarget(id, value) {
   if (isDate(value)) t[id] = value; else delete t[id];
   save(); render();
 }
+
+/* ---------------------------- Onglet Releases ---------------------------- */
+// La prévision de release (forecastHTML, section #forecast, inchangée) sous l'en-tête de l'onglet : lien vers la frise et aide
+const relHelpBtn = sec => `<button type="button" class="btn small disc-help-btn" data-act="rel-help"${sec ? ` data-sec="${sec}"` : ''} title="Lire la prévision, rattacher, clôturer, la vélocité…">Comment ça marche ?</button>`;
+function viewReleases() {
+  const o = { title: 'Releases', help: relHelpBtn(''), sub: 'Tient-on la release ? Date probable de chaque release et de ses Epics / Features, d’après la vélocité, comparée à la date prévue.' };
+  if (!S.order.length) return pageNeedJira(o);
+  return pageHead(Object.assign(o, { actions: '<button class="btn" data-act="goto" data-tab="roadmap" title="Les releases datées en jalons, les Epics / Features rattachées en bandeaux">Voir sur la frise →</button>' })) + forecastHTML();
+}
+// Aide « Comment ça marche ? » (fenêtre générique helpModal de discovery.js, comme l'aide de la roadmap) ; contenu statique, libellés alignés sur l'onglet
+function relHelpSections() {
+  const tip = html => `<p class="disc-help-tip">${html}</p>`;
+  return [
+    ['forecast', 'Tient-on la release ?', `<p>Une ligne par release (MVP, Release 2…), même vide : sa date probable (fin de toutes ses Epics / Features), sa date prévue et son voyant. Dessous, une sous-ligne par Epic / Feature rattachée porte les chiffres : US ouvertes / total, points terminés et restants, tickets non estimés, sprints restants, date probable, date prévue et voyant. Les versions Jira (fixVersion) suivent, pour information.</p>
+      <p>Le voyant compare la date probable à la date prévue : « En avance », « Dans les temps », « À risque », « En retard » (légende au-dessus du tableau). La date probable n’apparaît qu’une fois les travaux démarrés (au moins une story en cours ou terminée), sinon « Travaux non démarrés ».</p>
+      <p>Date prévue d’une Epic / Feature : son champ « Date d’échéance » dans Jira. S’il est vide, une alerte demande de le renseigner dans Jira (puis relisez le backlog) ; la date prévue de sa release sert en attendant.</p>`, 'Lire'],
+    ['attach', 'Rattacher', `<p>Créez vos releases avec « Gérer les releases » (dans l’ordre où elles seront livrées), puis rattachez-y vos Epics / Features : « + Ajouter » sous une release, le menu de la sous-ligne pour en changer, « Retirer » pour l’en sortir. Le rattachement se fait aussi dans le détail du ticket (champ « Release ») ou sur la frise de la Roadmap (menu « Release » au bout de la ligne).</p>
+      <p>Une Epic rattachée emmène ses Features, sauf celles rattachées à une autre release ; une story compte dans la release de son Epic / Feature rattachée la plus proche.</p>
+      ${tip('« Voir sur la frise → » ouvre la Roadmap : une release datée y est un jalon, et ses Epics / Features sont regroupées dans son bandeau.')}`, 'Préparer'],
+    ['close', 'Clôturer une release', `<p>Une release n’est jamais terminée toute seule. Toutes ses Epics / Features terminées, elle est « <b>Prête à clôturer</b> » : « Clôturer » demande sa date de livraison. « Clôturer » reste inactif tant qu’une de ses Epics / Features est ouverte (l’infobulle dit combien).</p>
+      <p>Clôturée, elle affiche « Livrée le … » et « Terminée » ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison »), sans rouvrir la release. Effacer la date de livraison (« Gérer les releases ») la rouvre.</p>
+      <p>Une Epic / Feature terminée garde sa release : sa ligne est sur fond vert et son rattachement est figé.</p>`, 'Livrer'],
+    ['calc', 'Vélocité et calcul', `<p>La vélocité vient de l’historique des sprints lu dans Jira, ou de celle saisie dans Réglages (« Prévision de release ») ; sa source est indiquée au-dessus du tableau. Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent.</p>
+      <p>Le détail est dans le tableau lui-même (« Comment c’est calculé ? »). Le même calcul place les barres estimées de la frise.</p>
+      ${tip('<b>Rien n’est écrit dans Jira</b> depuis cet onglet : releases, rattachements, dates prévues et dates de livraison restent dans Prism.')}`, 'Livrer'],
+  ];
+}
+function relHelp(start) { helpModal('rel-help', 'Releases : comment ça marche', relHelpSections(), start); }
