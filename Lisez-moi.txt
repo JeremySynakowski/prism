@@ -56,18 +56,24 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    démarrage (token mémorisé). Prism attend que vous ayez fini une saisie,
    une fenêtre ou un glisser-déposer, ne relit pas Jira quand son onglet
    est en arrière-plan et rattrape la lecture à votre retour. Une lecture
-   automatique ne vous notifie que s'il y a des changements ; l'infobulle
-   de l'heure de lecture, en haut, indique la prochaine.
-6. À côté du bouton, le bandeau indique l'heure de la dernière lecture et
-   le nombre de changements depuis la lecture précédente. Cliquez dessus :
-   un panneau liste les tickets nouveaux, terminés, modifiés (statut,
+   automatique ne vous notifie que s'il y a des changements ; le panneau
+   d'état (voir ci-dessous) indique la prochaine.
+6. Juste avant le bouton, l'indicateur d'état montre Jira et l'heure de
+   la dernière lecture (« ● Jira · 11:25 ») et, s'il y en a, le nombre de
+   changements depuis la lecture précédente (« +3 »). S'il affiche
+   « Jira déconnecté » (en orange), reconnectez-vous dans l'onglet Jira.
+   Cliquez dessus (ou Entrée au clavier ; Échap pour le refermer) : un
+   petit panneau regroupe la connexion Jira, la dernière lecture et ses
+   changements, la synchronisation entre postes et l'export d'une
+   sauvegarde. Cliquez sur « 3 changements ▸ » : un panneau liste les tickets nouveaux, terminés, modifiés (statut,
    parent, version, estimation, titre) et sortis du backlog (supprimés
    dans Jira ou ne correspondant plus à la requête). Cliquez sur une clé
    pour ouvrir le ticket, puis « ← Changements » pour revenir à la liste.
    Dans l'onglet WSJF, une pastille « nouveau » ou « modifié » signale ces
    tickets jusqu'à la lecture suivante. Si vous changez la clé du projet
    ou la requête, la comparaison est sautée pour cette lecture : le
-   bandeau affiche « requête Jira modifiée » (détail dans l'infobulle).
+   panneau d'état affiche « requête Jira modifiée » (détail dans
+   l'infobulle).
    Si le champ Sprint est associé, les boutons « Tous », « Sprint actif »
    et « Backlog général » du panneau séparent les changements des tickets
    du sprint en cours de ceux du reste du backlog (sprints clos ou futurs
@@ -77,7 +83,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    dans le sprint, dont terminés, et tickets ajoutés au sprint ou retirés
    depuis la lecture précédente (Prism constate ces mouvements entre deux
    lectures : relisez Jira régulièrement pendant le sprint).
-7. Juste après, la pastille « ⚕ 12 » donne la santé du backlog : le
+7. À gauche de l'indicateur, la pastille « ⚕ 12 » donne la santé du backlog : le
    nombre de tickets à corriger (99+ au-delà de 99 ; le nombre exact est
    dans l'infobulle, « Santé du backlog : 12 tickets à corriger »). Cliquez dessus : un panneau les regroupe par règle :
    sans parent, sans estimation (story points, si le champ est associé),
@@ -807,8 +813,9 @@ VOS DONNÉES
 -----------
 - Tout est enregistré automatiquement dans le navigateur de ce poste :
   rien à faire pour enregistrer votre travail.
-- Pour en garder une copie, exportez une sauvegarde : bouton « ⤓ » en
-  haut à droite, ou « Exporter une sauvegarde » (onglet Réglages)
+- Pour en garder une copie, exportez une sauvegarde : « ⤓ Exporter une
+  sauvegarde » dans le panneau de l'indicateur d'état (en haut à droite),
+  ou « Exporter une sauvegarde » (onglet Réglages)
   (fichier .json, documents inclus). « Restaurer une sauvegarde »
   (onglet Réglages) recharge une sauvegarde, y compris sur un autre poste.
 - Vider les données du navigateur efface aussi les données de l'outil.
@@ -819,7 +826,9 @@ PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
   de votre OneDrive), puis « Activer la synchronisation ».
 - Prism y recopie vos notes WSJF, dates, jalons, tranches, fiches
   Discovery, entretiens, préparations de sprint planning, sprint reviews, analyses INVEST et réglages, quelques secondes après chaque
-  modification. Le bouton « ⇄ Postes » du bandeau montre où il en est.
+  modification. Le panneau de l'indicateur d'état, en haut à droite,
+  montre où elle en est ; en cas de conflit ou d'erreur, une pastille
+  « ⇄ Conflit » ou « ⇄ Postes ! » s'affiche dans le bandeau.
 - Ce qui ne voyage pas : les tickets (relus dans Jira sur chaque poste),
   le token Jira, la clé IA, et le contenu des documents (ils restent sur
   le poste où vous les avez ajoutés ; ailleurs, ils sont marqués « absent

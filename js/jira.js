@@ -163,10 +163,44 @@ function syncLabel() {
 }
 function paintSync() {
   const el = $('#sync-status'); if (!el) return;
-  el.innerHTML = syncLabel();
+  el.innerHTML = syncLabel() || 'Backlog pas encore lu.';
   const at = nextAutoSync();
   el.title = !at ? '' : at > Date.now() ? `Prochaine lecture automatique vers ${new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
     : 'Lecture automatique dès que vous aurez fini (saisie, fenêtre ou glisser-déposer en cours)';
+  const next = $('#sync-next');
+  if (next) { next.hidden = !el.title; next.textContent = el.title ? el.title + '.' : ''; }
+  paintStatus();
+}
+/* Indicateur d'état du bandeau : Jira (connecté ou non), heure de lecture, nombre de changements ; ouvre le panneau #status-pop */
+function syncShort() {
+  if (jiraBusy) return 'Lecture…';
+  if (!jiraSess.authenticated) return HAS_PROXY ? 'Jira déconnecté' : 'Jira';
+  if (!S.lastSync) return 'Jira connecté';
+  const d = new Date(S.lastSync), t = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return 'Jira · ' + (d.toDateString() === new Date().toDateString() ? t
+    : d.toDateString() === new Date(Date.now() - DAY).toDateString() ? `hier ${t}` : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }));
+}
+function paintStatus() {
+  const b = $('#sync-info'); if (!b) return;
+  const on = jiraSess.authenticated, n = S.changes ? chgCount(S.changes) : 0;
+  b.classList.toggle('on', on); b.classList.toggle('off', !on && HAS_PROXY);
+  $('#sync-short').textContent = syncShort();
+  const nw = $('#sync-new');
+  nw.hidden = !n || !!jiraBusy || !on;   // Jira déconnecté : l'alerte passe d'abord (changements dans l'infobulle et le panneau)
+  nw.textContent = '+' + (n > 99 ? '99' : n);
+  nw.title = `${n} changement${n > 1 ? 's' : ''} depuis la lecture précédente`;
+  nw.setAttribute('aria-label', nw.title);
+  b.title = (on ? `Connecté à Jira (${jiraSess.name})` : 'Non connecté à Jira') + (S.lastSync ? ` · backlog lu le ${new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '')
+    + (n ? ` · ${nw.title}` : '') + '. Cliquez pour l’état de Prism : Jira, dernière lecture, synchronisation entre postes, sauvegarde.';
+  const j = $('#st-jira');
+  j.innerHTML = on ? `Connecté à <b>${esc(jiraSess.url || 'Jira')}</b>${jiraSess.name ? ` en tant que <b>${esc(jiraSess.name)}</b>` : ''}.`
+    : `Non connecté. <button class="link" data-act="goto" data-tab="jira">Se connecter (onglet Jira) ▸</button>`;
+}
+function statusPop(open) {
+  const pop = $('#status-pop'), b = $('#sync-info'); if (!pop) return;
+  if (open === undefined) open = pop.hidden;
+  pop.hidden = !open; b.setAttribute('aria-expanded', String(open));
+  if (open) { paintSync(); pcPaint(); }
 }
 
 /* ---------------------- Synchronisation automatique ---------------------- */

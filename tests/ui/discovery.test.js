@@ -268,7 +268,7 @@ const log = readLog;
   await p.evaluate(() => { S.discovery = S.discovery.filter(f => f.id !== 'ancienne'); DISC.sel = null; save(); render(); });
 
   // 7. Sauvegarde, suppression
-  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('header [data-act="backup"]')]);
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);
   const bkTxt = fs.readFileSync(await bk.path(), 'utf8');
   ok('Sauvegarde : fiches Discovery incluses', JSON.parse(bkTxt).state.discovery.length === 2 && bkTxt.includes('Paiement fractionné'));
   await p.locator('.disc-item', { hasText: 'onerror' }).click();

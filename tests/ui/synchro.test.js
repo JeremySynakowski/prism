@@ -74,7 +74,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   const raw = JSON.stringify(f);
   ok('Fichier : ni token Jira ni clé IA', !raw.includes('bon-token') && !raw.includes('sk-secret-ia'));
   ok('Base de ce poste mémorisée (version écrite)', ((await base()) || {}).rev === f.rev);
-  ok('Indicateur « Postes » affiché', await p.locator('#pc-status').isVisible() && (await p.textContent('#pc-status')).includes('Postes'));
+  ok('État « Postes » dans le panneau d’état du bandeau (pas de pastille sans action à mener)', await p.locator('#pc-status').isHidden() && (await p.textContent('#st-pc')).startsWith('Activée'), await p.textContent('#st-pc'));
   await p.screenshot({ path: SHOT + '/01-reglages.png', fullPage: true });
 
   // 3. Une modification : une seule écriture, après un court délai, à partir de la version connue
@@ -97,7 +97,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
 
   // 4. Rechargement sans modification : rien n'est réécrit
   await p.reload(); await p.waitForSelector('nav.tabs button.on'); await wait(4000);
-  ok('Rechargement : aucune écriture inutile', (await writes()).length === 2 && await p.locator('#pc-status').isVisible());
+  ok('Rechargement : aucune écriture inutile', (await writes()).length === 2 && (await p.textContent('#st-pc')).startsWith('Activée'));
 
   // 5. Version plus récente d'un autre poste, ce poste n'a rien modifié : reprise automatique
   let s = await st();
@@ -123,6 +123,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   await p.screenshot({ path: SHOT + '/02-conflit.png', fullPage: true });
   await dialog().locator('button', { hasText: 'Plus tard' }).click();
   ok('« Plus tard » : indicateur de conflit', (await p.getAttribute('#pc-status', 'class')).includes('conflict') && (await p.textContent('#pc-status')).includes('Conflit'));
+  ok('Conflit : aussi dans le panneau d’état, avec l’action à mener', (await p.textContent('#st-pc')).startsWith('Conflit') && (await p.textContent('#st-pc-btn')) === 'Choisir la version à garder', await p.textContent('#st-pc-btn'));
   await note('PAY-14', 'bv', '5'); await wait(4000);
   ok('Conflit en attente : aucune écriture', (await writes()).length === 2);
   await p.screenshot({ path: SHOT + '/03-indicateur-conflit.png' });

@@ -243,7 +243,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // 14. Conservation, sauvegarde et restauration, synchronisation
   await p.reload(); await p.waitForSelector('nav.tabs'); await tab('refinement');
   ok('Séance et Example Mapping conservés après rechargement', await agenda() === 'PAY-200,PAY-101,PAY-999' && (await ref()).maps['PAY-999'].rules[0].text === 'Règle d’une Story hors requête');
-  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="backup"]')]);
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);
   const bkF = JSON.parse(fs.readFileSync(await bk.path(), 'utf8'));
   ok('Sauvegarde : séances et Example Mapping inclus', bkF.state.refinement.sessions.length === 1 && bkF.state.refinement.maps['PAY-101'].rules.length === 3);
   await p.click('[data-act="ref-del"]'); await confirm();

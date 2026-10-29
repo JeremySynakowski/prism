@@ -18,10 +18,6 @@ function render() {
     g.classList.toggle('on', !!cur); $('.tab-group-btn', g).classList.toggle('on', !!cur);
     $('.cur', g).textContent = cur ? cur.dataset.short : '';
   });
-  const si = $('#sync-info');
-  si.textContent = jiraSess.authenticated ? '● Jira' : '○ Jira';
-  si.style.color = jiraSess.authenticated ? 'var(--ok)' : 'var(--muted)';
-  si.title = (jiraSess.authenticated ? `Connecté à Jira (${jiraSess.name})` : 'Non connecté à Jira') + (S.lastSync ? ` · backlog lu le ${new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : '');
   paintSync(); paintHealth(); pcPaint();
   const v = $('#view');
   v.innerHTML = VIEWS[tab]();
@@ -167,6 +163,7 @@ const ACT = {
   'map-q-del': a => mapQDel(a),
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
+  'status-pop': () => statusPop(),
   'backup': () => exportBackup(),
   'restore': () => $('#file-backup').click(),
   'pc-status': () => { if (PC.conflict) pcConflictBox(); else go('settings'); },
@@ -181,6 +178,8 @@ const ACT = {
   },
 };
 document.addEventListener('click', e => {
+  // Panneau d'état du bandeau : refermé par un clic ailleurs ou par une de ses actions
+  if (!e.target.closest('#sync-info') && (!e.target.closest('#status-pop') || e.target.closest('[data-act]'))) statusPop(false);
   const gb = e.target.closest('.tab-group-btn');
   if (gb) return toggleMenu(gb.parentElement);
   const t = e.target.closest('nav.tabs button[data-tab]');
@@ -318,6 +317,8 @@ document.addEventListener('change', async e => {
 // Bouton de la souris enfoncé (glisser-déposer possible) : la lecture automatique attend
 document.addEventListener('pointerdown', () => { pointerHeld = true; }, true);
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { pointerHeld = false; }, true));
+// Panneau d'état : refermé quand le focus clavier quitte l'indicateur et son panneau
+$('.hdr-status').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) statusPop(false); });
 /* Menus du bandeau (voir .tab-group dans prism.css) */
 function closeMenus(shut = false) {
   $$('nav.tabs .tab-group').forEach(g => { g.classList.remove('open'); $('.tab-group-btn', g).setAttribute('aria-expanded', 'false'); if (shut) g.classList.add('shut'); });
@@ -340,6 +341,7 @@ document.addEventListener('keydown', e => {
   // Mode présentation de la séance : flèches gauche / droite pour changer de Story (hors saisie)
   if (REF.show && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return refStep(e.key === 'ArrowLeft' ? -1 : 1);
   if (e.key !== 'Escape') return;
+  if (!$('#status-pop').hidden) { statusPop(false); return $('#sync-info').focus(); }
   if ($('nav.tabs .tab-group.open, nav.tabs .tab-group:focus-within')) return closeMenus(true);
   const m = $('#modal-root .modal-back:last-child');
   if (m) return m._close();

@@ -140,7 +140,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.fill('[data-itw="who"]', 'P9');
 
   // 11. Sauvegarde, restauration, synchronisation
-  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="backup"]')]);
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);
   const bkF = JSON.parse(fs.readFileSync(await bk.path(), 'utf8'));
   ok('Sauvegarde : entretiens inclus', bkF.state.interviews.length === 2 && bkF.state.interviews.some(x => x.who === 'P9'));
   await p.click('.itw-item:has-text("P9")'); await p.click('[data-act="itw-del"]'); await confirm();
@@ -234,7 +234,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Découpage INVEST (texte envoyé à l’IA) : aucun propos de participant', ivIn.includes('Paiement trop lourd') && !words.some(w => ivIn.includes(w)), ivIn);
 
   // 15. Thèmes : sauvegarde, état ancien ou abîmé
-  const [bk2] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="backup"]')]);
+  const [bk2] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);
   ok('Sauvegarde : thèmes inclus', JSON.parse(fs.readFileSync(await bk2.path(), 'utf8')).state.interviews.find(x => x.id === 'i2').themes['needs|étaler le paiement'] === 'Paiement trop lourd');
   const th = await p.evaluate(() => { const st = clone(S); st.interviews = [{ id: 'a', who: 'P1', pains: 'x' }, { id: 'b', who: 'P2', pains: 'y', themes: 'abîmé' },
     { id: 'c', who: 'P3', pains: 'z', themes: { 'pains|z': '  Thème   Z ', 'pains|n': 5, 'pains|v': '  ', sansbarre: 'X', 'needs|w': ['a'] } }];
