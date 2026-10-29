@@ -387,9 +387,17 @@ ROADMAP
   jamais modifié.
 - Bouton « Prévision de release » : « tient-on la release ? ». Un tableau
   sous la roadmap reprend toutes vos releases, même vides, dans leur
-  ordre. Une release n'est pas un ticket : sa ligne ne montre que sa
-  date probable (la fin de toutes ses Epics / Features), sa date prévue
-  et son voyant. Date prévue : celle saisie dans le tableau (ou dans
+  ordre. La ligne d'une release fait le total de ses Epics / Features
+  et montre sa date probable : la fin de tout son travail réuni (elle
+  peut donc être en retard alors que chacune de ses Epics / Features,
+  comptée seule, est en avance : l'infobulle de la date le rappelle),
+  sa date prévue et son voyant. Six colonnes : Périmètre, Avancement
+  (tickets terminés sur le total, avec une barre, et points terminés),
+  Reste (points restants, tickets ouverts, dont sans estimation), Fin
+  probable (date et sprints restants), Date prévue, Voyant ; chaque
+  chiffre porte son unité (« 1 ticket ouvert », « 19 pts »). Chaque
+  en-tête explique sa colonne au survol, et les en-têtes restent
+  visibles quand on fait défiler la page. Date prévue : celle saisie dans le tableau (ou dans
   « Gérer les releases »), sinon celle de la version Jira du même nom.
   Chaque Epic / Feature rattachée a sa sous-ligne ; sa date prévue est
   son champ « Date d'échéance » dans Jira. S'il est vide, la sous-ligne
@@ -408,11 +416,13 @@ ROADMAP
   le champ « Story points » associé (onglet Jira).
 - Sous chaque release, une ligne par Epic / Feature rattachée, rangées
   par date prévue (à date égale, ordre du backlog), qui porte
-  les chiffres : clé, titre, US ouvertes / total, points terminés et
-  restants, tickets non estimés (nombre et part : ils ne sont pas
-  comptés, la prévision est donc optimiste, signalé par *), sprints
-  restants et date probable en fourchette, à partir d'aujourd'hui : date
-  au rythme haut, puis au rythme bas. Sa date prévue : celle saisie sur
+  ses chiffres : clé, titre, tickets terminés sur le total (stories,
+  bugs et tâches), points terminés et restants, tickets ouverts dont
+  sans estimation (part en infobulle : ils ne sont pas comptés, la
+  prévision est donc optimiste, signalé par *), date probable en
+  fourchette et sprints restants, à partir d'aujourd'hui : date au
+  rythme haut, puis au rythme bas. Pas de date probable : un tiret, et
+  pourquoi au survol (tout est terminé, vélocité inconnue…). Sa date prévue : celle saisie sur
   la ligne (gardée dans Prism, jamais envoyée à Jira), sinon celle de sa
   release, rappelée en gris « (release : …) » ; son voyant compare les
   deux. Menu pour la changer de release, bouton « Retirer ».

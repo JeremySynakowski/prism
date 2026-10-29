@@ -22,7 +22,11 @@ function render() {
   const v = $('#view');
   v.innerHTML = VIEWS[tab]();
   if (BIND[tab]) BIND[tab](v);
+  topH();
 }
+// Hauteur du bandeau : les en-têtes de tableau collants (prévision de release) se placent dessous (--top-h)
+function topH() { const h = $('header.top'); if (h) document.documentElement.style.setProperty('--top-h', h.offsetHeight + 'px'); }
+window.addEventListener('resize', topH);
 function needJira() {
   return `<div class="empty">Aucun ticket Jira pour l’instant.<br><br>
     <button class="btn primary" data-act="goto" data-tab="jira">Connecter Jira et lire le backlog</button></div>`;

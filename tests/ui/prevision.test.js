@@ -19,14 +19,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
-  // Ligne du tableau de prévision : cellules par nom de colonne (data-c)
-  const row = async id => p.evaluate(id => {
-    const tr = document.querySelector(`#forecast tr[data-fc="${CSS.escape(id)}"]`);
+  // Ligne du tableau de prévision : texte affiché des cellules par nom de colonne (data-c), et leurs infobulles (cTip)
+  const cellsOf = sel => p.evaluate(sel => {
+    const tr = document.querySelector(sel);
     if (!tr) return null;
     const o = { light: tr.dataset.light };
-    tr.querySelectorAll('td[data-c]').forEach(td => { o[td.dataset.c] = td.textContent.replace(/\s+/g, ' ').trim(); });
+    tr.querySelectorAll('td[data-c]').forEach(td => { const c = td.dataset.c, t = td.title || (td.querySelector('[title]') || {}).title || '';
+      o[c] = td.innerText.replace(/\s+/g, ' ').trim(); if (t) o[c + 'Tip'] = t; });
     return o;
-  }, id);
+  }, sel);
+  const row = id => cellsOf(`#forecast tr[data-fc="${id}"]`);
   const day = k => p.evaluate(k => frDate(addDays(todayS(), k)), k);
   const setFc = async (k, v) => { const el = p.locator(`[data-fc="${k}"]`); if (await el.evaluate(e => e.tagName) === 'SELECT') await el.selectOption(v); else { await el.fill(String(v)); await el.blur(); } };
 
@@ -53,11 +55,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && vel.includes('Sprint 9 : 10') && vel.includes('Sprint 10 : 12') && vel.includes('Sprint 11 : 16') && !vel.includes('Sprint 8'), vel);
   ok('Durée des sprints tirée de leurs dates Jira (14 jours)', vel.includes('sprints de 14 jours') && vel.includes('dates des sprints Jira'), vel);
 
-  // R1 : 8 stories ouvertes (une sans estimation), 10 points restants, 9 terminés ; 1 sprint ; prévue dans 10 jours → rouge
+  // R1 : 8 tickets ouverts sur 14 (un sans estimation), 10 points restants, 9 terminés ; 1 sprint ; prévue dans 10 jours → rouge
   let r = await row('v:R1');
-  ok('Version R1 : points restants, terminés, non estimés', r && r.open === '8' && r.done === '9' && r.left === '10' && r.unest.startsWith('1 / 8') && r.unest.includes('13 %'), JSON.stringify(r));
-  ok('Version R1 : 1 sprint, date probable dans 14 jours, après la date Jira → rouge', r.sprints === '1 sprint' && r.date === await day(14) && r.target.includes(await day(10)) && r.target.includes('Jira') && r.light === 'late'
+  ok('Version R1 : avancement en tickets terminés sur le total, et points terminés', r && r.prog === '6 / 14 tickets terminés 9 pts terminés', JSON.stringify(r));
+  ok('Version R1 : reste en points, tickets ouverts, dont sans estimation (part en infobulle)', r.rest === '10 pts 8 tickets ouverts dont 1 sans estimation' && r.restTip.includes('13 %'), JSON.stringify(r));
+  ok('Version R1 : fin probable dans 14 jours, « dans 1 sprint », après la date Jira → rouge', r.date === `${await day(14)} dans 1 sprint` && r.target === await day(10) && r.targetTip.includes('Jira') && r.light === 'late'
     && r.state.includes('En retard'), JSON.stringify(r));
+  ok('« (Jira) » plus répété sous les dates prévues', !(await p.textContent('#forecast tbody')).includes('(Jira)'));
   // Portable (~1250 px) : le tableau tient dans le panneau, sans défilement horizontal
   await p.setViewportSize({ width: 1250, height: 800 });
   const fit = await p.evaluate(() => { const w = $('#forecast .tablewrap'); return [w.scrollWidth, w.clientWidth]; });
@@ -65,11 +69,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.setViewportSize({ width: 1500, height: 1000 });
   // R2 : 37 points restants → 3 sprints (16 / sprint) à 4 sprints (10 / sprint) ; prévue dans 50 jours → orange
   r = await row('v:R2');
-  ok('Version R2 : fourchette 3 à 4 sprints, entre les deux dates → orange', r && r.left === '37' && r.done === '19' && r.sprints === '3 à 4 sprints'
+  ok('Version R2 : fourchette 3 à 4 sprints, entre les deux dates → orange', r && r.rest.startsWith('37 pts ') && r.prog.endsWith(' 19 pts terminés') && r.date.endsWith('dans 3 à 4 sprints')
     && r.date.includes(await day(42)) && r.date.includes(await day(56)) && r.light === 'risk' && r.state.includes('À risque'), JSON.stringify(r));
   // R3 : sans date dans Jira → date saisissable dans Prism
   r = await row('v:R3');
-  ok('Version sans date Jira : voyant neutre et date à saisir', r && r.light === 'nodate' && r.left === '8' && await p.locator('#forecast [data-fcdate="v:R3"]').count() === 1, JSON.stringify(r));
+  ok('Version sans date Jira : voyant neutre et date à saisir', r && r.light === 'nodate' && r.rest === '8 pts 1 ticket ouvert' && r.prog === '0 / 1 ticket terminé 0 pt terminé' && await p.locator('#forecast [data-fcdate="v:R3"]').count() === 1, JSON.stringify(r));
   await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addDays(todayS(), 30)));
   await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
   r = await row('v:R3');
@@ -93,13 +97,19 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     const a = el => getComputedStyle(el).textAlign.replace('start', 'left');
     return ths.map((th, n) => [th.textContent.trim(), a(th), a(tds[n])]);
   });
-  ok('Titres des colonnes alignés comme leurs données (nombres à droite)', align.length === 9 && align.every(([, a, b]) => a === b)
-    && ['Ouverts', 'Points terminés', 'Points restants', 'Non estimés'].every(t => align.find(x => x[0] === t)[1] === 'right'), JSON.stringify(align));
-  // Groupes de colonnes séparés par un filet ; zéro en gris
-  const grp = await p.evaluate(() => ['open', 'sprints', 'target'].map(c => getComputedStyle(document.querySelector(`#forecast thead th[data-c="${c}"]`)).borderLeftStyle));
-  ok('Groupes de colonnes séparés par un filet (ouverts, calendrier, date prévue)', grp.every(s => s === 'solid'), grp.join(' '));
-  ok('Zéro en gris, autres chiffres normaux', await p.locator('#forecast tr[data-fc="v:R3"] td[data-c="done"] .muted').textContent() === '0'
-    && await p.locator('#forecast tr[data-fc="v:R3"] td[data-c="left"] .muted').count() === 0);
+  ok('Six colonnes, titres alignés comme leurs données (reste à droite)', JSON.stringify(align.map(x => x[0])) === JSON.stringify(['Périmètre', 'Avancement', 'Reste', 'Fin probable', 'Date prévue', 'Voyant'])
+    && align.every(([, a, b]) => a === b) && align[2][1] === 'right', JSON.stringify(align));
+  const heads = await p.$$eval('#forecast thead th', l => l.map(t => [t.textContent.trim(), t.title, t.classList.contains('th-help')]));
+  ok('Chaque en-tête expliqué en infobulle (souligné en pointillés)', heads.every(([, t, h]) => t.length > 20 && h), JSON.stringify(heads));
+  // Groupes de colonnes séparés par un filet ; fin probable et date prévue côte à côte
+  const grp = await p.evaluate(() => ['prog', 'date', 'state'].map(c => getComputedStyle(document.querySelector(`#forecast thead th[data-c="${c}"]`)).borderLeftStyle));
+  ok('Groupes de colonnes séparés par un filet (avancement, fin probable, voyant)', grp.every(s => s === 'solid')
+    && await p.evaluate(() => getComputedStyle(document.querySelector('#forecast thead th[data-c="target"]')).borderLeftStyle) === 'none', grp.join(' '));
+  // En-têtes visibles au défilement : collés sous le bandeau (page allongée le temps de la mesure)
+  const stick = await p.evaluate(() => { const t = $('#forecast table'), hh = $('header.top').offsetHeight; document.body.style.paddingBottom = '2000px';
+    window.scrollTo(0, t.getBoundingClientRect().top + scrollY + 80); const top = $('#forecast thead th').getBoundingClientRect().top;
+    window.scrollTo(0, 0); document.body.style.paddingBottom = ''; return [Math.round(top), hh]; });
+  ok('En-têtes du tableau toujours visibles au défilement, sous le bandeau', Math.abs(stick[0] - stick[1]) <= 1, stick.join(' / '));
   // Explication : ce que montre le tableau, légende des voyants, origine des lignes
   const sub = (await p.textContent('#forecast .sub')).replace(/\s+/g, ' ');
   ok('Explication courte de ce que montre le tableau', sub.includes('date de fin probable') && sub.includes('Rattachez') && sub.length < 260, sub);
@@ -118,12 +128,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { const [mvp] = S.slices; L('PAY-117').slice = mvp.id; L('PAY-200').slice = mvp.id; save(); render(); });
   const [mvpId] = await p.evaluate(() => S.slices.map(s => 's:' + s.id));
   r = await row(mvpId);
-  ok('Release sans Epic rattachée : affichée, vide, malgré des stories posées sur la story map', r && r.light === 'empty' && r.left === '' && r.date === '' && r.name.includes('MVP'), JSON.stringify(r));
+  ok('Release sans Epic rattachée : affichée, vide, malgré des stories posées sur la story map', r && r.light === 'empty' && r.rest === '–' && r.prog === '–' && r.date === '–' && r.dateTip.includes('Aucune Epic') && r.name.includes('MVP'), JSON.stringify(r));
   await p.evaluate(() => { L('PAY-13').release = S.slices[0].id; save(); render(); });
   r = await row(mvpId);
-  const it = await p.evaluate(() => { const o = {}; document.querySelectorAll('#forecast tr[data-fcitem="PAY-13"] td[data-c]').forEach(td => { o[td.dataset.c] = td.textContent.replace(/\s+/g, ' ').trim(); }); return o; });
-  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.left === '19' && it.open === '5 / 5' && it.sprints === '2 sprints' && it.date === await day(28), JSON.stringify(it));
-  ok('Ligne de la release : date probable et voyant, sans autre chiffre', r.left === '' && r.open === '' && r.sprints === '' && r.date === await day(28) && r.light === 'nodate', JSON.stringify(r));
+  const it = await cellsOf('#forecast tr[data-fcitem="PAY-13"]');
+  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.rest === '19 pts 5 tickets ouverts' && it.prog === '0 / 5 tickets terminés 0 pt terminé' && it.date === `${await day(28)} dans 2 sprints`, JSON.stringify(it));
+  ok('Ligne de la release : totaux de ses Epics / Features, date probable et voyant', r.rest === it.rest && r.prog === it.prog && r.date === it.date && r.light === 'nodate', JSON.stringify(r));
+  ok('Date probable de la release expliquée : fin de tout son travail réuni, peut être en retard malgré ses Features', r.dateTip.includes('tout son travail réuni') && r.dateTip.includes('en avance alors que la release est en retard'), r.dateTip);
   await p.locator('#forecast').screenshot({ path: SHOT + '/01-prevision.png' });
 
   // Bouton « Gérer les releases » : la fenêtre des tranches de la story map, le tableau suit
@@ -157,7 +168,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
   ok('Vélocité saisie dans Réglages : 5 à 8 points, source indiquée', v.includes('5 à 8 points par sprint') && v.includes('saisie dans Réglages') && !v.includes('Sprint 9'), v);
-  ok('R2 avec 5 à 8 points : 5 à 8 sprints', r.sprints === '5 à 8 sprints' && r.date.includes(await day(70)) && r.date.includes(await day(112)) && r.light === 'late', JSON.stringify(r));
+  ok('R2 avec 5 à 8 points : 5 à 8 sprints', r.date.endsWith('dans 5 à 8 sprints') && r.date.includes(await day(70)) && r.date.includes(await day(112)) && r.light === 'late', JSON.stringify(r));
   await tab('settings'); await setFc('weeks', 3); await setFc('source', 'auto');
   await tab('roadmap');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
@@ -167,13 +178,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { delete i.sprints; }); jiraDirty = true; save(); render(); });
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
-  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 21 jours') && r.sprints === '5 à 8 sprints'
+  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 21 jours') && r.date.endsWith('dans 5 à 8 sprints')
     && r.date.includes(await day(105)) && r.date.includes(await day(168)), v + ' ' + JSON.stringify(r));
   await tab('settings'); await setFc('low', ''); await setFc('high', '');
   await tab('roadmap');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R1');
-  ok('Ni historique ni vélocité saisie : vélocité inconnue, points toujours affichés', v.includes('Vélocité inconnue') && r.light === 'unknown' && r.left === '10' && r.sprints === '–', v + ' ' + JSON.stringify(r));
+  ok('Ni historique ni vélocité saisie : vélocité inconnue, points toujours affichés', v.includes('Vélocité inconnue') && r.light === 'unknown' && r.rest.startsWith('10 pts ') && r.date === '–' && r.dateTip.includes('Vélocité inconnue'), v + ' ' + JSON.stringify(r));
   // Rien à prévoir : message qui dit comment faire apparaître une ligne
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { i.fixVersions = []; }); S.slices = []; jiraDirty = true; save(); render(); });
   const empty = (await p.textContent('#forecast tbody')).replace(/\s+/g, ' ');
