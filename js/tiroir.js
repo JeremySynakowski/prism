@@ -74,7 +74,8 @@ function renderDrawer() {
         <div><label class="f">Objectif / thème</label><input type="text" class="f-input" data-lf="objective" value="${esc(l.objective || '')}" placeholder="ex. Réduire le churn"></div>
         <div><label class="f">Colonne (vue Maintenant / Ensuite)</label><select class="f-input" data-lh="horizon"><option value="">À planifier</option>${S.settings.roadmap.columns.map((c, n) => `<option value="${n}" ${l.horizon === n ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       </div>
-      ${i.level <= 0 ? `<label class="f">Tranche de la story map</label><select class="f-input" data-lslice="1"><option value="">À découper</option>${S.slices.map(s => `<option value="${s.id}" ${l.slice === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>` : ''}
+      ${i.level <= 0 ? `<label class="f">Tranche de la story map</label><select class="f-input" data-lslice="1"${smDoneRel(i.key) ? ` disabled title="${esc('Release livrée : tranche figée')}"` : ''}><option value="">À découper</option>${S.slices.map(s => `<option value="${esc(s.id)}" ${l.slice === s.id ? 'selected' : ''}${relClosed(s) && l.slice !== s.id ? ' disabled' : ''}>${esc(s.name + (relClosed(s) ? ' (livrée)' : ''))}</option>`).join('')}</select>
+        ${smDoneRel(i.key) ? `<p class="muted" style="margin:4px 0">Dans ${esc(relById(smDoneRel(i.key)).name)}, release livrée : tranche figée (effacez sa date de livraison pour la rouvrir).</p>` : ''}` : ''}
 
       <h4>Dépendances</h4>
       ${jEdges.map(e => `<div class="attach"><span class="chip">Jira</span><span class="n">${e.from === i.key ? 'Bloque' : 'Bloqué par'} <b>${esc(e.from === i.key ? e.to : e.from)}</b> · ${esc((iss(e.from === i.key ? e.to : e.from) || {}).summary || '')}</span></div>`).join('')}

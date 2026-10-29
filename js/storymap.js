@@ -16,6 +16,31 @@ function smLevels() {
   return { act, step: levels === 3 ? step : [], stepTypes: step, maxL, levels, local: levels === 3 && !jiraSteps };
 }
 const smSteps = k => (S.smSteps && S.smSteps[k]) || [];
+/* Releases livrées (date de livraison saisie : relClosed) : elles sortent de la grille de travail et ne se modifient plus
+   depuis la story map. Leurs stories (posées dans leur tranche, ou sans tranche sous une Epic / Feature qui y est
+   rattachée) ne sont plus à placer : un bandeau replié « ✓ MVP · livrée le … » les résume, en lecture seule. Effacer
+   la date de livraison rouvre la release et la remet dans la grille. Les données (S.slices, L(clé).slice) ne changent pas. */
+const SM_LOCKED = 'release livrée : plus modifiable depuis la story map (effacez sa date de livraison pour la rouvrir)';
+const smSliceId = k => { const s = LV(k).slice; return s && relById(s) ? s : ''; };
+// Release livrée d'une story pour la story map : sa tranche, sinon (sans tranche) la release de son Epic / Feature ; '' sinon
+function smDoneRel(k) {
+  const s = smSliceId(k), r = s ? { id: s } : relModel().of.get(k);
+  return r && relClosed(relById(r.id)) ? r.id : '';
+}
+// Raison du refus de poser la story k dans la tranche id ('' : À découper), ou ''
+function smMoveBlock(k, id) {
+  const from = smDoneRel(k), to = id && relById(id);
+  if (from) return `${k} est dans ${relById(from).name}, ${SM_LOCKED}`;
+  if (to && relClosed(to)) return `${to.name} : ${SM_LOCKED}`;
+  return '';
+}
+// Change la tranche d'une story (glisser-déposer, détail du ticket) ; refusé vers ou depuis une release livrée
+function smSetSlice(k, id) {
+  const no = smMoveBlock(k, id);
+  if (no) { toast(no, 'err'); return false; }
+  L(k).slice = id && relById(id) ? id : null;
+  return true;
+}
 function smModel() {
   const sm = S.settings.storymap, { act, step, levels, local } = smLevels(), ch = children();
   const isAct = i => act.includes(i.type), isStep = i => step.includes(i.type) && !isAct(i);
@@ -30,28 +55,30 @@ function smModel() {
     const span = [];
     if (viaJira) {
       const kids = ch[a.key] || [], steps = kids.filter(isStep), direct = kids.filter(isStory);
-      steps.forEach(s => { const st = (ch[s.key] || []).filter(isStory); st.forEach(x => placed.add(x.key)); span.push({ act: a, step: s, stories: st.filter(vis) }); });
+      steps.forEach(s => { const st = (ch[s.key] || []).filter(isStory); st.forEach(x => placed.add(x.key)); span.push({ act: a, step: s, all: st }); });
       direct.forEach(x => placed.add(x.key));
-      if (direct.length || !steps.length) span.push({ act: a, step: null, stories: direct.filter(vis) });
+      if (direct.length || !steps.length) span.push({ act: a, step: null, all: direct });
     } else {
       const all = leaves(a.key).filter(isStory); all.forEach(x => placed.add(x.key));
       if (local) {
         const ls = smSteps(a.key), ids = new Set(ls.map(x => x.id)), stepOf = x => ids.has(LV(x.key).step) ? LV(x.key).step : '';
-        ls.forEach(x => span.push({ act: a, lstep: x, stories: all.filter(s => stepOf(s) === x.id).filter(vis) }));
+        ls.forEach(x => span.push({ act: a, lstep: x, all: all.filter(s => stepOf(s) === x.id) }));
         const rest = all.filter(s => !stepOf(s));
-        if (rest.length || !ls.length) span.push({ act: a, lstep: null, stories: rest.filter(vis) });
-      } else span.push({ act: a, step: null, stories: all.filter(vis) });
+        if (rest.length || !ls.length) span.push({ act: a, lstep: null, all: rest });
+      } else span.push({ act: a, step: null, all });
     }
     heads.push({ a, n: span.length }); cols.push(...span);
   });
   if (!sm.filter) {
     const orphans = ordered().filter(i => isStory(i) && !placed.has(i.key) && !(i.parent && iss(i.parent) && isStory(iss(i.parent))));
-    if (orphans.length) { heads.push({ a: null, n: 1 }); cols.push({ act: null, step: null, stories: orphans.filter(vis), orphan: true }); }
+    if (orphans.length) { heads.push({ a: null, n: 1 }); cols.push({ act: null, step: null, all: orphans, orphan: true }); }
   }
-  const ids = new Set(S.slices.map(s => s.id));
-  const sliceOf = k => { const s = LV(k).slice; return s && ids.has(s) ? s : ''; };
-  const lanes = [...S.slices.map(s => ({ id: s.id, name: s.name })), { id: '', name: 'À découper (backlog)' }];
-  return { cols, heads, lanes, sliceOf, act, step, levels, local };
+  // Stories d'une release livrée : hors de la grille, résumées par release (done), terminées affichées ou non
+  const doneOf = new Map(cols.flatMap(c => c.all.map(s => [s.key, smDoneRel(s.key)])));
+  cols.forEach(c => { c.stories = c.all.filter(s => vis(s) && !doneOf.get(s.key)); });
+  const done = S.slices.filter(relClosed).map(r => ({ r, stories: cols.flatMap(c => c.all.filter(s => doneOf.get(s.key) === r.id).map(s => ({ s, act: c.act }))) }));
+  const lanes = [...S.slices.filter(s => !relClosed(s)).map(s => ({ id: s.id, name: s.name })), { id: '', name: 'À découper (backlog)' }];
+  return { cols, heads, lanes, done, sliceOf: smSliceId, act, step, levels, local };
 }
 function smHTML(m, interactive) {
   const simple = S.settings.storymap.simple;
@@ -97,10 +124,24 @@ const SM_HELP = () => [
     <p class="disc-help-tip">« Structure » (sous la barre d’outils) change les types de chaque ligne ; « 2 niveaux » retire la ligne des étapes.</p>`],
   ['slices', 'Les tranches', `<p>Les tranches (MVP, Release 2…) sont les releases de la roadmap. « Gérer les tranches » les crée, les renomme et les ordonne ; « Tranches depuis les versions Jira » en crée une par version.</p>
     <p>Glissez une story d’une tranche à l’autre pour préparer le découpage des releases. Ce rangement reste dans Prism et ne change pas la prévision de release.</p>
-    <p>Le rattachement d’une story à son parent se modifie dans Jira.</p>`],
+    <p>Le rattachement d’une story à son parent se modifie dans Jira.</p>
+    <p>Une release livrée (date de livraison saisie) sort de la grille : un bandeau vert la résume au-dessus, dépliable en lecture seule. Pour la modifier, rouvrez-la en effaçant sa date de livraison.</p>`],
   ['share', 'Partager', `<p>« Vue parties prenantes » allège les cartes pour une présentation. « Exporter en HTML » crée une page autonome à envoyer ; « Imprimer / PDF » ouvre l’impression (choisissez « Enregistrer au format PDF »).</p>`],
 ];
 function smHelp() { helpModal('sm-help', 'Story map : comment ça marche', SM_HELP(), null, [{ label: 'Fermer' }]); }
+// Releases livrées : une ligne repliée par release, en vert avec ✓ (comme la roadmap et l'Accueil), dépliable en lecture seule
+function smDoneHTML(m, interactive) {
+  if (!m.done.length) return '';
+  const sp = k => num((iss(k) || {}).sp) || 0;
+  return `<div class="sm-done" role="group" aria-label="Releases livrées">${m.done.map(({ r, stories }) => {
+    const n = stories.length, pts = stories.reduce((a, x) => a + sp(x.s.key), 0), open = stories.filter(x => x.s.cat !== 'done').length;
+    const list = [...new Set(stories.map(x => x.act))].map(a => `<li><span class="muted">${esc(a ? a.summary : 'Stories non rattachées')}</span><ul>${stories.filter(x => x.act === a).map(({ s }) =>
+      `<li data-smkey="${esc(s.key)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}">${esc(s.summary)}</button>` : esc(s.summary)} <span class="key">${esc(s.key)}</span> ${stBadge(s)}${sp(s.key) ? ` <span class="muted">${sp(s.key)} pts</span>` : ''}</li>`).join('')}</ul></li>`).join('');
+    return `<details class="sm-done-rel" data-smdone="${esc(r.id)}"><summary title="Release clôturée"><b>✓ ${esc(r.name)}</b> · livrée le ${frDate(r.delivered)} · ${n} stor${n > 1 ? 'ies' : 'y'}${pts ? ` · ${pts} pts` : ''}${open ? ` · <span class="sm-done-open">${open} non terminée${open > 1 ? 's' : ''}</span>` : ''}</summary>
+      <p class="muted">Release livrée : en lecture seule, hors de la grille. Pour la modifier, rouvrez-la en effaçant sa date de livraison (« Gérer les tranches »).</p>
+      ${n ? `<ul class="sm-done-list">${list}</ul>` : '<p class="muted">Aucune story.</p>'}</details>`;
+  }).join('')}</div>`;
+}
 function viewStorymap() {
   if (!S.order.length) return pageNeedJira({ title: 'Story map', help: SM_HELP_BTN, sub: 'Le parcours de l’utilisateur, de gauche à droite, et ses stories rangées par tranche de release.' });
   const sm = S.settings.storymap, m = smModel(), tp = typesPresent();
@@ -128,6 +169,7 @@ function viewStorymap() {
         <button class="btn small" data-act="sm-auto">Revenir à la détection automatique</button></div>
       </div></details>
     ${local ? `<div class="hint">Pas de niveau Jira entre ${esc(act.join(', ') || 'les activités')} et les stories : les étapes sont propres à Prism (rien n’est écrit dans Jira). Créez-les avec « Étapes… » sur chaque activité, puis glissez-y les stories.</div>` : ''}
+    ${smDoneHTML(m, true)}
     ${m.cols.length ? `<div class="sm-scroll">${smHTML(m, true)}</div>` : '<div class="empty">Aucune activité trouvée avec cette structure.</div>'}
   </section>`;
 }
@@ -140,28 +182,57 @@ function bindStorymap(v) {
     td.addEventListener('drop', e => {
       e.preventDefault(); td.classList.remove('drag-over');
       if (!drag) return;
+      // Release livrée (vers ou depuis) : refusé, comme dans smSetSlice
+      const no = smMoveBlock(drag.key, td.dataset.lane || ''); if (no) return toast(no, 'err');
       const l = L(drag.key);
       if (td.dataset.cell !== drag.ci) {
         // Étapes Prism : une story change d'étape au sein de son activité
         if (td.dataset.lstep === undefined || !td.dataset.akey || td.dataset.akey !== drag.akey) return toast('Le rattachement à une feature ou un epic se modifie dans Jira', 'err');
         if (td.dataset.lstep) l.step = td.dataset.lstep; else delete l.step;
       }
-      l.slice = td.dataset.lane || null; save(); render();
+      smSetSlice(drag.key, td.dataset.lane || ''); save(); render();
     });
   });
 }
-function storymapExport() { return exportDoc('Story map', smHTML(smModel(), false)); }
+function storymapExport() { const m = smModel(); return exportDoc('Story map', smDoneHTML(m, false) + smHTML(m, false)); }
+/* Tranches (« Gérer les tranches ») : une release livrée garde son nom, sa date prévue et sa place, et ne se supprime pas ;
+   seule sa date de livraison reste modifiable (l'effacer la rouvre). Chaque fonction renvoie false si elle refuse. */
+const sliceOpen = id => { const s = relById(id); return s && !relClosed(s) ? s : null; };
+const sliceRefuse = id => { const s = relById(id); if (s) toast(`${s.name} : ${SM_LOCKED}`, 'err'); return false; };
+function sliceRename(id, name) { const s = sliceOpen(id); if (!s) return sliceRefuse(id); s.name = name; return true; }
+function sliceSetDate(id, v) { const s = sliceOpen(id); if (!s) return sliceRefuse(id); s.date = isDate(v) ? v : ''; return true; }
+function sliceDel(id) { if (!sliceOpen(id)) return sliceRefuse(id); S.slices.splice(S.slices.findIndex(s => s.id === id), 1); return true; }
+// Place de la release ouverte la plus proche dans le sens dir (-1 : vers le haut, 1 : vers le bas), -1 s'il n'y en a pas
+function sliceNext(n, dir) { for (let j = n + dir; j >= 0 && j < S.slices.length; j += dir) if (!relClosed(S.slices[j])) return j; return -1; }
+// Monter / descendre : échange avec la release ouverte voisine, les livrées gardent leur place
+function sliceMove(id, dir) {
+  if (!sliceOpen(id)) return sliceRefuse(id);
+  const n = S.slices.findIndex(s => s.id === id), j = sliceNext(n, dir);
+  if (j < 0) return false;
+  [S.slices[n], S.slices[j]] = [S.slices[j], S.slices[n]];
+  return true;
+}
 function slicesModal() {
   // Date de livraison : la release est clôturée ; l'effacer la rouvre (avertissement dans la ligne, message à la fermeture)
   const was = new Map(S.slices.map(s => [s.id, relClosed(s)]));
   const reopen = (s, v) => !!was.get(s.id) && !isDate(v);
   const field = (label, html) => `<label class="sl-field"><span class="muted">${label}</span>${html}</label>`;
-  const rows = () => S.slices.map((s, n) => `<div class="slice-row" data-sid="${s.id}">${field('Nom', `<input type="text" class="f-input" value="${esc(s.name)}" data-slicename="${s.id}">`)}
+  const rows = () => S.slices.map(s => `<div class="slice-row" data-sid="${s.id}">${field('Nom', `<input type="text" class="f-input" value="${esc(s.name)}" data-slicename="${s.id}">`)}
     ${field('Date prévue', `<input type="date" class="f-input sl-date" value="${esc(s.date || '')}" data-slicedate="${s.id}" aria-label="${esc('Date prévue : ' + s.name)}" title="Date prévue (vide : celle de la version Jira du même nom)">`)}
     ${field('Date de livraison', `<input type="date" class="f-input sl-date" value="${esc(s.delivered || '')}" data-slicedeliv="${s.id}" aria-label="${esc('Date de livraison : ' + s.name)}" title="Saisie : la release est clôturée (« Terminée »)">`)}
-    <button class="btn small" data-sl="up" ${n === 0 ? 'disabled' : ''}>▲</button><button class="btn small" data-sl="down" ${n === S.slices.length - 1 ? 'disabled' : ''}>▼</button>
+    <button class="btn small" data-sl="up">▲</button><button class="btn small" data-sl="down">▼</button>
     <button class="btn small danger" data-sl="del">Supprimer</button>
+    <p class="muted sl-locked" hidden>Livrée : nom, date prévue, place et suppression figés. Effacez la date de livraison pour la rouvrir.</p>
     <p class="warnbox sl-reopen" ${reopen(s, s.delivered) ? '' : 'hidden'}>${esc(REL_REOPEN)}</p></div>`).join('');
+  // Release livrée : ligne figée sauf la date de livraison ; ▲ / ▼ seulement vers une release ouverte. Mis à jour sans
+  // redessiner les lignes (une date de livraison en cours de saisie garde le focus)
+  const locks = () => $$('[data-sid]', m).forEach(row => {
+    const n = S.slices.findIndex(s => s.id === row.dataset.sid), lock = relClosed(S.slices[n]);
+    $$('[data-slicename], [data-slicedate], [data-sl="del"]', row).forEach(e => { e.disabled = lock; });
+    $('[data-sl="up"]', row).disabled = lock || sliceNext(n, -1) < 0;
+    $('[data-sl="down"]', row).disabled = lock || sliceNext(n, 1) < 0;
+    $('.sl-locked', row).hidden = !lock;
+  });
   const m = modal('Tranches de release', `<p class="muted">De haut en bas : de la plus prioritaire (MVP) à la plus lointaine. Les stories d’une tranche supprimée retournent dans « À découper ».
     Date prévue : jalon de la roadmap et date cible de la prévision de release (vide : celle de la version Jira du même nom, s’il y en a une).
     Date de livraison : la release est clôturée (« Terminée ») ; son jalon passe à cette date ; seule une Epic / Feature terminée peut encore y être rattachée.</p>
@@ -172,7 +243,8 @@ function slicesModal() {
     });
     save(); render();
   });
-  const refresh = () => { $('#sl-list', m).innerHTML = rows(); };
+  const refresh = () => { $('#sl-list', m).innerHTML = rows(); locks(); };
+  locks();
   $('#sl-add', m).onclick = () => { S.slices.push({ id: uid(), name: `Release ${S.slices.length + 1}`, date: '', delivered: '' }); refresh(); };
   const deliv = e => {
     const id = e.target.dataset.slicedeliv; if (!id) return;
@@ -180,15 +252,14 @@ function slicesModal() {
     $('.sl-reopen', e.target.closest('[data-sid]')).hidden = !reopen(s, v);
     // Clôture refusée tant qu'une Epic / Feature rattachée est ouverte (message avec les clés) : champ vidé
     if (e.type === 'change' && !relSetDelivered(s, v, true)) e.target.value = s.delivered || '';
+    if (e.type === 'change') locks();
   };
-  m.addEventListener('change', e => { deliv(e); const id = e.target.dataset.slicedate; if (id) S.slices.find(s => s.id === id).date = isDate(e.target.value) ? e.target.value : ''; });
-  m.addEventListener('input', e => { deliv(e); const id = e.target.dataset.slicename; if (id) S.slices.find(s => s.id === id).name = e.target.value; });
+  m.addEventListener('change', e => { deliv(e); const id = e.target.dataset.slicedate; if (id && !sliceSetDate(id, e.target.value)) refresh(); });
+  m.addEventListener('input', e => { deliv(e); const id = e.target.dataset.slicename; if (id && !sliceRename(id, e.target.value)) refresh(); });
   m.addEventListener('click', e => {
     const b = e.target.closest('[data-sl]'); if (!b) return;
-    const id = b.closest('[data-sid]').dataset.sid, n = S.slices.findIndex(s => s.id === id);
-    if (b.dataset.sl === 'del') S.slices.splice(n, 1);
-    if (b.dataset.sl === 'up' && n > 0) S.slices.splice(n - 1, 0, S.slices.splice(n, 1)[0]);
-    if (b.dataset.sl === 'down' && n < S.slices.length - 1) S.slices.splice(n + 1, 0, S.slices.splice(n, 1)[0]);
+    const id = b.closest('[data-sid]').dataset.sid, act = { del: () => sliceDel(id), up: () => sliceMove(id, -1), down: () => sliceMove(id, 1) }[b.dataset.sl];
+    if (act) act();
     refresh();
   });
 }
@@ -225,7 +296,9 @@ function slicesFromVersions() {
   ordered().forEach(i => {
     const v = (i.fixVersions || [])[0]; if (!v || i.level > 0) return;
     const l = L(i.key); if (l.slice && S.slices.some(s => s.id === l.slice)) return;
-    l.slice = S.slices.find(s => s.name === v.name).id; moved++;
+    // Jamais vers (ni depuis) une release livrée
+    const id = S.slices.find(s => s.name === v.name).id; if (smMoveBlock(i.key, id)) return;
+    l.slice = id; moved++;
   });
   save(); render(); toast(`${names.size} tranche(s) depuis les versions · ${moved} story(s) rangée(s)`, 'ok');
 }

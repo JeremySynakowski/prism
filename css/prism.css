@@ -318,6 +318,15 @@ table.sm th, table.sm td { vertical-align: top; width: 210px; min-width: 210px; 
 .sm-act .m, .sm-step .m { font-size: 11px; color: var(--muted); font-weight: 400; display: flex; justify-content: space-between; gap: 6px; margin-top: 3px; }
 .sm-lane td.lane-h { padding: 6px 4px 0; border-top: 2px solid var(--line); }
 .sm-lane .lane-name { font-weight: 700; } .sm-lane .lane-meta { color: var(--muted); font-size: 12px; margin-left: 8px; }
+/* Releases livrées : hors de la grille, une ligne verte repliée par release (comme .home-ms-done), dépliable en lecture seule */
+.sm-done { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.sm-done-rel { background: var(--ok-soft); border-radius: 10px; padding: 6px 12px; font-size: 13px; }
+.sm-done-rel summary { cursor: pointer; } .sm-done-rel summary b { color: var(--ok); }
+.sm-done-rel .sm-done-open { color: var(--warn); font-weight: 600; }
+.sm-done-rel > p { margin: 6px 0; }
+.sm-done-list, .sm-done-list ul { list-style: none; margin: 0; padding: 0; }
+.sm-done-list > li { margin: 4px 0 8px; } .sm-done-list ul { padding-left: 14px; } .sm-done-list ul li { margin: 2px 0; }
+.sm-done-list .key { color: var(--muted); font-size: 11px; }
 td.cell { background: var(--panel2); border-radius: 10px; padding: 6px; min-height: 60px; height: 60px; }
 .scard { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; cursor: grab; box-shadow: var(--shadow); font-size: 13px; }
 .scard .m { display: flex; justify-content: space-between; gap: 2px 8px; font-size: 11px; color: var(--muted); align-items: center; flex-wrap: wrap; margin-top: 3px; }
