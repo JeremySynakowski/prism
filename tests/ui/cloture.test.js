@@ -1,6 +1,6 @@
 // Clôture des releases (onglets Releases et Roadmap) : une release n'est jamais terminée toute seule. Toutes ses Epics / Features
 // terminées : voyant « Prête à clôturer » ; le PO la clôture en saisissant sa date de livraison (bouton « Clôturer » de la
-// prévision, fenêtre « Gérer les releases » ou fenêtre de son jalon), refusé tant qu’une Epic / Feature est ouverte. Release clôturée : « Livrée le … », voyant
+// prévision, fenêtre « Gérer les releases » ou fenêtre de son jalon), refusé tant qu’une Epic / Feature est ouverte ou sans Epic / Feature rattachée (une release vide déjà clôturée le reste). Release clôturée : « Livrée le … », voyant
 // « Terminée », rattachement d’une Epic / Feature terminée seulement (après confirmation), jalon à la date de livraison ; ticket rouvert ensuite : signalé, non prévu. Epic / Feature
 // terminée : ligne sur fond vert et rattachement figé (prévision, frise, détail, action refusée). Effacer la date de
 // livraison rouvre la release, en le disant. Reprise des données sans date de livraison. Aucune écriture vers Jira.
@@ -255,7 +255,29 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.emulateMedia({ colorScheme: 'light' });
   await setCat(['PAY-11'], 'done');
 
-  // 6. Clôture depuis « Gérer les releases » (Release 3, sans rien de rattaché), puis effacement = réouverture annoncée
+  // 6. Release sans Epic / Feature rattachée (Release 3) : clôture refusée partout (bouton, fenêtre, fonction, « Gérer les releases »)
+  const btn3 = p.locator(`#forecast [data-act="rel-close"][data-id="${r3}"]`);
+  ok('Release vide : « Clôturer » inactif, infobulle « Aucune Epic / Feature rattachée »', await btn3.isDisabled()
+    && (await btn3.getAttribute('title')).includes('Clôture impossible : Aucune Epic / Feature rattachée') && (await rel(r3)).light === 'empty', await btn3.getAttribute('title'));
+  await p.evaluate(id => relCloseModal(id), r3);
+  ok('Release vide : fenêtre « Clôturer » refusée', await p.locator('.modal').count() === 0 && (await p.textContent('#toast')).includes('Clôture impossible : Aucune Epic / Feature rattachée'));
+  ok('Release vide : fonction d’enregistrement refusée', await p.evaluate(id => relSetDelivered(relById(id), '2026-01-01'), r3) === false && (await st()).slices[2].delivered === '');
+  await p.click('#forecast [data-act="sm-slices"]');
+  await p.fill(`.modal [data-slicedeliv="${r3}"]`, await iso(-1));
+  await p.locator(`.modal [data-slicedeliv="${r3}"]`).dispatchEvent('change');
+  ok('Release vide : « Gérer les releases » refuse la saisie, champ vidé', await p.inputValue(`.modal [data-slicedeliv="${r3}"]`) === '' && (await st()).slices[2].delivered === '');
+  await p.click('.modal footer .btn');
+  await view('roadmap');
+  await p.evaluate(id => relModal(id), r3);
+  ok('Release vide : fenêtre du jalon, refus annoncé', (await p.textContent('.modal #rel-block')).includes('Aucune Epic / Feature rattachée'));
+  await p.fill('.modal #rel-deliv', await iso(-1));
+  await p.locator('.modal footer button', { hasText: 'Enregistrer' }).click();
+  ok('Release vide : fenêtre du jalon, saisie refusée', await p.locator('.modal #rel-deliv').count() === 1 && (await st()).slices[2].delivered === '');
+  await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
+  await view('releases');
+
+  // 6 bis. Clôture depuis « Gérer les releases » (Release 3, une Feature terminée rattachée), puis effacement = réouverture annoncée
+  await p.evaluate(([k, id]) => relSet(k, id), ['PAY-16', r3]);
   await p.click('#forecast [data-act="sm-slices"]');
   ok('Gérer les releases : champ « Date de livraison » rempli pour la release clôturée', await p.inputValue(`.modal [data-slicedeliv="${mvp}"]`) === await iso(-2)
     && (await p.locator(`.modal [data-slicedeliv="${r3}"]`).getAttribute('aria-label')).includes('Date de livraison'));
@@ -303,6 +325,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(async () => {
     const s = clone(Object.assign({}, S)); delete s.issues; delete s.order;
     s.slices = s.slices.map((x, n) => n === 0 ? { id: x.id, name: x.name, date: x.date, delivered: x.delivered } : n === 1 ? { id: x.id, name: x.name } : Object.assign({}, x, { delivered: 'pas une date' }));
+    s.slices.push({ id: 'vide-livree', name: 'Ancienne release', date: '', delivered: addDays(todayS(), -30) });
     await DB.put('state', 'main', s);
   });
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
@@ -310,6 +333,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Reprise : date de livraison gardée, absente ou abîmée → release ouverte', sl[0].delivered === await iso(-2) && sl[1].delivered === '' && sl[2].delivered === '', JSON.stringify(sl));
   await tab('releases');
   ok('Reprise : la release sans date de livraison n’est pas terminée', (await rel(r2)).light !== 'done' && (await rel(mvp)).light === 'done');
+  ok('Release vide déjà clôturée (données existantes) : reste clôturée', (await st()).slices[3].delivered === await iso(-30) && (await rel('vide-livree')).light === 'done'
+    && (await rel('vide-livree')).date === `Livrée le ${await day(-30)}` && await p.locator('#forecast [data-act="rel-close"][data-id="vide-livree"]').count() === 0, JSON.stringify(await rel('vide-livree')));
+  ok('Release vide déjà clôturée : sa date de livraison reste modifiable', await p.evaluate(d => relSetDelivered(relById('vide-livree'), d), await iso(-29)) === true
+    && (await st()).slices[3].delivered === await iso(-29));
 
   // 9. Nom échappé dans la fenêtre « Clôturer »
   await p.evaluate(id => { relById(id).name = '<b>R2</b>'; save(); render(); }, r2);

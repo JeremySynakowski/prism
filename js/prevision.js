@@ -99,8 +99,10 @@ function relOpenItems(id) {
     return !w.length || w.some(x => x.cat !== 'done');
   });
 }
-// Clôture possible seulement quand tout est terminé : raison du refus (« 2 Epic / Feature encore ouvertes »), sinon ''
+// Clôture possible seulement avec au moins une Epic / Feature rattachée, toutes terminées : raison du refus (« Aucune
+// Epic / Feature rattachée », « 2 Epic / Feature encore ouvertes »), sinon ''
 function relCloseBlock(id, keys = false) {
+  if (!relItems(id).length) return `Aucune ${relBigLabel()} rattachée`;
   const o = relOpenItems(id), n = o.length;
   return n ? `${n} ${relBigLabel()} encore ouverte${n > 1 ? 's' : ''}${keys ? ` : ${o.map(i => i.key).join(', ')}` : ''}` : '';
 }
@@ -123,8 +125,8 @@ function relCloseModal(id) {
     } },
   ]);
 }
-/* Enregistre la date de livraison (« Clôturer », « Gérer les releases », fenêtre du jalon). Clôturer est refusé tant
-   qu'une Epic / Feature rattachée est ouverte (message avec ses clés) : renvoie false. Corriger la date d'une release
+/* Enregistre la date de livraison (« Clôturer », « Gérer les releases », fenêtre du jalon). Clôturer est refusé sans
+   Epic / Feature rattachée ou tant que l'une d'elles est ouverte (message avec ses clés) : renvoie false. Corriger la date d'une release
    déjà clôturée reste possible ; l'effacer rouvre la release, en le disant. */
 function relSetDelivered(r, value, quiet = false) {
   const was = relClosed(r), d = isDate(value) ? value : '';
@@ -534,7 +536,7 @@ function forecastHTML() {
         <li>Date probable : seulement une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.
           Une release dont une Epic / Feature n’a pas démarré n’a pas de date probable non plus.</li>
         <li>Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent, même non démarré. Dans une release, les Epics / Features sont indépendantes : chacune part du début de sa release avec son seul travail ; la release finit avec tout son travail.</li>
-        <li>Une release n’est jamais terminée toute seule : quand toutes ses Epics / Features sont terminées, elle est « Prête à clôturer ». « Clôturer » (ou « Gérer les releases », ou un clic sur son jalon) enregistre sa date de livraison : « Terminée », jalon à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation (fausse manipulation). La clôture est refusée tant qu’une de ses Epics / Features est ouverte. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison ») : la release reste clôturée et ce travail ne retarde pas les releases suivantes. Effacer la date de livraison rouvre la release.</li>
+        <li>Une release n’est jamais terminée toute seule : quand toutes ses Epics / Features sont terminées, elle est « Prête à clôturer ». « Clôturer » (ou « Gérer les releases », ou un clic sur son jalon) enregistre sa date de livraison : « Terminée », jalon à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation (fausse manipulation). La clôture est refusée tant qu’une de ses Epics / Features est ouverte, ou si aucune n’y est rattachée. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison ») : la release reste clôturée et ce travail ne retarde pas les releases suivantes. Effacer la date de livraison rouvre la release.</li>
         <li>Une Epic / Feature terminée garde sa release (fond vert) : son rattachement est figé.</li>
         <li>Versions Jira (champ fixVersion des tickets) : pour information, chacune comptée depuis aujourd’hui.</li>
       </ul>
@@ -600,7 +602,7 @@ function relHelpSections() {
     ['attach', 'Rattacher', `<p>Créez vos releases avec « Gérer les releases » (dans l’ordre où elles seront livrées), puis rattachez-y vos Epics / Features : « + Ajouter » sous une release, le menu de la sous-ligne pour en changer, « Retirer » pour l’en sortir. Le rattachement se fait aussi dans le détail du ticket (champ « Release ») ou sur la frise de la Roadmap (menu « Release » au bout de la ligne).</p>
       <p>Une Epic rattachée emmène ses Features, sauf celles rattachées à une autre release ; une story compte dans la release de son Epic / Feature rattachée la plus proche.</p>
       ${tip('« Voir sur la frise → » ouvre la Roadmap : une release datée y est un jalon, et ses Epics / Features sont regroupées dans son bandeau.')}`, 'Préparer'],
-    ['close', 'Clôturer une release', `<p>Une release n’est jamais terminée toute seule. Toutes ses Epics / Features terminées, elle est « <b>Prête à clôturer</b> » : « Clôturer » demande sa date de livraison. « Clôturer » reste inactif tant qu’une de ses Epics / Features est ouverte (l’infobulle dit combien).</p>
+    ['close', 'Clôturer une release', `<p>Une release n’est jamais terminée toute seule. Toutes ses Epics / Features terminées, elle est « <b>Prête à clôturer</b> » : « Clôturer » demande sa date de livraison. « Clôturer » reste inactif tant qu’une de ses Epics / Features est ouverte (l’infobulle dit combien), ou si aucune n’y est rattachée.</p>
       <p>Clôturée, elle affiche « Livrée le … » et « Terminée » ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison »), sans rouvrir la release. Effacer la date de livraison (« Gérer les releases ») la rouvre.</p>
       <p>Une Epic / Feature terminée garde sa release : sa ligne est sur fond vert et son rattachement est figé.</p>`, 'Livrer'],
     ['calc', 'Vélocité et calcul', `<p>La vélocité vient de l’historique des sprints lu dans Jira, ou de celle saisie dans Réglages (« Prévision de release ») ; sa source est indiquée au-dessus du tableau. Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent.</p>
