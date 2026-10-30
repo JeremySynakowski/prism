@@ -615,6 +615,23 @@ RELEASES
   sprint ; durée d'un sprint en semaines). La source utilisée est
   toujours écrite au-dessus du tableau. Rien n'est écrit dans Jira.
 
+JOURS OUVRÉS
+  Prism compte les jours de travail, du lundi au vendredi (les jours fériés
+  ne sont pas pris en compte). Cela vaut pour la date probable des releases
+  et les barres estimées de la frise, la durée d'un sprint (deux semaines =
+  10 jours ; entre les dates d'un sprint Jira, les jours ouvrés entre son
+  début et sa fin ; réglage en semaines, multiplié par 5), « jour 6 sur 10 »
+  et les jours restants du sprint, « dans 3 j », « J-3 » et la barre de la
+  prochaine échéance, et tous les délais des rappels « À faire » (« 2 jours
+  avant », « dans 7 jours ou moins », « 30 jours », fenêtres de la Discovery).
+  Un samedi ou un dimanche compte comme le vendredi : rien ne s'écoule, et une
+  date probable ou une barre estimée tombe toujours un jour ouvré. Une
+  échéance que vous saisissez un week-end n'est pas déplacée. Restent en jours
+  calendaires : l'ancienneté d'un ticket (santé du backlog), « Backlog lu il
+  y a N jours », l'axe de la frise, la durée d'un PI et la purge des tâches
+  faites. Le bouton de placement d'une ligne de la frise donne 40 jours ouvrés.
+  Aucune donnée enregistrée ne change : seules les dates calculées bougent.
+
 STORY MAP
 - 1re ligne : les epics (activités) ; 2e ligne : les features (étapes) ;
   dessous : les stories, rangées par release.

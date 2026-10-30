@@ -28,7 +28,7 @@ function tdWhen(x, t) {
   if (!x.due) return '';
   if (x.due < t) return `En retard · ${tdShort(x.due)}`;
   if (x.week) return x.due === tdWeekEnd(t) ? 'cette semaine' : x.due === tdWeekEnd(t, 1) ? 'semaine prochaine' : `semaine du ${tdShort(addDays(x.due, -6))}`;
-  const k = d2n(x.due) - d2n(t);
+  const k = daysUntil(x.due, t);
   return k === 0 ? 'aujourd’hui' : k === 1 ? `demain · ${tdShort(x.due)}` : tdShort(x.due);
 }
 // Non faites : en retard et plus proches d'abord, sans date à la fin ; à échéance égale, dans l'ordre de saisie
@@ -40,7 +40,7 @@ function tdOpen() {
 const TD_PLAN_BEFORE = 2, TD_PLAN_AFTER = 1, TD_REVIEW_BEFORE = 1, TD_REVIEW_AFTER = 5, TD_REFINE_DAYS = 7, TD_REL_DAYS = 30;
 // Discovery : fenêtres en jours écoulés (bornes comprises)
 const TD_HLATE = [1, 30], TD_HOPEN = [14, 60], TD_BILAN = [14, 120], TD_VALID = [7, 45];
-const tdDays = (d, t) => d2n(d) - d2n(t);   // jours de t à d (négatif : d est passée)
+const tdDays = (d, t) => workDays(t, d);   // jours ouvrés de t à d (négatif : d est passée) ; tous les délais des rappels sont en jours ouvrés
 // Date pivot J : début du prochain sprint ; les sprints à venir n'en ont souvent pas dans Jira, alors la fin du sprint en cours
 function tdPivot(r) {
   const f = r.future[0], a = r.active[0];

@@ -807,7 +807,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : une clé ouvre le détail du ticket', await p.evaluate(k => drawerKey === k, shownTop[0]));
   await p.locator('.drawer [data-act="close-drawer"]').click();
   const ms = await p.$$eval('#home-milestones li', l => l.map(x => x.textContent));
-  ok('Accueil : prochains jalons, dans l’ordre, sans les jalons passés', ms.length === 4 && !ms.join().includes('Jalon passé') && ms[0].includes('MEP v2.3') && ms[0].includes('aujourd’hui') && ms[1].includes('PI Planning <b>4</b>') && ms[1].includes('dans 12 j'), ms.join(' | '));
+  ok('Accueil : prochains jalons, dans l’ordre, sans les jalons passés', ms.length === 4 && !ms.join().includes('Jalon passé') && ms[0].includes('MEP v2.3') && ms[0].includes('aujourd’hui') && ms[1].includes('PI Planning <b>4</b>') && ms[1].includes('dans 8 j'), ms.join(' | '));
   // Tableau de bord : rangée d'indicateurs cliquables
   const kpi = async id => (await p.textContent('#kpi-' + id)).replace(/\s+/g, ' ');
   const kOpen = await p.evaluate(() => ordered().filter(i => !i.subtask && i.level <= 0 && i.cat !== 'done').length);

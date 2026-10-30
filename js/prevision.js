@@ -228,7 +228,7 @@ function relEstimates() {
   const plan = relPlan(), today = todayS(), days = p => p / speed * v.days.n;
   plan.steps.forEach(({ i, from: p0, to }) => {
     const from = Math.floor(days(p0));
-    const s = addDays(today, from), e = addDays(today, Math.max(from, Math.ceil(days(to)) - 1));
+    const s = addWorkDays(today, from), e = addWorkDays(today, Math.max(from, Math.ceil(days(to)) - 1));
     relUps(i, x => {
       if (!plan.started.has(x.key)) { est.set(x.key, { ns: true }); return; }
       const r = est.get(x.key);
@@ -305,9 +305,9 @@ function fcHistory() {
 }
 // Durée d'un sprint : médiane des sprints terminés datés dans Jira, sinon celle des Réglages
 function fcDays(hist) {
-  const d = hist.filter(x => x.start && x.end).map(x => d2n(x.end) - d2n(x.start)).filter(n => n > 0).sort((a, b) => a - b);
+  const d = hist.filter(x => x.start && x.end).map(x => workDays(x.start, x.end)).filter(n => n > 0).sort((a, b) => a - b);
   if (d.length) return { n: d[Math.floor(d.length / 2)], jira: true };
-  return { n: Math.max(1, Math.round(+FC().weeks) || 2) * 7, jira: false };
+  return { n: Math.max(1, Math.round(+FC().weeks) || 2) * 5, jira: false };
 }
 // Vélocité utilisée : { low, high, src: 'history' | 'manual' | null, … }
 function fcVelocity() {
@@ -356,9 +356,9 @@ function fcCount(work) {
 function fcDates(r, left, v, today) {
   if (!v.src) return Object.assign(r, { light: 'unknown' });
   if (!left) return Object.assign(r, { light: 'noest' });
-  r.optN = Math.ceil(left / v.high); r.opt = addDays(today, r.optN * v.days.n);
+  r.optN = Math.ceil(left / v.high); r.opt = addWorkDays(today, r.optN * v.days.n);
   // Un sprint sans aucun point terminé dans l'historique : pas de date pessimiste
-  if (v.low > 0) { r.pesN = Math.ceil(left / v.low); r.pes = addDays(today, r.pesN * v.days.n); }
+  if (v.low > 0) { r.pesN = Math.ceil(left / v.low); r.pes = addWorkDays(today, r.pesN * v.days.n); }
   // En avance : finie avant la date prévue, même au rythme le plus lent ; dans les temps : pile à la date prévue
   r.light = !r.target ? 'nodate' : r.pes && r.pes < r.target ? 'ahead' : r.pes && r.pes === r.target ? 'ok' : r.opt <= r.target ? 'risk' : 'late';
   return r;

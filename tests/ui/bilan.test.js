@@ -31,7 +31,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
     await tab('jira'); await p.locator('.panel [data-act="jira-sync"]').click();
     await p.waitForFunction(a => !jiraBusy && S.lastSync && S.lastSync !== a, at, { timeout: 15000 });
   };
-  const today = await p.evaluate(() => new Date().toLocaleDateString('sv-SE'));
+  const today = process.env.PRISM_TEST_TODAY || new Date().toLocaleDateString('sv-SE');   // date figée par le faux serveur
 
   // 0. Connexion Jira et lecture du backlog (PAY-15 : Feature terminée, PAY-10 : Feature en cours)
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');

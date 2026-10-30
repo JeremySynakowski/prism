@@ -1,7 +1,7 @@
 // Onglet Suivi du sprint (menu Sprint, entre Sprint planning et Sprint review) : sprint en cours, objectif, jours
 // restants, avancement (points, tickets) face à l'engagement figé au sprint planning (engagés terminés / en cours / à faire,
 // ajoutés, retirés), rythme, tickets à surveiller, état vide sans sprint actif, lien vers la Sprint review. Variante « sprint » du
-// faux serveur (Sprint 12 actif : début il y a 12 jours, fin dans 2 jours). Lecture seule : aucune requête Jira de plus.
+// faux serveur (Sprint 12 actif : début il y a 12 jours, fin dans 2 jours, soit 10 jours ouvrés de sprint, le 23/10 au 06/11 avec la date du jour figée). Lecture seule : aucune requête Jira de plus.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const S = __dirname, SHOT = S + '/captures/suivi', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
@@ -51,7 +51,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     JSON.stringify(await items('#su-done')) === '["PAY-100","PAY-101"]' && JSON.stringify(await items('#su-todo')) === '["PAY-103","PAY-104"]' && await p.locator('#su-doing').count() === 0,
     await txt('#su-list'));
   const pace = await txt('#su-pace');
-  ok('Rythme : 86 % du temps, 19 % des points, en retard, projection', pace.includes('86 %') && pace.includes('19 %') && pace.includes('en retard'), pace);
+  ok('Rythme : 80 % du temps, 19 % des points, en retard, projection', pace.includes('80 %') && pace.includes('19 %') && pace.includes('en retard'), pace);
   const watch = await txt('#su-watch');
   ok('À surveiller : PAY-103 (à faire), PAY-104 (reporté du Sprint 11)', JSON.stringify(await items('#su-watch')) === '["PAY-103","PAY-104"]' && watch.includes('encore « à faire »') && watch.includes('Sprint 11'), watch);
   await p.screenshot({ path: SHOT + '/01-sans-engagement.png', fullPage: true });

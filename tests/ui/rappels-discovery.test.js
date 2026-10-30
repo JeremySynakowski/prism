@@ -32,7 +32,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
 
   const setup = fiches => p.evaluate(fiches => {
-    const d = k => addDays(todayS(), k);
+    const d = k => addWorkDays(todayS(), k);
     Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => {
       const k = { 'Sprint 11': [-26, -12], 'Sprint 12': [-4, 10], 'Sprint 13': [20, 34], 'Sprint 14': [40, 54] }[s.name];
       if (k) { s.start = d(k[0]); s.end = d(k[1]); }
@@ -46,7 +46,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const rem = () => p.$$eval('#home-todo .home-todo-mark', l => l.map(x => ({ id: x.dataset.tdAuto, done: x.classList.contains('done'), text: x.querySelector('.home-todo-main').textContent.trim(),
     sub: ((x.querySelector('.home-todo-sub') || {}).textContent || '').trim(), btns: [...x.querySelectorAll('button')].map(y => y.textContent.trim()) })));
   const mine = async re => (await rem()).filter(x => re.test(x.id));
-  const day = k => p.evaluate(k => addDays(todayS(), k), k);
+  const day = k => p.evaluate(k => addWorkDays(todayS(), k), k);
   const short = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
   const win = async (build, re, ks) => { const o = {}; for (const k of ks) { await setup(await build(k)); o[k] = (await mine(re)).length; } return o; };
 
@@ -60,13 +60,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Aucun texte de l’hypothèse dans le rappel', !(x.text + x.sub).includes('SECRET') && await p.locator('#home-todo b').count() === 0);
   await p.click('[data-td-auto^="hyp-late"] button:has-text("Trancher")');
   ok('« Trancher » ouvre la fiche sur ses hypothèses', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
-  await setup(await late(-3)); await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addDays(todayS(), 4); render(); });
+  await setup(await late(-3)); await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addWorkDays(todayS(), 4); render(); });
   ok('Fin prolongée : plus de rappel', !(await mine(/^hyp-late/)).length);
-  await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.end = addDays(todayS(), -3); h.verdict = 'confirmed'; render(); });
+  await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.end = addWorkDays(todayS(), -3); h.verdict = 'confirmed'; render(); });
   ok('Verdict rendu : plus de rappel', !(await mine(/^hyp-late/)).length);
-  await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.verdict = 'open'; h.end = addDays(todayS(), -2); S.discovery[0].status = 'drop'; render(); });
+  await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.verdict = 'open'; h.end = addWorkDays(todayS(), -2); S.discovery[0].status = 'drop'; render(); });
   ok('Fiche abandonnée : pas de rappel', !(await mine(/^hyp-late/)).length);
-  await setup(await late(-3)); const k1 = (await mine(/^hyp-late/))[0].id; await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addDays(todayS(), -5); render(); });
+  await setup(await late(-3)); const k1 = (await mine(/^hyp-late/))[0].id; await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addWorkDays(todayS(), -5); render(); });
   ok('Nouvelle fin prévue : autre clé d’occurrence', (await mine(/^hyp-late/))[0].id !== k1);
   await p.click('[data-td-auto^="hyp-late"] button:has-text("Plus tard")');
   ok('« Plus tard » masque le rappel', !(await mine(/^hyp-late/)).length);
@@ -80,7 +80,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && x.id === `hyp-open|h1|${await day(-20)}` && !(x.text + x.sub).includes('SECRET'), JSON.stringify(x));
   await p.click('[data-td-auto^="hyp-open"] button:has-text("Fixer")');
   ok('« Fixer » ouvre la fiche', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
-  await setup(await open(-20)); await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addDays(todayS(), 5); render(); });
+  await setup(await open(-20)); await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addWorkDays(todayS(), 5); render(); });
   ok('Date de fin saisie : plus de rappel', !(await mine(/^hyp-open/)).length);
   await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.end = ''; h.verdict = 'refuted'; render(); });
   ok('Verdict rendu : plus de rappel', !(await mine(/^hyp-open/)).length);
@@ -108,7 +108,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Ticket sans date de clôture : pas de rappel', !(await mine(/^bilan/)).length);
   await shipAt(-20); await p.evaluate(key => { S.issues[key].cat = 'indeterminate'; render(); }, key);
   ok('Ticket pas terminé : pas de rappel', !(await mine(/^bilan/)).length);
-  await shipAt(-20); const kb = (await mine(/^bilan/))[0].id; await p.evaluate(() => { S.discovery[0].jiraKey = S.order[1]; S.issues[S.order[1]].cat = 'done'; S.issues[S.order[1]].resolved = addDays(todayS(), -20); render(); });
+  await shipAt(-20); const kb = (await mine(/^bilan/))[0].id; await p.evaluate(() => { S.discovery[0].jiraKey = S.order[1]; S.issues[S.order[1]].cat = 'done'; S.issues[S.order[1]].resolved = addWorkDays(todayS(), -20); render(); });
   ok('Autre ticket lié : autre clé d’occurrence', (await mine(/^bilan/))[0].id !== kb);
 
   // 4. Fiche validée sans ticket : 7 à 45 jours après la décision
@@ -125,7 +125,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await setup(await valid(-10, { status: 'test' }));
   ok('Fiche repassée « En test » : pas de rappel', !(await mine(/^valid\|/)).length);
   await setup(await valid(-10)); const kv = (await mine(/^valid\|/))[0].id;
-  await p.evaluate(() => { S.discovery[0].decisions[0].date = addDays(todayS(), -12); render(); });
+  await p.evaluate(() => { S.discovery[0].decisions[0].date = addWorkDays(todayS(), -12); render(); });
   ok('Nouvelle décision de validation : autre clé d’occurrence', (await mine(/^valid\|/))[0].id !== kv);
 
   // 5. Échappement, silence sans backlog lu, aucune écriture

@@ -19,7 +19,7 @@ const sprWork = i => !i.subtask && i.level <= 0;
 const sprPts = l => l.reduce((a, i) => a + (num(i.sp) || 0), 0);
 const sprPt = n => `${fcPts(n)} pt${n >= 2 ? 's' : ''}`;
 const sprVel = v => v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`;
-const sprWhen = d => { const k = d2n(d) - d2n(todayS()); return k === 0 ? 'aujourd’hui' : k > 0 ? `dans ${k} j` : `il y a ${-k} j`; };
+const sprWhen = d => { const k = daysUntil(d); return k === 0 ? 'aujourd’hui' : k > 0 ? `dans ${k} j` : `il y a ${-k} j`; };
 function sprintNeed() {
   if (!J().fields.sprint) return 'Associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») pour voir si le prochain sprint est prêt.';
   if (!Object.values(S.issues).some(i => Array.isArray(i.sprints))) return 'Relisez le backlog (« Synchroniser ») pour connaître les sprints des tickets.';
@@ -40,8 +40,8 @@ function sprintIndex() {
 const sprLast = i => { const l = i.sprints || []; return l.length ? l[l.length - 1].name : ''; };
 // Temps d'un sprint : { len (jours), left (jours restants, null sans date de fin), elapsed (jours écoulés, null sans date de début), near (fin proche) }
 function sprTime(s, today) {
-  const len = s.start && s.end ? d2n(s.end) - d2n(s.start) : fcDays(fcHistory()).n, left = s.end ? d2n(s.end) - d2n(today) : null;
-  return { len, left, elapsed: s.start ? d2n(today) - d2n(s.start) : null, near: left !== null && left <= Math.max(1, Math.ceil(len / 3)) };
+  const len = s.start && s.end ? workDays(s.start, s.end) : fcDays(fcHistory()).n, left = s.end ? workDays(today, s.end) : null;
+  return { len, left, elapsed: s.start ? workDays(s.start, today) : null, near: left !== null && left <= Math.max(1, Math.ceil(len / 3)) };
 }
 // Chiffres d'un sprint partagés par la Sprint review et le Suivi du sprint : tickets du sprint, terminés (dernier sprint du ticket),
 // engagement figé au sprint planning (engagés terminés, ajoutés, retirés), objectif et d'où il vient
