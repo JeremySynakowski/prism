@@ -88,6 +88,26 @@ const PAIRS = [
     });
     const realBad = real.filter(([, r]) => r < 4.5).map(([c, r]) => `${c} : ${r.toFixed(2)}:1`);
     ok(`Contrastes ${name} : pastille d'avertissement, bouton principal, types, étiquette IA à 4,5:1 au moins`, !realBad.length, realBad.join(' | '));
+    // Contrôles natifs dans le thème affiché ; story terminée de la story map et bouton inactif lisibles (AA), sans opacité
+    const nat = await p.evaluate(() => {
+      const box = document.createElement('div');
+      box.innerHTML = '<div class="panel"><div class="scard done"><div><button class="link">Story terminée</button></div><div class="m"><span>PAY-1</span></div></div>'
+        + '<button class="btn" disabled>Inactif</button><button class="btn primary" disabled>Principal inactif</button></div>';
+      document.querySelector('main').appendChild(box);
+      const parse = s => s.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+      const lum = c => { const [r, g, b] = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const bgOf = el => { for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (!/rgba\(.*,\s*0\)$|transparent/.test(c)) return c; } return 'rgb(255,255,255)'; };
+      const ratio = el => { const l1 = lum(parse(getComputedStyle(el).color)), l2 = lum(parse(bgOf(el))); return +((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2); };
+      const card = box.querySelector('.scard'), [b1, b2] = box.querySelectorAll('.btn');
+      const out = { scheme: getComputedStyle(document.documentElement).colorScheme, cardOp: getComputedStyle(card).opacity, cardBorder: getComputedStyle(card).borderTopStyle,
+        title: ratio(card.querySelector('.link')), key: ratio(card.querySelector('.m span')), b1: ratio(b1), b2: ratio(b2),
+        b1Op: getComputedStyle(b1).opacity, b2Op: getComputedStyle(b2).opacity, b1Border: getComputedStyle(b1).borderTopStyle, b2Border: getComputedStyle(b2).borderTopStyle };
+      box.remove(); return out;
+    });
+    ok(`Thème ${name} : contrôles natifs du navigateur dans le thème (color-scheme)`, nat.scheme === scheme, nat.scheme);
+    ok(`Story map ${name} : story terminée sans opacité, en tirets, textes à 4,5:1 au moins`, nat.cardOp === '1' && nat.cardBorder === 'dashed' && nat.title >= 4.5 && nat.key >= 4.5, JSON.stringify(nat));
+    ok(`Composants ${name} : bouton inactif (simple et principal) sans opacité, en tirets, texte à 4,5:1 au moins`,
+      nat.b1Op === '1' && nat.b2Op === '1' && nat.b1Border === 'dashed' && nat.b2Border === 'dashed' && nat.b1 >= 4.5 && nat.b2 >= 4.5, JSON.stringify(nat));
     if (scheme === 'light') {
       const ty = await p.evaluate(() => ({ body: getComputedStyle(document.body).fontFamily, size: getComputedStyle(document.body).fontSize,
         b: getComputedStyle(document.querySelector('main').appendChild(document.createElement('b'))).fontWeight }));
@@ -120,6 +140,22 @@ const PAIRS = [
     ok(`Composants ${name} : boutons de 32 px de haut au moins`, co.btn >= 32, String(co.btn));
     ok(`Composants ${name} : segment choisi en semi-gras et en relief (pas seulement par la couleur)`, co.onW === '600' && co.offW === '400' && co.onBg !== co.segBg, JSON.stringify(co));
     ok(`Aucune erreur JavaScript (${name})`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  // Mouvement réduit demandé par le système : transitions et animations coupées, sauf le sablier qui tourne toujours
+  {
+    const ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, reducedMotion: 'reduce' });
+    const p = await ctx.newPage();
+    await p.goto(URL0); await p.waitForSelector('nav.tabs');
+    const mv = await p.evaluate(() => {
+      const box = document.createElement('div');
+      box.innerHTML = '<div class="iv-bar"><i style="width:50%"></i></div><span class="spinner"></span>';
+      document.querySelector('main').appendChild(box);
+      const bar = getComputedStyle(box.querySelector('.iv-bar i')), sp = getComputedStyle(box.querySelector('.spinner'));
+      const out = { bar: bar.transitionDuration, spin: sp.animationIterationCount, spinDur: sp.animationDuration };
+      box.remove(); return out;
+    });
+    ok('Mouvement réduit : transitions coupées, le sablier tourne toujours', mv.bar.split(',').every(d => parseFloat(d) === 0) && mv.spin === 'infinite' && parseFloat(mv.spinDur) > 0, JSON.stringify(mv));
     await ctx.close();
   }
   await b.close();
