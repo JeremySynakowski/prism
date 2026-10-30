@@ -890,8 +890,10 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 #su-list h4 { margin: 10px 0 4px; }
 .su-pace-late { color: var(--danger); } .su-pace-ok { color: var(--ok); } .su-pace-ahead { color: var(--ok); }
 
-/* Bouton de navigation (goBtn dans commun.js) : renvoie vers un autre onglet ou une autre vue. Pastille d'accent douce, flèche intégrée qui avance au survol. */
-.btn.go { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+/* Bouton de navigation (goBtn dans commun.js) : renvoie vers un autre onglet ou une autre vue. Pastille d'accent douce, flèche dans un rond plein d'accent, qui avance dans son rond au survol. */
+.btn.go { display: inline-flex; align-items: center; gap: 8px; padding-right: 4px; background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+.btn.go.small { padding-right: 3px; gap: 6px; }
 .btn.go:hover { background: var(--accent-soft); border-color: var(--accent); }
-.btn.go .ico { width: 1em; height: 1em; vertical-align: 0; transition: transform .15s; }
-.btn.go:hover .ico, .btn.go:focus-visible .ico { transform: translateX(3px); }
+.btn.go .go-ico { display: inline-grid; place-items: center; flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--accent); color: var(--on-accent); overflow: hidden; }
+.btn.go .go-ico .ico { width: 1.05em; height: 1.05em; stroke-width: 1.8; vertical-align: 0; transition: transform .15s; }
+.btn.go:hover .go-ico .ico, .btn.go:focus-visible .go-ico .ico { transform: translateX(2px); }

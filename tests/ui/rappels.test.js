@@ -63,9 +63,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   let x = await one(PL);
   ok('Planning à J−2 : texte, bouton « Préparer », « C’est fait » et « Plus tard » toujours visibles', x.text === 'Préparer le sprint planning du Sprint 13'
     && JSON.stringify(x.btns) === '["Préparer","C’est fait","Plus tard"]' && x.when.includes(short(await day(2))), JSON.stringify(x));
-  // Convention des boutons de navigation (goBtn) : classe « go », flèche décorative, libellé sans flèche, nulle part sur l'Accueil
-  const gb = await p.$$eval('#view .btn.go', l => l.map(b => ({ t: b.textContent.trim(), svg: !!b.querySelector('svg.ico[aria-hidden="true"]') })));
-  ok('Boutons de navigation de l’Accueil : classe « go », flèche en icône décorative, libellé sans « → »', gb.length >= 3 && gb.every(b => b.svg && !b.t.includes('→') && b.t.length > 0), JSON.stringify(gb));
+  // Convention des boutons de navigation (goBtn) : classe « go », flèche décorative dans un rond plein d'accent, libellé sans flèche, nulle part sur l'Accueil
+  const gb = await p.$$eval('#view .btn.go', l => l.map(b => { const r = b.querySelector('.go-ico[aria-hidden="true"]'), cs = r && getComputedStyle(r);
+    return { t: b.textContent.trim(), svg: !!(r && r.querySelector('svg.ico')), round: !!cs && cs.borderRadius === '50%' && cs.backgroundColor === getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().replace(/^#(..)(..)(..)$/, (_, a, c, d) => `rgb(${parseInt(a, 16)}, ${parseInt(c, 16)}, ${parseInt(d, 16)})`) }; }));
+  ok('Boutons de navigation de l’Accueil : classe « go », flèche décorative dans un rond d’accent, libellé sans « → »', gb.length >= 3 && gb.every(b => b.svg && b.round && !b.t.includes('→') && b.t.length > 0), JSON.stringify(gb));
   ok('Aucun bouton de l’Accueil ne finit par une flèche en caractère', await p.$$eval('#view button', l => l.every(b => !/[→➔➜]\s*$/.test(b.textContent))));
   ok('Sous-ligne : tickets pas prêts', /^\d+ tickets? pas prêts?$/.test(x.sub) || /pas prêts?/.test(x.sub), x.sub);
   await p.evaluate(() => Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => { if (s.name === 'Sprint 13') s.goal = ''; })));
