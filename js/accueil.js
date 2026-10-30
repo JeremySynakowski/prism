@@ -96,7 +96,8 @@ function homeHello(r) {
   const stale = age >= HOME_STALE ? `<p class="home-stale" id="home-stale"><span class="home-warn">${ico('warn')}</span> Backlog lu il y a ${plural(age, 'jour')} : pensez à le relire (« Synchroniser », en haut).</p>` : '';
   // « Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
   const jira = jiraSess.authenticated ? '' : '<button class="btn primary small" data-act="goto" data-tab="jira">Connecter Jira</button>';
-  return `<section class="home-head"><div><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}</div>${jira}</section>`;
+  // Sous la date (et l'avertissement éventuel) : la liste « À faire » (afaire.js)
+  return `<section class="home-head"><div class="home-hi"><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}${todoHTML()}</div>${jira}</section>`;
 }
 // ① Changements constatés par la dernière lecture (S.changes, voir jira.js)
 function homeChanges() {

@@ -44,12 +44,13 @@ const DB = {
     S.interviews : synthèses d'entretien sous pseudonyme, rattachées aux fiches de cadrage (entretiens.js)
     S.scrum : événements de sprint menés par le PO ; plans : préparation du sprint planning par nom de sprint (planning.js) ;
               reviews : sprint review par nom de sprint (review.js)
+    S.todo : liste « À faire » de l'Accueil, personnelle (afaire.js) ; forme contrôlée par todoClean
     Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
     rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], scrum: { plans: [], reviews: [] }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], scrum: { plans: [], reviews: [] }, todo: { items: [], auto: {} }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -66,6 +67,7 @@ function loadState(st) {
     S.refinement = refClean(S.refinement);
     S.interviews = itwClean(S.interviews);
     S.scrum = scrumClean(S.scrum);
+    S.todo = todoClean(S.todo);
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     S.relMigrated = st.relMigrated === true;
@@ -125,6 +127,21 @@ function scrumClean(v) {
       note: str(r.note, 4000), feedback: (Array.isArray(r.feedback) ? r.feedback : []).filter(f => o(f) && typeof f.id === 'string' && typeof f.text === 'string' && f.text.trim())
         .map(f => ({ id: f.id, text: f.text.slice(0, 1000), kind: ['idea', 'prio', 'note'].includes(f.kind) ? f.kind : 'note', key: str(f.key, 40) })) }));
   return { plans, reviews };
+}
+/* Liste « À faire » de l'Accueil : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
+   items : [{ id, text, due, week, key, done, created }] ; due : échéance (AAAA-MM-JJ) ou '' (sans date) ; week : échéance
+   « à la semaine » (due = dimanche de cette semaine) ; key : ticket Jira facultatif ; done : date où la tâche a été faite, ''
+   sinon ; created : date de création. Les tâches faites depuis plus de 30 jours sont purgées ici, donc au chargement.
+   auto : rappels automatiques (réservé, vide pour l'instant). */
+const TODO_KEY = /^[A-Z][A-Z0-9_]*-\d+$/, TODO_KEEP = 30, TODO_MAX_ITEMS = 500;
+function todoClean(v) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), d = x => isDate(x) ? x : '', min = addDays(todayS(), -TODO_KEEP), seen = new Set();
+  const items = (o(v) && Array.isArray(v.items) ? v.items : []).filter(x => o(x) && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id) && !seen.has(x.id)
+    && typeof x.text === 'string' && x.text.trim() && seen.add(x.id))
+    .map(x => ({ id: x.id, text: x.text.replace(/\s+/g, ' ').trim().slice(0, 300), due: d(x.due), week: x.week === true && !!d(x.due),
+      key: typeof x.key === 'string' && TODO_KEY.test(x.key) ? x.key : '', done: d(x.done), created: d(x.created) }))
+    .filter(x => !x.done || x.done >= min).slice(0, TODO_MAX_ITEMS);
+  return { items, auto: o(v) && o(v.auto) ? v.auto : {} };
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est

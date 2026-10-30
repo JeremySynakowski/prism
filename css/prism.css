@@ -692,7 +692,7 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 
 /* ---- Accueil : tableau de bord ---- */
 /* Message d'accueil : bandeau doux (bleu très pâle vers un léger mauve, texte foncé, deux cercles discrets) */
-.home-head { --hero-b: var(--note); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between;
+.home-head { --hero-b: var(--note); position: relative; overflow: hidden; display: flex; align-items: flex-start; justify-content: space-between;
   gap: 16px; flex-wrap: wrap; margin: 4px 0 32px; padding: 26px 30px; border-radius: 16px; border: 1px solid var(--line); box-shadow: var(--shadow);
   background: radial-gradient(circle at 92% -20%, color-mix(in srgb, var(--accent) 14%, transparent) 0 120px, transparent 121px),
     radial-gradient(circle at 78% 130%, color-mix(in srgb, var(--hero-b) 10%, transparent) 0 90px, transparent 91px),
@@ -700,6 +700,42 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .home-head h2 { margin: 0; font-size: var(--t-2xl); font-weight: 600; letter-spacing: -.01em; }
 .home-day { margin: 6px 0 0; color: var(--muted); font-size: var(--t-lg); }
 .home-stale { display: inline-block; margin: 12px 0 0; padding: 4px 12px; border-radius: 999px; font-size: var(--t-sm); background: var(--warn-soft); color: var(--warn); }
+/* Liste « À faire » (afaire.js) : carte pleine dans le bandeau, sous la date ; à droite du bandeau, seulement « Connecter Jira » */
+.home-hi { flex: 1; min-width: 0; }
+.home-todo { margin-top: 18px; max-width: 860px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 8px; box-shadow: var(--shadow-raise); }
+.home-todo-head { display: flex; align-items: center; gap: 10px; }
+.home-todo-head h3 { margin: 0; font-size: var(--t-lg); font-weight: 600; }
+.home-todo-head h3 .muted { font-weight: 400; }
+.home-todo-head h3:focus { outline: none; }
+.home-todo-head h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.home-todo-head .btn { margin-left: auto; }
+.home-todo-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.home-todo-item { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; min-height: 38px; padding: 3px 0; border-top: 1px solid var(--line); }
+.home-todo-item input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+/* Le libellé se coupe (texte complet en infobulle), jamais la clé du ticket */
+.home-todo-txt { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.home-todo-txt > label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; cursor: pointer; }
+.home-todo-txt .key { flex: none; margin: 0; }
+.home-todo-item.done s { color: var(--muted); }
+.home-todo-when { font-size: var(--t-sm); color: var(--muted); white-space: nowrap; text-align: right; }
+.home-todo-when.late { color: var(--warn); font-weight: 600; }
+.home-todo-when .ico { vertical-align: -2px; }
+.home-todo-acts { display: flex; gap: 4px; justify-content: flex-end; }
+.home-todo-foot { display: flex; align-items: flex-start; gap: 16px; padding: 6px 0 2px; border-top: 1px solid var(--line); font-size: var(--t-sm); }
+.home-todo-foot > .link { font-weight: 600; color: var(--accent); }
+.home-todo-done { flex: 1; min-width: 0; }
+.home-todo-done summary { cursor: pointer; color: var(--muted); }
+.home-todo-empty { margin: 4px 0; color: var(--muted); }
+.home-todo-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.home-todo-form .td-text { flex: 1 1 240px; width: auto; min-width: 0; }
+.home-todo-form .td-due { width: 150px; }
+.home-todo-form .td-date { width: 150px; }
+.home-todo-form .td-key { width: 140px; }
+.home-todo-form [hidden] { display: none; }
+/* Action discrète (bordure et fond transparents) ; texte lu par les seuls lecteurs d'écran */
+.btn.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.btn.quiet:hover { background: var(--panel2); color: var(--text); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* Rangée d'indicateurs : tuiles cliquables (chiffre clé, petit visuel, détail) */
 .home-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 28px; }
 .home-kpi { position: relative; display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; padding: 14px 16px 12px; min-height: 128px;
