@@ -47,6 +47,11 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
       { id: 'f2', title: 'Paiement fractionné', status: 'test', jiraKey: 'PAY-10', analysisKey: '' },
       { id: 'f3', title: 'Carte cadeau', status: 'explore', jiraKey: '', analysisKey: '' }];
     S.changes = { at: Date.now(), since: Date.now() - 3600000, added: ['PAY-100'], done: [], changed: [{ key: 'PAY-101', what: [{ f: 'status', from: 'À faire', to: 'En cours' }] }], removed: [] };
+    // Liste « À faire » de l'Accueil : une tâche en retard, une du jour, une de la semaine, une faite
+    S.todo.items.push({ id: 'td1', text: 'Relancer Julie sur les maquettes du paiement fractionné', due: addDays(t, -2), week: false, key: 'PAY-10', done: '', created: addDays(t, -6) },
+      { id: 'td2', text: 'Préparer la démo pour le comité produit', due: t, week: false, key: '', done: '', created: t },
+      { id: 'td3', text: 'Relire les critères d’acceptation du paiement QR code', due: addDays(t, 6 - (new Date(t + 'T12:00:00').getDay() + 6) % 7), week: true, key: '', done: '', created: t },
+      { id: 'td4', text: 'Envoyer le compte rendu de la review', due: addDays(t, -1), week: false, key: '', done: addDays(t, -1), created: addDays(t, -3) });
     save(); go('home');
   });
 

@@ -140,6 +140,18 @@ ACCUEIL
   le jour où il en est (« jour 6 sur 14 du Sprint 12 »). Si le backlog n'a
   pas été relu depuis plus d'un jour, un avertissement vous le rappelle.
   « Connecter Jira » s'y affiche tant que Jira n'est pas connecté.
+- À faire : sous la date, votre liste de tâches personnelles. « + Ajouter
+  une tâche » ouvre la saisie : le texte, l'échéance (Aujourd'hui, Cette
+  semaine, une date ou Sans date) et, si vous voulez, un ticket Jira
+  (PAY-12) ; Entrée ajoute la tâche, Échap ferme la saisie. Cochez une
+  tâche quand elle est faite : elle reste barrée jusqu'au soir, puis passe
+  dans « N tâches faites » (7 derniers jours) ; elle est effacée après 30
+  jours. Une tâche non faite dont l'échéance est passée s'affiche « En
+  retard », avec « Demain » et « Semaine prochaine » pour la reporter :
+  Prism ne la reporte ni ne l'efface tout seul. × supprime une tâche.
+  Au-delà de 5 tâches, « + N autres » affiche la suite. La liste vous est
+  propre : elle suit vos sauvegardes et la synchronisation entre vos
+  postes, mais n'est jamais envoyée à Jira ni à l'IA.
 - Tableau de bord : en haut, cinq indicateurs ; cliquez sur l'un d'eux
   pour ouvrir le détail. « Backlog » : tickets ouverts et barre à faire /
   en cours / terminés. « Prochain sprint » : points engagés face à la

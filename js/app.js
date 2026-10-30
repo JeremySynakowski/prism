@@ -56,6 +56,13 @@ const ACT = {
   'rv-fb-del': a => rvFbDel(a.dataset.id),
   'rv-copy': () => rvCopy(),
   'rv-help': a => rvHelp(a.dataset.sec),
+  'td-open': () => todoToggleForm(),
+  'td-add': () => todoAdd(),
+  'td-cancel': () => todoCancel(),
+  'td-move': a => todoMove(a.dataset.id, a.dataset.to),
+  'td-del': a => todoDel(a.dataset.id),
+  'td-more': () => todoMore(),
+  'td-done': () => todoDoneToggle(),
   'health-settings': () => { closeDrawer(); go('settings'); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
@@ -176,7 +183,7 @@ const ACT = {
   'pc-now': () => pcCheck(true),
   'pc-off': () => pcSetFolder(''),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, entretiens, séances de refinement, préparations de sprint, sprint reviews, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, entretiens, séances de refinement, préparations de sprint, sprint reviews, liste À faire, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
       + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
     await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },
@@ -199,6 +206,7 @@ document.addEventListener('input', e => {
   if (d.rm === 'title') { S.settings.roadmap.title = el.value; saveSoon(); return; }
   if (d.j) { J()[d.j] = d.j === 'project' ? el.value.trim().toUpperCase() : el.value.trim(); saveSoon(); return; }
   if (d.iv === 'input') { IV.input = el.value; return; }
+  if (d.td) { tdDraft()[d.td] = el.value; return; }
   if (d.disc) { discInput(el); return; }
   if (d.hyp) { discHypInput(el); return; }
   if (d.bil) { discRevInput(el); return; }
@@ -235,6 +243,8 @@ document.addEventListener('change', async e => {
   if (el.id === 'iv-aikey') { paintInvest(); return; }
   if (d.ivai) { save(); return; }
   if (d.iv === 'input') { paintInvest(); return; }
+  if (d.td === 'due') { tdDraft().due = el.value; $('#td-date').hidden = el.value !== 'date'; return; }
+  if (d.tdCheck) { todoCheck(d.tdCheck, el.checked); return; }
   if (d.disc) { discChange(el); return; }
   if (d.hyp) { discHypChange(el); return; }
   if (d.bil) { discRevChange(el); return; }
@@ -339,6 +349,9 @@ $$('nav.tabs .tab-group').forEach(g => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ref === 'q') { e.preventDefault(); return refAddFirst(); }
+  // Liste « À faire » de l'Accueil : Entrée ajoute la tâche, Échap ferme la saisie
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.dataset.td) { e.preventDefault(); return todoAdd(); }
+  if (e.key === 'Escape' && e.target.closest && e.target.closest('#home-todo-form') && !$('#modal-root .modal-back')) { e.preventDefault(); return todoCancel(); }
   if (e.key === 'Enter' && e.target.id === 'pl-new') { e.preventDefault(); return plNew(); }
   if (e.key === 'Enter' && e.target.id === 'pl-add') { e.preventDefault(); return plAdd(e.target.value); }
   if (e.key === 'Enter' && (e.target.id === 'rv-fb-text' || e.target.id === 'rv-fb-key')) { e.preventDefault(); return rvFbAdd(); }
