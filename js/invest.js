@@ -22,7 +22,7 @@ const IV = {
   input: '', picked: {}, running: false, controller: null, runId: 0, msg: null, aiMsg: null, run: null, timer: null, early: null,
   cur: null, ui: { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {} },
 };
-function ivResetUi() { IV.ui = { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {} }; }
+function ivResetUi() { IV.ui = { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {}, more: {} }; }
 
 function featureKeyOf(input, key) { const m = String(key || input || '').match(/\b([A-Z][A-Z0-9]+-\d+)\b/i); if (m) return m[1].toUpperCase(); let h = 0; for (const c of String(input || '')) h = (h * 31 + c.charCodeAt(0)) | 0; return 'libre:' + (h >>> 0).toString(36); }
 function hasReviewWork(s) { return !!(s && Array.isArray(s.stories) && s.stories.some(x => (x.reviewStatus && x.reviewStatus !== 'pending') || x.edited || x.regenerated || x.splitGroup)); }
@@ -280,14 +280,40 @@ function editFormHtml(x, i) {
     <div id="edit-error-${i}"></div>
     <div class="toolbar" style="margin-top:10px"><button class="btn primary" data-act="iv-story" data-op="save" data-index="${i}">Enregistrer</button><button class="btn" data-act="iv-story" data-op="cancel" data-index="${i}">Annuler</button></div></div>`;
 }
+const IV_MAIN = ['objective', 'businessValue', 'scenarios'];
+const IV_SHORT = { context: 'Contexte', dependencies: 'Dépendances', risks: 'Risques', technicalInfo: 'Infos techniques', businessRules: 'Règles métier', docLinks: 'Liens doc', dashboardLinks: 'Tableau de bord' };
+const IV_ST_ICON = { pending: '<span class="iv-toc-o" aria-hidden="true"></span>', accepted: ico('check'), rejected: ico('x') };
+// Sommaire collant des User Stories : une pastille par US (icône + identifiant + titre), clic = aller à la carte
+function ivTocHTML(st) {
+  const c = { pending: 0, accepted: 0, rejected: 0 }; st.forEach(x => c[x.reviewStatus || 'pending']++);
+  return `<nav class="iv-toc" aria-label="Sommaire des User Stories"><div class="iv-toc-head"><span class="iv-toc-legend"><b>${plural(st.length, 'US', 'US')}</b>
+    <span>${IV_ST_ICON.pending} ${c.pending} à valider</span><span>${IV_ST_ICON.accepted} ${plural(c.accepted, 'acceptée')}</span><span>${IV_ST_ICON.rejected} ${plural(c.rejected, 'rejetée')}</span></span>
+    <button class="btn small" data-act="iv-next" ${c.pending ? '' : 'disabled'} title="${c.pending ? 'Aller à la prochaine US encore à valider' : 'Toutes les US sont traitées'}">Prochaine à valider ${ico('down')}</button></div>
+    <ul class="iv-toc-list">${st.map((x, k) => { const r = x.reviewStatus || 'pending', lab = r === 'accepted' ? 'acceptée' : r === 'rejected' ? 'rejetée' : 'à valider';
+      return `<li><button class="iv-toc-i rv-${r}" data-act="iv-goto" data-index="${k}" title="${esc((x.id || 'US') + ' : ' + (x.title || '') + ' (' + lab + ')')}">${IV_ST_ICON[r]}<b>${esc(x.id || 'US')}</b><span class="iv-toc-t">${esc(x.title || '')}</span><span class="sr-only"> (${lab})</span></button></li>`; }).join('')}</ul></nav>`;
+}
+function ivGoto(i) {
+  const el = document.getElementById('iv-us-' + i); if (!el) return;
+  const toc = $('.iv-toc'), top = $('header.top');
+  const y = el.getBoundingClientRect().top + scrollY - (top ? top.offsetHeight : 0) - (toc ? toc.offsetHeight : 0) - 12;
+  scrollTo({ top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  el.focus({ preventScroll: true });
+}
+// Prochaine US à valider sous le sommaire, sinon la première de la liste
+function ivNext() {
+  const toc = $('.iv-toc'), limit = (toc ? toc.getBoundingClientRect().bottom : 0) + 24;
+  const todo = ivStories().map((x, k) => k).filter(k => (ivStories()[k].reviewStatus || 'pending') === 'pending'); if (!todo.length) return;
+  ivGoto(todo.find(k => { const el = document.getElementById('iv-us-' + k); return el && el.getBoundingClientRect().top > limit; }) ?? todo[0]);
+}
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.iv-more') && IV.ui) IV.ui.more[d.dataset.index] = d.open; }, true);
 function storyCardHTML(x, i) {
   const u = IV.ui, st = x.reviewStatus || 'pending', isAi = Boolean(x.quality && String(x.quality).includes('IA')), ready = aiReady(), busy = u.busy === i;
   const head = `<div class="iv-head"><span class="iv-id">${esc(x.id || 'US')}</span><span class="iv-title">${esc(x.title || '')}</span>
     <span class="iv-tag ${isAi ? 'ai' : ''}">${isAi ? `${ico('ai')} IA` : 'LOCAL'}</span><span class="iv-tag rv-${st}">${REVIEW_LABELS[st]}</span>
     ${x.edited ? '<span class="iv-tag ed">MODIFIÉE</span>' : ''}${x.regenerated ? '<span class="iv-tag ed">RÉGÉNÉRÉE</span>' : ''}
     ${x.splitGroup ? `<span class="iv-tag ai" title="Issue du découpage de : ${esc(x.splitFrom && (x.splitFrom.title || x.splitFrom.story) || '')}">${ico('cut')} DÉCOUPAGE ${x.splitPart}/${x.splitTotal}</span>` : ''}</div>`;
-  if (st === 'rejected') return `<div class="iv-story rejected">${head}<div class="toolbar" style="padding:8px 14px;margin:0"><span class="muted" style="flex:1">${esc(x.story || '')}</span><button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}">Rétablir</button></div></div>`;
-  if (u.editing === i) return `<div class="iv-story ${st}">${head}${editFormHtml(x, i)}</div>`;
+  if (st === 'rejected') return `<div class="iv-story rejected" id="iv-us-${i}" tabindex="-1">${head}<div class="toolbar" style="padding:8px 14px;margin:0"><span class="muted" style="flex:1">${esc(x.story || '')}</span><button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}">Rétablir</button></div></div>`;
+  if (u.editing === i) return `<div class="iv-story ${st}" id="iv-us-${i}" tabindex="-1">${head}${editFormHtml(x, i)}</div>`;
   const note = u.notes[i];
   const regen = u.regen === i ? `<div class="iv-panel"><label class="f" for="regen-${i}">Consigne pour l’IA (facultatif)</label><input type="text" class="f-input" id="regen-${i}" value="${esc(u.regenText)}" placeholder="Ex. : découper plus finement, ajouter les cas d’erreur, rôle = gestionnaire…" ${busy ? 'disabled' : ''}>
     <div class="toolbar" style="margin:8px 0 0"><button class="btn primary small" data-act="iv-story" data-op="regen-run" data-index="${i}" ${busy ? 'disabled' : ''}>${busy ? 'Régénération en cours…' : 'Lancer la régénération'}</button><button class="btn small" data-act="iv-story" data-op="regen-cancel" data-index="${i}" ${busy ? 'disabled' : ''}>Annuler</button></div></div>` : '';
@@ -301,7 +327,11 @@ function storyCardHTML(x, i) {
     <span class="grow"></span>${b('csv', 'Exporter (CSV)', 'title="Exporter cette seule US pour l’importeur CSV de Jira"')}${b('copy-title', 'Copier le titre')}${b('copy-desc', 'Copier la description', '', 'primary')}</div>`;
   const src = (x.sourceEvidence || []).filter(Boolean).join(' | ') || x.requirement || x.source || '';
   const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? ico('check', 'respecté') : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">${ico('idea')} ${esc(x.notes)}</div>` : ''}</details>`;
-  return `<div class="iv-story ${st}">${head}<div class="iv-body"><div class="tpl">${TEMPLATE_SECTIONS.map(sec => { const c = sectionContentHtml(sec, x); return `<div class="tpl-sec tone-${sec.tone}"><div class="tpl-label">${ico(TONE_ICON[sec.tone] || 'note')} ${esc(sec.label)}</div>${c || '<div class="muted">—</div>'}</div>`; }).join('')}</div>
+  const tplSec = sec => { const c = sectionContentHtml(sec, x); return `<div class="tpl-sec tone-${sec.tone}"><div class="tpl-label">${ico(TONE_ICON[sec.tone] || 'note')} ${esc(sec.label)}</div>${c || '<div class="muted">—</div>'}</div>`; };
+  // L'essentiel se lit d'abord (objectif, valeur, critères d'acceptation) ; le reste est replié, sans section vide
+  const main = IV_MAIN.map(k => TEMPLATE_SECTIONS.find(sec => sec.key === k)), more = TEMPLATE_SECTIONS.filter(sec => !IV_MAIN.includes(sec.key) && sectionContentHtml(sec, x));
+  const moreHtml = more.length ? `<details class="iv-more" data-index="${i}" ${u.more[i] ? 'open' : ''}><summary>Plus de détails : ${more.map(sec => esc(IV_SHORT[sec.key] || sec.label)).join(', ')}</summary><div class="tpl">${more.map(tplSec).join('')}</div></details>` : '';
+  return `<div class="iv-story ${st}" id="iv-us-${i}" tabindex="-1">${head}<div class="iv-body"><div class="tpl">${main.map(tplSec).join('')}</div>${moreHtml}
     ${invest}${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin-top:10px">${esc(note.text)}</div>` : ''}${regen}${split}${actions}</div></div>`;
 }
 function contextHTML(d) {
@@ -333,7 +363,7 @@ function ivResultsHTML() {
       <div class="toolbar" style="margin:0"><button class="btn" data-act="iv-copyall" ${res && !IV.running && st.length ? '' : 'disabled'}>Copier tout</button>
       <button class="btn" data-act="iv-csv" title="Fichier CSV à importer dans Jira (import CSV natif) : une Story par US gardée, rattachée au ticket ${esc(lvl1Label())} si possible" ${res && !IV.running && st.length ? '' : 'disabled'}>Exporter pour Jira (CSV)</button></div></div>
     ${contextHTML(view)}
-    ${IV.running ? `<div class="empty">Ticket ${esc(lvl1Label())} récupéré. Analyse des documents et génération des User Stories en cours…</div>` : st.length ? st.map(storyCardHTML).join('') : '<div class="empty">Aucune User Story validée n’a été générée.</div>'}
+    ${IV.running ? `<div class="empty">Ticket ${esc(lvl1Label())} récupéré. Analyse des documents et génération des User Stories en cours…</div>` : st.length ? (st.length > 1 ? ivTocHTML(st) : '') + st.map(storyCardHTML).join('') : '<div class="empty">Aucune User Story validée n’a été générée.</div>'}
   </section>`;
 }
 function paintInvest() { [['#iv-featinfo', ivFeatInfoHTML], ['#iv-docs', ivDocsHTML], ['#iv-results', ivResultsHTML]].forEach(([id, f]) => { const el = $(id); if (el) el.innerHTML = f(); }); }
