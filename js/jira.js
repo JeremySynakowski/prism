@@ -143,7 +143,7 @@ async function jiraSync(auto = false) {
     save(); render(); if (drawerKey) renderDrawer();
     const n = chgCount(S.changes);
     // Lecture automatique : notification seulement s'il y a du nouveau
-    if (!auto) toast(`Jira synchronisé : ${list.length} ticket(s)${n ? ` · ${n} changement${n > 1 ? 's' : ''}` : ''}`, 'ok');
+    if (!auto) toast(`Jira synchronisé : ${plural(list.length, 'ticket')}${n ? ` · ${n} changement${n > 1 ? 's' : ''}` : ''}`, 'ok');
     else if (n) toast(`Jira relu automatiquement : ${n} changement${n > 1 ? 's' : ''}`, 'ok');
     if (raw.length >= 5000) toast('Limite de 5 000 tickets atteinte : affinez la requête JQL (onglet Jira)', 'err');
   } catch (e) { toast(e.message, 'err'); }
@@ -151,7 +151,7 @@ async function jiraSync(auto = false) {
 }
 // Bandeau du haut : lecture en cours, ou heure de la dernière lecture et changements
 function syncLabel() {
-  if (jiraBusy) return `Lecture de Jira…${jiraBusy.n ? ` ${jiraBusy.n} ticket(s)` : ''}`;
+  if (jiraBusy) return `Lecture de Jira…${jiraBusy.n ? ` ${plural(jiraBusy.n, 'ticket')}` : ''}`;
   if (!S.lastSync) return '';
   const d = new Date(S.lastSync), t = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const day = d.toDateString() === new Date().toDateString() ? `Lu à ${t}`
@@ -315,7 +315,7 @@ async function jiraFields() {
       for (const re of [].concat(res)) { const m = j.allFields.find(f => re.test(f.name) && (!type || f.type === type)); if (m) { j.fields[k] = m.id; break; } }
     });
     if (!j.fields.sprint) { const m = j.allFields.find(f => /gh-sprint$/.test(f.custom) || /^sprint$/i.test(f.name)); if (m) j.fields.sprint = m.id; }
-    save(); render(); toast(`${j.allFields.length} champ(s) personnalisé(s) trouvé(s)`, 'ok');
+    save(); render(); toast(`${plural(j.allFields.length, 'champ')} personnalisé${sx(j.allFields.length)} trouvé${sx(j.allFields.length)}`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
 /* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
@@ -350,7 +350,7 @@ function viewJira() {
   ${HAS_PROXY ? '' : `<div class="warnbox"><b>Connexion Jira indisponible.</b> Prism a été ouvert directement. Fermez cet onglet et lancez <b>Lancer-Prism.cmd</b>.</div>`}
   <section class="panel">
     <h2>Connexion à Jira Cloud</h2>
-    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande : « Envoyer vers Jira » (onglet WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
+    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande et après aperçu : « Envoyer vers Jira » (onglet WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous, et « Figer l’engagement » (Sprint planning) peut mettre à jour le sprint des tickets. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
     ${jiraSess.authenticated ? `<div class="okbox">Connecté à <b>${esc(jiraSess.url)}</b> en tant que <b>${esc(jiraSess.name)}</b> (${esc(jiraSess.email)})${jiraSess.hasSavedToken ? ' · token mémorisé sur ce poste (chiffré par Windows)' : ''}.</div>
       <div class="toolbar"><button class="btn" data-act="jira-logout">Se déconnecter</button>${jiraSess.hasSavedToken ? '<button class="btn danger" data-act="jira-forget">Se déconnecter et oublier le token</button>' : ''}</div>` : `
     <div class="grid3">

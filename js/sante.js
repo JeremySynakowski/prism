@@ -31,9 +31,9 @@ const HEALTH_RULES = [
   { id: 'blocked', label: 'Bloqués par un ticket ouvert', hint: 'liens « bloque » de Jira et dépendances de l’outil',
     test: (i, c) => !isOpen(i) ? '' : (c.blockers[i.key] || []).map(e => `bloqué par ${e.from} (${iss(e.from).status}${e.src === 'local' ? ', dépendance de l’outil' : ''})`).join(' · ') },
   { id: 'parentDone', label: 'Parent terminé, enfants ouverts', hint: 'statut du parent ou des enfants à revoir',
-    test: (i, c) => { const o = c.kids(i).filter(isOpen); return !isOpen(i) && o.length ? `${o.length} enfant(s) encore ouvert(s) : ${keyList(o)}` : ''; } },
+    test: (i, c) => { const o = c.kids(i).filter(isOpen); return !isOpen(i) && o.length ? `${plural(o.length, 'enfant')} encore ouvert${sx(o.length)} : ${keyList(o)}` : ''; } },
   { id: 'kidsDone', label: 'Enfants terminés, parent ouvert', hint: 'le parent peut sans doute être clos',
-    test: (i, c) => { const k = c.kids(i); return isOpen(i) && k.length && k.every(x => !isOpen(x)) ? `${k.length} enfant(s), tous terminés` : ''; } },
+    test: (i, c) => { const k = c.kids(i); return isOpen(i) && k.length && k.every(x => !isOpen(x)) ? `${plural(k.length, 'enfant')}, tous terminés` : ''; } },
   { id: 'dates', label: 'Fin après celle du parent', hint: 'feature qui finit après son epic',
     test: i => {
       const par = i.parent && iss(i.parent), e = ownEnd(i), pe = par ? ownEnd(par) : '';

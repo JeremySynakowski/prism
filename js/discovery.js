@@ -54,6 +54,8 @@ function discNew() {
   const t = $('[data-disc="title"]'); if (t) t.focus();
 }
 // « Quand…, je veux…, afin de… » : les mots déjà tapés par l'utilisateur ne sont pas doublés
+// Sous « Job à accomplir » tant que les trois champs sont vides (à la place d'un tiret isolé)
+const DISC_JOB_EMPTY = 'La phrase s’affichera ici dès que vous remplirez « Quand », « Je veux » ou « Afin de ».';
 function discJob(j) {
   const w = String(j.when || '').trim().replace(/^quand\s+/i, ''), v = String(j.want || '').trim().replace(/^je veux\s+/i, ''), a = String(j.so || '').trim().replace(/^afin (de |d[’'])\s*/i, '');
   const parts = [w && 'Quand ' + w, v && 'je veux ' + v, a && (/^[aeiouyéèêàâîôûh]/i.test(a) ? 'afin d’' : 'afin de ') + a].filter(Boolean);
@@ -118,7 +120,7 @@ async function discDelete() {
 // Saisie : enregistrée pendant la frappe, sans redessiner l'onglet (le curseur reste en place)
 function discInput(el) {
   const f = discCur(), k = el.dataset.disc; if (!f || k === 'status') return;   // statut : à « change » (décision éventuelle)
-  if (['when', 'want', 'so'].includes(k)) { f.job = f.job || {}; f.job[k] = el.value; const j = $('#disc-job'); if (j) j.textContent = discJob(f.job) || '—'; }
+  if (['when', 'want', 'so'].includes(k)) { f.job = f.job || {}; f.job[k] = el.value; const j = $('#disc-job'); if (j) j.textContent = discJob(f.job) || DISC_JOB_EMPTY; }
   else f[k] = el.value;
   f.updated = Date.now(); saveSoon();
   if (k === 'title') { const t = $(`.disc-item[data-id="${CSS.escape(f.id)}"] .disc-t`); if (t) t.textContent = f.title || 'Sans titre'; }
@@ -187,7 +189,7 @@ async function discImport(file) {
   if (!list.length) return toast(bad, 'err');
   const added = list.slice(0, 200).map(discClean);
   S.discovery.unshift(...added); DISC.sel = added[0].id; save(); render();
-  toast(`${added.length} fiche(s) importée(s)`, 'ok');
+  toast(`${plural(added.length, 'fiche')} importée${sx(added.length)}`, 'ok');
 }
 
 /* ---- Hypothèses et expériences (test cards) ----
@@ -447,7 +449,7 @@ function discGuideSections() {
       <p>Tant que la fiche n’est pas « Validée », un avertissement le rappelle, sans empêcher la copie. Le nom du ticket (${T}) suit la hiérarchie lue dans Jira : le type juste au-dessus des Stories.</p>
       ${next(`La clé fait l’étape ${stepNo(3)} de la frise et, une fois le ticket terminé, ouvre le bilan ${stepNo(5)}.`)}`, 'Passer à Jira'],
     ['cut', 'Découpage INVEST', `<p>« Découper », dans la barre en haut de la fiche, ouvre le Découpage INVEST avec le texte de la fiche en description libre (sans les hypothèses ni les entretiens). Lancez « Générer les User Stories », avec l’IA configurée ou le moteur local.</p>
-      <p>Une analyse menée à son terme est rattachée à la fiche : le bouton la retrouve et, si la fiche a changé, reprend le texte à jour pour relancer. Dans « Passage à la Delivery » : « Découpage du … : n US, dont n acceptée(s) ».</p>
+      <p>Une analyse menée à son terme est rattachée à la fiche : le bouton la retrouve et, si la fiche a changé, reprend le texte à jour pour relancer. Dans « Passage à la Delivery » : « Découpage du … : n US, dont n acceptées ».</p>
       ${tip('<b>IA :</b> avec l’IA, le texte de la fiche part chez le fournisseur d’IA configuré : n’y mettez pas de données personnelles. Le moteur local, lui, reste sur votre poste.')}
       ${next('Validée, clé Jira et découpage : « Discovery terminée ». Les User Stories se copient, ou s’exportent en CSV pour Jira, depuis le Découpage INVEST.')}`, 'Passer à Jira'],
     ['review', 'Bilan après livraison', `<p>Quand le ticket dont la clé est saisie est <b>terminé</b> dans le backlog lu, l’étape ${stepNo(5)} « Mesurer » apparaît sur la frise, et la section « Mesurer : bilan après livraison » sous la clé Jira. Pour chaque critère de succès : la valeur mesurée, le verdict (Atteint, Partiel, Non atteint) et la date, celle du jour étant proposée au premier verdict.</p>
@@ -492,7 +494,7 @@ function discMatrixHTML(f) {
 }
 function discRiskHTML(f) {
   const r = discRisks(f);
-  return f.status === 'valid' && r.length ? `<div class="warnbox" id="disc-hyp-warn">Fiche « Validée » alors que ${r.length} hypothèse(s) importante(s) ne sont pas confirmées : ${r.join(', ')}. Rien n’est bloqué ; vérifiez qu’elles ne remettent pas la décision en cause.</div>` : '';
+  return f.status === 'valid' && r.length ? `<div class="warnbox" id="disc-hyp-warn">Fiche « Validée » alors que ${plural(r.length, 'hypothèse')} importante${sx(r.length)} ne ${r.length > 1 ? 'sont pas confirmées' : 'est pas confirmée'} : ${r.join(', ')}. Rien n’est bloqué ; vérifiez qu’elles ne remettent pas la décision en cause.</div>` : '';
 }
 
 /* ---- Décision go/no-go : raison, date et hypothèses justificatives, notées au passage à Validée ou Abandonnée ---- */
@@ -500,7 +502,7 @@ function discDecide(f, v, el) {
   const hs = discHyps(f), r = discRisks(f), pre = h => v === 'valid' ? h.verdict === 'confirmed' : h.verdict === 'refuted';
   let done = false;
   const html = `<div id="disc-dec"><p>Fiche « ${esc(f.title || 'Sans titre')} » : passage au statut <b>${esc(discStatus(v))}</b>. Notez pourquoi, pour vous en souvenir et pour l’expliquer.</p>
-    ${v === 'valid' && r.length ? `<div class="warnbox">${r.length} hypothèse(s) importante(s) non confirmée(s) : ${r.join(', ')}. Vous pouvez valider quand même : la décision sera notée.</div>` : ''}
+    ${v === 'valid' && r.length ? `<div class="warnbox">${plural(r.length, 'hypothèse')} importante${sx(r.length)} non confirmée${sx(r.length)} : ${r.join(', ')}. Vous pouvez valider quand même : la décision sera notée.</div>` : ''}
     <label class="f" for="disc-dec-reason">Raison de la décision</label><textarea class="f-input" rows="3" id="disc-dec-reason" placeholder="${v === 'valid' ? 'ex. Smoke test concluant : 4,2 % de clics pour 3 % attendus' : 'ex. Pas de besoin confirmé en entretien'}"></textarea>
     <label class="f" for="disc-dec-date">Date</label><input type="date" class="f-input" id="disc-dec-date" value="${todayS()}" style="max-width:200px">
     ${hs.length ? `<label class="f">Hypothèses qui justifient la décision</label>${hs.map((h, i) => `<label class="disc-dec-h"><input type="checkbox" data-dhyp="${esc(h.id)}" ${pre(h) ? 'checked' : ''}> H${i + 1} · ${esc(short(h.text, 90))} <span class="disc-hc v-${esc(h.verdict)}">${esc(discLabel(DISC_VERDICTS, h.verdict))}</span></label>`).join('')}` : ''}</div>`;
@@ -723,7 +725,7 @@ function viewDiscovery() {
       ${discPart('problem')}${txt(...DISC_TEXT[0])}${txt(...DISC_TEXT[1])}
       ${discPart('job')}<h4 class="disc-h4">Job à accomplir ${discQm('job', 'Job à accomplir')}</h4>
       <div class="grid3">${jobIn('when', 'Quand…', 'la situation')}${jobIn('want', 'je veux…', 'la motivation')}${jobIn('so', 'afin de…', 'le bénéfice attendu')}</div>
-      <p class="muted" style="margin:6px 0 0" id="disc-job">${esc(discJob(j) || '—')}</p>
+      <p class="muted" style="margin:6px 0 0" id="disc-job">${esc(discJob(j) || DISC_JOB_EMPTY)}</p>
       ${discPart('outcome')}${txt(...DISC_TEXT[2])}${discPart('solution')}${txt(...DISC_TEXT[3])}
       ${discPart('behaviors')}${txt(...DISC_TEXT[6])}
       <p class="muted" style="margin:4px 0 0">Un comportement par ligne, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… ») : le découpage INVEST en fait des User Stories, même sans IA.</p>
@@ -740,7 +742,7 @@ function viewDiscovery() {
       ${discPart('delivery')}<h4 class="disc-h4">Passage à la Delivery ${discQm('jira', 'Copier pour Jira')}</h4>
       <p class="muted" style="margin:0 0 8px">Cette fiche deviendra un ticket ${esc(lvl1Label())} dans Jira : « Copier pour Jira », en haut de la fiche, copie son titre et sa description, à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas), puis saisissez ci-dessous la clé de ce ticket.</p>
       ${f.status !== 'valid' ? `<div class="warnbox" id="disc-warn">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}). Vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</div>` : ''}
-      <div class="toolbar"><span class="muted">${an ? `Découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s)` : 'Pas encore découpée en User Stories'}</span>${discQm('cut', 'Découpage INVEST')}
+      <div class="toolbar"><span class="muted">${an ? `Découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${plural(an.stories.filter(x => x.reviewStatus === 'accepted').length, 'acceptée')}` : 'Pas encore découpée en User Stories'}</span>${discQm('cut', 'Découpage INVEST')}
         <span class="grow"></span><button class="btn" data-act="disc-export" title="Télécharger la fiche (fichier .json) pour la partager ou l’importer ailleurs">Exporter la fiche</button><button class="btn danger" data-act="disc-del">Supprimer la fiche</button></div>
       <div class="grid2" style="margin-top:8px"><div><label class="f" for="disc-jiraKey"${tt('jiraKey')}>Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12"${tt('jiraKey')}></div>
         <div id="disc-jira" style="align-self:end">${discJiraHTML(f)}</div></div>

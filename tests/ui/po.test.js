@@ -144,7 +144,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Valeurs envoyées : champs associés et score calculé', JSON.stringify(u104 && u104.fields) === '{"customfield_10016":1,"customfield_10060":41}' && JSON.stringify(u100 && u100.fields) === '{"customfield_10050":13,"customfield_10016":2,"customfield_10060":11}', JSON.stringify([u104, u100]));
   ok('Epic : taille dans « Effort », jamais dans les story points', JSON.stringify(u2 && u2.fields) === '{"customfield_10050":8,"customfield_10070":45,"customfield_10060":0.36}', JSON.stringify(u2));
   const bilan = await p.locator('.modal').last().textContent();
-  ok('Bilan : tickets mis à jour et refus de Jira expliqué', bilan.includes(`${nPreview - 1} ticket(s) mis à jour`) && bilan.includes('PAY-101') && bilan.includes('écran approprié'), bilan);
+  ok('Bilan : tickets mis à jour et refus de Jira expliqué', bilan.includes(`${nPreview - 1} tickets mis à jour`) && bilan.includes('PAY-101') && bilan.includes('écran approprié'), bilan);
   await p.locator('.modal-back button', { hasText: 'Fermer' }).click();
   await p.click('[data-act="wsjf-push"]');
   const again = p.locator('.modal').last().locator('tbody tr');
@@ -430,12 +430,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Sous-tâches exclues', !(await p.textContent('table.sm')).includes('Sous-tâche technique'));
   await p.click('[data-act="sm-versions"]');
   s = await st();
-  ok('Tranches depuis versions R1 / R2', s.slices.some(x => x.name === 'R1') && s.slices.some(x => x.name === 'R2') && s.local['PAY-100'].slice === s.slices.find(x => x.name === 'R1').id);
+  ok('Releases depuis versions R1 / R2', s.slices.some(x => x.name === 'R1') && s.slices.some(x => x.name === 'R2') && s.local['PAY-100'].slice === s.slices.find(x => x.name === 'R1').id);
   const mvp = s.slices.find(x => x.name === 'MVP').id;
   await p.setViewportSize({ width: 1500, height: 2200 });
   const card = p.locator('[data-story="PAY-104"]'); const ci = await card.getAttribute('data-ci');
   await card.dragTo(p.locator(`[data-cell="${ci}"][data-lane="${mvp}"]`));
-  ok('Glisser une story dans la tranche MVP', (await st()).local['PAY-104'].slice === mvp, JSON.stringify((await st()).local['PAY-104']) + ' ci=' + ci + ' mvp=' + mvp);
+  ok('Glisser une story dans la release MVP', (await st()).local['PAY-104'].slice === mvp, JSON.stringify((await st()).local['PAY-104']) + ' ci=' + ci + ' mvp=' + mvp);
   const other = await p.locator('[data-story="PAY-110"]').getAttribute('data-ci');
   await p.locator('[data-story="PAY-110"]').dragTo(p.locator(`[data-cell="${ci}"][data-lane="${mvp}"]`));
   ok('Changement de feature refusé (géré dans Jira)', ci !== other && (await st()).local['PAY-110'].slice !== mvp);
@@ -443,7 +443,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.setViewportSize({ width: 1500, height: 950 });
   await p.click('[data-act="sm-slices"]');
   await p.click('#sl-add');
-  ok('Gérer les tranches : ajout', (await p.locator('#sl-list .slice-row').count()) === (await st()).slices.length);
+  ok('Gérer les releases : ajout', (await p.locator('#sl-list .slice-row').count()) === (await st()).slices.length);
   await p.locator('.modal footer button', { hasText: 'Fermer' }).click();
   await p.selectOption('[data-smsel="filter"]', 'PAY-2');
   ok('Filtre par activité', await p.locator('.sm-act').count() === 1);

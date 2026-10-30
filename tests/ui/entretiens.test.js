@@ -149,7 +149,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Restauration : entretiens repris', !!(await itwBy('P9')) && !!(await itwBy('P3')));
   ok('Synchronisation entre postes : entretiens dans les données envoyées', await p.evaluate(() => 'interviews' in pcPart()));
   const diff = await p.evaluate(() => { const o = clone(pcPart()); o.interviews[0].pains = 'autre'; return pcDiff(pcPart(), o); });
-  ok('Conflit de synchronisation : entretiens signalés', diff.includes('1 entretien(s)'), diff.join(' | '));
+  ok('Conflit de synchronisation : entretiens signalés', diff.includes('1 entretien'), diff.join(' | '));
   ok('État vide pour la synchronisation : tient compte des entretiens', await p.evaluate(() => !pcEmpty()));
 
   // 12. État ancien ou abîmé

@@ -39,7 +39,7 @@ function renderDrawer() {
       <dl class="kv">
         <dt>Statut</dt><dd>${stBadge(i)}</dd>
         ${par ? `<dt>Parent</dt><dd><button class="link" data-act="open" data-key="${esc(par.key)}">${esc(par.key)} · ${esc(par.summary)}</button></dd>` : i.parent ? `<dt>Parent</dt><dd>${esc(i.parent)}</dd>` : ''}
-        ${kids.length ? `<dt>Enfants</dt><dd>${kids.length} ticket(s)</dd>` : ''}
+        ${kids.length ? `<dt>Enfants</dt><dd>${plural(kids.length, 'ticket')}</dd>` : ''}
         ${p ? `<dt>Avancement</dt><dd>${p.done}/${p.total} stories terminées (${p.pct} %)<div class="prog" style="margin-top:4px"><i style="width:${p.pct}%"></i></div></dd>` : ''}
         ${(i.fixVersions || []).length ? `<dt>Versions</dt><dd>${i.fixVersions.map(v => esc(v.name) + (v.date ? ` <span class="muted">(${frDate(v.date)})</span>` : '')).join(', ')}</dd>` : ''}
         ${i.team ? `<dt>Équipe</dt><dd>${esc(i.team)}</dd>` : ''}
@@ -51,7 +51,7 @@ function renderDrawer() {
         <dt>Échéance Jira</dt><dd>${i.due ? frDate(i.due) : '<span class="muted">pas d’échéance</span>'}</dd>
       </dl>
       ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ${ico('ext')}</a></p>` : ''}
-      ${i.level >= 1 ? (() => { const an = analysesOf(i.key); return `<h4>Découpage INVEST</h4>${an ? `<p class="muted" style="margin:4px 0">Analyse du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${an.stories.filter(x => x.reviewStatus === 'accepted').length} acceptée(s).</p>` : ''}
+      ${i.level >= 1 ? (() => { const an = analysesOf(i.key); return `<h4>Découpage INVEST</h4>${an ? `<p class="muted" style="margin:4px 0">Analyse du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${plural(an.stories.filter(x => x.reviewStatus === 'accepted').length, 'acceptée')}.</p>` : ''}
         <button class="btn primary small" data-act="iv-cut" data-key="${esc(i.key)}">${ico('cut')} ${an ? 'Ouvrir le découpage' : 'Découper en User Stories'}</button>`; })() : ''}
       ${discOf(i.key).length ? `<h4>Discovery</h4>${discOf(i.key).map(f => `<p style="margin:4px 0"><button class="link" data-act="disc-open" data-id="${esc(f.id)}">Cadrage Discovery : ${esc(f.title || 'Sans titre')}</button> <span class="disc-st ${esc(f.status)}">${esc(discStatus(f.status))}</span></p>`).join('')}` : ''}
 
@@ -74,8 +74,8 @@ function renderDrawer() {
         <div><label class="f">Objectif / thème</label><input type="text" class="f-input" data-lf="objective" value="${esc(l.objective || '')}" placeholder="ex. Réduire le churn"></div>
         <div><label class="f">Colonne (vue Maintenant / Ensuite)</label><select class="f-input" data-lh="horizon"><option value="">À planifier</option>${S.settings.roadmap.columns.map((c, n) => `<option value="${n}" ${l.horizon === n ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
       </div>
-      ${i.level <= 0 ? `<label class="f">Tranche de la story map</label><select class="f-input" data-lslice="1"${smDoneRel(i.key) ? ` disabled title="${esc('Release livrée : tranche figée')}"` : ''}><option value="">À découper</option>${S.slices.map(s => `<option value="${esc(s.id)}" ${l.slice === s.id ? 'selected' : ''}${relClosed(s) && l.slice !== s.id ? ' disabled' : ''}>${esc(s.name + (relClosed(s) ? ' (livrée)' : ''))}</option>`).join('')}</select>
-        ${smDoneRel(i.key) ? `<p class="muted" style="margin:4px 0">Dans ${esc(relById(smDoneRel(i.key)).name)}, release livrée : tranche figée (effacez sa date de livraison pour la rouvrir).</p>` : ''}` : ''}
+      ${i.level <= 0 ? `<label class="f">Release (story map)</label><select class="f-input" data-lslice="1"${smDoneRel(i.key) ? ` disabled title="${esc('Release livrée : rattachement figé')}"` : ''}><option value="">À découper</option>${S.slices.map(s => `<option value="${esc(s.id)}" ${l.slice === s.id ? 'selected' : ''}${relClosed(s) && l.slice !== s.id ? ' disabled' : ''}>${esc(s.name + (relClosed(s) ? ' (livrée)' : ''))}</option>`).join('')}</select>
+        ${smDoneRel(i.key) ? `<p class="muted" style="margin:4px 0">Dans ${esc(relById(smDoneRel(i.key)).name)}, release livrée : release figée (effacez sa date de livraison pour la rouvrir).</p>` : ''}` : ''}
 
       <h4>Dépendances</h4>
       ${jEdges.map(e => `<div class="attach"><span class="chip">Jira</span><span class="n">${e.from === i.key ? 'Bloque' : 'Bloqué par'} <b>${esc(e.from === i.key ? e.to : e.from)}</b> · ${esc((iss(e.from === i.key ? e.to : e.from) || {}).summary || '')}</span></div>`).join('')}

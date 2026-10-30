@@ -185,7 +185,7 @@ const ACT = {
   'pc-now': () => pcCheck(true),
   'pc-off': () => pcSetFolder(''),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, entretiens, séances de refinement, préparations de sprint, sprint reviews, liste À faire, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, releases, fiches Discovery, entretiens, séances de refinement, préparations de sprint, sprint reviews, liste À faire, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
       + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
     await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },

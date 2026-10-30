@@ -77,6 +77,10 @@ const ico = (n, label = '') => `<svg class="ico" viewBox="0 0 16 16" ${label ? `
 // Numéro d'étape dans un rond (parcours d'une fiche Discovery, aide), à la place des chiffres cerclés Unicode, dessinés autrement d'une police à l'autre
 const stepNo = n => `<span class="step-no">${esc(n)}</span>`;
 function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
+// Nombre accordé : plural(2, 'story', 'stories') → « 2 stories », plural(1, 'ticket') → « 1 ticket » (0 est singulier, comme en français) ; pluriel par défaut : + « s ».
+const plural = (n, one, many) => `${n} ${n > 1 ? (many || one + 's') : one}`;
+// Accord de la fin d'une phrase : « ticket${sx(n)} ouvert${sx(n)} »
+const sx = n => n > 1 ? 's' : '';
 const clone = o => JSON.parse(JSON.stringify(o));
 const num = v => (v === null || v === undefined || v === '' || isNaN(+v)) ? null : +v;
 const fmtSize = b => b < 1024 ? b + ' o' : b < 1048576 ? (b / 1024).toFixed(0) + ' Ko' : (b / 1048576).toFixed(1) + ' Mo';

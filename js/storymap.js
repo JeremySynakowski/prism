@@ -1,4 +1,4 @@
-/* Prism — Onglet Story map : activités, étapes, stories et tranches de release. */
+/* Prism — Onglet Story map : activités, étapes, stories et releases. */
 'use strict';
 
 /* ----------------------------- Story map ----------------------------- */
@@ -100,13 +100,13 @@ function smHTML(m, interactive) {
   m.lanes.forEach(lane => {
     const all = m.cols.flatMap(c => c.stories.filter(s => m.sliceOf(s.key) === lane.id));
     const pts = all.reduce((a, s) => a + (sp(s.key) || 0), 0);
-    h += `<tbody class="sm-lane"><tr><td class="lane-h" colspan="${m.cols.length}"><span class="lane-name">${esc(lane.name)}</span><span class="lane-meta">${all.length} story(s)${pts ? ` · ${pts} pts` : ''}</span></td></tr><tr>`;
+    h += `<tbody class="sm-lane"><tr><td class="lane-h" colspan="${m.cols.length}"><span class="lane-name">${esc(lane.name)}</span><span class="lane-meta">${plural(all.length, 'story', 'stories')}${pts ? ` · ${sprPt(pts)}` : ''}</span></td></tr><tr>`;
     m.cols.forEach((c, ci) => {
       const cards = c.stories.filter(s => m.sliceOf(s.key) === lane.id).map(s => {
         const w = wsjf(s.key);
         return `<div class="scard ${s.cat === 'done' ? 'done' : ''}" ${interactive ? `draggable="true" data-story="${esc(s.key)}" data-ci="${ci}"` : ''}>
           <div>${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}" style="font-weight:400">${esc(s.summary)}</button>` : esc(s.summary)}</div>
-          <div class="m"><span>${simple ? '' : `<span class="key">${esc(s.key)}</span>`}</span><span>${stBadge(s)}</span>${!simple && (sp(s.key) || w !== null) ? `<span>${sp(s.key) ? sp(s.key) + ' pts' : ''}${w !== null ? ' · W ' + fr1(w) : ''}</span>` : ''}</div></div>`;
+          <div class="m"><span>${simple ? '' : `<span class="key">${esc(s.key)}</span>`}</span><span>${stBadge(s)}</span>${!simple && (sp(s.key) || w !== null) ? `<span>${sp(s.key) ? sprPt(sp(s.key)) : ''}${w !== null ? ' · W ' + fr1(w) : ''}</span>` : ''}</div></div>`;
       }).join('');
       h += `<td class="cell" ${interactive ? `data-cell="${ci}" data-lane="${esc(lane.id)}" data-akey="${esc(c.act ? c.act.key : '')}"${m.local && c.act ? ` data-lstep="${esc(c.lstep ? c.lstep.id : '')}"` : ''}` : ''}>${cards}</td>`;
     });
@@ -115,15 +115,15 @@ function smHTML(m, interactive) {
   return h + '</table>';
 }
 /* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
-const SM_HELP_BTN = '<button class="btn small disc-help-btn" data-act="sm-help" title="Lire la story map, les niveaux, les tranches, l’export">Comment ça marche ?</button>';
+const SM_HELP_BTN = '<button class="btn small disc-help-btn" data-act="sm-help" title="Lire la story map, les niveaux, les releases, l’export">Comment ça marche ?</button>';
 const SM_HELP = () => [
   ['read', 'Lire la story map', `<p>De gauche à droite, le parcours de l’utilisateur ; de haut en bas, ce qu’on livre d’abord.</p>
     <dl class="disc-help-dl"><dt>1re ligne : les activités</dt><dd>Le niveau le plus haut de Jira (souvent les Epics).</dd>
     <dt>2e ligne : les étapes</dt><dd>En 3 niveaux, le niveau suivant (souvent les Features). Sans ce niveau dans Jira, des étapes propres à Prism.</dd>
-    <dt>Dessous : les stories</dt><dd>Rangées par tranche de release, sous leur parent.</dd></dl>
+    <dt>Dessous : les stories</dt><dd>Rangées par release, sous leur parent.</dd></dl>
     <p class="disc-help-tip">« Structure » (sous la barre d’outils) change les types de chaque ligne ; « 2 niveaux » retire la ligne des étapes.</p>`],
-  ['slices', 'Les tranches', `<p>Les tranches (MVP, Release 2…) sont les releases de la roadmap. « Gérer les tranches » les crée, les renomme et les ordonne ; « Tranches depuis les versions Jira » en crée une par version.</p>
-    <p>Glissez une story d’une tranche à l’autre pour préparer le découpage des releases. Ce rangement reste dans Prism et ne change pas la prévision de release.</p>
+  ['slices', 'Les releases', `<p>Les releases (MVP, Release 2…) sont celles de la roadmap et de l’onglet Releases. « Gérer les releases » les crée, les renomme et les ordonne ; « Releases depuis les versions Jira » en crée une par version.</p>
+    <p>Glissez une story d’une release à l’autre pour préparer le découpage des releases. Ce rangement reste dans Prism et ne change pas la prévision de release.</p>
     <p>Le rattachement d’une story à son parent se modifie dans Jira.</p>
     <p>Une release livrée (date de livraison saisie) sort de la grille : un bandeau vert la résume au-dessus, dépliable en lecture seule. Pour la modifier, rouvrez-la en effaçant sa date de livraison.</p>`],
   ['share', 'Partager', `<p>« Vue parties prenantes » allège les cartes pour une présentation. « Exporter en HTML » crée une page autonome à envoyer ; « Imprimer / PDF » ouvre l’impression (choisissez « Enregistrer au format PDF »).</p>`],
@@ -136,24 +136,24 @@ function smDoneHTML(m, interactive) {
   return `<div class="sm-done" role="group" aria-label="Releases livrées">${m.done.map(({ r, stories }) => {
     const n = stories.length, pts = stories.reduce((a, x) => a + sp(x.s.key), 0), open = stories.filter(x => x.s.cat !== 'done').length;
     const list = [...new Set(stories.map(x => x.act))].map(a => `<li><span class="muted">${esc(a ? a.summary : 'Stories non rattachées')}</span><ul>${stories.filter(x => x.act === a).map(({ s }) =>
-      `<li data-smkey="${esc(s.key)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}">${esc(s.summary)}</button>` : esc(s.summary)} <span class="key">${esc(s.key)}</span> ${stBadge(s)}${sp(s.key) ? ` <span class="muted">${sp(s.key)} pts</span>` : ''}</li>`).join('')}</ul></li>`).join('');
-    return `<details class="sm-done-rel" data-smdone="${esc(r.id)}"><summary title="Release clôturée"><b>${ico('check')} ${esc(r.name)}</b> · livrée le ${frDate(r.delivered)} · ${n} stor${n > 1 ? 'ies' : 'y'}${pts ? ` · ${pts} pts` : ''}${open ? ` · <span class="sm-done-open">${open} non terminée${open > 1 ? 's' : ''}</span>` : ''}</summary>
-      <p class="muted">Release livrée : en lecture seule, hors de la grille. Pour la modifier, rouvrez-la en effaçant sa date de livraison (« Gérer les tranches »).</p>
+      `<li data-smkey="${esc(s.key)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}">${esc(s.summary)}</button>` : esc(s.summary)} <span class="key">${esc(s.key)}</span> ${stBadge(s)}${sp(s.key) ? ` <span class="muted">${sprPt(sp(s.key))}</span>` : ''}</li>`).join('')}</ul></li>`).join('');
+    return `<details class="sm-done-rel" data-smdone="${esc(r.id)}"><summary title="Release clôturée"><b>${ico('check')} ${esc(r.name)}</b> · livrée le ${frDate(r.delivered)} · ${n} stor${n > 1 ? 'ies' : 'y'}${pts ? ` · ${sprPt(pts)}` : ''}${open ? ` · <span class="sm-done-open">${open} non terminée${open > 1 ? 's' : ''}</span>` : ''}</summary>
+      <p class="muted">Release livrée : en lecture seule, hors de la grille. Pour la modifier, rouvrez-la en effaçant sa date de livraison (« Gérer les releases »).</p>
       ${n ? `<ul class="sm-done-list">${list}</ul>` : '<p class="muted">Aucune story.</p>'}</details>`;
   }).join('')}</div>`;
 }
 function viewStorymap() {
-  if (!S.order.length) return pageNeedJira({ title: 'Story map', help: SM_HELP_BTN, sub: 'Le parcours de l’utilisateur, de gauche à droite, et ses stories rangées par tranche de release.' });
+  if (!S.order.length) return pageNeedJira({ title: 'Story map', help: SM_HELP_BTN, sub: 'Le parcours de l’utilisateur, de gauche à droite, et ses stories rangées par release.' });
   const sm = S.settings.storymap, m = smModel(), tp = typesPresent();
   const { act, levels, local } = m, { stepTypes } = smLevels();
   const acts = ordered().filter(i => act.includes(i.type));
   const typeSel = (k, cur) => `<select data-smtypes="${k}" multiple size="${Math.min(4, tp.length)}" style="min-width:160px">${tp.map(t => `<option value="${esc(t.name)}" ${cur.includes(t.name) ? 'selected' : ''}>${esc(t.name)} (niv. ${t.level})</option>`).join('')}</select>`;
   return `${pageHead({ title: 'Story map', help: SM_HELP_BTN,
-    actions: `<button class="btn" data-act="sm-slices">Gérer les tranches</button>
-      <button class="btn" data-act="sm-versions" title="Une tranche par version Jira ; les stories sans tranche y sont rangées">Tranches depuis les versions Jira</button>
+    actions: `<button class="btn" data-act="sm-slices">Gérer les releases</button>
+      <button class="btn" data-act="sm-versions" title="Une release par version Jira ; les stories sans release y sont rangées">Releases depuis les versions Jira</button>
       <button class="btn" data-act="sm-export">Exporter en HTML</button>
       <button class="btn primary" data-act="sm-print">Imprimer / PDF</button>`,
-    sub: `Glissez les stories d’une tranche à l’autre (MVP, Release 2…)${local ? ' et d’une étape à l’autre' : ''}. Le rattachement à ${local || levels === 2 ? 'une activité' : 'une feature'} se modifie dans Jira.` })}
+    sub: `Glissez les stories d’une release à l’autre (MVP, Release 2…)${local ? ' et d’une étape à l’autre' : ''}. Le rattachement à ${local || levels === 2 ? 'une activité' : 'une feature'} se modifie dans Jira.` })}
   <section class="panel">
     <div class="toolbar">
       <select data-smsel="filter" aria-label="Activité"><option value="">Toutes les activités (${acts.length})</option>${acts.map(a => `<option value="${esc(a.key)}" ${sm.filter === a.key ? 'selected' : ''}>${esc(a.key + ' · ' + short(a.summary, 50))}</option>`).join('')}</select>
@@ -195,7 +195,7 @@ function bindStorymap(v) {
   });
 }
 function storymapExport() { const m = smModel(); return exportDoc('Story map', smDoneHTML(m, false) + smHTML(m, false)); }
-/* Tranches (« Gérer les tranches ») : une release livrée garde son nom, sa date prévue et sa place, et ne se supprime pas ;
+/* Tranches (« Gérer les releases ») : une release livrée garde son nom, sa date prévue et sa place, et ne se supprime pas ;
    seule sa date de livraison reste modifiable (l'effacer la rouvre). Chaque fonction renvoie false si elle refuse. */
 const sliceOpen = id => { const s = relById(id); return s && !relClosed(s) ? s : null; };
 const sliceRefuse = id => { const s = relById(id); if (s) toast(`${s.name} : ${SM_LOCKED}`, 'err'); return false; };
@@ -233,10 +233,10 @@ function slicesModal() {
     $('[data-sl="down"]', row).disabled = lock || sliceNext(n, 1) < 0;
     $('.sl-locked', row).hidden = !lock;
   });
-  const m = modal('Tranches de release', `<p class="muted">De haut en bas : de la plus prioritaire (MVP) à la plus lointaine. Les stories d’une tranche supprimée retournent dans « À découper ».
+  const m = modal('Gérer les releases', `<p class="muted">De haut en bas : de la plus prioritaire (MVP) à la plus lointaine. Les stories d’une release supprimée retournent dans « À découper ».
     Date prévue : jalon de la roadmap et date cible de la prévision de release (vide : celle de la version Jira du même nom, s’il y en a une).
     Date de livraison : la release est clôturée (« Terminée ») ; son jalon passe à cette date ; seule une Epic / Feature terminée peut encore y être rattachée.</p>
-    <div id="sl-list">${rows()}</div><button class="btn small" id="sl-add">+ Ajouter une tranche</button>`, [{ label: 'Fermer', cls: 'primary' }], () => {
+    <div id="sl-list">${rows()}</div><button class="btn small" id="sl-add">+ Ajouter une release</button>`, [{ label: 'Fermer', cls: 'primary' }], () => {
     S.slices.forEach(s => {
       if (was.get(s.id) && !relClosed(s)) toast(`${s.name} : release rouverte`, 'ok');
       else if (was.has(s.id) && !was.get(s.id) && relClosed(s)) toast(relClosedTxt(s), 'ok');
@@ -300,5 +300,5 @@ function slicesFromVersions() {
     const id = S.slices.find(s => s.name === v.name).id; if (smMoveBlock(i.key, id)) return;
     l.slice = id; moved++;
   });
-  save(); render(); toast(`${names.size} tranche(s) depuis les versions · ${moved} story(s) rangée(s)`, 'ok');
+  save(); render(); toast(`${plural(names.size, 'release')} depuis les versions · ${plural(moved, 'story', 'stories')} rangée${sx(moved)}`, 'ok');
 }

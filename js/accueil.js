@@ -8,7 +8,6 @@
    aucun appel à Jira, rien n'est enregistré.
    ===================================================================== */
 const HOME_TOP = 5, HOME_MS = 4, HOME_CHG = 5;
-const plural = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
 const homeKey = k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`;
 const homeCard = (id, title, body, more = '') => `<section class="panel home-card" id="home-${id}"><h3>${title}</h3>${body}${more ? `<div class="home-more">${more}</div>` : ''}</section>`;
 const homeOk = t => `<p class="home-ok">${ico('check')} ${t}</p>`;

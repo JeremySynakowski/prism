@@ -480,7 +480,7 @@ const log = readLog;
 
   // 10. Décision go/no-go : avertir sans bloquer, raison obligatoire, annulation
   await p.selectOption('[data-disc="status"]', 'valid'); await p.waitForSelector('#disc-dec');
-  ok('Validée avec hypothèses importantes non confirmées : avertissement dans la modale', (await p.textContent('#disc-dec')).includes('2 hypothèse(s) importante(s) non confirmée(s)'), await p.textContent('#disc-dec'));
+  ok('Validée avec hypothèses importantes non confirmées : avertissement dans la modale', (await p.textContent('#disc-dec')).includes('2 hypothèses importantes non confirmées'), await p.textContent('#disc-dec'));
   await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
   s = await st();
   ok('Décision annulée : statut inchangé, rien dans le journal', s.discovery[0].status === 'explore' && (await p.inputValue('[data-disc="status"]')) === 'explore' && s.discovery[0].decisions.length === 0);
@@ -488,7 +488,7 @@ const log = readLog;
   await hp1.locator('[data-hyp="verdict"]').selectOption('confirmed');
   ok('Hypothèse confirmée : sort de « À tester d’abord »', !(await p.textContent('.disc-mx [data-q="test"]')).includes('H1') && (await st()).discovery[0].hypotheses[0].result === '4,2 % de clics');
   await p.selectOption('[data-disc="status"]', 'valid'); await p.waitForSelector('#disc-dec');
-  ok('Modale : une hypothèse importante non confirmée, H1 confirmée cochée d’office', (await p.textContent('#disc-dec')).includes('1 hypothèse(s) importante(s) non confirmée(s) : H2')
+  ok('Modale : une hypothèse importante non confirmée, H1 confirmée cochée d’office', (await p.textContent('#disc-dec')).includes('1 hypothèse importante non confirmée : H2')
     && await p.locator('#disc-dec [data-dhyp]').nth(0).isChecked() && !(await p.locator('#disc-dec [data-dhyp]').nth(1).isChecked()) && await p.locator('#disc-dec img').count() === 0);
   await p.locator('.modal-back button', { hasText: 'Enregistrer la décision' }).click();
   await p.waitForSelector('#toast .err:has-text("raison")');
