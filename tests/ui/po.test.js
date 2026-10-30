@@ -287,6 +287,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     if (w === 700) await p.screenshot({ path: SHOT + '/03h-roadmap-barre-etroite.png', clip: { x: 0, y: 60, width: 700, height: 300 } });
   }
   await p.setViewportSize({ width: 1500, height: 950 });
+  // La frise est redessinée 150 ms après un redimensionnement (app.js) : l'attendre, sinon ce rendu remplace la barre en plein glisser
+  await p.waitForFunction(() => { const sc = $('#tl-scroll'); return sc && Math.abs(sc.clientWidth - tlAvail) <= 1; });
   // déplacement d'une barre (la frise s'étire pour remplir son cadre : pixels par jour lus dans le modèle)
   const ppdW = await p.evaluate(() => lastModel.ppd);
   const bar = p.locator('.bar[data-bar="PAY-11"]');
