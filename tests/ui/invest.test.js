@@ -97,6 +97,19 @@ function parseCsv(t) {
   ok('Analyse enregistrée par feature', s.analyses['PAY-10'] && s.analyses['PAY-10'].stories.length === 2);
   await p.screenshot({ path: SHOT + '/03-results.png', fullPage: true });
 
+  // 3 bis. Sommaire collant et sections repliées
+  ok('Sommaire : une pastille par US, avec légende des états', await p.locator('.iv-toc .iv-toc-i').count() === 2 && (await p.textContent('.iv-toc-legend')).includes('2 à valider'));
+  ok('Sections secondaires repliées, essentiel visible', await card(0).locator('details.iv-more:not([open])').count() === 1 && await card(0).getByText('Étant donné').first().isVisible() && await card(0).getByText('Je veux').first().isVisible() && !(await card(0).getByText('Pourquoi faisons-nous cette US').first().isVisible()));
+  await card(0).locator('details.iv-more summary').click();
+  ok('Plus de détails : se déplie au clic', await card(0).getByText('Pourquoi faisons-nous cette US').first().isVisible());
+  await card(1).locator('[data-op="edit"]').click();
+  ok('Mode édition : tous les champs accessibles', await p.locator('#edit-risks-1').isVisible() && await p.locator('#edit-technicalInfo-1').isVisible());
+  await card(1).locator('[data-op="cancel"]').click();
+  await p.locator('.iv-toc-i').nth(1).click();
+  await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'iv-us-1');
+  ok('Clic sur le sommaire : la carte prend le focus', true);
+  await p.screenshot({ path: SHOT + '/03b-sommaire.png' });
+
   // 4. Revue
   await card(0).locator('[data-op="accept"]').click();
   ok('Accepter une US', (await card(0).textContent()).includes('ACCEPTÉE'));
@@ -210,6 +223,32 @@ function parseCsv(t) {
   ok('Sauvegarde : analyses incluses, clé IA exclue', bkTxt.includes('"analyses"') && bkTxt.includes('Choisir le paiement') && !bkTxt.includes('sk-ant-test'));
   await p.click('[data-act="jira-sync"]');
   ok('Aucune écriture vers Jira', (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+  // 7. Beaucoup d'US : sommaire, « Prochaine à valider », défilement conservé après un rendu
+  await tab('invest');
+  await p.evaluate(() => {
+    const mk = k => ({ id: 'US-' + String(k + 1).padStart(2, '0'), title: 'Story ' + (k + 1), story: 'x', role: 'client', want: 'faire ' + k, benefit: 'gagner', context: 'ctx', businessValue: 'v', risks: ['r'], dependencies: [], technicalInfo: [], businessRules: [], docLinks: [], dashboardLinks: [],
+      scenarios: [{ title: 'Nominal', given: ['a'], when: ['b'], then: ['c'] }], invest: {}, quality: 'LOCAL', reviewStatus: k % 4 === 0 ? 'accepted' : 'pending' });
+    S.analyses['MANY-1'] = { featureKey: 'MANY-1', input: 'MANY-1', savedAt: new Date().toISOString(), result: { title: 'Beaucoup', documentsAnalyzed: 0, qualityRejected: 0 }, stories: Array.from({ length: 14 }, (_, k) => mk(k)) };
+    ivOpen('MANY-1');
+  });
+  await p.waitForSelector('.iv-toc');
+  ok('Sommaire : 14 pastilles', await p.locator('.iv-toc .iv-toc-i').count() === 14);
+  const topOf = n => p.evaluate(n => document.getElementById('iv-us-' + n).getBoundingClientRect().top, n);
+  const below = () => p.evaluate(() => $('.iv-toc').getBoundingClientRect().bottom);
+  await p.locator('.iv-toc-i').nth(9).click();
+  await p.waitForFunction(() => document.activeElement.id === 'iv-us-9'); await p.waitForTimeout(900);
+  ok('Clic sur une US : carte placée sous le sommaire collant', Math.abs(await topOf(9) - (await below() + 12)) < 8, String(await topOf(9)));
+  const y0 = await p.evaluate(() => scrollY);
+  await p.locator('#iv-us-9 [data-op="accept"]').click();
+  ok('Après un rendu (accepter), la position de défilement est conservée', Math.abs(await p.evaluate(() => scrollY) - y0) < 3 && (await p.textContent('.iv-toc-legend')).includes('9 à valider'));
+  await p.evaluate(() => scrollTo(0, 0)); await p.locator('[data-act="iv-next"]').click(); await p.waitForTimeout(900);
+  ok('Prochaine à valider : va à la première US non traitée', await p.evaluate(() => document.activeElement.id) === 'iv-us-1');
+  await p.locator('[data-act="iv-next"]').click(); await p.waitForTimeout(900);
+  ok('Prochaine à valider : puis la suivante', await p.evaluate(() => document.activeElement.id) === 'iv-us-2');
+  await p.evaluate(() => { ivStories().forEach(x => { x.reviewStatus = 'accepted'; }); render(); });
+  ok('Prochaine à valider désactivé quand tout est traité', await p.locator('[data-act="iv-next"]').isDisabled());
+  await p.screenshot({ path: SHOT + '/07-beaucoup.png' });
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

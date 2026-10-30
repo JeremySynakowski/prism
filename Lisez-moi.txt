@@ -907,6 +907,13 @@ DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
   choisi ; respectez les règles de votre entreprise.
 - Revue : accepter, rejeter, modifier, régénérer avec une consigne,
   découper une US trop grosse (2 à 6), revenir en arrière.
+- Dès deux User Stories, un sommaire reste collé en haut de l'écran :
+  une pastille par US (icône : cercle = à valider, coche = acceptée,
+  croix = rejetée), un clic va à la carte, « Prochaine à valider » saute à
+  la suivante non traitée. Sur chaque carte, l'objectif, la valeur métier
+  et les critères d'acceptation sont visibles ; contexte, dépendances,
+  risques, infos techniques, règles et liens sont repliés dans « Plus de
+  détails » (seulement ceux qui sont renseignés).
 - « Copier le titre » (champ Résumé de Jira), « Copier la description »
   (à coller dans la description Jira), « Copier tout ».
 - « Exporter pour Jira (CSV) » : un fichier à importer dans Jira, une

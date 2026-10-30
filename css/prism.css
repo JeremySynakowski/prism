@@ -491,6 +491,21 @@ td.cell { background: var(--panel2); border-radius: 10px; padding: 6px; min-heig
 .iv-tag { font-size: var(--t-2xs); font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); white-space: nowrap; }
 .iv-tag.ai { background: var(--note-soft); color: var(--note); border-color: var(--note-line); } .iv-tag.ed { background: var(--info-soft); color: var(--info); border-color: var(--info-line); }
 .iv-tag.rv-pending { background: var(--warn-soft); color: var(--warn); border-color: transparent; } .iv-tag.rv-accepted { background: var(--ok-soft); color: var(--ok); border-color: transparent; } .iv-tag.rv-rejected { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.iv-story { scroll-margin-top: calc(var(--top-h, 60px) + 110px); }
+/* Sommaire collant des User Stories (invest.js) : reste sous le bandeau pendant qu'on fait défiler les cartes */
+.iv-toc { position: sticky; top: var(--top-h, 0px); z-index: 4; margin: 0 -8px 8px; padding: 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.iv-toc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 6px; font-size: var(--t-sm); }
+.iv-toc-legend { display: flex; gap: 4px 14px; flex-wrap: wrap; align-items: center; color: var(--muted); } .iv-toc-legend b { color: var(--text); }
+.iv-toc-legend > span, .iv-toc-i { display: inline-flex; align-items: center; gap: 5px; }
+.iv-toc-o { width: 11px; height: 11px; border: 2px solid currentColor; border-radius: 50%; display: inline-block; box-sizing: border-box; flex: none; }
+.iv-toc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 60px; overflow-y: auto; scrollbar-width: thin; }
+.iv-toc-i { max-width: 240px; white-space: nowrap; padding: 4px 10px; font: inherit; font-size: var(--t-xs); color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.iv-toc-i:hover { border-color: var(--accent); } .iv-toc-i .ico { width: 12px; height: 12px; flex: none; }
+.iv-toc-i.rv-pending { color: var(--warn); } .iv-toc-i.rv-accepted { color: var(--ok); } .iv-toc-i.rv-rejected { color: var(--muted); }
+.iv-toc-i b, .iv-toc-t { color: var(--text); } .iv-toc-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iv-toc-i.rv-rejected .iv-toc-t { text-decoration: line-through; }
+.iv-more { margin-top: 8px; } .iv-more > summary { cursor: pointer; font-size: var(--t-xs); font-weight: 600; color: var(--muted); padding: 4px 0; }
+.iv-more[open] > summary { margin-bottom: 8px; }
 .iv-body { padding: 14px; }
 .tpl { display: flex; flex-direction: column; gap: 8px; }
 .tpl-sec { border-radius: 8px; padding: 9px 12px; background: var(--panel2); }
