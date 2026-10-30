@@ -48,7 +48,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Annonce de l’ajout', (await live()).includes('Tâche ajoutée'));
   await p.press('#td-text', 'Escape');
   ok('Échap : saisie fermée, focus sur « + Ajouter une tâche »', await p.locator('#home-todo-form').count() === 0 && await p.evaluate(() => document.activeElement.dataset.act) === 'td-open');
-  await p.click('nav.tabs button[data-tab="jira"]');
+  await p.hover('nav.tabs .tab-group[data-group="config"]'); await p.click('nav.tabs button[data-tab="jira"]');
 
   // 2. Backlog lu : la liste reste en tête, avec les tâches enregistrées
   await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();

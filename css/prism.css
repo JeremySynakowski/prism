@@ -73,6 +73,8 @@ nav.tabs button.on { background: var(--accent-soft); color: var(--accent); font-
 .tab-group { position: relative; }
 .tab-group-btn .cur { font-weight: 400; opacity: .8; }
 .tab-group-btn .cur:not(:empty)::before { content: ' · '; }
+/* Écran de portable : le plus long titre de menu (« Roadmap & releases · Story map ») pousserait l'état de Jira hors du bandeau ; ouvert, il se réduit à « Roadmap · Story map » */
+@media (max-width: 1440px) { .tab-group-btn.on .gn-x { display: none; } }
 .tab-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 30; min-width: 210px; flex-direction: column; gap: 2px;
   padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-pop); }
 .tab-group:hover .tab-menu, .tab-group:focus-within .tab-menu, .tab-group.open .tab-menu { display: flex; }

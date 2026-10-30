@@ -16,7 +16,7 @@ const log = readLog;
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
-  // Onglet : directement, ou via le menu « Gestion du backlog » / « Discovery » (ouvert au survol)
+  // Onglet : directement, ou via son menu (ouvert au survol)
   // Fond attendu en thème sombre : celui du jeton --panel (css/prism.css), qui ne doit pas être le blanc du thème clair
   const panelBg = () => p.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--panel)'; document.body.appendChild(d);
     const c = getComputedStyle(d).backgroundColor; d.remove(); return c === 'rgb(255, 255, 255)' ? 'thème clair appliqué' : c; });

@@ -1,4 +1,4 @@
-/* Prism — Onglet Refinement (menu Discovery) : séances de refinement et Example Mapping par User Story. */
+/* Prism — Onglet Refinement (menu Backlog) : séances de refinement et Example Mapping par User Story. */
 'use strict';
 
 /* =====================================================================

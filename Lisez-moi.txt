@@ -119,11 +119,14 @@ LES ONGLETS
 -----------
 En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
-s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
-Roadmap, Releases, Story map et Découpage INVEST ; « Sprint » regroupe Sprint planning, Suivi du sprint et Sprint review ; « Discovery » regroupe les
-fiches de cadrage, les Entretiens, les Expériences et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
-le menu affiche l'outil ouvert (« Sprint · Suivi », « Gestion du backlog · WSJF »).
-Documents, Jira et Réglages restent des onglets directs.
+s'ouvre sur l'onglet Jira). Les autres onglets sont rangés par moment du
+travail du PO, en cinq menus : « Discovery » (Fiches de cadrage, Entretiens,
+Expériences), « Backlog » (Priorisation WSJF, Découpage INVEST, Refinement),
+« Roadmap & releases » (Roadmap, Releases, Story map), « Sprint » (Sprint
+planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
+Réglages). Documents reste un onglet direct. Survolez un menu (ou cliquez
+dessus, ou tabulez jusqu'à lui puis Entrée) puis choisissez ; Échap le
+referme. Le menu affiche l'outil ouvert (« Sprint · Suivi », « Backlog · WSJF »).
 
 Chaque onglet, sauf l'Accueil, commence par le même en-tête : son titre,
 une phrase qui dit à quoi il sert, ses actions principales et, toujours
@@ -471,7 +474,7 @@ ROADMAP
 - « Exporter en HTML » : fichier autonome à partager ; « Imprimer / PDF ».
 
 RELEASES
-- Onglet du menu « Gestion du backlog », juste après « Roadmap » (avant,
+- Onglet du menu « Roadmap & releases », juste après « Roadmap » (avant,
   c'était le panneau « Prévision de release » ouvert sous la roadmap :
   le contenu et le fonctionnement sont les mêmes). En haut, l'en-tête :
   « Voir sur la frise » ouvre la Roadmap (releases datées en jalons,
@@ -782,7 +785,7 @@ DISCOVERY
   « Epic ». S'il y a plusieurs types à ce niveau, le plus fréquent ;
   tant que le backlog n'est pas lu, « Feature ». Aucun réglage.
 
-REFINEMENT (menu Discovery)
+REFINEMENT (menu Backlog)
 - L'Example Mapping se fait par User Story, en séance de refinement
   avec l'équipe (« Three Amigos » : PO, développeur, testeur). Prism
   n'écrit rien dans Jira et n'utilise pas l'IA ici.
