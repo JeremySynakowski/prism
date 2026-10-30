@@ -69,6 +69,8 @@ const ACT = {
   'health-settings': () => { closeDrawer(); go('settings'); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
+  'filters-clear': () => { filters.q = ''; render(); },
+  'wsjf-showdone': () => { S.settings.wsjf.showDone = true; save(); render(); },
   'wsjf-sort': a => { S.settings.wsjf.sort = a.dataset.v; save(); render(); },
   'wsjf-family': a => { S.settings.wsjf.family = a.dataset.v; save(); render(); },
   'wsjf-csv': () => wsjfCSV(),

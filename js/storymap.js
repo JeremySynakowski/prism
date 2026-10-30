@@ -100,7 +100,7 @@ function smHTML(m, interactive) {
   m.lanes.forEach(lane => {
     const all = m.cols.flatMap(c => c.stories.filter(s => m.sliceOf(s.key) === lane.id));
     const pts = all.reduce((a, s) => a + (sp(s.key) || 0), 0);
-    h += `<tbody class="sm-lane"><tr><td class="lane-h" colspan="${m.cols.length}"><span class="lane-name">${esc(lane.name)}</span><span class="lane-meta">${plural(all.length, 'story', 'stories')}${pts ? ` · ${sprPt(pts)}` : ''}</span></td></tr><tr>`;
+    h += `<tbody class="sm-lane${all.length ? '' : ' sm-lane-empty'}"><tr><td class="lane-h" colspan="${m.cols.length}"><span class="lane-name">${esc(lane.name)}</span><span class="lane-meta">${plural(all.length, 'story', 'stories')}${pts ? ` · ${sprPt(pts)}` : ''}${!all.length && interactive ? ' · glissez des stories ici' : ''}</span></td></tr><tr>`;
     m.cols.forEach((c, ci) => {
       const cards = c.stories.filter(s => m.sliceOf(s.key) === lane.id).map(s => {
         const w = wsjf(s.key);

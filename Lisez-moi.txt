@@ -513,6 +513,13 @@ RELEASES
   Epic / Feature rattachée ne peut pas non plus être clôturée
   (infobulle « Aucune Epic / Feature rattachée ») ; une release vide
   déjà clôturée le reste.
+  Sous une release vide, une phrase dit quoi faire (rattacher une
+  Epic / Feature pour obtenir sa date probable).
+- Story map : une release sans story devient une bande basse
+  (« glissez des stories ici ») qui s'ouvre quand vous y glissez une story.
+- Priorisation WSJF : un tableau vide dit pourquoi (recherche sans résultat,
+  tickets terminés masqués) et propose « Effacer la recherche » ou
+  « Inclure les tickets terminés ».
 - Release clôturée : « Livrée le jj/mm/aaaa » et voyant « Terminée » à
   la place de la date probable ; son jalon passe à la date de
   livraison. Pour corriger une fausse manipulation, on peut encore y

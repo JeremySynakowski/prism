@@ -60,6 +60,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Toutes les releases affichées, même sans Epic rattachée', r && await rel(r2) && await rel(r3) && r.light === 'empty' && r.text.includes('MVP'), JSON.stringify(r));
   const empty = (await p.textContent(`#forecast tr.fc-add[data-rel="${mvp}"]`)).replace(/\s+/g, ' ');
   ok('Release vide : message et moyen d’ajouter une Epic / Feature (SAFe)', empty.includes('Aucune Epic / Feature rattachée') && await p.locator(`#forecast select[data-fcadd="${mvp}"]`).count() === 1, empty);
+  ok('Release vide : le message dit quoi faire, ligne repérée comme vide', empty.includes('rattachez-en une pour obtenir sa date probable') && await p.locator(`#forecast tr.fc-add-empty[data-rel="${mvp}"]`).count() === 1, empty);
   const opts = await p.$$eval(`#forecast select[data-fcadd="${mvp}"] optgroup`, l => l.map(g => g.label + ':' + [...g.querySelectorAll('option')].map(o => o.value).join(',')));
   ok('Choix proposés : Epics puis Features ouvertes, terminées exclues', opts.length === 2 && opts[0] === 'Epic:PAY-1,PAY-2' && opts[1] === 'Feature:PAY-10,PAY-11,PAY-12,PAY-13,PAY-14', JSON.stringify(opts));
   ok('Versions Jira gardées à part, sous les releases', !!(await cells('#forecast tr[data-fc="v:R1"]'))
