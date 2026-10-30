@@ -387,14 +387,15 @@ const log = readLog;
   ok('Mode d’emploi : fenêtre ouverte, 16 sections rangées en 5 groupes', await p.locator('.modal-back #disc-guide').count() === 1 && gTabs.join('|') === gWant.join('|')
     && await p.locator('#disc-guide [role="tabpanel"]').count() === 16 && gGroups.join('|') === 'Démarrer|Cadrer|Valider|Passer à Jira|Repères', gTabs.join(' | ') + ' / ' + gGroups.join(' | '));
   const gVis = () => p.$$eval('#disc-guide [role="tabpanel"]', l => l.filter(x => !x.hidden).map(x => x.dataset.sec).join(','));
-  ok('Mode d’emploi : s’ouvre sur le parcours (① à ⑤)', await gVis() === 'path' && /①[\s\S]*②[\s\S]*③[\s\S]*④[\s\S]*⑤/.test(await p.textContent('#disc-guide [role="tabpanel"][data-sec="path"]')), await gVis());
+  ok('Mode d’emploi : s’ouvre sur le parcours (① à ⑤)', await gVis() === 'path' && (await p.$$eval('#disc-guide [role="tabpanel"][data-sec="path"] ol .step-no', l => l.map(x => x.textContent).join(''))) === '12345', await gVis());
   const gPath = await p.textContent('#disc-guide [role="tabpanel"][data-sec="path"]');
   ok('Mode d’emploi : reprend ce que disait l’ancienne introduction, et explique les repères', ['avant qu’elle n’existe dans Jira', 'reste dans ce navigateur et dans vos sauvegardes', 'rien ne part vers Jira',
     'un clic sur une étape', 'reste visible pendant le défilement'].every(t => gPath.includes(t)) && (await p.textContent('#disc-guide [role="tabpanel"][data-sec="jira"]')).includes('Prism ne crée aucun ticket'), gPath.slice(0, 300));
   const gPanels = await p.$$eval('#disc-guide [role="tabpanel"]', l => l.map(x => ({ k: x.dataset.sec, h: !!x.querySelector('h3'), len: x.textContent.trim().length, next: !!x.querySelector('[data-act="disc-help-sec"]') })));
   ok('Mode d’emploi : chaque section a un titre, un contenu et « Suivant » (sauf la dernière)', gPanels.every((x, i) => x.h && x.len > 150 && x.next === (i < gPanels.length - 1)), JSON.stringify(gPanels.filter(x => !x.h || x.len <= 150)));
   const gEx = await p.$$eval('#disc-guide [role="tabpanel"]', l => l.filter(x => x.querySelector('.disc-help-ex.good') && x.querySelector('.disc-help-ex.bad')).map(x => x.dataset.sec));
-  ok('Mode d’emploi : exemples « ✓ Bon / ✗ À éviter » dans les parties à remplir', ['problem', 'job', 'outcome', 'behaviors', 'success'].every(k => gEx.includes(k)), gEx.join(','));
+  ok('Mode d’emploi : exemples « Bon / À éviter » dans les parties à remplir', ['problem', 'job', 'outcome', 'behaviors', 'success'].every(k => gEx.includes(k)), gEx.join(','));
+  ok('Mode d’emploi : « Bon » et « À éviter » marqués d’une icône (coche, croix)', await p.locator('#disc-guide .disc-help-ex.good b svg.ico').count() > 0 && await p.locator('#disc-guide .disc-help-ex.bad b svg.ico').count() > 0);
   await p.locator('#disc-guide [role="tabpanel"][data-sec="path"] [data-act="disc-help-sec"]').click();
   ok('Mode d’emploi : « Suivant » passe d’un groupe à l’autre', await gVis() === 'problem', await gVis());
   await p.locator('#disc-guide [role="tab"]', { hasText: 'Critères de succès' }).click();

@@ -5,7 +5,7 @@
    Fiches de cadrage (S.discovery) : problème, persona, job à accomplir,
    résultat visé, solution, comportements attendus, hors périmètre, critères de succès, statut,
    hypothèses (test cards), entretiens cités en preuve (entretiens.js), journal des décisions go/no-go
-   et bilan après livraison (⑤ Mesurer, quand le ticket Jira lié est terminé dans le backlog lu).
+   et bilan après livraison (étape 5 « Mesurer », quand le ticket Jira lié est terminé dans le backlog lu).
    L'Example Mapping se fait par User Story, en séance de refinement (onglet Refinement, refinement.js).
    Rien n'est écrit dans Jira : la Feature se crée à la main (« Copier pour Jira »).
    ===================================================================== */
@@ -288,7 +288,7 @@ const DISC_TIPS = {
   learned: 'Qu’avez-vous appris, faits à l’appui, que vous ne saviez pas avant le test ?',
   next: 'Que décidez-vous de faire, de changer ou de tester ensuite ?',
 };
-const discHelpEx = (good, text) => `<p class="disc-help-ex ${good ? 'good' : 'bad'}"><b>${good ? '✓ Bon' : '✗ À éviter'}</b> ${text}</p>`;
+const discHelpEx = (good, text) => `<p class="disc-help-ex ${good ? 'good' : 'bad'}"><b>${good ? ico('check') + ' Bon' : ico('x') + ' À éviter'}</b> ${text}</p>`;
 const DISC_HELP = [
   ['why', 'Pourquoi', `<p>Toute opportunité repose sur des choses que l’on croit vraies sans les avoir prouvées. On les écrit pour les tester <b>à petit coût, avant de construire</b> : une hypothèse fausse coûte quelques jours en Discovery, et des sprints entiers après la livraison.</p>
     <p>Dans Prism, une hypothèse, c’est « ce qui doit être vrai pour que la solution marche ». Chacune a sa <i>test card</i> : l’expérience qui la vérifie et son verdict.</p>
@@ -306,7 +306,7 @@ const DISC_HELP = [
   ['matrix', 'Matrice', `<p>Deux listes placent chaque hypothèse dans la matrice, sous les cartes :</p>
     <dl class="disc-help-dl"><dt>Importance (Faible / Forte)</dt><dd>${DISC_TIPS.importance}</dd>
     <dt>Preuve actuelle (Faible / Solide)</dt><dd>${DISC_TIPS.evidence}</dd></dl>
-    <div class="disc-mx"><span class="disc-mx-y">Importance ↑</span>${DISC_Q.map(([q, t, d]) => `<div class="disc-q q-${q}"><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}<span class="disc-mx-x">Preuve →</span></div>
+    <div class="disc-mx"><span class="disc-mx-y">Importance ${ico('down')}</span>${DISC_Q.map(([q, t, d]) => `<div class="disc-q q-${q}"><b>${esc(t)}</b><small>${esc(d)}</small></div>`).join('')}<span class="disc-mx-x">Preuve ${ico('right')}</span></div>
     <p>Commencez par la case <b>« À tester d’abord »</b> : c’est là que se cachent les risques. Un verdict « Confirmée » ou « Infirmée » compte comme une preuve et sort l’hypothèse de cette case ; « Non concluante », non.</p>`],
   ['card', 'Test card', `<p>Sous chaque hypothèse, la <i>test card</i> :</p>
     <dl class="disc-help-dl"><dt>Expérience</dt><dd>La méthode : smoke test, prototype, entretiens, analyse de données…</dd>
@@ -342,7 +342,7 @@ const DISC_HELP = [
   ['errors', 'Erreurs courantes', `<ul class="disc-help-ul"><li><b>Laisser l’importance par défaut</b> : « Faible » envoie l’hypothèse dans « À surveiller », même si elle est cruciale.</li>
     <li><b>Écrire une solution au lieu d’une croyance</b> : « Nous pensons qu’il faut un bouton… » ne se teste pas ; dites ce que le bouton changera.</li>
     <li><b>Remplir le critère après le test</b>, ou sans chiffre.</li>
-    <li><b>Confondre deux critères</b> : celui d’une hypothèse se vérifie pendant la Discovery ; les « Critères de succès » de la fiche se mesurent après la livraison (étape ⑤ « Mesurer »).</li>
+    <li><b>Confondre deux critères</b> : celui d’une hypothèse se vérifie pendant la Discovery ; les « Critères de succès » de la fiche se mesurent après la livraison (étape ${stepNo(5)} « Mesurer »).</li>
     <li><b>Valider la fiche</b> avec des hypothèses importantes encore « À tester ».</li></ul>`],
 ];
 // Aide détaillée des hypothèses ; « Mode d’emploi de la fiche » ramène au mode d'emploi global, sur sa section Hypothèses
@@ -363,7 +363,7 @@ function helpModal(id, title, sections, start, buttons) {
   const panels = sections.map(([k, t, html], i) => {
     const next = sections[i + 1];
     return `<section role="tabpanel" class="disc-help-sec" id="${id}-p-${k}" data-sec="${k}" aria-labelledby="${id}-t-${k}"${k === cur ? '' : ' hidden'}><h3>${esc(t)}</h3>${html}
-      ${next ? `<p class="disc-help-next"><button type="button" class="btn small" data-act="disc-help-sec" data-sec="${next[0]}">Suivant : ${esc(next[1])} →</button></p>` : ''}</section>`;
+      ${next ? `<p class="disc-help-next"><button type="button" class="btn small" data-act="disc-help-sec" data-sec="${next[0]}">Suivant : ${esc(next[1])} ${ico('right')}</button></p>` : ''}</section>`;
   }).join('');
   const root = modal(title, `<div id="${id}" class="disc-help-root"><nav class="disc-help-nav${groups.length ? ' grp' : ''}" role="tablist" aria-label="Sommaire de l’aide">${nav}</nav>${panels}</div>`, buttons);
   $('.modal', root).classList.add('disc-help-modal');
@@ -390,11 +390,11 @@ function discGuideSections() {
   return [
     ['path', 'Parcours', `<p>Une fiche de cadrage décrit une opportunité <b>avant qu’elle n’existe dans Jira</b> : le problème, pour qui, le résultat visé, et ce qu’il faut prouver avant de construire. Elle reste dans ce navigateur et dans vos sauvegardes ; rien ne part vers Jira.</p>
       <p>La frise, en haut de l’onglet, montre où en est la fiche :</p>
-      <ol class="disc-help-ul"><li><b>① Cadrer</b> : problème, persona, job, résultat visé, solution, critères de succès.</li>
-      <li><b>② Valider</b> : tester les hypothèses, puis passer la fiche au statut « Validée ».</li>
-      <li><b>③ Créer dans Jira</b> : « Copier pour Jira », coller dans un nouveau ticket ${T}, puis saisir sa clé.</li>
-      <li><b>④ Découper en User Stories</b> : le découpage INVEST rattaché à la fiche.</li>
-      <li><b>⑤ Mesurer</b> : apparaît quand le ticket est terminé dans Jira ; c’est le bilan des critères de succès.</li></ol>
+      <ol class="disc-help-ul"><li><b>${stepNo(1)} Cadrer</b> : problème, persona, job, résultat visé, solution, critères de succès.</li>
+      <li><b>${stepNo(2)} Valider</b> : tester les hypothèses, puis passer la fiche au statut « Validée ».</li>
+      <li><b>${stepNo(3)} Créer dans Jira</b> : « Copier pour Jira », coller dans un nouveau ticket ${T}, puis saisir sa clé.</li>
+      <li><b>${stepNo(4)} Découper en User Stories</b> : le découpage INVEST rattaché à la fiche.</li>
+      <li><b>${stepNo(5)} Mesurer</b> : apparaît quand le ticket est terminé dans Jira ; c’est le bilan des critères de succès.</li></ol>
       <p>Une étape faite est verte ; une étape sautée est orange (« À compléter »), sans rien bloquer. Validée, clé Jira et découpage : la fiche porte la pastille « Discovery terminée ».</p>
       <p><b>Se repérer dans la fiche :</b> un clic sur une étape de la frise mène à la partie où elle se joue. La barre en haut de la fiche reste visible pendant le défilement : ses liens (Problème, Job… Delivery, Bilan) mènent à chaque partie, celle à l’écran est mise en évidence, et « Copier pour Jira » et « Découper » y restent à portée de main. Sur un petit écran, la liste des parties se déplie avec le bouton de gauche.</p>
       ${tip('<b>Quand ouvrir une fiche ?</b> Quand une idée, une demande ou un retour d’entretien représente plus que quelques jours de travail et que vous n’êtes pas sûr qu’il en vaille la peine. Une petite correction évidente va directement dans le backlog.')}`, 'Démarrer'],
@@ -426,14 +426,14 @@ function discGuideSections() {
       ${ex(false, '« Les clients sont satisfaits. » Aucun chiffre : n’importe quel bilan passera pour un succès.')}
       <dl class="disc-help-dl"><dt>À ne pas confondre avec le critère d’une hypothèse</dt>
       <dd>Le critère d’une hypothèse se vérifie <b>pendant la Discovery</b>, sur un test (« au moins 3 % de clics sur un bouton factice ») : il dit si l’hypothèse est confirmée.</dd>
-      <dd>Les critères de succès de la fiche se mesurent <b>après la livraison</b>, sur le vrai produit : ils servent au bilan (⑤ Mesurer).</dd></dl>
+      <dd>Les critères de succès de la fiche se mesurent <b>après la livraison</b>, sur le vrai produit : ils servent au bilan (${stepNo(5)} Mesurer).</dd></dl>
       ${next('Chaque ligne devient une ligne du bilan. Un critère réécrit repart vide dans le bilan.')}`, 'Cadrer'],
     ['itw', 'Entretiens', `<p>La liste des entretiens rattachés à la fiche. Un entretien est une synthèse d’une page sous pseudonyme (« P7 »), saisie dans l’onglet Entretiens (menu Discovery). « + Nouvel entretien pour cette fiche » en crée un déjà rattaché ; un clic sur un entretien l’ouvre.</p>
       <p>Citer un entretien en preuve d’une hypothèse (« + Citer un entretien ») le rattache aussi à la fiche ; la liste des fiches affiche leur nombre. La « Synthèse » de l’onglet Entretiens peut aussi créer une fiche à partir d’un thème.</p>
       ${tip('<b>Données personnelles :</b> un pseudonyme, ni nom ni coordonnées. Les entretiens restent dans le navigateur, les sauvegardes et la synchronisation entre postes ; ils ne partent jamais vers Jira ni vers l’IA, ni dans l’export de la fiche.')}`, 'Valider'],
     ['hyp', 'Hypothèses', `<p>Ce qui doit être vrai pour que la solution marche, formulé « Nous pensons que… ». Chaque hypothèse a un type, une importance et une preuve actuelle, qui la placent dans la matrice, puis sa <i>test card</i> : expérience, critère de succès défini avant, résultat observé, verdict.</p>
       <p>Testez d’abord la case « À tester d’abord » : les hypothèses importantes et peu prouvées. Les hypothèses confirmées partent dans « Copier pour Jira », pas dans le découpage.</p>
-      <p><button type="button" class="btn small disc-help-btn" data-act="disc-hyp-help">Ouvrir l’aide détaillée des hypothèses →</button></p>
+      <p><button type="button" class="btn small disc-help-btn" data-act="disc-hyp-help">Ouvrir l’aide détaillée des hypothèses ${ico('right')}</button></p>
       <p class="muted">Pourquoi, types, bien écrire, matrice, test card, entretiens, effet sur la fiche, exemple, erreurs courantes.</p>`, 'Valider'],
     ['status', 'Statut et décisions', `<dl class="disc-help-dl"><dt>À explorer</dt><dd>L’idée est cadrée ; rien n’est encore testé.</dd><dt>En test</dt><dd>Des expériences sont en cours.</dd>
       <dt>Validée</dt><dd>On construit : la fiche peut devenir un ticket ${T}.</dd><dt>Abandonnée</dt><dd>On ne construit pas, et on garde ce qu’on a appris.</dd></dl>
@@ -445,12 +445,12 @@ function discGuideSections() {
       <ol class="disc-help-ul"><li>Créez un ticket ${T} dans Jira et collez.</li>
       <li>Saisissez sa clé dans « Clé Jira du ticket ${T} » (ex. PAY-12) : la fiche affiche le ticket et son statut, et le détail du ticket dans Prism affiche un lien « Cadrage Discovery ».</li></ol>
       <p>Tant que la fiche n’est pas « Validée », un avertissement le rappelle, sans empêcher la copie. Le nom du ticket (${T}) suit la hiérarchie lue dans Jira : le type juste au-dessus des Stories.</p>
-      ${next('La clé fait l’étape ③ de la frise et, une fois le ticket terminé, ouvre le bilan ⑤.')}`, 'Passer à Jira'],
+      ${next(`La clé fait l’étape ${stepNo(3)} de la frise et, une fois le ticket terminé, ouvre le bilan ${stepNo(5)}.`)}`, 'Passer à Jira'],
     ['cut', 'Découpage INVEST', `<p>« Découper », dans la barre en haut de la fiche, ouvre le Découpage INVEST avec le texte de la fiche en description libre (sans les hypothèses ni les entretiens). Lancez « Générer les User Stories », avec l’IA configurée ou le moteur local.</p>
       <p>Une analyse menée à son terme est rattachée à la fiche : le bouton la retrouve et, si la fiche a changé, reprend le texte à jour pour relancer. Dans « Passage à la Delivery » : « Découpage du … : n US, dont n acceptée(s) ».</p>
       ${tip('<b>IA :</b> avec l’IA, le texte de la fiche part chez le fournisseur d’IA configuré : n’y mettez pas de données personnelles. Le moteur local, lui, reste sur votre poste.')}
       ${next('Validée, clé Jira et découpage : « Discovery terminée ». Les User Stories se copient, ou s’exportent en CSV pour Jira, depuis le Découpage INVEST.')}`, 'Passer à Jira'],
-    ['review', 'Bilan après livraison', `<p>Quand le ticket dont la clé est saisie est <b>terminé</b> dans le backlog lu, l’étape ⑤ « Mesurer » apparaît sur la frise, et la section « ⑤ Mesurer : bilan après livraison » sous la clé Jira. Pour chaque critère de succès : la valeur mesurée, le verdict (Atteint, Partiel, Non atteint) et la date, celle du jour étant proposée au premier verdict.</p>
+    ['review', 'Bilan après livraison', `<p>Quand le ticket dont la clé est saisie est <b>terminé</b> dans le backlog lu, l’étape ${stepNo(5)} « Mesurer » apparaît sur la frise, et la section « Mesurer : bilan après livraison » sous la clé Jira. Pour chaque critère de succès : la valeur mesurée, le verdict (Atteint, Partiel, Non atteint) et la date, celle du jour étant proposée au premier verdict.</p>
       ${ex(true, 'Valeur mesurée « 27 % sur les 3 mois suivant la mise en ligne », verdict Partiel pour un objectif sous 25 %.')}
       ${ex(false, 'Verdict « Atteint » sans valeur mesurée : personne ne pourra vérifier sur quoi il repose.')}
       <p>Quand chaque critère a son verdict, la fiche porte la pastille « Bilan fait ». Sans clé, ou si le ticket n’est pas terminé, rien n’apparaît : le bilan n’a de sens qu’après la livraison. Rien n’est écrit dans Jira.</p>
@@ -479,7 +479,7 @@ function discGuideSections() {
       <li><b>Confondre les deux critères</b> : celui d’une hypothèse (pendant la Discovery) et ceux de la fiche (après la livraison).</li>
       <li><b>Des comportements sans acteur ni action</b> : le découpage en tire peu de User Stories.</li>
       <li><b>Valider sans raison</b>, ou avec des hypothèses importantes encore « À tester ».</li>
-      <li><b>Oublier la clé Jira</b> : pas de lien vers la fiche, pas de bilan ⑤.</li>
+      <li><b>Oublier la clé Jira</b> : pas de lien vers la fiche, pas de bilan (étape ${stepNo(5)}).</li>
       <li><b>Des noms de clients dans la fiche</b> : un découpage avec l’IA les enverrait au fournisseur d’IA.</li></ul>`, 'Repères'],
   ];
 }
@@ -488,7 +488,7 @@ function discMatrixHTML(f) {
   const hs = discHyps(f); if (!hs.length) return '';
   const cell = ([q, t, d]) => `<div class="disc-q q-${q}" data-q="${q}"><b>${esc(t)}</b><small>${esc(d)}</small><span>${hs.map((h, i) => discQuad(h) === q
     ? `<span class="disc-hc v-${esc(h.verdict)}" title="${esc(h.text || '')} · ${esc(discLabel(DISC_VERDICTS, h.verdict))}">H${i + 1}</span>` : '').join('')}</span></div>`;
-  return `<div class="disc-mx" aria-label="Matrice importance × preuve"><span class="disc-mx-y">Importance ↑</span>${DISC_Q.map(cell).join('')}<span class="disc-mx-x">Preuve →</span></div>`;
+  return `<div class="disc-mx" aria-label="Matrice importance × preuve"><span class="disc-mx-y">Importance ${ico('down')}</span>${DISC_Q.map(cell).join('')}<span class="disc-mx-x">Preuve ${ico('right')}</span></div>`;
 }
 function discRiskHTML(f) {
   const r = discRisks(f);
@@ -527,7 +527,7 @@ function discDecHTML(f) {
 // Ce qu'une fiche abandonnée a appris : la raison de sa dernière décision d'abandon
 const discLearned = f => { const d = discDecs(f).find(x => x.status === 'drop'); return d && d.reason ? d.reason : 'Raison non notée'; };
 
-/* ---- Parcours de la fiche : ① Cadrer → ② Valider → ③ Créer dans Jira → ④ Découper ---- */
+/* ---- Parcours de la fiche : 1. Cadrer → 2. Valider → 3. Créer dans Jira → 4. Découper ---- */
 const DISC_STEPS = [['Cadrer', 'Problème, persona, résultat visé'], ['Valider', 'Statut « Validée »'],
   ['Créer dans Jira', 'Copier-coller, puis saisir la clé'], ['Découper en User Stories', 'Découpage INVEST rattaché']];
 // Le découpage compte dès que sa clé est sur la fiche, même si l'analyse a été purgée depuis (30 au plus)
@@ -542,7 +542,7 @@ function discStep(f) {
 const discMissing = f => [f.status !== 'valid' && 'statut « Validée »', !f.jiraKey && 'clé Jira du ticket ' + lvl1Label()].filter(Boolean);
 const discDone = f => !!(f && f.analysisKey) && !discMissing(f).length;
 // État de chaque étape : done (faite), todo (sautée alors qu'une suivante est faite : à compléter, non bloquant),
-// on (prochaine étape à faire), '' (à venir). ① Cadrer est faite dès qu'une étape suivante l'est.
+// on (prochaine étape à faire), '' (à venir). L'étape 1 (Cadrer) est faite dès qu'une étape suivante l'est.
 function discStepStates(f) {
   if (!f) return ['', '', '', ''];
   const n = discStep(f), facts = discFacts(f);
@@ -553,17 +553,17 @@ function discPathHTML(f) {
   const end = !f || !f.analysisKey ? ''
     : discDone(f) ? `<p class="disc-end ok" id="disc-end">Discovery terminée${an ? ` : découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')}, ${an.stories.length} US` : ''}.</p>`
     : `<p class="disc-end" id="disc-end">Découpage fait ; reste à compléter : ${esc(miss.join(', '))}.</p>`;
-  // ⑤ Mesurer : seulement quand le ticket lié est livré (ou le bilan commencé) ; prochaine étape si aucune autre n'est en cours
+  // 5. Mesurer : seulement quand le ticket lié est livré (ou le bilan commencé) ; prochaine étape si aucune autre n'est en cours
   const m = discMeasure(f), m5 = !m ? '' : discRevDone(f) ? 'done' : st.includes('on') ? '' : 'on';
   // Fiche affichée : chaque étape est un bouton qui mène à sa partie de la fiche (DISC_STEP_PART)
   const step = (i, cls, num, t, d) => { const in_ = `<b>${num}</b> ${esc(t)}<small>${esc(d)}</small>`;
     return `<li class="${cls}">${f ? `<button type="button" class="disc-step" data-act="disc-go" data-part="${DISC_STEP_PART[i]}" title="Aller à la partie de la fiche : ${esc(t)}">${in_}</button>` : in_}</li>`; };
-  const fifth = m ? step(4, m5, m5 === 'done' ? '✓' : '⑤', DISC_STEP5[0], m5 === 'done' ? 'Bilan fait' : DISC_STEP5[1]) : '';
-  return `<div class="disc-path-wrap"><ol class="disc-path${m ? ' n5' : ''}">${DISC_STEPS.map(([t, d], i) => step(i, st[i], st[i] === 'done' ? '✓' : '①②③④'[i], t, st[i] === 'todo' ? 'À compléter : ' + d.charAt(0).toLowerCase() + d.slice(1) : d)).join('')}${fifth}</ol>${end}</div>`;
+  const fifth = m ? step(4, m5, m5 === 'done' ? ico('check', 'Faite') : stepNo(5), DISC_STEP5[0], m5 === 'done' ? 'Bilan fait' : DISC_STEP5[1]) : '';
+  return `<div class="disc-path-wrap"><ol class="disc-path${m ? ' n5' : ''}">${DISC_STEPS.map(([t, d], i) => step(i, st[i], st[i] === 'done' ? ico('check', 'Faite') : stepNo(i + 1), t, st[i] === 'todo' ? 'À compléter : ' + d.charAt(0).toLowerCase() + d.slice(1) : d)).join('')}${fifth}</ol>${end}</div>`;
 }
 const discChipsHTML = x => `<span class="disc-st ${esc(x.status)}">${esc(discStatus(x.status))}</span>${discDone(x) ? `<span class="disc-st done" title="Validée, ticket ${esc(lvl1Label())} créé dans Jira et découpé en User Stories">Discovery terminée</span>` : ''}${discMeasure(x) && discRevDone(x) ? '<span class="disc-st bilan" title="Ticket livré : chaque critère de succès a son verdict">Bilan fait</span>' : ''}${x.jiraKey ? `<span class="chip">${esc(x.jiraKey)}</span>` : ''}${discItwChip(x)}`;
 
-/* ---- ⑤ Mesurer : bilan après livraison ----
+/* ---- 5. Mesurer : bilan après livraison ----
    Quand le ticket Jira lié à la fiche est terminé dans le backlog lu (lecture seule : rien n'est écrit dans Jira),
    chaque critère de succès reçoit la valeur mesurée, un verdict et une date. Le bilan est rangé par texte de critère
    (f.review = [{ crit, value, verdict, date }]) : un critère réécrit repart vide, un critère retiré garde sa mesure.
@@ -623,7 +623,7 @@ function discRevHTML(f) {
   if (!discMeasure(f)) return '';
   const i = iss(f.jiraKey), what = `${i ? i.type : lvl1Label()} ${f.jiraKey}`, crits = discLines(f.success);
   const state = !i ? 'n’est pas dans le backlog lu' : i.cat === 'done' ? 'est terminé dans Jira' : 'n’est plus terminé dans Jira';
-  const head = `<h4 class="disc-h4">⑤ Mesurer : bilan après livraison ${discQm('review', 'Bilan après livraison')}</h4><p class="muted" style="margin:0 0 8px">Le ticket ${esc(what)} ${state}. Pour chaque critère de succès fixé pendant la Discovery, notez la valeur mesurée et votre verdict. Le bilan reste dans Prism : rien n’est écrit dans Jira.</p>`;
+  const head = `<h4 class="disc-h4">${stepNo(5)} Mesurer : bilan après livraison ${discQm('review', 'Bilan après livraison')}</h4><p class="muted" style="margin:0 0 8px">Le ticket ${esc(what)} ${state}. Pour chaque critère de succès fixé pendant la Discovery, notez la valeur mesurée et votre verdict. Le bilan reste dans Prism : rien n’est écrit dans Jira.</p>`;
   if (!crits.length) return `<div id="disc-bilan" data-anchor="review">${head}<p class="muted" style="margin:0">Aucun critère de succès sur cette fiche : ajoutez-en ci-dessus (un par ligne) pour faire le bilan.</p></div>`;
   const rows = crits.map((c, n) => {
     const r = discRevOf(f, c), a = `data-crit="${esc(c)}"`;
@@ -646,7 +646,7 @@ const discItwChip = x => { const n = itwOfFiche(x).length; return n ? `<span cla
    Chaque partie de la fiche porte data-anchor (le bouton qui y mène, data-part) ; les étapes de la frise y mènent aussi (DISC_STEP_PART). */
 const DISC_PARTS = [['problem', 'Problème'], ['job', 'Job'], ['outcome', 'Résultat'], ['solution', 'Solution'], ['behaviors', 'Comportements'], ['success', 'Critères'],
   ['itw', 'Entretiens'], ['hyp', 'Hypothèses'], ['dec', 'Décisions'], ['delivery', 'Delivery'], ['review', 'Bilan']];
-const DISC_STEP_PART = ['problem', 'hyp', 'delivery', 'delivery', 'review'];   // ① Cadrer … ⑤ Mesurer
+const DISC_STEP_PART = ['problem', 'hyp', 'delivery', 'delivery', 'review'];   // 1. Cadrer … 5. Mesurer
 const DISC_NAV = { open: false, lock: null, lockY: 0 };   // liste dépliée (petit écran) ; partie choisie, en évidence jusqu'au prochain défilement
 const discPart = k => `<span class="disc-anchor" data-anchor="${k}"></span>`;
 const discNavLinks = f => DISC_PARTS.filter(([k]) => k !== 'review' || discMeasure(f))
@@ -654,7 +654,7 @@ const discNavLinks = f => DISC_PARTS.filter(([k]) => k !== 'review' || discMeasu
 function discNavHTML(f) {
   const T = esc(lvl1Label());
   return `<nav class="disc-nav" aria-label="Parties de la fiche">
-    <button type="button" class="disc-nav-tog" data-act="disc-nav-tog" aria-expanded="false" aria-controls="disc-nav-links" title="Aller à une autre partie de la fiche"><b class="disc-nav-cur">${esc(DISC_PARTS[0][1])}</b> ▾</button>
+    <button type="button" class="disc-nav-tog" data-act="disc-nav-tog" aria-expanded="false" aria-controls="disc-nav-links" title="Aller à une autre partie de la fiche"><b class="disc-nav-cur">${esc(DISC_PARTS[0][1])}</b> ${ico('caret')}</button>
     <div class="disc-nav-links" id="disc-nav-links">${discNavLinks(f)}</div>
     <span class="disc-nav-acts"><button class="btn small primary" data-act="disc-copy" title="Copier une description de ticket ${T} à coller dans Jira">Copier pour Jira</button><button class="btn small" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">${ico('cut')} Découper<span class="disc-nav-long"> en User Stories</span></button></span></nav>`;
 }

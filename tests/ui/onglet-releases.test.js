@@ -113,7 +113,27 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('settings');
   ok('Réglages : la vélocité renvoie à l’onglet Releases', (await text('#view')).includes('onglet Releases'));
 
-  // 10. Lecture seule
+  // 10. Légende des voyants repliable : dépliée à la première visite (et le reste pendant la visite, malgré les rendus),
+  // repliée aux visites suivantes ; l'état choisi pendant la visite survit aux rendus
+  await tab('releases');
+  const leg = p.locator('#forecast details.fc-legend-box');
+  ok('Légende : dans un bloc repliable « Légende des voyants », dépliée à la première visite (après plusieurs rendus)', await leg.count() === 1
+    && (await leg.locator('summary').textContent()).trim() === 'Légende des voyants' && await leg.evaluate(d => d.open) && await p.locator('#forecast .fc-legend li').count() === 7);
+  ok('Légende : première visite notée dans ce navigateur (opo-fc-legend)', await p.evaluate(() => localStorage.getItem('opo-fc-legend')) === 'vue');
+  await leg.locator('summary').click();
+  await p.evaluate(() => render());
+  ok('Légende repliée par l’utilisateur : reste repliée après un rendu', !(await leg.evaluate(d => d.open)));
+  await leg.locator('summary').click();
+  await p.evaluate(() => render());
+  ok('Légende rouverte : reste dépliée après un rendu', await leg.evaluate(d => d.open));
+  await p.reload(); await p.waitForSelector('nav.tabs');
+  await tab('releases'); await p.waitForSelector('#forecast');
+  ok('Visite suivante : légende repliée, toujours lisible en la dépliant', await leg.count() === 1 && !(await leg.evaluate(d => d.open))
+    && (await p.textContent('#forecast .fc-legend')).includes('En avance'));
+  await leg.locator('summary').click();
+  ok('Visite suivante : la légende se déplie au clic', await leg.evaluate(d => d.open) && await p.locator('#forecast .fc-legend li').first().isVisible());
+
+  // 11. Lecture seule
   const log = (await readLog()).filter(l => l.p.startsWith('/jira/') || l.p === '/api/jira/wsjf' || l.p === '/api/jira/sprint');
   ok('Aucune écriture vers Jira', log.length > 0 && log.every(l => l.m === 'GET' && l.p.startsWith('/jira/')), JSON.stringify(log.filter(l => l.m !== 'GET')));
   ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
