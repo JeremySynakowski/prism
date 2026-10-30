@@ -48,7 +48,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   }, [s10, noSlice, open12, inR2, mvp, r2]);
   await tab('storymap');
   ok('Release ouverte : sa tranche est dans la grille', (await laneNames()).includes('MVP') && await p.locator(`.sm td[data-lane="${mvp}"]`).count() > 0
-    && (await cards()).includes(inMvp) && await p.locator('.sm-done-rel').count() === 0);
+    && (await cards()).includes(inMvp) && await p.locator('.sm-done-rel[data-smdone]').count() === 0);
   await p.screenshot({ path: SHOT + '/01-avant.png' });
 
   // 2. Clôture de MVP (PAY-10 rattachée et terminée)
@@ -145,8 +145,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator(`.modal [data-slicedeliv="${mvp}"]`).dispatchEvent('change');
   ok('Réouverture : ligne de nouveau modifiable dans la fenêtre', !(await dis(mvp, '[data-slicename]')) && !(await dis(mvp, '[data-sl="del"]')) && !(await dis(r2, '[data-sl="up"]')));
   await p.click('.modal footer .btn');
-  ok('Réouverture : tranche de retour dans la grille, stories de nouveau à placer', (await st()).slices[0].delivered === '' && (await laneNames()).includes('MVP')
-    && (await cards()).includes(inMvp) && (await cards()).includes(noSlice) && await p.locator('.sm-done-rel').count() === 0);
+  // PAY-10, terminée, reste hors de la grille : elle passe dans la ligne de MVP des Epics / Features terminées (smterminee)
+  ok('Réouverture : tranche de retour dans la grille ; Feature terminée dans la ligne de MVP', (await st()).slices[0].delivered === '' && (await laneNames()).includes('MVP')
+    && await p.locator(`.sm-fin-rel[data-smfin="${mvp}"] [data-smitem="PAY-10"] [data-smkey="${inMvp}"]`).count() === 1
+    && await p.locator(`.sm-fin-rel[data-smfin="${mvp}"] [data-smkey="${noSlice}"]`).count() === 1 && await p.locator('.sm-done-rel[data-smdone]').count() === 0);
   ok('Réouverture : déplacement de nouveau accepté', await p.evaluate(([k, id]) => smSetSlice(k, id), [inMvp, r2]) === true && await slice(inMvp) === r2);
   await p.screenshot({ path: SHOT + '/05-rouverte.png' });
 
