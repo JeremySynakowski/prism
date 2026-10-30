@@ -175,7 +175,10 @@ ACCUEIL
   capacité estimée (zone hachurée), et le verdict. « Santé du backlog » :
   tickets à corriger, et anneau de la part des tickets sans défaut.
   « Prochaine échéance » : jours restants avant le prochain jalon ou la
-  prochaine release (« J-3 »). « Discovery » : fiches de cadrage par statut.
+  prochaine release (« J-3 »), avec une barre qui se remplit à mesure que
+  l'échéance approche et le mot « Bientôt » à 7 jours ou moins. « Discovery » :
+  fiches de cadrage par statut. Une flèche en haut à droite de chaque
+  indicateur dit qu'il ouvre un détail.
   Dans « Prochains jalons », une release montre la part de ses tickets
   terminés.
 - Ce qui demande votre attention, sans rien lire de plus dans Jira :
