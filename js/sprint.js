@@ -88,10 +88,7 @@ function sprintReport() {
       if (near && i.cat === 'new') why.push('encore « à faire »');
       return { i, why };
     }).filter(y => y.why.length);
-    // Avancement : tous les tickets de travail du sprint, terminés compris (x.items n'a que les ouverts)
-    const all = ordered().filter(i => sprWork(i) && (i.sprints || []).some(s => s.name === x.name && s.state === 'active')), fin = all.filter(i => !isOpen(i));
-    const goal = (sprintIndex().get(x.name) || {}).goal || '', day = x.start && x.end && c.today >= x.start && c.today <= x.end ? Math.min(len, d2n(c.today) - d2n(x.start) + 1) : 0;
-    return Object.assign(x, { near, risky, goal, left, len: x.start && x.end ? len : 0, day, total: all.length, done: fin.length, pts: sprPts(all), ptsDone: sprPts(fin) });
+    return Object.assign(x, { near, risky });
   });
   return { vel, rules, future, active };
 }

@@ -123,22 +123,25 @@ function homeHealth(h) {
     : homeOk('Rien à signaler selon les règles activées');
   return homeCard('health', `À traiter <span class="muted">(${plural(n, 'ticket')} à corriger)</span>`, body, '<button class="btn small" data-act="health">Ouvrir la santé du backlog ' + ico('right') + '</button>');
 }
-// 3. Sprint en cours (voir sprint.js) : jour, objectif, avancement en tickets et en points, risque de débordement
+// 3. Sprint en cours (voir suivi.js) : jour, objectif, avancement en tickets et en points, rythme, tickets à surveiller
 // (absente quand aucun sprint n'est en cours ; un bloc par sprint actif)
 function homeActive(r) {
   if (r.need || !r.active.length) return '';
-  const one = x => {
-    const k = x.left, rest = k === null ? '' : k < 0 ? 'terminé depuis ' + plural(-k, 'jour') : k === 0 ? 'dernier jour' : plural(k, 'jour') + ' restant' + (k > 1 ? 's' : '');
-    const when = [x.day && x.len ? `jour ${x.day} sur ${x.len}` : '', rest].filter(Boolean).join(' · ');
-    const pct = homePct(x.done, x.total), n = x.risky.length;
-    const prog = x.total ? `<p class="home-act-p">${x.done} / ${plural(x.total, 'ticket')} terminé${x.done > 1 ? 's' : ''}${x.pts ? ` · ${fcPts(x.ptsDone)} / ${sprPt(x.pts)}` : ''}</p>${homeBar(pct, '', `${pct} % des tickets terminés`)}`
+  // Mêmes chiffres que l'onglet « Suivi du sprint » (suiviModel, suivi.js)
+  const ms = r.active.map(x => suiviModel(x.name)).filter(Boolean);
+  if (!ms.length) return '';
+  const one = m => {
+    const k = m.left, rest = k === null ? '' : k < 0 ? 'fin dépassée' : k === 0 ? 'dernier jour' : plural(k, 'jour') + ' restant' + (k > 1 ? 's' : '');
+    const day = m.elapsed !== null && m.len > 0 && m.elapsed >= 0 && (k === null || k >= 0) ? `jour ${Math.min(m.len, m.elapsed + 1)} sur ${m.len}` : '';
+    const when = [day, rest].filter(Boolean).join(' · '), n = m.watch.length;
+    const prog = m.total ? `<p class="home-act-p">${m.finished.length} / ${plural(m.total, 'ticket')} terminé${m.finished.length > 1 ? 's' : ''}${m.base ? ` · ${fcPts(m.doneBase)} / ${sprPt(m.base)}` : ''}</p>${m.pctPts !== null ? homeBar(m.pctPts, m.pace === 'late' ? 'warn' : '', `${m.pctPts} % des points terminés`) : ''}`
       : '<p class="muted">Aucun ticket de travail dans ce sprint.</p>';
-    const risk = n ? `<p><span class="home-warn">${ico('warn')}</span> ${plural(n, 'ticket')} risque${n > 1 ? 'nt' : ''} de déborder</p>` : x.total ? homeOk('Rien ne semble déborder') : '';
-    return `<div class="home-act" data-sprint="${esc(x.name)}"><p><b>${esc(x.name)}</b>${when ? ` <span class="muted">· ${when}</span>` : ''}</p>
-      <p class="home-act-g${x.goal ? '' : ' muted'}">${x.goal ? `Objectif : ${esc(short(x.goal, 140))}` : 'Aucun objectif saisi dans Jira'}</p>${prog}${risk}</div>`;
+    const pace = { late: 'En retard sur le rythme', ahead: 'En avance sur le rythme', ok: 'Dans le rythme' }[m.pace];
+    const warn = n ? `<p><span class="home-warn">${ico('warn')}</span> ${plural(n, 'ticket')} à surveiller</p>` : m.total ? homeOk('Rien à surveiller') : '';
+    return `<div class="home-act" data-sprint="${esc(m.s.name)}"><p><b>${esc(m.s.name)}</b>${when ? ` <span class="muted">· ${when}</span>` : ''}</p>
+      <p class="home-act-g${m.goal ? '' : ' muted'}">${m.goal ? `Objectif : ${esc(short(m.goal, 140))}` : 'Aucun objectif saisi dans Jira'}</p>${prog}${pace ? `<p class="home-act-r${m.pace === 'late' ? ' home-warn' : ''}">${pace}</p>` : ''}${warn}</div>`;
   };
-  const more = r.active.map(x => `<button class="btn small" data-act="rv-open" data-name="${esc(x.name)}">Préparer la sprint review${r.active.length > 1 ? ' (' + esc(x.name) + ')' : ''} ${ico('right')}</button>`).join('');
-  return homeCard('sprint-active', 'Sprint en cours', r.active.map(one).join(''), more);
+  return homeCard('sprint-active', 'Sprint en cours', ms.map(one).join(''), '<button class="btn small" data-act="goto" data-tab="suivi">Ouvrir le suivi du sprint ' + ico('right') + '</button>');
 }
 // 4. Prochain sprint (voir sprint.js) : le premier sprint à venir et le nombre d'autres
 function homeSprint(r) {

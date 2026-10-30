@@ -810,7 +810,7 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .home-card { display: flex; flex-direction: column; }
 .home-card h3 .muted { font-weight: 400; }
 .home-act + .home-act { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.home-act p { margin: 4px 0; } .home-act-g { font-size: var(--t-sm); overflow-wrap: anywhere; }
+.home-act p { margin: 4px 0; } .home-act-g { font-size: var(--t-sm); overflow-wrap: anywhere; } .home-act-r { font-size: var(--t-sm); }
 .home-list { margin: 4px 0 0; padding-left: 18px; }
 .home-list li { padding: 3px 0; }
 .home-right { float: right; margin-left: 8px; }

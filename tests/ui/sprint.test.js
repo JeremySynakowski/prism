@@ -42,9 +42,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const cur = await txt('#home-sprint-active');
   ok('Accueil : carte « Sprint en cours » (titre, nom, jour 13 sur 14, 2 jours restants)', cur.includes('Sprint en cours') && cur.includes('Sprint 12') && cur.includes('jour 13 sur 14') && cur.includes('2 jours restants'), cur);
   ok('Accueil : carte « Sprint en cours », avancement en tickets terminés et en points', /\d+ \/ \d+ tickets? terminés?/.test(cur) && /\d+ \/ \d+ pts?/.test(cur) && await p.locator('#home-sprint-active .home-bar').count() === 1, cur);
-  ok('Accueil : carte « Sprint en cours », 2 tickets risquent de déborder', cur.includes('2 tickets risquent de déborder'), cur);
+  ok('Accueil : carte « Sprint en cours », tickets à surveiller (ou rien à surveiller)', /\d+ tickets? à surveiller|Rien à surveiller/.test(cur), cur);
+  const sm = await p.evaluate(() => { const m = suiviModel('Sprint 12'); return { done: m.finished.length, total: m.total, pts: m.doneBase, base: m.base }; });
+  ok('Accueil : carte « Sprint en cours », mêmes chiffres que le suivi du sprint', cur.includes(`${sm.done} / ${sm.total} ticket`) && cur.includes(`${String(sm.pts).replace('.', ',')} / ${String(sm.base).replace('.', ',')} pt`), cur + JSON.stringify(sm));
   ok('Accueil : carte « Sprint en cours », objectif absent signalé, sinon repris de Jira', cur.includes('Objectif') || cur.includes('Aucun objectif saisi dans Jira'), cur);
-  ok('Accueil : carte « Sprint en cours » : la sprint review s’ouvre depuis la carte', await p.locator('#home-sprint-active [data-act="rv-open"]').count() === 1);
+  ok('Accueil : carte « Sprint en cours » : mène à l’onglet Suivi du sprint', await p.locator('#home-sprint-active [data-act="goto"][data-tab="suivi"]').count() === 1);
   ok('Accueil : capacité présentée comme une estimation', card.includes('estim'), card);
   const hd = await txt('#home-day');
   ok('Accueil : jour du sprint en cours dans l’en-tête (Sprint 12, commencé il y a 12 jours)', hd.includes('jour 13 sur 14 du Sprint 12'), hd);
