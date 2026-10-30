@@ -94,6 +94,7 @@ const ACT = {
   'sm-slices': () => slicesModal(),
   'sm-versions': () => slicesFromVersions(),
   'sm-auto': () => { Object.assign(S.settings.storymap, { act: null, step: null, levels: null }); save(); render(); },
+  'sm-fold': a => { smToggleFold(a.dataset.fold); save(); render(); },
   'sm-levels': a => { S.settings.storymap.levels = +a.dataset.v; save(); render(); },
   'sm-steps': a => stepsModal(a.dataset.key),
   'sm-export': () => download(new Blob([storymapExport()], { type: 'text/html' }), `story-map-${todayS()}.html`),
