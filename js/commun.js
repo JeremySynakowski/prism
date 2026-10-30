@@ -71,6 +71,7 @@ const ICONS = {
   docs: '<path d="M2.5 2.5h3.5v11H2.5zM6 2.5h3.5v11H6z"/><path d="M10.2 3.4l2.9-.8 2.3 10.4-2.9.8z"/>',
   idea: '<path d="M6 13.5h4M6.3 11.5h3.4"/><path d="M8 1.8a4 4 0 0 0-2.4 7.2c.5.4.7.8.7 1.4v1.1h3.4v-1.1c0-.6.2-1 .7-1.4A4 4 0 0 0 8 1.8z"/>',
   diamond: '<path class="f" d="M8 2.6 13.4 8 8 13.4 2.6 8z"/>',
+  bell: '<path d="M3.5 11.5h9l-1.2-1.7V7a3.3 3.3 0 0 0-6.6 0v2.8z"/><path d="M6.6 13.5a1.5 1.5 0 0 0 2.8 0"/>',
 };
 const ico = (n, label = '') => `<svg class="ico" viewBox="0 0 16 16" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${ICONS[n] || ''}</svg>`;
 // Numéro d'étape dans un rond (parcours d'une fiche Discovery, aide), à la place des chiffres cerclés Unicode, dessinés autrement d'une police à l'autre

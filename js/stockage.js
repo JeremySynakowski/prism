@@ -133,7 +133,7 @@ function scrumClean(v) {
    « à la semaine » (due = dimanche de cette semaine) ; key : ticket Jira facultatif ; done : date où la tâche a été faite, ''
    sinon ; created : date de création. Les tâches faites depuis plus de 30 jours sont purgées ici, donc au chargement.
    auto : rappels automatiques (réservé, vide pour l'instant). */
-const TODO_KEY = /^[A-Z][A-Z0-9_]*-\d+$/, TODO_KEEP = 30, TODO_MAX_ITEMS = 500;
+const TODO_KEY = /^[A-Z][A-Z0-9_]*-\d+$/, TODO_KEEP = 30, TODO_MAX_ITEMS = 500, TODO_AUTO_KEEP = 60, TODO_AUTO_MAX = 300;
 function todoClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), d = x => isDate(x) ? x : '', min = addDays(todayS(), -TODO_KEEP), seen = new Set();
   const items = (o(v) && Array.isArray(v.items) ? v.items : []).filter(x => o(x) && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id) && !seen.has(x.id)
@@ -141,7 +141,13 @@ function todoClean(v) {
     .map(x => ({ id: x.id, text: x.text.replace(/\s+/g, ' ').trim().slice(0, 300), due: d(x.due), week: x.week === true && !!d(x.due),
       key: typeof x.key === 'string' && TODO_KEY.test(x.key) ? x.key : '', done: d(x.done), created: d(x.created) }))
     .filter(x => !x.done || x.done >= min).slice(0, TODO_MAX_ITEMS);
-  return { items, auto: o(v) && o(v.auto) ? v.auto : {} };
+  // auto : décisions sur une occurrence de rappel, 'règle|occurrence' → { done } ou { until } ; purgées après 60 jours
+  const minA = addDays(todayS(), -TODO_AUTO_KEEP), auto = {};
+  if (o(v) && o(v.auto)) Object.keys(v.auto).slice(0, TODO_AUTO_MAX).forEach(k => {
+    const a = v.auto[k], dt = o(a) ? (isDate(a.done) ? a.done : isDate(a.until) ? a.until : '') : '';
+    if (k.length <= 200 && dt && dt >= minA) auto[k] = isDate(a.done) ? { done: a.done } : { until: a.until };
+  });
+  return { items, auto };
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est

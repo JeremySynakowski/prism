@@ -97,7 +97,7 @@ function homeHello(r) {
   // « Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
   const jira = jiraSess.authenticated ? '' : '<button class="btn primary small" data-act="goto" data-tab="jira">Connecter Jira</button>';
   // Sous la date (et l'avertissement éventuel) : la liste « À faire » (afaire.js)
-  return `<section class="home-head"><div class="home-hi"><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}${todoHTML()}</div>${jira}</section>`;
+  return `<section class="home-head"><div class="home-hi"><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}${todoHTML(r)}</div>${jira}</section>`;
 }
 // 1. Changements constatés par la dernière lecture (S.changes, voir jira.js)
 function homeChanges() {
