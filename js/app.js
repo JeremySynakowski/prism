@@ -50,6 +50,7 @@ const ACT = {
   'pl-copy': () => plCopy(),
   'pl-del': () => plDelete(),
   'pl-help': a => plHelp(a.dataset.sec),
+  'su-help': a => suHelp(a.dataset.sec),
   'rv-open': a => rvOpen(a.dataset.name),
   'rv-verdict': a => rvVerdict(a.dataset.v),
   'rv-fb-add': () => rvFbAdd(),
@@ -257,6 +258,7 @@ document.addEventListener('change', async e => {
   if (d.ref) { refChange(el); return; }
   if (d.pl) { plChange(el); return; }
   if (d.rv) { rvChange(el); return; }
+  if (d.su) { suChange(el); return; }
   if (d.plkey) { plToggle(d.plkey, el.checked); return; }
   if (d.itw || d.itwf || d.itwt) { itwChange(el); return; }
   if (d.map) { mapChange(el); return; }
@@ -379,7 +381,7 @@ let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */
