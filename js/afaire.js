@@ -38,6 +38,8 @@ function tdOpen() {
 }
 /* ----------------------------- Rappels automatiques ----------------------------- */
 const TD_PLAN_BEFORE = 2, TD_PLAN_AFTER = 1, TD_REVIEW_BEFORE = 1, TD_REVIEW_AFTER = 5, TD_REFINE_DAYS = 7, TD_REL_DAYS = 30;
+// Discovery : fenêtres en jours écoulés (bornes comprises)
+const TD_HLATE = [1, 30], TD_HOPEN = [14, 60], TD_BILAN = [14, 120], TD_VALID = [7, 45];
 const tdDays = (d, t) => d2n(d) - d2n(t);   // jours de t à d (négatif : d est passée)
 // Date pivot J : début du prochain sprint ; les sprints à venir n'en ont souvent pas dans Jira, alors la fin du sprint en cours
 function tdPivot(r) {
@@ -105,7 +107,40 @@ const TD_RULES = [
       sub: row && row.light === 'ready' ? 'Prête à clôturer' : 'Des Epics / Features restent à terminer', go: tdGo('goto', 'Voir →', { tab: 'releases' }) }); } },
   { id: 'rel-late', test: c => tdRelRule(c, 'late', n => `Release « ${n} » en retard sur sa date`, 'La prévision dépasse la date prévue') },
   { id: 'rel-risk', test: c => tdRelRule(c, 'risk', n => `Release « ${n} » à risque pour sa date`, 'La date n’est tenue qu’au rythme le plus rapide') },
+  // R9 à R12 : Discovery ; jamais de contenu d'hypothèse ni d'entretien : l'étiquette Hn, le titre de la fiche, des dates
+  // R9 : expérience dont la fin prévue est passée (1 à 30 jours), verdict toujours à rendre ; disparaît quand le verdict est rendu
+  { id: 'hyp-late', test: c => {
+    const x = tdHyps(c.t, TD_HLATE, 'end', h => discHypOpen(h) && isDate(h.end))[0];
+    return x ? tdRem('hyp-late', `${x.h.id}|${x.h.end}`, { text: `Expérience ${x.n} de la fiche « ${x.name} » : fin prévue dépassée, verdict à rendre`, due: x.h.end,
+      sub: `Fin prévue le ${tdShort(x.h.end)}`, go: tdGo('exp-open', 'Trancher →', { id: x.f.id }) }) : null; } },
+  // R10 : expérience lancée depuis 14 à 60 jours, sans date de fin ni verdict (le cas que R9 ne voit pas)
+  { id: 'hyp-open', test: c => {
+    const x = tdHyps(c.t, TD_HOPEN, 'start', h => discHypRunning(h) && !isDate(h.end))[0];
+    return x ? tdRem('hyp-open', `${x.h.id}|${x.h.start}`, { text: `Expérience ${x.n} de la fiche « ${x.name} » lancée le ${tdShort(x.h.start)} sans date de fin`,
+      sub: 'Fixez une échéance ou rendez le verdict', go: tdGo('exp-open', 'Fixer →', { id: x.f.id }) }) : null; } },
+  // R11 : ticket de la fiche livré depuis 14 à 120 jours (date de clôture Jira), bilan des critères de succès pas fait ; coché quand chaque critère a son verdict
+  { id: 'bilan', test: c => {
+    const l = S.discovery.filter(f => f && f.status !== 'drop' && f.jiraKey && discShipped(f) && discLines(f.success).length && tdIn(iss(f.jiraKey).resolved, c.t, TD_BILAN))
+      .map(f => ({ f, done: discRevDone(f) })).sort((a, b) => a.done - b.done || iss(a.f.jiraKey).resolved.localeCompare(iss(b.f.jiraKey).resolved))[0];
+    if (!l) return null;
+    const f = l.f, n = discLines(f.success).length, j = discLines(f.success).filter(k => !discRevOf(f, k).verdict).length;
+    return tdRem('bilan', `${f.id}|${f.jiraKey}`, { text: `Bilan à faire pour la fiche « ${tdName(f)} » : ${f.jiraKey} est livré`, sub: `${j > 1 ? j + ' critères' : '1 critère'} sur ${n} à juger`,
+      done: l.done ? 'Bilan fait' : '', go: tdGo('td-disc', 'Mesurer →', { id: f.id, part: 'review' }) }); } },
+  // R12 : fiche validée depuis 7 à 45 jours (date de la décision) sans ticket Jira lié ; cochée quand la clé est saisie (aucune création dans Jira : le PO copie la fiche)
+  { id: 'valid', test: c => {
+    const l = S.discovery.filter(f => f && f.status === 'valid').map(f => ({ f, d: (discDecs(f).find(x => x.status === 'valid') || {}).date }))
+      .filter(x => tdIn(x.d, c.t, TD_VALID)).map(x => Object.assign(x, { done: !!x.f.jiraKey })).sort((a, b) => a.done - b.done || a.d.localeCompare(b.d))[0];
+    return l ? tdRem('valid', `${l.f.id}|${l.d}`, { text: `Fiche « ${tdName(l.f)} » validée le ${tdShort(l.d)} : créer le ticket dans Jira, puis le lier`,
+      sub: 'Le bouton « Copier pour Jira » prépare la description', done: l.done ? `Ticket lié : ${l.f.jiraKey}` : '', go: tdGo('td-disc', 'Ouvrir →', { id: l.f.id, part: 'delivery' }) }) : null; } },
 ];
+// Date d (AAAA-MM-JJ) dont le nombre de jours écoulés est dans la fenêtre [min, max]
+const tdIn = (d, t, w) => isDate(d) && -tdDays(d, t) >= w[0] && -tdDays(d, t) <= w[1];
+const tdName = f => short(discTitle(f) || 'Sans titre', 60);
+// Hypothèses des fiches non abandonnées dont la date du champ est dans la fenêtre, la plus ancienne d'abord : { f, h, n (H1…), name }
+function tdHyps(t, w, field, test) {
+  return expAll().filter(x => test(x.h) && tdIn(x.h[field], t, w)).map(x => ({ f: x.f, h: x.h, n: 'H' + (x.i + 1), name: tdName(x.f) }))
+    .sort((a, b) => a.h[field].localeCompare(b.h[field]));
+}
 // Release au voyant « late » / « risk » dont la date tombe dans les 30 jours (échues : voir R6) : la plus proche seulement
 function tdRelRule(c, light, text, sub) {
   const row = c.rels().filter(x => x.light === light && isDate(x.target) && tdDays(x.target, c.t) >= 0 && tdDays(x.target, c.t) <= TD_REL_DAYS)
@@ -233,4 +268,6 @@ function todoAuto(id, what) {
   $('#home-todo-h').focus();
 }
 // « Préparer » d'une séance de refinement : ouvre l'onglet Refinement sur cette séance
+// Fiche de cadrage ouverte sur une de ses parties (bilan « review », livraison « delivery »)
+function todoDisc(id, part) { discOpen(id); discGo(part); }
 function todoRef(id) { REF.sel = id; REF.cur = null; go('refinement'); }

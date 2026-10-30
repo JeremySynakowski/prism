@@ -65,6 +65,7 @@ const ACT = {
   'td-done': () => todoDoneToggle(),
   'td-auto': a => todoAuto(a.dataset.id, a.dataset.do),
   'td-ref': a => todoRef(a.dataset.id),
+  'td-disc': a => todoDisc(a.dataset.id, a.dataset.part),
   'health-settings': () => { closeDrawer(); go('settings'); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),

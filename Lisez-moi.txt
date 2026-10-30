@@ -162,7 +162,15 @@ ACCUEIL
   sprint pas prêts, planning dans 7 jours ou moins), une séance d'aujourd'hui
   ou de demain sans aucune Story rattachée (le titre ne compte pas), une release échue non clôturée, en retard ou
   à risque (date dans 30 jours ou moins ; son nom, son état et sa date,
-  sans chiffres d'avancement). Si Jira ne donne aucune date de sprint,
+  sans chiffres d'avancement), et, côté Discovery (jamais le texte d'une
+  hypothèse ni d'un entretien : l'étiquette H1, le titre de la fiche, des
+  dates) : une expérience dont la fin prévue est passée sans verdict (de 1 à
+  30 jours après), une expérience lancée depuis 14 à 60 jours sans date de
+  fin, un bilan « Mesurer » à faire (ticket de la fiche livré depuis 14 à
+  120 jours d'après sa date de clôture dans Jira ; le bouton ouvre la fiche
+  sur le bilan), une fiche validée depuis 7 à 45 jours sans ticket Jira lié
+  (à créer dans Jira vous-même, avec « Copier pour Jira » : Prism n'en crée
+  aucun). Ces rappels attendent que le backlog ait été lu. Si Jira ne donne aucune date de sprint,
   une ligne le dit. « Préparer → » ouvre l'écran concerné ; « C'est
   fait » ne vaut que pour ce sprint ou cette release ; « Plus tard »
   masque la ligne jusqu'à demain. Quand l'action est faite (engagement
@@ -515,7 +523,9 @@ RELEASES
   ligne signale « n tickets rouverts après livraison » et l'Epic /
   Feature concernée « Rouverte après livraison » ; ce travail ne
   retarde pas les releases suivantes (rattachez l'Epic / Feature à une
-  autre release pour le prévoir). Effacer la date de livraison rouvre
+  autre release pour le prévoir). Le nom d'une release clôturée ne se modifie pas (il la relie à la
+  version Jira du même nom) : pour la renommer, videz d'abord sa date
+  de livraison, ce qui la rouvre. Effacer la date de livraison rouvre
   la release : un avertissement le signale avant l'enregistrement.
 - Epic / Feature terminée (statut Jira terminé, ou toutes ses stories
   terminées) rattachée à une release : sa ligne est sur
