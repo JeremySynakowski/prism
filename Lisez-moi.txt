@@ -47,7 +47,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
 5. « Enregistrer et lire le backlog » vérifie le paramétrage. L'onglet
    Jira ne sert ensuite qu'au paramétrage : au quotidien, le bouton
    « Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
-   onglet. Vos notes (WSJF, dates, tranches…) sont conservées d'une
+   onglet. Vos notes (WSJF, dates, releases…) sont conservées d'une
    synchronisation à l'autre.
    Synchronisation automatique : onglet Réglages, section « Synchronisation
    avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
@@ -368,7 +368,7 @@ ROADMAP
   vers la gauche pour placer le début (ou saisissez-le dans le détail du
   ticket), la fin suit toujours l'échéance Jira. Un epic sans dates
   prend l'enveloppe de ses features.
-- Releases (MVP, Release 2… : les tranches de « Gérer les releases ») :
+- Releases (MVP, Release 2… : celles de « Gérer les releases ») :
   rattachez-y vos Epics / Features (une release chacune), au choix dans
   l'onglet Releases, dans le détail du ticket (champ
   « Release ») ou sur la frise (menu « Release » au bout de chaque
@@ -397,7 +397,7 @@ ROADMAP
 - Jalons : « + Jalon », ou « Versions Jira → jalons » dans le ▾ à côté
   de « + Jalon ». Un jalon au nom
   d'une release devient sa date prévue (pas de doublon) ; les anciens
-  jalons du même nom qu'une tranche ont été repris ainsi.
+  jalons du même nom qu'une release ont été repris ainsi.
 - Dépendances : liens « bloque » de Jira (trait plein) et dépendances
   ajoutées dans l'outil (pointillés). En rouge : conflit de dates.
 - « Regrouper par » : release, epic parent, équipe, composant, label,
@@ -462,7 +462,8 @@ RELEASES
   date prévue, travaux non démarrés, vélocité inconnue, rien d'estimé ou
   rien de rattaché ; bleu « Prête à clôturer » : toutes ses Epics /
   Features sont terminées ; « Terminée » : release clôturée (la légende
-  est rappelée en haut du tableau). Le
+  est rappelée en haut du tableau, dans un bloc « Légende des voyants » :
+  ouvert à la première visite, replié ensuite). Le
   détail du calcul est replié sous « Comment c'est calculé ? ». Il faut
   le champ « Story points » associé (onglet Jira).
 - Sous chaque release, une ligne par Epic / Feature rattachée, rangées
@@ -533,7 +534,7 @@ RELEASES
   Le même calcul place les barres estimées de la frise.
 - Ce qui est compté : stories, bugs et tâches. Une story compte dans la
   release de son Epic / Feature rattachée la plus proche. Poser des
-  stories dans une tranche de la story map ne change pas la prévision.
+  stories dans une release de la story map ne change pas la prévision.
 - Versions Jira : en dessous des releases, pour information, une ligne
   par version (champ fixVersion des tickets lus) qui a encore des
   tickets ouverts, chacune comptée depuis aujourd'hui ; date prévue :
@@ -554,7 +555,7 @@ RELEASES
 
 STORY MAP
 - 1re ligne : les epics (activités) ; 2e ligne : les features (étapes) ;
-  dessous : les stories, rangées par tranches de release.
+  dessous : les stories, rangées par release.
 - « 2 niveaux / 3 niveaux » : en 2 niveaux, les stories sont directement
   sous les epics (les features éventuelles sont masquées). Par défaut,
   Prism suit la hiérarchie Jira.
@@ -566,23 +567,23 @@ STORY MAP
   incluses dans les sauvegardes et la synchronisation entre postes.
 - La structure suit la hiérarchie Jira ; elle se modifie dans
   « Structure… (modifier) » si besoin.
-- Glissez une story d'une tranche à l'autre (MVP, Release 2…). Le
+- Glissez une story d'une release à l'autre (MVP, Release 2…). Le
   rattachement à une feature ou à un epic, lui, se change dans Jira.
   Pendant le glisser, approchez le pointeur du haut ou du bas de la
   fenêtre (ou d'un bord de la story map) : la vue défile toute seule,
   d'autant plus vite que vous êtes près du bord.
-- « Gérer les tranches » (nom, ordre et date prévue de chaque release),
-  « Tranches depuis les versions Jira », export HTML et impression.
+- « Gérer les releases » (nom, ordre et date prévue de chaque release),
+  « Releases depuis les versions Jira », export HTML et impression.
 - Release livrée (date de livraison saisie) : elle sort de la grille.
   Un bandeau vert replié la résume au-dessus (« ✓ MVP · livrée le … ·
   6 stories », avec les stories pas terminées signalées) ; cliquez
   dessus pour voir ses stories, en lecture seule. Ses stories (celles
-  de sa tranche, et celles sans tranche dont l'Epic / Feature est
+  de sa release, et celles sans release dont l'Epic / Feature est
   rattachée à cette release) ne sont plus à placer. Rien ne la modifie
   plus depuis la story map : ni glisser-déposer vers elle ou depuis
-  elle, ni tranche changée dans le détail du ticket, ni nom, date
-  prévue, place ou suppression dans « Gérer les tranches » (une release
-  ouverte ne passe pas au-dessus d'elle), ni « Tranches depuis les
+  elle, ni release changée dans le détail du ticket, ni nom, date
+  prévue, place ou suppression dans « Gérer les releases » (une release
+  ouverte ne passe pas au-dessus d'elle), ni « Releases depuis les
   versions Jira ». Pour la modifier, rouvrez-la en effaçant sa date de
   livraison : elle revient dans la grille comme avant.
 
@@ -866,7 +867,7 @@ DOCUMENTS
 
 DÉTAIL D'UN TICKET (clic sur une clé, une barre ou une carte)
 - Infos Jira (lecture seule) + vos données : WSJF, dates de roadmap,
-  objectif, tranche, release (Epic / Feature ; pour une story, sa release
+  objectif, release de la story map, release (Epic / Feature ; pour une story, sa release
   et l'Epic / Feature qui la lui donne), dépendances, notes, documents,
   lien « Ouvrir dans Jira »,
   et lien « Cadrage Discovery » si une fiche Discovery porte sa clé.
@@ -887,7 +888,7 @@ PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
 - Réglages > « Synchronisation entre postes ». Sur chaque poste, choisissez
   le MÊME dossier synchronisé par OneDrive (Prism propose le dossier Prism
   de votre OneDrive), puis « Activer la synchronisation ».
-- Prism y recopie vos notes WSJF, dates, jalons, tranches, fiches
+- Prism y recopie vos notes WSJF, dates, jalons, releases, fiches
   Discovery, entretiens, préparations de sprint planning, sprint reviews, analyses INVEST et réglages, quelques secondes après chaque
   modification. Le panneau de l'indicateur d'état, en haut à droite,
   montre où elle en est ; en cas de conflit ou d'erreur, une pastille

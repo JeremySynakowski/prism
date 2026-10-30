@@ -152,21 +152,21 @@ function pcDiff(a, b) {
   const n = (x, y) => new Set([...Object.keys(x), ...Object.keys(y)].filter(k => canon(x[k]) !== canon(y[k]))).size;
   const set = v => canon(deepMerge(clone(DEFAULT_SETTINGS), obj(v)));
   return [
-    [n(obj(a.local), obj(b.local)), 'ticket(s) annoté(s) différemment (WSJF, dates, tranche, notes)'],
-    [n(byId(a.discovery), byId(b.discovery)), 'fiche(s) Discovery'],
-    [n(byId(obj(a.refinement).sessions), byId(obj(b.refinement).sessions)), 'séance(s) de refinement'],
-    [n(obj(obj(a.refinement).maps), obj(obj(b.refinement).maps)), 'Story(s) à l’Example Mapping différent'],
-    [n(byId(a.interviews), byId(b.interviews)), 'entretien(s)'],
-    [n(bySprint(obj(a.scrum).plans), bySprint(obj(b.scrum).plans)), 'préparation(s) de sprint planning'],
-    [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), 'sprint review(s)'],
-    [n(byId(obj(a.todo).items), byId(obj(b.todo).items)), 'tâche(s) à faire'],
-    [n(byId(a.milestones), byId(b.milestones)), 'jalon(s)'],
-    [n(byId(a.slices), byId(b.slices)), 'tranche(s) de story map'],
-    [n(obj(a.smSteps), obj(b.smSteps)), 'activité(s) aux étapes de story map différentes'],
-    [n(obj(a.analyses), obj(b.analyses)), 'analyse(s) INVEST'],
-    [n(byId(a.docs), byId(b.docs)), 'document(s)'],
-    [set(a.settings) !== set(b.settings) ? 1 : 0, 'réglages'],
-  ].filter(([k]) => k).map(([k, l]) => l === 'réglages' ? 'Réglages différents' : `${k} ${l}`);
+    [n(obj(a.local), obj(b.local)), ['ticket annoté différemment (WSJF, dates, release, notes)', 'tickets annotés différemment (WSJF, dates, release, notes)']],
+    [n(byId(a.discovery), byId(b.discovery)), ['fiche Discovery', 'fiches Discovery']],
+    [n(byId(obj(a.refinement).sessions), byId(obj(b.refinement).sessions)), ['séance de refinement', 'séances de refinement']],
+    [n(obj(obj(a.refinement).maps), obj(obj(b.refinement).maps)), ['Story à l’Example Mapping différent', 'Stories à l’Example Mapping différent']],
+    [n(byId(a.interviews), byId(b.interviews)), ['entretien', 'entretiens']],
+    [n(bySprint(obj(a.scrum).plans), bySprint(obj(b.scrum).plans)), ['préparation de sprint planning', 'préparations de sprint planning']],
+    [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), ['sprint review', 'sprint reviews']],
+    [n(byId(obj(a.todo).items), byId(obj(b.todo).items)), ['tâche à faire', 'tâches à faire']],
+    [n(byId(a.milestones), byId(b.milestones)), ['jalon', 'jalons']],
+    [n(byId(a.slices), byId(b.slices)), ['release', 'releases']],
+    [n(obj(a.smSteps), obj(b.smSteps)), ['activité aux étapes de story map différentes', 'activités aux étapes de story map différentes']],
+    [n(obj(a.analyses), obj(b.analyses)), ['analyse INVEST', 'analyses INVEST']],
+    [n(byId(a.docs), byId(b.docs)), ['document', 'documents']],
+    [set(a.settings) !== set(b.settings) ? 1 : 0, ['réglages']],
+  ].filter(([k]) => k).map(([k, l]) => l[0] === 'réglages' ? 'Réglages différents' : plural(k, l[0], l[1]));
 }
 function pcConflictBox() {
   const c = PC.conflict;
@@ -211,19 +211,19 @@ function pcLine() {
   if (!pcOn()) return 'Désactivée : vos données restent dans le navigateur de ce poste.';
   const at = PC.at ? ` à ${new Date(PC.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : '';
   return { ok: `Activée${PC.at ? ` · dernière synchronisation${at}` : ''}.`, wait: PC.msg || 'Modifications en attente d’écriture…',
-    conflict: `Conflit : ${PC.msg}. Cliquez sur « ⇄ Conflit » dans le bandeau pour choisir la version à garder.`, err: `Erreur : ${PC.msg}` }[PC.state] || 'Activée.';
+    conflict: `Conflit : ${PC.msg}. Cliquez sur « Conflit » dans le bandeau pour choisir la version à garder.`, err: `Erreur : ${PC.msg}` }[PC.state] || 'Activée.';
 }
 function pcPaint() {
   const el = $('#pc-status'), line = $('#pc-line'), row = $('#st-pc'), btn = $('#st-pc-btn');
   if (line) line.textContent = pcLine();
   if (row) row.textContent = pcLine();
-  if (btn) btn.textContent = PC.conflict ? 'Choisir la version à garder' : 'Réglages ▸';
+  if (btn) btn.innerHTML = PC.conflict ? 'Choisir la version à garder' : 'Réglages ' + ico('next');
   if (!el) return;
   // Bandeau : seulement quand il faut agir (conflit, erreur) ; sinon l'état est dans le panneau de l'indicateur d'état
   el.hidden = !pcOn() || !['conflict', 'err'].includes(PC.state);
   if (el.hidden) return;
   el.className = 'pc-pill ' + PC.state;
-  el.textContent = PC.state === 'conflict' ? '⇄ Conflit' : '⇄ Postes !';
+  el.innerHTML = ico('swap') + (PC.state === 'conflict' ? ' Conflit' : ' Postes !');
   el.title = `Synchronisation entre postes : ${pcLine()}`;
 }
 function viewPostes() {
@@ -232,7 +232,7 @@ function viewPostes() {
   return `
   <section class="panel" id="pc-panel">
     <h2>Synchronisation entre postes</h2>
-    <p class="sub">Vous travaillez sur plusieurs postes ? Prism recopie vos données (notes WSJF, dates, jalons, tranches, fiches Discovery, analyses INVEST, réglages) dans un dossier synchronisé par OneDrive, et reprend sur chaque poste les modifications faites sur un autre. Les tickets sont relus dans Jira sur chaque poste ; le token Jira et la clé IA ne quittent pas ce poste. Les documents restent sur le poste où vous les avez ajoutés.</p>
+    <p class="sub">Vous travaillez sur plusieurs postes ? Prism recopie vos données (notes WSJF, dates, jalons, releases, fiches Discovery, analyses INVEST, réglages) dans un dossier synchronisé par OneDrive, et reprend sur chaque poste les modifications faites sur un autre. Les tickets sont relus dans Jira sur chaque poste ; le token Jira et la clé IA ne quittent pas ce poste. Les documents restent sur le poste où vous les avez ajoutés.</p>
     ${PC.cfg ? '' : '<div class="warnbox">Serveur local injoignable : relancez Prism avec « Lancer-Prism.cmd ».</div>'}
     <div class="grid2">
       <div><label class="f" for="pc-folder">Dossier synchronisé (le même sur chaque poste)</label>

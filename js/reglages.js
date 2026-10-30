@@ -6,7 +6,7 @@
 const SET_HELP_BTN = '<button class="btn small disc-help-btn" data-act="set-help" title="Ce que règle chaque section, où vont vos données">Comment ça marche ?</button>';
 const SET_HELP = () => [
   ['save', 'Enregistrement', `<p>Tout réglage est enregistré dès que vous le modifiez, dans le navigateur de ce poste : pas de bouton « Enregistrer ».</p>`],
-  ['sections', 'Les sections', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », tranches.</dd>
+  ['sections', 'Les sections', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », releases.</dd>
     <dt>Synchronisation avec Jira</dt><dd>Lecture automatique du backlog, à l’ouverture et à la fréquence choisie.</dd>
     <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille de santé du bandeau ; décochez celles qui ne vous concernent pas.</dd>
     <dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>
@@ -23,7 +23,7 @@ function viewSettings() {
     sub: 'Les réglages de Prism sur ce poste : roadmap et story map, lecture de Jira, santé du backlog, prévision de release, synchronisation entre postes et données.' })}
   <section class="panel">
     <h2>Roadmap et story map</h2>
-    <p class="sub">Cadence des PI, colonnes de la vue « Maintenant / Ensuite / Plus tard » et tranches de la story map.</p>
+    <p class="sub">Cadence des PI, colonnes de la vue « Maintenant / Ensuite / Plus tard » et releases de la story map.</p>
     <div class="grid3">
       <div><h3>Cadence des PI (échelle « PI » de la roadmap)</h3>
         <label class="f">Début d’un PI de référence</label><input type="date" class="f-input" data-pi="start" value="${esc(s.pi.start)}">
@@ -31,7 +31,7 @@ function viewSettings() {
         <div><label class="f">Numéro de ce PI</label><input type="number" min="0" class="f-input" data-pi="first" value="${esc(s.pi.first)}"></div></div></div>
       <div><label class="f">Colonnes de la vue « Maintenant / Ensuite / Plus tard » (une par ligne)</label>
         <textarea rows="6" data-set="columns">${esc(s.roadmap.columns.join('\n'))}</textarea></div>
-      <div><h3>Tranches de la story map</h3><p class="muted">${S.slices.map(x => esc(x.name)).join(' · ') || 'Aucune'}</p><button class="btn" data-act="sm-slices">Gérer les tranches</button></div>
+      <div><h3>Releases de la story map</h3><p class="muted">${S.slices.map(x => esc(x.name)).join(' · ') || 'Aucune'}</p><button class="btn" data-act="sm-slices">Gérer les releases</button></div>
     </div>
   </section>
   <section class="panel">
@@ -54,12 +54,12 @@ function viewSettings() {
   ${viewPostes()}
   <section class="panel">
     <h2>Données</h2>
-    <p class="sub">Vos notes WSJF, dates, jalons, tranches, fiches Discovery et documents sont enregistrés automatiquement dans le navigateur de ce poste (http://localhost:47815) : rien à faire pour enregistrer. Exportez une sauvegarde pour en garder une copie ou les reprendre sur un autre poste. Les tickets sont relus depuis Jira à chaque synchronisation.</p>
+    <p class="sub">Vos notes WSJF, dates, jalons, releases, fiches Discovery et documents sont enregistrés automatiquement dans le navigateur de ce poste (http://localhost:47815) : rien à faire pour enregistrer. Exportez une sauvegarde pour en garder une copie ou les reprendre sur un autre poste. Les tickets sont relus depuis Jira à chaque synchronisation.</p>
     <div class="toolbar">
       <button class="btn" data-act="backup" title="Fichier JSON de toutes vos données, à garder ou à restaurer sur un autre poste">Exporter une sauvegarde</button>
       <button class="btn" data-act="restore">Restaurer une sauvegarde</button>
       <button class="btn danger" data-act="wipe">Effacer toutes les données</button>
     </div>
-    <p class="muted">${S.order.length} ticket(s) Jira · ${Object.keys(S.local).length} ticket(s) annoté(s) · ${S.milestones.length} jalon(s) · ${S.discovery.length} fiche(s) Discovery · ${S.interviews.length} entretien(s) · ${S.docs.length} document(s)</p>
+    <p class="muted">${plural(S.order.length, 'ticket')} Jira · ${plural(Object.keys(S.local).length, 'ticket')} annoté${sx(Object.keys(S.local).length)} · ${plural(S.milestones.length, 'jalon')} · ${plural(S.discovery.length, 'fiche')} Discovery · ${plural(S.interviews.length, 'entretien')} · ${plural(S.docs.length, 'document')}</p>
   </section>`;
 }

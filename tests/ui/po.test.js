@@ -106,7 +106,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const sc104 = (await p.locator('[data-score="PAY-104"]').first().textContent()).trim();
   ok('Score calculé (13+20+8)/1 = 41', sc104 === '41,0', sc104);
   const wr = (await p.locator('[data-wrank="PAY-104"]').textContent()).trim();
-  ok('Rang WSJF et écart avec Jira, dans le groupe du parent', wr.startsWith('1') && wr.includes('▲1') && (await p.locator('tr', { has: p.locator('[data-wrank="PAY-104"]') }).locator('td').first().textContent()).trim() === '2', wr);
+  ok('Rang WSJF et écart avec Jira, dans le groupe du parent', wr.startsWith('1') && /^1\s*1$/.test(wr) && await p.locator('[data-wrank="PAY-104"] .delta.up svg.ico').count() === 1 && (await p.locator('tr', { has: p.locator('[data-wrank="PAY-104"]') }).locator('td').first().textContent()).trim() === '2', wr);
   await p.click('[data-act="wsjf-sort"][data-v="wsjf"]');
   const grpW = await p.locator('tbody tr.grp').evaluateAll(l => l.map(x => x.dataset.grp));
   ok('Ordre WSJF : groupes selon le WSJF du parent, puis dans le groupe', grpW[0] === 'PAY-13' && grpW[grpW.length - 1] === '' && (await p.locator('tbody tr[data-grp="PAY-10"]:not(.grp)').first().locator('button.key').textContent()).trim() === 'PAY-104', JSON.stringify(grpW));
@@ -144,7 +144,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Valeurs envoyées : champs associés et score calculé', JSON.stringify(u104 && u104.fields) === '{"customfield_10016":1,"customfield_10060":41}' && JSON.stringify(u100 && u100.fields) === '{"customfield_10050":13,"customfield_10016":2,"customfield_10060":11}', JSON.stringify([u104, u100]));
   ok('Epic : taille dans « Effort », jamais dans les story points', JSON.stringify(u2 && u2.fields) === '{"customfield_10050":8,"customfield_10070":45,"customfield_10060":0.36}', JSON.stringify(u2));
   const bilan = await p.locator('.modal').last().textContent();
-  ok('Bilan : tickets mis à jour et refus de Jira expliqué', bilan.includes(`${nPreview - 1} ticket(s) mis à jour`) && bilan.includes('PAY-101') && bilan.includes('écran approprié'), bilan);
+  ok('Bilan : tickets mis à jour et refus de Jira expliqué', bilan.includes(`${nPreview - 1} tickets mis à jour`) && bilan.includes('PAY-101') && bilan.includes('écran approprié'), bilan);
   await p.locator('.modal-back button', { hasText: 'Fermer' }).click();
   await p.click('[data-act="wsjf-push"]');
   const again = p.locator('.modal').last().locator('tbody tr');
@@ -210,7 +210,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const rows = await p.evaluate(() => $$('#view .rm-tb').map(tb => [...tb.children].filter(c => c.offsetParent && !c.classList.contains('grow')).map(c => Math.round(c.getBoundingClientRect().top + c.offsetHeight / 2))));
   ok('Barre de la roadmap : deux rangées, aucune ne passe à la ligne à 1 500 px', rows.length === 2 && rows.every(r => r.length > 2 && Math.max(...r) - Math.min(...r) <= 4), JSON.stringify(rows));
   const tb1 = await p.locator('.rm-tb').first().textContent();
-  ok('Rangée du haut (en-tête) : actions (+ Jalon, Releases, Classement, Exporter) et aide', await p.locator('.page-head .rm-tb [data-rm="title"]').count() === 1 && ['+ Jalon', 'Releases →', 'Classement', 'Exporter', 'Comment ça marche ?'].every(t => tb1.includes(t)), tb1.replace(/\s+/g, ' '));
+  ok('Rangée du haut (en-tête) : actions (+ Jalon, Releases, Classement, Exporter) et aide', await p.locator('.page-head .rm-tb [data-rm="title"]').count() === 1 && ['+ Jalon', 'Releases', 'Classement', 'Exporter', 'Comment ça marche ?'].every(t => tb1.includes(t)), tb1.replace(/\s+/g, ' '));
   const tb2 = await p.locator('.rm-tb').nth(1).textContent();
   ok('Rangée d’affichage : vue (Chronologie, Maintenant / Ensuite / Plus tard)', ['Chronologie', 'Maintenant / Ensuite / Plus tard'].every(t => tb2.includes(t)), tb2.replace(/\s+/g, ' '));
   ok('Rangée d’affichage : échelle, regroupement, menu « Affichage »', await p.locator('.rm-tb').nth(1).locator('[data-act="rm-set"][data-k="scale"]').count() === 3
@@ -395,7 +395,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click(`${rank} [data-act="rm-rank-set"][data-k="sort"][data-v="wsjf"]`);
   const grpKeys = async g => (await p.locator(`${rank} tbody tr[data-grp="${g}"]:not(.grp) button.key`).allTextContents()).map(x => x.trim());
   const first = (await p.locator(`${rank} tbody tr[data-grp="PAY-10"]:not(.grp)`).first().textContent()).replace(/\s+/g, ' ');
-  ok('Ordre WSJF : même classement que l’onglet WSJF (groupe du parent, score et écart avec Jira)', (await grpKeys('PAY-10'))[0] === 'PAY-104' && first.includes('41,0') && first.includes('▲') && await p.locator(`${rank} tbody tr.grp`).first().getAttribute('data-grp') === 'PAY-13', first);
+  ok('Ordre WSJF : même classement que l’onglet WSJF (groupe du parent, score et écart avec Jira)', (await grpKeys('PAY-10'))[0] === 'PAY-104' && first.includes('41,0') && await p.locator(`${rank} tbody tr[data-grp="PAY-10"]:not(.grp)`).first().locator('.delta.up svg.ico').count() === 1 && await p.locator(`${rank} tbody tr.grp`).first().getAttribute('data-grp') === 'PAY-13', first);
   await p.locator(`${rank} button.key`, { hasText: /^PAY-200$/ }).click();
   await p.waitForSelector('.drawer');
   ok('Clic sur une clé du classement : détail du ticket', (await p.textContent('.drawer header')).includes('PAY-200'));
@@ -430,12 +430,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Sous-tâches exclues', !(await p.textContent('table.sm')).includes('Sous-tâche technique'));
   await p.click('[data-act="sm-versions"]');
   s = await st();
-  ok('Tranches depuis versions R1 / R2', s.slices.some(x => x.name === 'R1') && s.slices.some(x => x.name === 'R2') && s.local['PAY-100'].slice === s.slices.find(x => x.name === 'R1').id);
+  ok('Releases depuis versions R1 / R2', s.slices.some(x => x.name === 'R1') && s.slices.some(x => x.name === 'R2') && s.local['PAY-100'].slice === s.slices.find(x => x.name === 'R1').id);
   const mvp = s.slices.find(x => x.name === 'MVP').id;
   await p.setViewportSize({ width: 1500, height: 2200 });
   const card = p.locator('[data-story="PAY-104"]'); const ci = await card.getAttribute('data-ci');
   await card.dragTo(p.locator(`[data-cell="${ci}"][data-lane="${mvp}"]`));
-  ok('Glisser une story dans la tranche MVP', (await st()).local['PAY-104'].slice === mvp, JSON.stringify((await st()).local['PAY-104']) + ' ci=' + ci + ' mvp=' + mvp);
+  ok('Glisser une story dans la release MVP', (await st()).local['PAY-104'].slice === mvp, JSON.stringify((await st()).local['PAY-104']) + ' ci=' + ci + ' mvp=' + mvp);
   const other = await p.locator('[data-story="PAY-110"]').getAttribute('data-ci');
   await p.locator('[data-story="PAY-110"]').dragTo(p.locator(`[data-cell="${ci}"][data-lane="${mvp}"]`));
   ok('Changement de feature refusé (géré dans Jira)', ci !== other && (await st()).local['PAY-110'].slice !== mvp);
@@ -443,7 +443,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.setViewportSize({ width: 1500, height: 950 });
   await p.click('[data-act="sm-slices"]');
   await p.click('#sl-add');
-  ok('Gérer les tranches : ajout', (await p.locator('#sl-list .slice-row').count()) === (await st()).slices.length);
+  ok('Gérer les releases : ajout', (await p.locator('#sl-list .slice-row').count()) === (await st()).slices.length);
   await p.locator('.modal footer button', { hasText: 'Fermer' }).click();
   await p.selectOption('[data-smsel="filter"]', 'PAY-2');
   ok('Filtre par activité', await p.locator('.sm-act').count() === 1);

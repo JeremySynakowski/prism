@@ -75,7 +75,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const popTxt = await pop.textContent();
   ok('Panneau d’état : ouvert au clic', await pop.isVisible() && (await si.getAttribute('aria-expanded')) === 'true');
   ok('Panneau d’état : Jira, dernière lecture, postes, sauvegarde', ['Jira', 'Connecté à', 'monentreprise.atlassian.net', 'Dernière lecture', 'Synchronisation entre postes', 'Désactivée', 'Sauvegarde', 'Prism enregistre tout automatiquement'].every(x => popTxt.includes(x)), popTxt);
-  ok('Panneau d’état : heure de lecture et changements cliquables', /^Lu à \d\d:\d\d · 3 changements ▸$/.test((await p.textContent('#sync-status')).trim()) && await p.locator('#status-pop [data-act="changes"]').isVisible(), await p.textContent('#sync-status'));
+  ok('Panneau d’état : heure de lecture et changements cliquables', /^Lu à \d\d:\d\d · 3 changements$/.test((await p.textContent('#sync-status')).trim()) && await p.locator('#sync-status [data-act="changes"] svg.ico').count() === 1 && await p.locator('#status-pop [data-act="changes"]').isVisible(), await p.textContent('#sync-status'));
   ok('Panneau d’état : sauvegarde et réglages des postes atteignables', await p.locator('#status-pop [data-act="backup"]').isVisible() && await p.locator('#status-pop [data-act="pc-status"]').isVisible());
   await p.screenshot({ path: SHOT + '/panneau-etat.png', clip: { x: 900, y: 0, width: 600, height: 480 } });
   await p.keyboard.press('Escape');
@@ -198,6 +198,25 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const sb = await p.locator('#toast > div').last().boundingBox();
   ok('Toasts : en bas au centre sur petit écran, pleine largeur', sb && sb.x <= 24 && sb.x + sb.width >= 390 - 24 && sb.y + sb.height > 800 - 40, JSON.stringify(sb));
   await p.screenshot({ path: SHOT + '/toasts-mobile.png' });
+
+  await p.setViewportSize({ width: 1500, height: 1000 });
+  // Vocabulaire : « release » partout (plus de « tranche »), pluriels accordés, écritures Jira annoncées, job sans tiret isolé
+  const voc = await p.evaluate(() => ({ p: [plural(0, 'ticket'), plural(1, 'ticket'), plural(2, 'ticket'), plural(1, 'story', 'stories'), plural(3, 'story', 'stories')], sx: [sx(1), sx(2)],
+    pt: [sprPt(1), sprPt(5)], diff: pcDiff({ slices: [{ id: 'a', name: 'x' }], jalons: [] }, { slices: [] }) }));
+  ok('plural() : 0 et 1 au singulier, pluriel irrégulier fourni', JSON.stringify(voc.p) === JSON.stringify(['0 ticket', '1 ticket', '2 tickets', '1 story', '3 stories']) && voc.sx.join() === ',s', JSON.stringify(voc));
+  ok('Points : « pt » au singulier', voc.pt[0] === '1 pt' && voc.pt[1] === '5 pts', voc.pt.join());
+  await tab('storymap');
+  const smTxt = await p.textContent('#view');
+  ok('Story map : « Gérer les releases » et « Releases depuis les versions Jira », plus de « tranche »', smTxt.includes('Gérer les releases') && smTxt.includes('Releases depuis les versions Jira') && !/tranche/i.test(smTxt), smTxt.slice(0, 200));
+  await tab('settings');
+  ok('Réglages : releases de la story map, plus de « tranche »', !/tranche/i.test(await p.textContent('#view')) && (await p.textContent('#view')).includes('Releases de la story map'));
+  await tab('jira');
+  const jt = await p.textContent('.panel:has(h2:text-is("Connexion à Jira Cloud")) .sub');
+  ok('Jira : la connexion annonce aussi la mise à jour du sprint (Figer l’engagement)', jt.includes('Envoyer vers Jira') && jt.includes('Figer l’engagement') && jt.includes('sprint'), jt);
+  await tab('discovery');
+  await p.locator('[data-act="disc-new"]').first().click();
+  const jb = (await p.textContent('#disc-job')).trim();
+  ok('Discovery : sous « Job à accomplir » vide, une phrase d’aide et non un tiret isolé', jb.length > 10 && jb !== '—', jb);
 
   ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
   await b.close();

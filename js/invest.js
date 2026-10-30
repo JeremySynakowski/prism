@@ -16,7 +16,7 @@ function aiCfg() { const a = S.settings.ai; return { enabled: !!a.enabled, provi
 const aiReady = () => { const c = aiCfg(); return c.enabled && !!c.apiKey; };
 const RUN_STEPS = [['Lecture du ticket', 'Récupération et préparation du besoin.'], ['Analyse des documents', 'Extraction des règles et contraintes.'],
   ['Analyse métier par l’IA', 'Compréhension fonctionnelle et découpage.'], ['Génération des User Stories', 'Création des US et critères testables.'], ['Contrôle qualité', 'Validation INVEST et cohérence Gherkin.']];
-const REVIEW_LABELS = { pending: 'À VALIDER', accepted: '✓ ACCEPTÉE', rejected: '✗ REJETÉE' };
+const REVIEW_LABELS = { pending: 'À VALIDER', accepted: ico('check') + ' ACCEPTÉE', rejected: ico('x') + ' REJETÉE' };
 const MAX_ANALYSES = 30;
 const IV = {
   input: '', picked: {}, running: false, controller: null, runId: 0, msg: null, aiMsg: null, run: null, timer: null, early: null,
@@ -94,7 +94,7 @@ function runHTML() {
     <div class="iv-run-top"><div><div class="iv-run-title">${r.state === 'running' ? '<span class="spinner"></span> Analyse en cours' : r.state === 'done' ? `${ico('check')} Analyse terminée` : `${ico('warn')} Analyse interrompue`}</div>
       <div class="muted">${esc(r.message)}</div></div>
       <div class="iv-clock">Écoulé : <b>${elapsed}</b><small>${esc(r.eta)}</small></div></div>
-    <div class="iv-steps">${RUN_STEPS.map(([t, d], n) => { const k = n + 1, st = r.state === 'done' || k < r.stage ? 'done' : k === r.stage ? (r.state === 'error' ? 'error' : 'active') : ''; return `<div class="iv-step ${st}"><span class="ic">${st === 'done' ? '✓' : st === 'error' ? '!' : k}</span><b>${esc(n ? t : t + ' ' + lvl1Label())}</b><span>${d}</span></div>`; }).join('')}</div>
+    <div class="iv-steps">${RUN_STEPS.map(([t, d], n) => { const k = n + 1, st = r.state === 'done' || k < r.stage ? 'done' : k === r.stage ? (r.state === 'error' ? 'error' : 'active') : ''; return `<div class="iv-step ${st}"><span class="ic">${st === 'done' ? ico('check', 'Fait') : st === 'error' ? '!' : k}</span><b>${esc(n ? t : t + ' ' + lvl1Label())}</b><span>${d}</span></div>`; }).join('')}</div>
     <div class="iv-bar"><i style="width:${r.pct}%"></i></div>
     <div class="iv-run-foot"><span>${esc(r.hint)}</span><b>${r.pct} %</b></div></div>`;
 }
@@ -145,7 +145,7 @@ async function ivAnalyze() {
     IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories }; ivResetUi(); saveAnalysis();
     const disc = discLinkAnalysis(input, IV.cur.featureKey);
     let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` Attention : ${d.contextWarning}`; if (disc) extra += ' ' + disc;
-    IV.msg = { kind: 'ok', text: `Analyse terminée : ${stories.length} US validée(s), ${d.qualityRejected || 0} rejetée(s) par le contrôle qualité, ${d.documentsAnalyzed || 0} document(s) analysé(s), ${d.imageDocuments || 0} image(s), ${d.fileDocuments || 0} fichier(s) transmis à l’IA.${extra}` };
+    IV.msg = { kind: 'ok', text: `Analyse terminée : ${plural(stories.length, 'US', 'US')} validée${sx(stories.length)}, ${plural(d.qualityRejected || 0, 'rejetée')} par le contrôle qualité, ${plural(d.documentsAnalyzed || 0, 'document')} analysé(s), ${plural(d.imageDocuments || 0, 'image')}, ${plural(d.fileDocuments || 0, 'fichier')} transmis à l’IA.${extra}` };
     ok = true;
   } catch (e) {
     if (runId === IV.runId && e.name !== 'AbortError') IV.msg = { kind: 'err', text: 'Erreur : ' + e.message };
@@ -236,7 +236,7 @@ function ivStoryOp(op, i, btn) {
 function ivCopyAll() {
   const kept = ivStories().filter(x => x.reviewStatus !== 'rejected');
   copyRich(kept.map(x => `<h3>${esc(x.id)} — ${esc(x.title || '')}</h3>${descriptionHtml(x)}`).join('<hr>'), kept.map(x => `${x.id} — ${x.title || ''}\n\n${descriptionText(x)}`).join('\n\n════════════════\n\n'))
-    .then(() => toast(`${kept.length} US copiée(s)`, 'ok')).catch(() => toast('Copie impossible', 'err'));
+    .then(() => toast(`${plural(kept.length, 'US', 'US')} copiée${sx(kept.length)}`, 'ok')).catch(() => toast('Copie impossible', 'err'));
 }
 // Export CSV pour l'importeur de Jira : aperçu, puis téléchargement (aucun appel à Jira)
 function ivFeatureRef() {
@@ -249,13 +249,13 @@ function ivCsv(one) {
   if (!ex.count) return toast('Aucune US à exporter', 'err');
   const day = new Date().toISOString().slice(0, 10), name = `US-${f.key || 'libre'}${one ? '-' + String(one.id || 'US').replace(/[^A-Za-z0-9-]+/g, '-') : ''}-${day}.csv`;
   const c = { accepted: 0, pending: 0 }; ex.stories.forEach(x => { if (x.reviewStatus === 'accepted') c.accepted++; else c.pending++; });
-  modal(one ? 'Exporter cette US pour Jira (CSV)' : 'Exporter pour Jira (CSV)', `<p>${one ? `Une seule US (${c.accepted ? 'acceptée' : 'à valider'}), pratique pour un premier essai d’import` : `${ex.count} US (${c.accepted} acceptée(s), ${c.pending} à valider ; les US rejetées sont exclues)`}, au format de l’importeur CSV de Jira. Prism n’écrit rien dans Jira : c’est vous qui importez le fichier.</p>
+  modal(one ? 'Exporter cette US pour Jira (CSV)' : 'Exporter pour Jira (CSV)', `<p>${one ? `Une seule US (${c.accepted ? 'acceptée' : 'à valider'}), pratique pour un premier essai d’import` : `${ex.count} US (${plural(c.accepted, 'acceptée')}, ${c.pending} à valider ; les US rejetées sont exclues)`}, au format de l’importeur CSV de Jira. Prism n’écrit rien dans Jira : c’est vous qui importez le fichier.</p>
     <p>Parent : ${ex.parent ? `<b>${esc(ex.parent)}</b> — ${esc(f.title)} <span class="muted">(identifiant Jira ${esc(ex.parentId)})</span>` : '<b>aucun</b>'} · Type : Story · Labels : prism${f.key && !ex.parent ? ', feature-' + esc(f.key) : ''}</p>
     ${ex.warnings.map(w => `<div class="warnbox">${esc(w)}</div>`).join('')}
     <div style="max-height:40vh;overflow:auto"><table class="grid"><tbody>${ex.stories.map(x => `<tr><td class="key">${esc(x.id || '')}</td><td>${esc(x.title || '')}</td><td class="muted">${x.reviewStatus === 'accepted' ? 'acceptée' : 'à valider'}</td></tr>`).join('')}</tbody></table></div>
     <p class="muted">Dans Jira : importez le fichier depuis l’import CSV (encodage UTF-8, séparateur virgule), puis faites correspondre les colonnes Summary → Résumé, Issue Type → Type de ticket (Work Type), Issue ID → ID de ticket (Work item ID), Description → Description, Parent → Parent, Labels → Étiquettes. Fichier : ${esc(name)}</p>`, [
     { label: 'Annuler' },
-    { label: 'Télécharger le CSV', cls: 'primary', act: () => { download(new Blob([ex.csv], { type: 'text/csv;charset=utf-8' }), name); toast(`${ex.count} US exportée(s) : importez le fichier dans Jira`, 'ok'); } },
+    { label: 'Télécharger le CSV', cls: 'primary', act: () => { download(new Blob([ex.csv], { type: 'text/csv;charset=utf-8' }), name); toast(`${plural(ex.count, 'US', 'US')} exportée${sx(ex.count)} : importez le fichier dans Jira`, 'ok'); } },
   ]);
 }
 function ivOpen(k) { const a = analysesOf(k); if (!a) return; IV.cur = Object.assign({}, a, { stories: a.stories.map(upgradeStory) }); IV.input = a.input || ''; ivResetUi(); IV.msg = { kind: 'info', text: `Reprise de l’analyse « ${(a.result && a.result.title) || a.featureKey} » du ${new Date(a.savedAt).toLocaleString('fr-FR')}, avec vos validations et modifications.` }; go('invest'); }
@@ -300,16 +300,16 @@ function storyCardHTML(x, i) {
     ${b('regen-open', `${ico('sync')} Régénérer`, aiAttr)}${b('split-open', `${ico('cut')} Découper`, aiAttr)}${x.previous ? b('undo', `${ico('undo')} Version précédente`) : ''}${x.splitGroup ? b('unsplit', `${ico('undo')} Annuler le découpage`) : ''}
     <span class="grow"></span>${b('csv', 'Exporter (CSV)', 'title="Exporter cette seule US pour l’importeur CSV de Jira"')}${b('copy-title', 'Copier le titre')}${b('copy-desc', 'Copier la description', '', 'primary')}</div>`;
   const src = (x.sourceEvidence || []).filter(Boolean).join(' | ') || x.requirement || x.source || '';
-  const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? '✓' : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">💡 ${esc(x.notes)}</div>` : ''}</details>`;
+  const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? ico('check', 'respecté') : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">${ico('idea')} ${esc(x.notes)}</div>` : ''}</details>`;
   return `<div class="iv-story ${st}">${head}<div class="iv-body"><div class="tpl">${TEMPLATE_SECTIONS.map(sec => { const c = sectionContentHtml(sec, x); return `<div class="tpl-sec tone-${sec.tone}"><div class="tpl-label">${ico(TONE_ICON[sec.tone] || 'note')} ${esc(sec.label)}</div>${c || '<div class="muted">—</div>'}</div>`; }).join('')}</div>
     ${invest}${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin-top:10px">${esc(note.text)}</div>` : ''}${regen}${split}${actions}</div></div>`;
 }
 function contextHTML(d) {
   if (!d) return '';
   const at = d.attachments || [];
-  return `<details class="iv-context" ${IV.running ? 'open' : ''}><summary><b>📄 Contexte de l’analyse</b> · ${esc(d.key || 'Description libre')} · ${d.mode === 'jira' ? `ticket ${esc(lvl1Label())} lu dans Jira` : 'sans Jira'} · ${d.aiUsed ? 'IA' : 'moteur local'}</summary>
+  return `<details class="iv-context" ${IV.running ? 'open' : ''}><summary><b>${ico('note')} Contexte de l’analyse</b> · ${esc(d.key || 'Description libre')} · ${d.mode === 'jira' ? `ticket ${esc(lvl1Label())} lu dans Jira` : 'sans Jira'} · ${d.aiUsed ? 'IA' : 'moteur local'}</summary>
     <div class="iv-ctx-text">${esc(d.description || 'Aucune description')}</div>
-    ${at.length ? `<div style="margin-top:8px"><b style="font-size:var(--t-xs)">📎 Sources Jira et documents</b>${at.map(a => `<div class="attach"><span class="n">${esc(a.name)} <span class="muted">${esc(a.mimeType || 'fichier')}</span></span><span class="iv-tag ${/prêt|extrait/.test(String(a.status || '')) ? 'rv-accepted' : /IA/.test(String(a.status || '')) ? 'ai' : 'rv-pending'}">${esc(a.status || '')}</span></div>`).join('')}</div>` : ''}</details>`;
+    ${at.length ? `<div style="margin-top:8px"><b style="font-size:var(--t-xs)">${ico('clip')} Sources Jira et documents</b>${at.map(a => `<div class="attach"><span class="n">${esc(a.name)} <span class="muted">${esc(a.mimeType || 'fichier')}</span></span><span class="iv-tag ${/prêt|extrait/.test(String(a.status || '')) ? 'rv-accepted' : /IA/.test(String(a.status || '')) ? 'ai' : 'rv-pending'}">${esc(a.status || '')}</span></div>`).join('')}</div>` : ''}</details>`;
 }
 function ivFeatInfoHTML() { const kf = ivKey() && iss(ivKey()); return kf ? `<p class="muted" style="margin:6px 0 0">${typeBadge(kf)} ${esc(kf.summary)} · ${stBadge(kf)}</p>` : ''; }
 function ivDocsHTML() {
@@ -331,7 +331,7 @@ function ivResultsHTML() {
       <div class="stat"><b style="color:var(--danger)">${(view && view.qualityRejected) || 0}</b><span>rejetées par le contrôle qualité</span></div>
       <div class="stat"><b>${(view && view.documentsAnalyzed) || 0}</b><span>documents analysés</span></div>
     </div>
-    <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">User Stories générées</h2><div class="muted">${esc((view && view.title) || '')}${res && !IV.running ? ` · ${st.length} US · ${res.aiUsed ? 'IA' : 'moteur local'} · ${c.accepted} acceptée(s), ${c.rejected} rejetée(s), ${c.pending} à valider` : ''}</div></div>
+    <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">User Stories générées</h2><div class="muted">${esc((view && view.title) || '')}${res && !IV.running ? ` · ${st.length} US · ${res.aiUsed ? 'IA' : 'moteur local'} · ${plural(c.accepted, 'acceptée')}, ${plural(c.rejected, 'rejetée')}, ${c.pending} à valider` : ''}</div></div>
       <div class="toolbar" style="margin:0"><button class="btn" data-act="iv-copyall" ${res && !IV.running && st.length ? '' : 'disabled'}>Copier tout</button>
       <button class="btn" data-act="iv-csv" title="Fichier CSV à importer dans Jira (import CSV natif) : une Story par US gardée, rattachée au ticket ${esc(lvl1Label())} si possible" ${res && !IV.running && st.length ? '' : 'disabled'}>Exporter pour Jira (CSV)</button></div></div>
     ${contextHTML(view)}
@@ -374,16 +374,16 @@ function viewInvest() {
   </section>
   <div class="iv-grid">
     <section class="panel">
-      <h3>🧩 ${esc(lvl1Label())} à découper</h3>
+      <h3>${ico('cut')} ${esc(lvl1Label())} à découper</h3>
       ${feats.length ? `<select class="f-input" data-ivpick="1" ${IV.running ? 'disabled' : ''} style="margin-bottom:8px"><option value="">Choisir un ticket ${esc(lvl1Label())} du backlog Jira…</option>${feats.map(i => `<option value="${esc(i.key)}" ${key === i.key ? 'selected' : ''}>${esc(i.key + ' · ' + short(i.summary, 70))}</option>`).join('')}</select>` : ''}
       <textarea class="f-input" rows="7" data-iv="input" ${IV.running ? 'disabled' : ''} placeholder="Clé ou URL Jira (ex. PAY-12)&#10;&#10;ou décrivez votre ${esc(lvl1Label())} ici…">${esc(IV.running && view && view.title ? view.title + '\n\nTraitement en cours…' : IV.input)}</textarea>
       <div id="iv-featinfo">${ivFeatInfoHTML()}</div>
       <div class="toolbar" style="margin:10px 0 0"><button class="btn primary" data-act="iv-go" ${IV.running ? 'disabled' : ''}>${ico('ai')} Générer les User Stories</button>
-        <button class="btn" data-act="iv-reset" title="Effacer le ticket ${esc(lvl1Label())}, la sélection de documents, la progression et le résultat affiché">↺ Tout réinitialiser</button></div>
+        <button class="btn" data-act="iv-reset" title="Effacer le ticket ${esc(lvl1Label())}, la sélection de documents, la progression et le résultat affiché">${ico('reset')} Tout réinitialiser</button></div>
       ${IV.msg ? `<div class="${IV.msg.kind === 'err' ? 'errbox' : IV.msg.kind === 'ok' ? 'okbox' : 'hint'}" style="margin-top:10px">${esc(IV.msg.text)}</div>` : ''}
     </section>
     <section class="panel">
-      <h3>📚 Documents métier</h3>
+      <h3>${ico('docs')} Documents métier</h3>
       <p class="muted" style="margin-top:0">Les pièces jointes du ticket ${esc(lvl1Label())} sont lues automatiquement dans Jira. Ajoutez vos specs, comptes rendus ou maquettes : ils sont rangés dans la bibliothèque, rattachés à ce ticket.</p>
       <div id="iv-docs">${ivDocsHTML()}</div>
       <button class="btn small" data-act="iv-adddoc" ${IV.running ? 'disabled' : ''} style="margin-top:8px">+ Ajouter des documents</button>
@@ -393,7 +393,7 @@ function viewInvest() {
   <div id="iv-run">${runHTML()}</div>
   <div id="iv-results">${ivResultsHTML()}</div>
   ${hist.length ? `<section class="panel"><h3>Analyses enregistrées <span class="muted">(${hist.length})</span></h3><div class="tablewrap"><table class="grid"><tbody>
-    ${hist.map(h => { const cc = { accepted: 0, rejected: 0 }; h.stories.forEach(x => { if (cc[x.reviewStatus] !== undefined) cc[x.reviewStatus]++; }); return `<tr><td class="key">${esc(h.featureKey.startsWith('libre:') ? 'libre' : h.featureKey)}</td><td>${esc((h.result && h.result.title) || '')}</td><td class="muted">${h.stories.length} US · ${cc.accepted} acceptée(s) · ${cc.rejected} rejetée(s)</td><td class="muted">${new Date(h.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+    ${hist.map(h => { const cc = { accepted: 0, rejected: 0 }; h.stories.forEach(x => { if (cc[x.reviewStatus] !== undefined) cc[x.reviewStatus]++; }); return `<tr><td class="key">${esc(h.featureKey.startsWith('libre:') ? 'libre' : h.featureKey)}</td><td>${esc((h.result && h.result.title) || '')}</td><td class="muted">${h.stories.length} US · ${plural(cc.accepted, 'acceptée')} · ${plural(cc.rejected, 'rejetée')}</td><td class="muted">${new Date(h.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="iv-open" data-k="${esc(h.featureKey)}">Ouvrir</button> <button class="btn small danger" data-act="iv-del" data-k="${esc(h.featureKey)}">Supprimer</button></td></tr>`; }).join('')}
   </tbody></table></div></section>` : ''}`;
 }

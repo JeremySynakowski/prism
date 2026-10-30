@@ -170,7 +170,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const backup = JSON.parse(fs.readFileSync(await bk.path(), 'utf8'));
   ok('Sauvegarde : la liste y est', backup.state.todo && backup.state.todo.items.some(x => x.id === 'p2'));
   const diff = await p.evaluate(() => { const o = clone(pcPart()); o.todo.items[0].text = 'autre'; return pcDiff(pcPart(), o); });
-  ok('Synchronisation : différence de tâches décrite', diff.includes('1 tâche(s) à faire'), JSON.stringify(diff));
+  ok('Synchronisation : différence de tâches décrite', diff.includes('1 tâche à faire'), JSON.stringify(diff));
   ok('Synchronisation : partie synchronisée avec la liste', await p.evaluate(() => !!pcPart().todo));
   ok('État vide pour la synchronisation : tient compte des tâches', await p.evaluate(() => { const keep = S; S = Object.assign(emptyState(), { todo: keep.todo }); const r = !pcEmpty(); S = keep; return r; }));
 

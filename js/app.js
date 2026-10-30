@@ -185,7 +185,7 @@ const ACT = {
   'pc-now': () => pcCheck(true),
   'pc-off': () => pcSetFolder(''),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, tranches, fiches Discovery, entretiens, séances de refinement, préparations de sprint, sprint reviews, liste À faire, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
+    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, releases, fiches Discovery, entretiens, séances de refinement, préparations de sprint, sprint reviews, liste À faire, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
       + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
     await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },
@@ -332,6 +332,8 @@ document.addEventListener('change', async e => {
 });
 // Bouton de la souris enfoncé (glisser-déposer possible) : la lecture automatique attend
 document.addEventListener('pointerdown', () => { pointerHeld = true; }, true);
+// Légende des voyants de l'onglet Releases : son état ouvert / replié survit aux rendus de la visite (prevision.js)
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('fc-legend-box')) fcLegendOpen = e.target.open; }, true);
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { pointerHeld = false; }, true));
 // Panneau d'état : refermé quand le focus clavier quitte l'indicateur et son panneau
 $('.hdr-status').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) statusPop(false); });

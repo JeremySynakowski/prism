@@ -43,10 +43,10 @@ function grpHead(k, n, cols) {
   return `<tr class="grp" data-grp="${esc(k)}"><td colspan="${cols}">${who} <span class="muted">· ${n} ticket${n > 1 ? 's' : ''}${s ? ` · WSJF ${s}` : ''}</span></td></tr>`;
 }
 const grpAttr = g => g.grp === null ? '' : ` data-grp="${esc(g.grp)}"`;
-// Rang WSJF et écart avec le rang Jira (▲ plus haut, ▼ plus bas)
+// Rang WSJF et écart avec le rang Jira (flèche vers le haut : plus haut ; vers le bas : plus bas)
 function wRankHTML(jr, wr) {
   const d = wr ? jr - wr : 0;
-  return wr ? `<b>${wr}</b> ${d > 0 ? `<span class="delta up" title="${d} place(s) plus haut que dans Jira">▲${d}</span>` : d < 0 ? `<span class="delta down" title="${-d} place(s) plus bas que dans Jira">▼${-d}</span>` : ''}` : '<span class="muted">–</span>';
+  return wr ? `<b>${wr}</b> ${d > 0 ? `<span class="delta up" title="${plural(d, 'place')} plus haut que dans Jira">${ico('up')}${d}</span>` : d < 0 ? `<span class="delta down" title="${plural(-d, 'place')} plus bas que dans Jira">${ico('down')}${-d}</span>` : ''}` : '<span class="muted">–</span>';
 }
 function fibSelect(k, f) {
   const v = num(LV(k)[f]);
@@ -74,7 +74,7 @@ function wsjfTips(fam) {
   return {
     jira: `Rang Jira : position du ticket dans le backlog Jira${inP}. Où l’équipe le prendrait-elle aujourd’hui ?`,
     score: 'Score WSJF (Weighted Shortest Job First) = (VM + Urg. + RR|OE) ÷ Taille. Quel ticket rapporte le plus pour l’effort ? Plus le score est élevé, plus tôt le faire.',
-    rank: `Rang WSJF : position selon le score WSJF${inP}, et écart avec le rang Jira (▲ plus haut, ▼ plus bas). Faut-il réordonner le backlog dans Jira ?`,
+    rank: `Rang WSJF : position selon le score WSJF${inP}, et écart avec le rang Jira (flèche vers le haut : plus haut ; vers le bas : plus bas). Faut-il réordonner le backlog dans Jira ?`,
   };
 }
 
@@ -100,7 +100,7 @@ const WSJF_HELP = () => [
     <p>Sans taille, pas de score : la colonne WSJF affiche « – » et le ticket n’a pas de rang WSJF.</p>`, 'Comprendre'],
   ['ordre', 'Ordre Jira, ordre WSJF', `<ul class="disc-help-ul"><li><b>Ordre Jira</b> : les tickets dans l’ordre du backlog Jira, tel que l’équipe le voit.</li>
     <li><b>Ordre WSJF</b> : du score le plus élevé au plus bas.</li>
-    <li>La colonne <b>Rang WSJF</b> montre l’écart : <b>▲2</b>, le ticket monterait de 2 places ; <b>▼1</b>, il descendrait d’une place.</li></ul>
+    <li>La colonne <b>Rang WSJF</b> montre l’écart : <b class="delta up">${ico('up')}2</b>, le ticket monterait de 2 places ; <b class="delta down">${ico('down')}1</b>, il descendrait d’une place.</li></ul>
     <p>Prism ne modifie <b>jamais</b> l’ordre du backlog dans Jira. Le classement WSJF est une proposition : à vous de réordonner le backlog dans Jira si vous le décidez.</p>`, 'Utiliser'],
   ['envoi', 'Envoyer vers Jira', `<p>Vos notes restent dans Prism tant que vous ne les envoyez pas.</p>
     <ol class="disc-help-ul"><li>Une fois : onglet Jira, « Champs Jira utilisés », associez les champs WSJF de Jira (Valeur métier, Urgence, Réduction de risque, tailles, Score WSJF).</li>
@@ -223,7 +223,7 @@ function wsjfPush() {
   const sp = list.some(x => x.what.some(w => w.f === 'js'));
   const rows = list.map(({ i, what }) => `<tr><td class="key">${esc(i.key)}</td><td>${esc(short(i.summary, 60))}</td>
     <td>${what.map(w => `${esc(w.label)} : ${esc(fmtN(w.from))} → ${esc(fmtN(w.to))}`).join('<br>')}</td></tr>`).join('');
-  const m = modal('Envoyer vers Jira', `<p>${list.length} ticket(s), ${n} valeur(s) à écrire dans Jira. Seules les valeurs qui diffèrent sont envoyées ; l’ordre du backlog n’est pas modifié.</p>
+  const m = modal('Envoyer vers Jira', `<p>${plural(list.length, 'ticket')}, ${plural(n, 'valeur')} à écrire dans Jira. Seules les valeurs qui diffèrent sont envoyées ; l’ordre du backlog n’est pas modifié.</p>
     ${sp ? `<div class="hint">La taille des stories / tâches est écrite dans « ${esc(fieldName(F.js, 'Taille'))} »${F.js === F.sp ? ', le champ des story points' : ''} : c’est l’estimation de l’équipe, vérifiez avec elle avant d’envoyer.</div>` : ''}
     <div style="max-height:55vh;overflow:auto"><table class="grid"><tbody>${rows}</tbody></table></div>`, [
     { label: 'Annuler' },
@@ -235,7 +235,7 @@ async function wsjfSend(list, m) {
   let stop = '';
   $$('footer button', m).forEach(b => { b.disabled = true; });
   for (let n = 0; n < list.length; n += 10) {
-    body.innerHTML = `<p>Écriture dans Jira… ${n} / ${list.length} ticket(s)</p>`;
+    body.innerHTML = `<p>Écriture dans Jira… ${n} / ${plural(list.length, 'ticket')}</p>`;
     const part = list.slice(n, n + 10);
     const updates = part.map(({ i, what }) => ({ key: i.key, fields: Object.fromEntries(what.map(w => [F[w.f], w.to])) }));
     let r;
@@ -259,6 +259,6 @@ async function wsjfSend(list, m) {
     });
   }
   jiraDirty = true; save();
-  modal('Envoi vers Jira terminé', `${stop ? `<div class="errbox">${esc(stop)}</div>` : ''}<p>${done.length} ticket(s) mis à jour dans Jira.</p>
-    ${failed.length ? `<p>${failed.length} ticket(s) non mis à jour :</p><ul>${failed.map(x => `<li><b>${esc(x.key)}</b> : ${esc(x.error)}</li>`).join('')}</ul>` : ''}`);
+  modal('Envoi vers Jira terminé', `${stop ? `<div class="errbox">${esc(stop)}</div>` : ''}<p>${plural(done.length, 'ticket')} mis à jour dans Jira.</p>
+    ${failed.length ? `<p>${plural(failed.length, 'ticket')} non mis à jour :</p><ul>${failed.map(x => `<li><b>${esc(x.key)}</b> : ${esc(x.error)}</li>`).join('')}</ul>` : ''}`);
 }

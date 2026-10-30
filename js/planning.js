@@ -246,8 +246,8 @@ function plRowsHTML(m) {
   return m.cand.map(x => {
     const i = x.i, sp = num(i.sp);
     if (x.on) cum += sp || 0;
-    const cap = x.on && hi !== null && !line && cum > hi ? (line = true, `<tr class="pl-cap"><td colspan="8">▲ Capacité haute atteinte (${fcPts(hi)} pts) : les tickets proposés en dessous risquent de ne pas tenir dans le sprint</td></tr>`) : '';
-    const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">${ico('warn')} Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : '<span class="home-ok">✓ Prêt</span>';
+    const cap = x.on && hi !== null && !line && cum > hi ? (line = true, `<tr class="pl-cap"><td colspan="8">${ico('warn')} Capacité haute atteinte (${fcPts(hi)} pts) : les tickets proposés en dessous risquent de ne pas tenir dans le sprint</td></tr>`) : '';
+    const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">${ico('warn')} Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : `<span class="home-ok">${ico('check')} Prêt</span>`;
     const f = fcFeat(i), other = plOthers(i, m.s.name);
     return `${cap}<tr data-pl-row="${esc(i.key)}" class="${x.on ? 'on' : ''}">
       <td><input type="checkbox" data-plkey="${esc(i.key)}" ${x.on ? 'checked' : ''} aria-label="${esc('Proposer ' + i.key)}"></td>
@@ -266,7 +266,7 @@ function plSumHTML(m) {
   const keys = l => l.map(k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`).join(', ');
   return `<div class="pl-sum" id="pl-sum"><p><b>${plural(n, 'ticket')} proposé${n > 1 ? 's' : ''} · ${sprPt(m.pts)}</b> ${verdict}</p>
     ${m.unest ? `<p class="muted">${plural(m.unest, 'ticket')} non estimé${m.unest > 1 ? 's' : ''} : la charge réelle est plus élevée.</p>` : ''}
-    ${m.notReady.length ? `<p><span class="home-warn">${ico('warn')}</span> ${plural(m.notReady.length, 'ticket')} pas prêt${m.notReady.length > 1 ? 's' : ''} : ${keys(m.notReady.map(x => x.i.key))}</p>` : n ? '<p class="home-ok">✓ Tous les tickets proposés sont prêts</p>' : ''}
+    ${m.notReady.length ? `<p><span class="home-warn">${ico('warn')}</span> ${plural(m.notReady.length, 'ticket')} pas prêt${m.notReady.length > 1 ? 's' : ''} : ${keys(m.notReady.map(x => x.i.key))}</p>` : n ? `<p class="home-ok">${ico('check')} Tous les tickets proposés sont prêts</p>` : ''}
     ${m.toAdd.length ? `<p id="pl-toadd">À placer dans le sprint Jira : ${keys(m.toAdd)}</p>` : ''}
     ${m.notProposed.length ? `<p id="pl-notprop">Dans le sprint Jira mais pas proposés : ${keys(m.notProposed)}</p>` : ''}
     ${m.missing.length ? `<p class="muted">${plural(m.missing.length, 'ticket')} proposé${m.missing.length > 1 ? 's' : ''} absent${m.missing.length > 1 ? 's' : ''} du backlog lu : ${esc(m.missing.join(', '))}</p>` : ''}</div>`;

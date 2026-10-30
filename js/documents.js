@@ -63,7 +63,7 @@ async function addFiles(files, key = null) {
     await DB.put('files', d.id, f);
     S.docs.push(d); n++;
   }
-  if (n) { save(); toast(`${n} fichier(s) ajouté(s)`, 'ok'); }
+  if (n) { save(); toast(`${plural(n, 'fichier')} ajouté${sx(n)}`, 'ok'); }
   if (drawerKey) renderDrawer(); else render();
 }
 // SheetJS et mammoth (1,6 Mo) ne sont chargés qu'au premier aperçu Excel ou Word
@@ -111,7 +111,7 @@ async function previewDoc(d) {
       const wb = XLSX.read(await blob.arrayBuffer(), { type: 'array' });
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false });
       modal(d.name, `<div class="tablewrap"><table class="grid">${rows.slice(0, 30).map((r, n) => `<tr>${r.map(c => n ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table></div>
-        <p class="muted">${Math.max(0, rows.length - 1)} ligne(s) · aperçu des 30 premières.</p>`, [{ label: 'Fermer' }]);
+        <p class="muted">${plural(Math.max(0, rows.length - 1), 'ligne')} · aperçu des 30 premières.</p>`, [{ label: 'Fermer' }]);
     } else download(blob, d.name);
   } catch (e) { toast('Aperçu impossible : ' + e.message, 'err'); }
 }

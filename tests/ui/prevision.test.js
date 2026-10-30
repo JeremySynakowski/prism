@@ -137,9 +137,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Date probable de la release expliquée : fin de tout son travail réuni, peut être en retard malgré ses Features', r.dateTip.includes('tout son travail réuni') && r.dateTip.includes('en avance alors que la release est en retard'), r.dateTip);
   await p.locator('#forecast').screenshot({ path: SHOT + '/01-prevision.png' });
 
-  // Bouton « Gérer les releases » : la fenêtre des tranches de la story map, le tableau suit
+  // Bouton « Gérer les releases » : la fenêtre des releases de la story map, le tableau suit
   await p.click('#forecast [data-act="sm-slices"]');
-  ok('« Gérer les releases » ouvre la fenêtre des tranches', await p.locator('.modal header:text-is("Tranches de release")').count() === 1);
+  ok('« Gérer les releases » ouvre la fenêtre des releases', await p.locator('.modal header:text-is("Gérer les releases")').count() === 1);
   await p.fill(`.modal [data-slicename="${mvpId.slice(2)}"]`, 'Lot 1');
   await p.click('.modal footer .btn');
   ok('Release renommée : le tableau suit', (await row(mvpId)).name.includes('Lot 1'));

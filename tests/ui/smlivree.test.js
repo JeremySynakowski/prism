@@ -1,6 +1,6 @@
 // Story map et releases livrées : une release clôturée (date de livraison saisie) sort de la grille de travail. Ses stories
 // (posées dans sa tranche, ou sans tranche sous une Epic / Feature qui y est rattachée) ne sont plus à placer : un bandeau
-// replié « ✓ MVP · livrée le … · n stories » les résume, dépliable en lecture seule. Plus aucune modification depuis la
+// replié « MVP · livrée le … · n stories » les résume, dépliable en lecture seule. Plus aucune modification depuis la
 // story map (glisser-déposer, détail du ticket, renommage, date prévue, ordre, suppression, tranches depuis les versions),
 // refusée dans le modèle. Effacer la date de livraison la remet dans la grille. Données inchangées, aucune écriture vers Jira.
 const { chromium } = require('playwright');
@@ -69,8 +69,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const ban = p.locator(`.sm-done-rel[data-smdone="${mvp}"]`);
   const sum = (await ban.locator('summary').textContent()).replace(/\s+/g, ' ').trim();
   const n = s10.length + 1;
-  ok('Bandeau replié « ✓ MVP · livrée le … · n stories »', await ban.count() === 1 && !(await ban.evaluate(e => e.open))
-    && sum.startsWith('✓ MVP') && sum.includes(`livrée le ${await day(-2)}`) && sum.includes(`${n} stories`), sum);
+  ok('Bandeau replié « MVP · livrée le … · n stories »', await ban.count() === 1 && !(await ban.evaluate(e => e.open))
+    && sum.startsWith('MVP') && !!await ban.locator('summary svg.ico').count() && sum.includes(`livrée le ${await day(-2)}`) && sum.includes(`${n} stories`), sum);
   ok('Bandeau : story pas terminée signalée', sum.includes('1 non terminée'), sum);
   const okColor = await p.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ok)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; });
   ok('Bandeau en vert (comme sur la roadmap et l’Accueil)', await ban.locator('summary b').evaluate(e => getComputedStyle(e).color) === okColor);
@@ -100,21 +100,21 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => render());
   // Détail du ticket : tranche figée pour une story livrée, release livrée non proposée aux autres
   await p.evaluate(k => openDrawer(k), inMvp);
-  ok('Détail : « Tranche de la story map » inactive pour une story livrée', await p.locator('.drawer select[data-lslice]').isDisabled());
+  ok('Détail : « Release (story map) » inactive pour une story livrée', await p.locator('.drawer select[data-lslice]').isDisabled());
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.evaluate(k => openDrawer(k), inR2);
   const opt = p.locator(`.drawer select[data-lslice] option[value="${mvp}"]`);
   ok('Détail : release livrée marquée « (livrée) » et inactive', await opt.isDisabled() && (await opt.textContent()).includes('(livrée)') && await p.locator('.drawer select[data-lslice]').isEnabled());
   await p.click('.drawer header [data-act="close-drawer"]');
 
-  // 5. « Gérer les tranches » : release livrée figée, sauf sa date de livraison (pour la rouvrir)
+  // 5. « Gérer les releases » : release livrée figée, sauf sa date de livraison (pour la rouvrir)
   await p.click('[data-act="sm-slices"]');
   const row = id => p.locator(`.modal [data-sid="${id}"]`);
   const dis = async (id, sel) => row(id).locator(sel).isDisabled();
-  ok('Gérer les tranches : nom, date prévue, ordre et suppression inactifs pour la release livrée', await dis(mvp, '[data-slicename]') && await dis(mvp, '[data-slicedate]')
+  ok('Gérer les releases : nom, date prévue, ordre et suppression inactifs pour la release livrée', await dis(mvp, '[data-slicename]') && await dis(mvp, '[data-slicedate]')
     && await dis(mvp, '[data-sl="up"]') && await dis(mvp, '[data-sl="down"]') && await dis(mvp, '[data-sl="del"]') && !(await dis(mvp, '[data-slicedeliv]')));
-  ok('Gérer les tranches : explication sur la ligne livrée', (await row(mvp).textContent()).includes('Livrée'));
-  ok('Gérer les tranches : une release ouverte ne passe pas au-dessus d’une livrée', await dis(r2, '[data-sl="up"]') && !(await dis(r3, '[data-sl="up"]')) && !(await dis(r2, '[data-slicename]')));
+  ok('Gérer les releases : explication sur la ligne livrée', (await row(mvp).textContent()).includes('Livrée'));
+  ok('Gérer les releases : une release ouverte ne passe pas au-dessus d’une livrée', await dis(r2, '[data-sl="up"]') && !(await dis(r3, '[data-sl="up"]')) && !(await dis(r2, '[data-slicename]')));
   await row(r3).locator('[data-sl="up"]').click();
   ok('Ordre : les releases ouvertes s’échangent, la livrée garde sa place', JSON.stringify((await st()).slices.map(s => s.id)) === JSON.stringify([mvp, r3, r2]));
   await row(r3).locator('[data-sl="down"]').click();
@@ -126,16 +126,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 6. Export HTML : la release livrée résumée
   const dl = p.waitForEvent('download'); await p.click('[data-act="sm-export"]'); const smx = await dl;
   const html = fs.readFileSync(await smx.path(), 'utf8');
-  ok('Export : bandeau de la release livrée, sans sa tranche dans la grille', html.includes('✓ MVP') && !html.includes(`data-lane="${mvp}"`) && !html.includes('data-story='));
+  ok('Export : bandeau de la release livrée, sans sa tranche dans la grille', /MVP<\/b> · livrée le/.test(html) && !html.includes(`data-lane="${mvp}"`) && !html.includes('data-story='));
 
   // 7. Données inchangées
   const after = JSON.stringify({ slices: (await st()).slices, local: Object.fromEntries(Object.entries((await st()).local).map(([k, v]) => [k, v.slice || ''])) });
   ok('Données inchangées (tranches et rattachements)', after === before);
 
-  // 8. « Tranches depuis les versions Jira » : jamais vers une release livrée
+  // 8. « Releases depuis les versions Jira » : jamais vers une release livrée
   const free = await p.evaluate(() => { const i = ordered().find(i => !i.subtask && i.level <= 0 && !L(i.key).slice && !smDoneRel(i.key)); S.issues[i.key].fixVersions = [{ name: 'MVP' }]; return i.key; });
   await p.click('[data-act="sm-versions"]');
-  ok('Tranches depuis les versions : aucune story rangée dans la release livrée', await slice(free) !== mvp && JSON.stringify((await st()).slices.slice(0, 3).map(s => s.id)) === JSON.stringify([mvp, r2, r3])
+  ok('Releases depuis les versions : aucune story rangée dans la release livrée', await slice(free) !== mvp && JSON.stringify((await st()).slices.slice(0, 3).map(s => s.id)) === JSON.stringify([mvp, r2, r3])
     && await slice(noSlice) === "" && await slice(inMvp) === mvp, await slice(free));
 
   // 9. Réouverture : la tranche revient dans la grille, modifiable
