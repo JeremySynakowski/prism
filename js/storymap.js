@@ -110,6 +110,13 @@ function smFinRel(it, stories) {
   const n = new Map(); stories.forEach(s => { const id = smSliceId(s.key); if (id) n.set(id, (n.get(id) || 0) + 1); });
   return [...n].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || '';
 }
+// Releases pliées dans la grille : réglage de l'affichage (S.settings.storymap.folded, identifiants de release, '' = backlog)
+const smFoldList = () => { const f = S.settings.storymap.folded; return Array.isArray(f) ? f.filter(x => typeof x === 'string') : []; };
+const smFolded = id => smFoldList().includes(id);
+function smToggleFold(id) {
+  const f = smFoldList().filter(x => x === '' || relById(x));
+  S.settings.storymap.folded = f.includes(id) ? f.filter(x => x !== id) : [...f, id];
+}
 function smHTML(m, interactive) {
   const simple = S.settings.storymap.simple;
   const sp = k => num((iss(k) || {}).sp);
@@ -130,7 +137,12 @@ function smHTML(m, interactive) {
   m.lanes.forEach(lane => {
     const all = m.cols.flatMap(c => c.stories.filter(s => m.sliceOf(s.key) === lane.id));
     const pts = all.reduce((a, s) => a + (sp(s.key) || 0), 0);
-    h += `<tbody class="sm-lane${all.length ? '' : ' sm-lane-empty'}"><tr><td class="lane-h" colspan="${m.cols.length}"><span class="lane-name">${esc(lane.name)}</span><span class="lane-meta">${plural(all.length, 'story', 'stories')}${pts ? ` · ${sprPt(pts)}` : ''}${!all.length && interactive ? ' · glissez des stories ici' : ''}</span></td></tr><tr>`;
+    // Release pliée (écran seulement : l'export et l'impression montrent tout) : son en-tête reste, ses cartes sont masquées
+    const fold = interactive && smFolded(lane.id);
+    const name = interactive ? `<button class="link sm-fold" data-act="sm-fold" data-fold="${esc(lane.id)}" aria-expanded="${!fold}" title="${fold ? 'Déplier' : 'Plier'} la release">${ico('caret')}<span class="lane-name">${esc(lane.name)}</span></button>` : `<span class="lane-name">${esc(lane.name)}</span>`;
+    h += `<tbody class="sm-lane${all.length ? '' : ' sm-lane-empty'}${fold ? ' sm-lane-folded' : ''}"><tr><td class="lane-h" colspan="${m.cols.length}">${name}<span class="lane-meta">${plural(all.length, 'story', 'stories')}${pts ? ` · ${sprPt(pts)}` : ''}${fold ? ' · pliée' : !all.length && interactive ? ' · glissez des stories ici' : ''}</span></td></tr>`;
+    if (fold) { h += '</tbody>'; return; }
+    h += '<tr>';
     m.cols.forEach((c, ci) => {
       const cards = c.stories.filter(s => m.sliceOf(s.key) === lane.id).map(s => {
         const w = wsjf(s.key);
@@ -153,6 +165,7 @@ const SM_HELP = () => [
     <dt>Dessous : les stories</dt><dd>Rangées par release, sous leur parent.</dd></dl>
     <p class="disc-help-tip">« Structure » (sous la barre d’outils) change les types de chaque ligne ; « 2 niveaux » retire la ligne des étapes.</p>`],
   ['slices', 'Les releases', `<p>Les releases (MVP, Release 2…) sont celles de la roadmap et de l’onglet Releases. « Gérer les releases » les crée, les renomme et les ordonne ; « Releases depuis les versions Jira » en crée une par version.</p>
+    <p>Cliquez sur le nom d’une release pour la plier ou la déplier : pliée, elle ne montre que son nom et son total. L’export et l’impression montrent toutes les releases.</p>
     <p>Glissez une story d’une release à l’autre pour préparer le découpage des releases. Ce rangement reste dans Prism et ne change pas la prévision de release.</p>
     <p>Le rattachement d’une story à son parent se modifie dans Jira.</p>
     <p>Une Feature terminée (statut Jira terminé, ou toutes ses stories terminées) sort de la grille, comme une Epic terminée en 2 niveaux : un bandeau vert au-dessus la range dans sa release (celle qui lui est rattachée, sinon celle de la plupart de ses stories), avec ses stories en dessous. Seules les Epics / Features terminées y figurent ; cliquez sur leur nom pour ouvrir leur détail.</p>
