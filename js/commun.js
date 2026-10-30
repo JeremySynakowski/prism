@@ -228,6 +228,8 @@ function confirmBox(msg) {
 /* Tuile d'indicateur des onglets, même ossature que celles de l'Accueil : libellé, chiffre clé (HTML déjà échappé), visuel
    facultatif (homeBar / homeStack, accueil.js) et phrase de pied ; cls 'bad' : à regarder (toujours dit aussi par une icône). */
 const statTile = (label, value, viz = '', sub = '', cls = '') => `<div class="tile${cls ? ' ' + cls : ''}"><span class="tile-l">${label}</span><span class="tile-v">${value}</span>${viz}${sub ? `<span class="tile-s">${sub}</span>` : ''}</div>`;
+/* État vide : une phrase qui dit pourquoi (texte déjà échappé) et, au plus, une action de sortie (HTML d'un bouton data-act). */
+const emptyBlock = (text, act = '') => `<div class="empty-state" role="status">${ico('info')}<p>${text}</p>${act}</div>`;
 function pageHead(o) {
   return `<section class="panel page-head">
     <div class="page-head-top${o.topClass ? ' ' + o.topClass : ''}">${o.titleHtml || `<h2>${esc(o.title)}</h2>`}<span class="grow"></span>${o.actions ? `<div class="page-head-act">${o.actions}</div>` : ''}${o.help || ''}</div>

@@ -23,8 +23,10 @@ function homeStack(segs) {
 // Barre de progression simple (0 à 100)
 const homeBar = (pct, cls = '', tip = '') => `<span class="home-bar ${cls}"${tip ? ` title="${esc(tip)}"` : ''}><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
 // Indicateur cliquable de la rangée du haut
-const homeKpi = (id, act, label, value, sub, viz = '', cls = '') => `<button class="home-kpi ${cls}" id="kpi-${id}" ${act}>
-  <span class="home-kpi-l">${label}</span><span class="home-kpi-v">${value}</span>${viz}<span class="home-kpi-s">${sub}</span></button>`;
+// Destination de chaque tuile : flèche visible, et phrase lue en plus par les lecteurs d'écran
+const HOME_KPI_GO = { backlog: 'la priorisation WSJF', sprint: 'le prochain sprint', health: 'la santé du backlog', next: 'la roadmap', discovery: 'les fiches de cadrage' };
+const homeKpi = (id, act, label, value, sub, viz = '', cls = '') => `<button class="home-kpi ${cls}" id="kpi-${id}" ${act} title="Ouvrir ${HOME_KPI_GO[id]}">
+  <span class="home-kpi-l">${label}</span><span class="home-kpi-go" aria-hidden="true">${ico('right')}</span><span class="home-kpi-v">${value}</span>${viz}<span class="home-kpi-s">${sub}</span><span class="sr-only"> Ouvrir ${HOME_KPI_GO[id]}.</span></button>`;
 
 /* ------------------------- Rangée d'indicateurs ------------------------- */
 // Tickets de travail (stories, bugs, tâches, hors sous-tâches) par catégorie de statut Jira
@@ -46,7 +48,7 @@ function homeKpiSprint(r) {
   const gauge = `<span class="home-gauge ${x.verdict}" role="img" aria-label="${esc(`${fcPts(x.pts)} points pour une capacité de ${sprVel(v)}`)}">
     <b style="left:${at(v.low)}%;width:${(at(v.high) - at(v.low)).toFixed(1)}%" title="${esc('Capacité estimée : ' + sprVel(v) + ' pts')}"></b><i style="width:${at(x.pts)}%"></i></span>`;
   return homeKpi('sprint', act, esc(x.name), `${fcPts(x.pts)}<small> / ${sprVel(v)} pts</small>`,
-    `<span class="spr-v ${x.verdict}">${SPR_VERDICT[x.verdict]}</span>${x.notReady.length ? ` · <span class="home-warn">${plural(x.notReady.length, 'ticket')} pas prêt${x.notReady.length > 1 ? 's' : ''}</span>` : ''}`, gauge);
+    `<span class="spr-v ${x.verdict}">${SPR_VERDICT[x.verdict]}</span>${x.notReady.length ? ` <span class="home-warn">${plural(x.notReady.length, 'ticket')} pas prêt${x.notReady.length > 1 ? 's' : ''}</span>` : ''}`, gauge);
 }
 // Part des tickets suivis sans défaut de santé (anneau)
 function homeKpiHealth(h) {
@@ -59,7 +61,9 @@ function homeKpiNext(next) {
   const act = 'data-act="goto" data-tab="roadmap"';
   if (!next) return homeKpi('next', act, 'Prochaine échéance', '–', 'Aucun jalon à venir');
   const k = d2n(next.date) - d2n(todayS());
-  return homeKpi('next', act, 'Prochaine échéance', k ? `J-${k}` : 'Aujourd’hui', `<b>${esc(next.label)}</b> · ${frDate(next.date)}`, '', k <= 7 ? 'soon' : '');
+  // Barre « 14 jours avant l'échéance » : pleine le jour J (au-delà de 14 jours, vide)
+  const soon = k <= 7, bar = homeBar(100 - Math.min(k, 14) / 14 * 100, soon ? 'warn' : '', k ? `Dans ${plural(k, 'jour')}` : 'Aujourd’hui');
+  return homeKpi('next', act, 'Prochaine échéance', k ? `J-${k}` : 'Aujourd’hui', `${soon ? `<span class="home-warn">${ico('bell')} Bientôt</span> ` : ''}<b>${esc(next.label)}</b> · ${frDate(next.date)}`, bar, soon ? 'soon' : '');
 }
 // Fiches de cadrage par statut (sans les abandonnées)
 function homeKpiDiscovery() {

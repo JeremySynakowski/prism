@@ -143,11 +143,17 @@ function relDrawerHTML(i) {
   return `<label class="f">Release</label>${relSelectHTML(i, 'class="f-input" data-lrel="1"')}
     <p class="muted" style="margin:4px 0">${relFrozen(i) ? `${esc(REL_FROZEN)}. ` : ''}Ses stories comptent dans cette release (prévision de release, roadmap)${i.level >= 2 ? ' ; ses Features suivent, sauf celles rattachées à une autre release' : ''}.</p>`;
 }
+// Renommer une release : refusé si elle est clôturée (le nom la relie à la version Jira du même nom et à la story map) ; renvoie false
+const REL_NAME_LOCKED = 'release livrée : son nom est figé. Rouvrez-la d’abord (videz sa date de livraison) pour la renommer.';
+function relRename(r, name) {
+  if (relClosed(r)) { toast(`${r.name} : ${REL_NAME_LOCKED}`, 'err'); return false; }
+  r.name = name; return true;
+}
 // Fenêtre d'une release (clic sur son jalon) : nom et date prévue
 function relModal(id) {
   const r = relById(id); if (!r) return;
   const jira = relJiraDate(r), n = relItems(r.id).length;
-  const m = modal(`Release ${r.name}`, `<div class="grid3"><div><label class="f">Nom</label><input type="text" class="f-input" id="rel-name" value="${esc(r.name)}"></div>
+  const m = modal(`Release ${r.name}`, `<div class="grid3"><div><label class="f">Nom</label><input type="text" class="f-input" id="rel-name" value="${esc(r.name)}"${relClosed(r) ? ` disabled title="${esc(REL_NAME_LOCKED)}"` : ''}></div>
     <div><label class="f">Date prévue</label><input type="date" class="f-input" id="rel-date" value="${esc(relDate(r))}"></div>
     <div><label class="f">Date de livraison</label><input type="date" class="f-input" id="rel-deliv" value="${esc(r.delivered)}" title="Saisie : la release est clôturée (« Terminée »)"></div></div>
     <p class="warnbox" id="rel-reopen" hidden>${esc(REL_REOPEN)}</p>
@@ -160,11 +166,17 @@ function relModal(id) {
       const name = $('#rel-name', m).value.trim(), d = $('#rel-date', m).value;
       if (!name) { toast('Indiquez un nom', 'err'); return false; }
       if (!relSetDelivered(r, $('#rel-deliv', m).value)) return false;
-      r.name = name; r.date = isDate(d) && d !== jira ? d : '';
+      if (name !== r.name && !relRename(r, name)) return false;
+      r.date = isDate(d) && d !== jira ? d : '';
       save(); render();
     } },
   ]);
-  const warn = () => { $('#rel-reopen', m).hidden = !relClosed(r) || isDate($('#rel-deliv', m).value); };
+  const warn = () => {
+    const kept = relClosed(r) && isDate($('#rel-deliv', m).value);
+    $('#rel-reopen', m).hidden = !relClosed(r) || kept;
+    $('#rel-name', m).disabled = kept;   // date de livraison effacée : la release sera rouverte, son nom redevient modifiable
+  };
+
   ['input', 'change'].forEach(t => $('#rel-deliv', m).addEventListener(t, warn));
 }
 // Epics / Features d'une story dans sa release (parents de niveau Feature ou au-dessus, rattachés à la même release)
@@ -516,7 +528,7 @@ function forecastHTML() {
   // Release clôturée : « + Ajouter » limité aux Epics / Features terminées (relAddHTML), ligne absente s'il n'y en a pas
   const COLS = 6;
   const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${r.delivered && r.items.length && !relAddHTML(r.sc.rel) ? ''
-    : `<tr class="fc-add" data-rel="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée.</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;
+    : `<tr class="fc-add${r.items.length ? '' : ' fc-add-empty'}" data-rel="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée : ${relAddHTML(r.sc.rel) ? 'rattachez-en une pour obtenir sa date probable.' : 'toutes sont déjà dans une release.'}</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;
   const grp = t => `<tr class="grp"><td colspan="${COLS}"><b>${t}</b></td></tr>`;
   const rows = (rels.length ? grp('Releases') + rels.map(relTr).join('') : '') + (vers.length ? grp('Versions Jira') + vers.map(tr).join('') : '');
   // Alerte au-dessus du tableau : Epics / Features rattachées, non terminées, sans « Date d'échéance » dans Jira

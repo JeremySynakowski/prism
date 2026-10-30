@@ -434,6 +434,15 @@ table.sm th, table.sm td { vertical-align: top; width: 210px; min-width: 210px; 
 .sm-done-list, .sm-done-list ul { list-style: none; margin: 0; padding: 0; }
 .sm-done-list > li { margin: 4px 0 8px; } .sm-done-list ul { padding-left: 14px; } .sm-done-list ul li { margin: 2px 0; }
 .sm-done-list .key { color: var(--muted); font-size: var(--t-2xs); }
+/* Release sans story : bande basse (les cases restent des cibles de dépôt), qui s'ouvre quand on y glisse une story */
+.sm-lane-empty td.cell { height: 24px; min-height: 24px; padding: 2px; }
+.sm-lane-empty td.cell.drag-over { height: 60px; }
+.sm-lane-empty .lane-meta { font-style: italic; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.empty-state p { margin: 0; }
+.empty-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.empty-state .ico { width: 22px; height: 22px; opacity: .7; }
+.fc-table tr.fc-add-empty td { padding-top: 4px; padding-bottom: 8px; }
 td.cell { background: var(--panel2); border-radius: 10px; padding: 6px; min-height: 60px; height: 60px; }
 .scard { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; cursor: grab; box-shadow: var(--shadow); font-size: var(--t-sm); }
 .scard .m { display: flex; justify-content: space-between; gap: 2px 8px; font-size: var(--t-2xs); color: var(--muted); align-items: center; flex-wrap: wrap; margin-top: 3px; }
@@ -762,16 +771,20 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .home-kpi { position: relative; display: flex; flex-direction: column; gap: 6px; text-align: left; cursor: pointer; padding: 14px 16px 12px; min-height: 128px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); transition: transform .12s, box-shadow .12s, border-color .12s; }
 .home-kpi:hover, .home-kpi:focus-visible { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-lift); outline: none; }
-.home-kpi-l { font-size: var(--t-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.home-kpi-l { font-size: var(--t-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
+.home-kpi-go { position: absolute; top: 12px; right: 12px; color: var(--muted); display: flex; transition: color .12s, transform .12s; }
+.home-kpi:hover .home-kpi-go, .home-kpi:focus-visible .home-kpi-go { color: var(--accent); transform: translateX(2px); }
 .home-kpi-v { font-size: var(--t-2xl); font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .home-kpi-v small { font-size: var(--t-md); font-weight: 600; color: var(--muted); }
-.home-kpi-s { font-size: var(--t-xs); color: var(--muted); margin-top: auto; }
+.home-kpi-s { font-size: var(--t-xs); color: var(--muted); margin-top: auto; min-height: 2.9em; }   /* deux lignes réservées : les tuiles restent alignées */
+.home-kpi-s .home-warn { display: block; }
 .home-kpi.soon .home-kpi-v { color: var(--ms); }
-.home-kpi.has-ring { padding-right: 96px; }
+.home-kpi .home-bar { flex-shrink: 0; width: 100%; margin-top: 2px; }
+.home-kpi.has-ring { padding-right: 88px; }
 /* Barre empilée et légende (couleurs des statuts Jira) */
 .home-stack { display: flex; width: 100%; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--panel2); }
 .home-stack i { min-width: 3px; }
-.home-legend { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--t-2xs); color: var(--muted); }
+.home-legend { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: var(--t-xs); color: var(--muted); }
 .home-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: 0; }
 .c-new { background: var(--st-new); } .c-ind { background: var(--st-ind); } .c-done { background: var(--st-done); }
 /* Jauge du sprint : points engagés, capacité estimée hachurée */
@@ -780,10 +793,10 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .home-gauge i { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 0 4px 4px 0; background: var(--accent); }
 .home-gauge.ok i { background: var(--ok); } .home-gauge.over i { background: var(--danger); }
 /* Anneau de santé */
-.home-ring { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center;
+.home-ring { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center;
   background: conic-gradient(var(--ring) calc(var(--p) * 1%), var(--panel2) 0); --ring: var(--ok); }
 .home-ring.mid { --ring: var(--warn); } .home-ring.bad { --ring: var(--danger); }
-.home-ring > span { width: 52px; height: 52px; border-radius: 50%; background: var(--panel); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: var(--t-lg); }
+.home-ring > span { width: 48px; height: 48px; border-radius: 50%; background: var(--panel); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: var(--t-lg); }
 .home-ring small { font-size: var(--t-2xs); color: var(--muted); }
 /* Cartes */
 .home-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 20px; }

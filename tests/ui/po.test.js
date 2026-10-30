@@ -71,6 +71,17 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('WSJF : deux tuiles, tickets affichés puis notation « n sur N » avec barre et reste à noter', await p.locator('.tiles .tile').count() === 2
     && (await p.textContent('.tiles .tile:nth-child(1) .tile-v')) === String(wTiles.n) && nTile.includes(`${wTiles.sc} sur ${wTiles.n}`) && nTile.includes(`${wTiles.n - wTiles.sc} à noter`)
     && await p.locator('.tiles .tile:nth-child(2) .home-bar').count() === 1 && await p.locator('.stats, .stat').count() === 0, nTile);
+  // États vides du tableau : la raison, et le geste qui le remplit
+  await p.fill('[data-filter="q"]', 'zzzqq');
+  ok('WSJF : recherche sans résultat, la phrase cite la recherche et propose de l’effacer', (await p.textContent('.empty-state')).includes('« zzzqq »') && await p.locator('.empty-state [data-act="filters-clear"]').count() === 1);
+  await p.click('.empty-state [data-act="filters-clear"]');
+  ok('WSJF : « Effacer la recherche » rend les tickets', await p.locator('.empty-state').count() === 0 && await p.locator('#view table.grid tbody tr').count() > 1 && await p.inputValue('[data-filter="q"]') === '');
+  const showDone0 = await p.evaluate(() => S.settings.wsjf.showDone);
+  await p.evaluate(() => { S.settings.wsjf.showDone = false; filters.q = ordered().find(i => i.level >= 1 && i.cat === 'done').summary; render(); });
+  ok('WSJF : seuls des tickets terminés correspondent, l’état vide propose de les inclure', (await p.textContent('.empty-state')).includes('terminés masqués') && await p.locator('.empty-state [data-act="wsjf-showdone"]').count() === 1);
+  await p.click('.empty-state [data-act="wsjf-showdone"]');
+  ok('WSJF : « Inclure les tickets terminés » les affiche', await p.evaluate(() => S.settings.wsjf.showDone === true) && await p.locator('.empty-state').count() === 0);
+  await p.evaluate(v => { S.settings.wsjf.showDone = v; filters.q = ''; save(); render(); }, showDone0);
   // Couleur par type de ticket : Epics / Features violet, Stories vert, Bugs rouge, Tâches bleu
   const typeCls = await p.evaluate(() => [['Epic', 2], ['Feature', 1], ['Story', 0], ['User Story', 0], ['Bug', 0], ['Tâche', 0], ['Task', 0], ['Sous-tâche', -1], ['Enabler', 0]]
     .map(([type, level]) => typeClass({ type, level, subtask: level < 0 })).join());
@@ -439,8 +450,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Releases depuis versions R1 / R2', s.slices.some(x => x.name === 'R1') && s.slices.some(x => x.name === 'R2') && s.local['PAY-100'].slice === s.slices.find(x => x.name === 'R1').id);
   const mvp = s.slices.find(x => x.name === 'MVP').id;
   await p.setViewportSize({ width: 1500, height: 2200 });
+  const mvpLane = p.locator('tbody.sm-lane', { has: p.locator(`[data-lane="${mvp}"]`) });
+  ok('Story map : release sans story, bande basse et invitation à glisser', await mvpLane.evaluate(t => t.classList.contains('sm-lane-empty'))
+    && (await mvpLane.locator('.lane-meta').textContent()).includes('glissez des stories ici') && (await mvpLane.locator('td.cell').first().boundingBox()).height < 40);
   const card = p.locator('[data-story="PAY-104"]'); const ci = await card.getAttribute('data-ci');
   await card.dragTo(p.locator(`[data-cell="${ci}"][data-lane="${mvp}"]`));
+  ok('Story map : la release qui reçoit une story n’est plus une bande vide', !(await mvpLane.evaluate(t => t.classList.contains('sm-lane-empty'))));
   ok('Glisser une story dans la release MVP', (await st()).local['PAY-104'].slice === mvp, JSON.stringify((await st()).local['PAY-104']) + ' ci=' + ci + ' mvp=' + mvp);
   const other = await p.locator('[data-story="PAY-110"]').getAttribute('data-ci');
   await p.locator('[data-story="PAY-110"]').dragTo(p.locator(`[data-cell="${ci}"][data-lane="${mvp}"]`));
@@ -794,6 +809,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : indicateur Santé, même nombre que la carte, anneau en %', (await kpi('health')).includes(`${hn[0]} à corriger`) && /\d+ ?%/.test(await p.textContent('#kpi-health .home-ring')), await kpi('health'));
   ok('Accueil : indicateur Prochaine échéance (jalon du jour)', (await kpi('next')).includes('Aujourd’hui') && (await kpi('next')).includes('MEP v2.3'), await kpi('next'));
   ok('Accueil : indicateur Discovery, fiches hors abandonnées', (await kpi('discovery')).includes('2 fiches'), await kpi('discovery'));
+  // Tuiles : même ossature, destination visible
+  ok('Accueil : chaque tuile montre une flèche et annonce sa destination', await p.locator('#home-kpis .home-kpi .home-kpi-go svg').count() === 5
+    && (await p.getAttribute('#kpi-health', 'title')) === 'Ouvrir la santé du backlog' && (await p.textContent('#kpi-next .sr-only')).includes('Ouvrir la roadmap'));
+  const vTops = await p.$$eval('#home-kpis .home-kpi-v', l => l.map(x => Math.round(x.getBoundingClientRect().top)));
+  ok('Accueil : les cinq chiffres clés sont alignés (libellé sur une ligne)', new Set(vTops).size === 1, vTops.join(','));
+  ok('Accueil : Prochaine échéance a sa barre et le mot « Bientôt » (échéance du jour)', await p.locator('#kpi-next .home-bar').count() === 1 && (await kpi('next')).includes('Bientôt'), await kpi('next'));
   ok('Accueil : barres du top WSJF, la première pleine', await p.locator('#home-wsjf .home-bar').count() === shownTop.length
     && (await p.getAttribute('#home-wsjf .home-bar i >> nth=0', 'style')).includes('width:100%'));
   await p.click('#kpi-health');

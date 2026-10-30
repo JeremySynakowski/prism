@@ -7,6 +7,14 @@
 function wsjfTypes() { const t = S.settings.wsjf.types; return t || typesPresent().map(x => x.name); }
 const wsjfFamily = () => S.settings.wsjf.family === 'work' ? 'work' : 'big';
 // Groupes affichés : un seul pour les Epics / Features (grp null), un par parent pour les Stories / Tâches
+// Tableau vide : pourquoi, et le geste qui le remplit (recherche à effacer, tickets terminés à inclure)
+function wsjfEmpty(w) {
+  const done = w.showDone ? '' : '<button class="btn small" data-act="wsjf-showdone">Inclure les tickets terminés</button>';
+  if (filters.q.trim()) return emptyBlock(`Aucun ticket ne correspond à « ${esc(filters.q.trim())} »${w.showDone ? '' : ' (tickets terminés masqués)'}.`,
+    `<span class="empty-acts"><button class="btn small" data-act="filters-clear">Effacer la recherche</button>${done}</span>`);
+  if (!w.showDone) return emptyBlock('Aucun ticket à afficher : les tickets terminés sont masqués.', done);
+  return emptyBlock('Aucun ticket ne correspond aux filtres : essayez d’autres types.');
+}
 function wsjfList() {
   const w = S.settings.wsjf, fam = wsjfFamily(), types = wsjfTypes(), q = filters.q.toLowerCase();
   const list = ordered().filter(i => !i.subtask && famOf(i) === fam && types.includes(i.type) && (w.showDone || i.cat !== 'done') &&
@@ -172,7 +180,7 @@ function viewWsjf() {
     <div class="tablewrap"><table class="grid">
       <thead><tr>${thHelp('Rang Jira', tips.jira)}<th>Type</th><th>Clé</th><th>Résumé</th><th>Statut</th>
         ${fields.map(([, l, a, d]) => thHelp(a, l + ' : ' + d)).join('')}${thHelp('WSJF', tips.score)}${thHelp('Rang WSJF', tips.rank)}</tr></thead>
-      <tbody>${rows || `<tr><td colspan="${cols}" class="empty">Aucun ticket ne correspond aux filtres.</td></tr>`}</tbody>
+      <tbody>${rows || `<tr><td colspan="${cols}" class="empty">${wsjfEmpty(w)}</td></tr>`}</tbody>
     </table></div>
   </section>`;
 }
