@@ -16,7 +16,7 @@ function aiCfg() { const a = S.settings.ai; return { enabled: !!a.enabled, provi
 const aiReady = () => { const c = aiCfg(); return c.enabled && !!c.apiKey; };
 const RUN_STEPS = [['Lecture du ticket', 'Récupération et préparation du besoin.'], ['Analyse des documents', 'Extraction des règles et contraintes.'],
   ['Analyse métier par l’IA', 'Compréhension fonctionnelle et découpage.'], ['Génération des User Stories', 'Création des US et critères testables.'], ['Contrôle qualité', 'Validation INVEST et cohérence Gherkin.']];
-const REVIEW_LABELS = { pending: 'À VALIDER', accepted: '✓ ACCEPTÉE', rejected: '✗ REJETÉE' };
+const REVIEW_LABELS = { pending: 'À VALIDER', accepted: ico('check') + ' ACCEPTÉE', rejected: ico('x') + ' REJETÉE' };
 const MAX_ANALYSES = 30;
 const IV = {
   input: '', picked: {}, running: false, controller: null, runId: 0, msg: null, aiMsg: null, run: null, timer: null, early: null,
@@ -94,7 +94,7 @@ function runHTML() {
     <div class="iv-run-top"><div><div class="iv-run-title">${r.state === 'running' ? '<span class="spinner"></span> Analyse en cours' : r.state === 'done' ? `${ico('check')} Analyse terminée` : `${ico('warn')} Analyse interrompue`}</div>
       <div class="muted">${esc(r.message)}</div></div>
       <div class="iv-clock">Écoulé : <b>${elapsed}</b><small>${esc(r.eta)}</small></div></div>
-    <div class="iv-steps">${RUN_STEPS.map(([t, d], n) => { const k = n + 1, st = r.state === 'done' || k < r.stage ? 'done' : k === r.stage ? (r.state === 'error' ? 'error' : 'active') : ''; return `<div class="iv-step ${st}"><span class="ic">${st === 'done' ? '✓' : st === 'error' ? '!' : k}</span><b>${esc(n ? t : t + ' ' + lvl1Label())}</b><span>${d}</span></div>`; }).join('')}</div>
+    <div class="iv-steps">${RUN_STEPS.map(([t, d], n) => { const k = n + 1, st = r.state === 'done' || k < r.stage ? 'done' : k === r.stage ? (r.state === 'error' ? 'error' : 'active') : ''; return `<div class="iv-step ${st}"><span class="ic">${st === 'done' ? ico('check', 'Fait') : st === 'error' ? '!' : k}</span><b>${esc(n ? t : t + ' ' + lvl1Label())}</b><span>${d}</span></div>`; }).join('')}</div>
     <div class="iv-bar"><i style="width:${r.pct}%"></i></div>
     <div class="iv-run-foot"><span>${esc(r.hint)}</span><b>${r.pct} %</b></div></div>`;
 }
@@ -300,16 +300,16 @@ function storyCardHTML(x, i) {
     ${b('regen-open', `${ico('sync')} Régénérer`, aiAttr)}${b('split-open', `${ico('cut')} Découper`, aiAttr)}${x.previous ? b('undo', `${ico('undo')} Version précédente`) : ''}${x.splitGroup ? b('unsplit', `${ico('undo')} Annuler le découpage`) : ''}
     <span class="grow"></span>${b('csv', 'Exporter (CSV)', 'title="Exporter cette seule US pour l’importeur CSV de Jira"')}${b('copy-title', 'Copier le titre')}${b('copy-desc', 'Copier la description', '', 'primary')}</div>`;
   const src = (x.sourceEvidence || []).filter(Boolean).join(' | ') || x.requirement || x.source || '';
-  const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? '✓' : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">💡 ${esc(x.notes)}</div>` : ''}</details>`;
+  const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? ico('check', 'respecté') : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">${ico('idea')} ${esc(x.notes)}</div>` : ''}</details>`;
   return `<div class="iv-story ${st}">${head}<div class="iv-body"><div class="tpl">${TEMPLATE_SECTIONS.map(sec => { const c = sectionContentHtml(sec, x); return `<div class="tpl-sec tone-${sec.tone}"><div class="tpl-label">${ico(TONE_ICON[sec.tone] || 'note')} ${esc(sec.label)}</div>${c || '<div class="muted">—</div>'}</div>`; }).join('')}</div>
     ${invest}${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin-top:10px">${esc(note.text)}</div>` : ''}${regen}${split}${actions}</div></div>`;
 }
 function contextHTML(d) {
   if (!d) return '';
   const at = d.attachments || [];
-  return `<details class="iv-context" ${IV.running ? 'open' : ''}><summary><b>📄 Contexte de l’analyse</b> · ${esc(d.key || 'Description libre')} · ${d.mode === 'jira' ? `ticket ${esc(lvl1Label())} lu dans Jira` : 'sans Jira'} · ${d.aiUsed ? 'IA' : 'moteur local'}</summary>
+  return `<details class="iv-context" ${IV.running ? 'open' : ''}><summary><b>${ico('note')} Contexte de l’analyse</b> · ${esc(d.key || 'Description libre')} · ${d.mode === 'jira' ? `ticket ${esc(lvl1Label())} lu dans Jira` : 'sans Jira'} · ${d.aiUsed ? 'IA' : 'moteur local'}</summary>
     <div class="iv-ctx-text">${esc(d.description || 'Aucune description')}</div>
-    ${at.length ? `<div style="margin-top:8px"><b style="font-size:var(--t-xs)">📎 Sources Jira et documents</b>${at.map(a => `<div class="attach"><span class="n">${esc(a.name)} <span class="muted">${esc(a.mimeType || 'fichier')}</span></span><span class="iv-tag ${/prêt|extrait/.test(String(a.status || '')) ? 'rv-accepted' : /IA/.test(String(a.status || '')) ? 'ai' : 'rv-pending'}">${esc(a.status || '')}</span></div>`).join('')}</div>` : ''}</details>`;
+    ${at.length ? `<div style="margin-top:8px"><b style="font-size:var(--t-xs)">${ico('clip')} Sources Jira et documents</b>${at.map(a => `<div class="attach"><span class="n">${esc(a.name)} <span class="muted">${esc(a.mimeType || 'fichier')}</span></span><span class="iv-tag ${/prêt|extrait/.test(String(a.status || '')) ? 'rv-accepted' : /IA/.test(String(a.status || '')) ? 'ai' : 'rv-pending'}">${esc(a.status || '')}</span></div>`).join('')}</div>` : ''}</details>`;
 }
 function ivFeatInfoHTML() { const kf = ivKey() && iss(ivKey()); return kf ? `<p class="muted" style="margin:6px 0 0">${typeBadge(kf)} ${esc(kf.summary)} · ${stBadge(kf)}</p>` : ''; }
 function ivDocsHTML() {
@@ -374,16 +374,16 @@ function viewInvest() {
   </section>
   <div class="iv-grid">
     <section class="panel">
-      <h3>🧩 ${esc(lvl1Label())} à découper</h3>
+      <h3>${ico('cut')} ${esc(lvl1Label())} à découper</h3>
       ${feats.length ? `<select class="f-input" data-ivpick="1" ${IV.running ? 'disabled' : ''} style="margin-bottom:8px"><option value="">Choisir un ticket ${esc(lvl1Label())} du backlog Jira…</option>${feats.map(i => `<option value="${esc(i.key)}" ${key === i.key ? 'selected' : ''}>${esc(i.key + ' · ' + short(i.summary, 70))}</option>`).join('')}</select>` : ''}
       <textarea class="f-input" rows="7" data-iv="input" ${IV.running ? 'disabled' : ''} placeholder="Clé ou URL Jira (ex. PAY-12)&#10;&#10;ou décrivez votre ${esc(lvl1Label())} ici…">${esc(IV.running && view && view.title ? view.title + '\n\nTraitement en cours…' : IV.input)}</textarea>
       <div id="iv-featinfo">${ivFeatInfoHTML()}</div>
       <div class="toolbar" style="margin:10px 0 0"><button class="btn primary" data-act="iv-go" ${IV.running ? 'disabled' : ''}>${ico('ai')} Générer les User Stories</button>
-        <button class="btn" data-act="iv-reset" title="Effacer le ticket ${esc(lvl1Label())}, la sélection de documents, la progression et le résultat affiché">↺ Tout réinitialiser</button></div>
+        <button class="btn" data-act="iv-reset" title="Effacer le ticket ${esc(lvl1Label())}, la sélection de documents, la progression et le résultat affiché">${ico('reset')} Tout réinitialiser</button></div>
       ${IV.msg ? `<div class="${IV.msg.kind === 'err' ? 'errbox' : IV.msg.kind === 'ok' ? 'okbox' : 'hint'}" style="margin-top:10px">${esc(IV.msg.text)}</div>` : ''}
     </section>
     <section class="panel">
-      <h3>📚 Documents métier</h3>
+      <h3>${ico('docs')} Documents métier</h3>
       <p class="muted" style="margin-top:0">Les pièces jointes du ticket ${esc(lvl1Label())} sont lues automatiquement dans Jira. Ajoutez vos specs, comptes rendus ou maquettes : ils sont rangés dans la bibliothèque, rattachés à ce ticket.</p>
       <div id="iv-docs">${ivDocsHTML()}</div>
       <button class="btn small" data-act="iv-adddoc" ${IV.running ? 'disabled' : ''} style="margin-top:8px">+ Ajouter des documents</button>

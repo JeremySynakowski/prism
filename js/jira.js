@@ -159,7 +159,7 @@ function syncLabel() {
   const c = S.changes, n = chgCount(c);
   if (!c) return day;
   if (c.queryChanged) return `${day} · <span data-qchanged title="La requête JQL ou le projet a changé depuis la lecture précédente : pas de comparaison des tickets cette fois. La comparaison reprendra à la prochaine lecture.">requête Jira modifiée</span>`;
-  return `${day} · ${n ? `<button class="link" data-act="changes" title="Voir les changements depuis la lecture précédente">${n} changement${n > 1 ? 's' : ''} ▸</button>` : 'aucun changement'}`;
+  return `${day} · ${n ? `<button class="link" data-act="changes" title="Voir les changements depuis la lecture précédente">${n} changement${n > 1 ? 's' : ''} ${ico('next')}</button>` : 'aucun changement'}`;
 }
 function paintSync() {
   const el = $('#sync-status'); if (!el) return;
@@ -194,7 +194,7 @@ function paintStatus() {
     + (n ? ` · ${nw.title}` : '') + '. Cliquez pour l’état de Prism : Jira, dernière lecture, synchronisation entre postes, sauvegarde.';
   const j = $('#st-jira');
   j.innerHTML = on ? `Connecté à <b>${esc(jiraSess.url || 'Jira')}</b>${jiraSess.name ? ` en tant que <b>${esc(jiraSess.name)}</b>` : ''}.`
-    : `Non connecté. <button class="link" data-act="goto" data-tab="jira">Se connecter (onglet Jira) ▸</button>`;
+    : `Non connecté. <button class="link" data-act="goto" data-tab="jira">Se connecter (onglet Jira) ${ico('next')}</button>`;
 }
 function statusPop(open) {
   const pop = $('#status-pop'), b = $('#sync-info'); if (!pop) return;

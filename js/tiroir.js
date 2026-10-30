@@ -33,7 +33,7 @@ function renderDrawer() {
   $('#drawer-root').innerHTML = `
   <div class="drawer-back" data-act="close-drawer"></div>
   <aside class="drawer" role="dialog" aria-label="Détail du ticket">
-    <header>${drawerFrom === 'changes' ? '<button class="btn small" data-act="changes">← Changements</button>' : drawerFrom === 'health' ? '<button class="btn small" data-act="health">← Santé</button>' : drawerFrom === 'sprint' ? '<button class="btn small" data-act="sprint">← Prochain sprint</button>' : ''}${typeBadge(i)}<h3><span class="key">${esc(i.key)}</span> · ${esc(i.summary)}</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
+    <header>${drawerFrom === 'changes' ? `<button class="btn small" data-act="changes">${ico('left')} Changements</button>` : drawerFrom === 'health' ? `<button class="btn small" data-act="health">${ico('left')} Santé</button>` : drawerFrom === 'sprint' ? `<button class="btn small" data-act="sprint">${ico('left')} Prochain sprint</button>` : ''}${typeBadge(i)}<h3><span class="key">${esc(i.key)}</span> · ${esc(i.summary)}</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
     <div class="body">
       <h4>Dans Jira (lecture seule)</h4>
       <dl class="kv">
@@ -50,7 +50,7 @@ function renderDrawer() {
         ${relDoneInfo(i) ? `<dt>Clôture Jira</dt><dd>${relDoneInfo(i)}</dd>` : ''}
         <dt>Échéance Jira</dt><dd>${i.due ? frDate(i.due) : '<span class="muted">pas d’échéance</span>'}</dd>
       </dl>
-      ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ↗</a></p>` : ''}
+      ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ${ico('ext')}</a></p>` : ''}
       ${i.level >= 1 ? (() => { const an = analysesOf(i.key); return `<h4>Découpage INVEST</h4>${an ? `<p class="muted" style="margin:4px 0">Analyse du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${plural(an.stories.filter(x => x.reviewStatus === 'accepted').length, 'acceptée')}.</p>` : ''}
         <button class="btn primary small" data-act="iv-cut" data-key="${esc(i.key)}">${ico('cut')} ${an ? 'Ouvrir le découpage' : 'Découper en User Stories'}</button>`; })() : ''}
       ${discOf(i.key).length ? `<h4>Discovery</h4>${discOf(i.key).map(f => `<p style="margin:4px 0"><button class="link" data-act="disc-open" data-id="${esc(f.id)}">Cadrage Discovery : ${esc(f.title || 'Sans titre')}</button> <span class="disc-st ${esc(f.status)}">${esc(discStatus(f.status))}</span></p>`).join('')}` : ''}
@@ -67,7 +67,7 @@ function renderDrawer() {
         <div><label class="f">Fin sur la roadmap</label><input type="date" class="f-input" data-ld="end" value="${esc(d.pt && d.ptAt === 's' ? '' : d.e)}"></div>
       </div>
       <p class="muted" style="margin:4px 0">${d.ovr ? 'Dates ajustées dans l’outil. <button class="btn small" data-act="dates-reset">Revenir aux dates Jira</button>' : d.est ? 'Dates estimées : pas de dates dans Jira, position d’après sa release et la vélocité de la prévision.' : d.ns ? 'Travaux non démarrés : pas de date estimée tant qu’aucune story n’est en cours ou terminée.'
-        : d.pt && d.ptAt === 'e' ? 'Fin : échéance Jira (ou date de version). Pas de début : saisissez-le ici, ou tirez le repère ◆ vers la gauche sur la frise.'
+        : d.pt && d.ptAt === 'e' ? 'Fin : échéance Jira (ou date de version). Pas de début : saisissez-le ici, ou tirez le repère ' + ico('diamond') + ' vers la gauche sur la frise.'
         : d.rollup ? 'Dates d’après ses éléments enfants datés.' : d.e ? 'Fin : échéance Jira (ou date de version).' : 'Pas de dates : placez-la sur la frise ou saisissez ses dates ici.'}</p>
       ${relDrawerHTML(i)}
       <div class="grid2">

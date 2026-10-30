@@ -106,7 +106,7 @@ function rvRelHTML() {
   if (!l.length) return `<p class="muted">Aucune ${esc(relBigLabel())} rattachée à une release : rattachez-les dans l’onglet Releases pour montrer ce que le sprint change aux dates.</p>`;
   return `<ul class="home-list">${l.map(r => `<li data-rel="${esc(r.sc.rel.id)}"><b>${esc(r.sc.name)}</b> <span class="fc-light ${r.light}">${esc(FC_LIGHTS[r.light])}</span>
     <span class="muted">${esc(rvRelTxt(r).split(', ').slice(1).join(', '))}</span></li>`).join('')}</ul>
-    <p><button class="btn small" data-act="goto" data-tab="releases">Releases →</button></p>`;
+    <p><button class="btn small" data-act="goto" data-tab="releases">Releases ${ico('right')}</button></p>`;
 }
 
 /* ---- Aide « Comment ça marche ? » (fenêtre à sommaire helpModal, discovery.js) ---- */
@@ -181,7 +181,7 @@ function viewReview() {
   <div class="home-grid rv-grid">
     <section class="panel" id="rv-demo"><h3>À montrer : terminés <span class="muted">(${m.done.length})</span></h3>${rvDemoHTML(m)}</section>
     <section class="panel" id="rv-open"><h3>Non terminés <span class="muted">(${m.open.length + m.later.length})</span></h3>
-      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p><ul class="home-list">${m.open.map(i => rvItem(i, esc(i.status))).join('')}${m.later.map(i => rvItem(i, `terminé plus tard (${esc(rvLast(i))})`)).join('')}</ul>` : '<p class="home-ok">✓ Tout est terminé</p>'}</section>
+      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p><ul class="home-list">${m.open.map(i => rvItem(i, esc(i.status))).join('')}${m.later.map(i => rvItem(i, `terminé plus tard (${esc(rvLast(i))})`)).join('')}</ul>` : `<p class="home-ok">${ico('check')} Tout est terminé</p>`}</section>
     <section class="panel" id="rv-feedback"><h3>Retours des parties prenantes</h3>${rvFbHTML(m)}</section>
     <section class="panel" id="rv-rel"><h3>Releases</h3>${rvRelHTML()}</section>
   </div>`;

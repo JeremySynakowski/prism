@@ -57,9 +57,25 @@ const ICONS = {
   undo: '<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/>',
   note: '<path d="M4 1.5h5.5l3 3v10H4z"/><path d="M6.5 8h4M6.5 11h4"/>',
   info: '<circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><path d="M8 4.8v.1"/>',
+  caret: '<path d="M4.5 6.5 8 10l3.5-3.5"/>',
+  next: '<path d="M6.5 4 10.5 8l-4 4"/>',
+  right: '<path d="M2.5 8h11M9.5 4l4 4-4 4"/>',
+  left: '<path d="M13.5 8h-11M6.5 4l-4 4 4 4"/>',
+  up: '<path d="M8 13.5v-11M4 6.5l4-4 4 4"/>',
+  down: '<path d="M8 2.5v11M4 9.5l4 4 4-4"/>',
+  ext: '<path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/><path d="M11.5 9.5v4h-9v-9h4"/>',
+  swap: '<path d="M2.5 5.5h11M10.5 2.5l3 3-3 3"/><path d="M13.5 10.5h-11M5.5 7.5l-3 3 3 3"/>',
+  download: '<path d="M8 2v8.5M4.5 7 8 10.5 11.5 7"/><path d="M2.5 13.5h11"/>',
+  reset: '<path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9"/><path d="M2.5 2v3.5H6"/>',
+  clip: '<path d="M10.5 4.8 6 9.3a1.3 1.3 0 0 0 1.9 1.9l4.6-4.6a2.7 2.7 0 0 0-3.8-3.8L4 7.4a4.1 4.1 0 0 0 5.8 5.8l3.4-3.4"/>',
+  docs: '<path d="M2.5 2.5h3.5v11H2.5zM6 2.5h3.5v11H6z"/><path d="M10.2 3.4l2.9-.8 2.3 10.4-2.9.8z"/>',
+  idea: '<path d="M6 13.5h4M6.3 11.5h3.4"/><path d="M8 1.8a4 4 0 0 0-2.4 7.2c.5.4.7.8.7 1.4v1.1h3.4v-1.1c0-.6.2-1 .7-1.4A4 4 0 0 0 8 1.8z"/>',
+  diamond: '<path class="f" d="M8 2.6 13.4 8 8 13.4 2.6 8z"/>',
   bell: '<path d="M3.5 11.5h9l-1.2-1.7V7a3.3 3.3 0 0 0-6.6 0v2.8z"/><path d="M6.6 13.5a1.5 1.5 0 0 0 2.8 0"/>',
 };
 const ico = (n, label = '') => `<svg class="ico" viewBox="0 0 16 16" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${ICONS[n] || ''}</svg>`;
+// Numéro d'étape dans un rond (parcours d'une fiche Discovery, aide), à la place des chiffres cerclés Unicode, dessinés autrement d'une police à l'autre
+const stepNo = n => `<span class="step-no">${esc(n)}</span>`;
 function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
 // Nombre accordé : plural(2, 'story', 'stories') → « 2 stories », plural(1, 'ticket') → « 1 ticket » (0 est singulier, comme en français) ; pluriel par défaut : + « s ».
 const plural = (n, one, many) => `${n} ${n > 1 ? (many || one + 's') : one}`;

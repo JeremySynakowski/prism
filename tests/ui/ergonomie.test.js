@@ -75,7 +75,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const popTxt = await pop.textContent();
   ok('Panneau d’état : ouvert au clic', await pop.isVisible() && (await si.getAttribute('aria-expanded')) === 'true');
   ok('Panneau d’état : Jira, dernière lecture, postes, sauvegarde', ['Jira', 'Connecté à', 'monentreprise.atlassian.net', 'Dernière lecture', 'Synchronisation entre postes', 'Désactivée', 'Sauvegarde', 'Prism enregistre tout automatiquement'].every(x => popTxt.includes(x)), popTxt);
-  ok('Panneau d’état : heure de lecture et changements cliquables', /^Lu à \d\d:\d\d · 3 changements ▸$/.test((await p.textContent('#sync-status')).trim()) && await p.locator('#status-pop [data-act="changes"]').isVisible(), await p.textContent('#sync-status'));
+  ok('Panneau d’état : heure de lecture et changements cliquables', /^Lu à \d\d:\d\d · 3 changements$/.test((await p.textContent('#sync-status')).trim()) && await p.locator('#sync-status [data-act="changes"] svg.ico').count() === 1 && await p.locator('#status-pop [data-act="changes"]').isVisible(), await p.textContent('#sync-status'));
   ok('Panneau d’état : sauvegarde et réglages des postes atteignables', await p.locator('#status-pop [data-act="backup"]').isVisible() && await p.locator('#status-pop [data-act="pc-status"]').isVisible());
   await p.screenshot({ path: SHOT + '/panneau-etat.png', clip: { x: 900, y: 0, width: 600, height: 480 } });
   await p.keyboard.press('Escape');
