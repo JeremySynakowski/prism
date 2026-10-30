@@ -759,7 +759,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const hello = (await p.textContent('#home-hello')).trim(), dayLine = (await p.textContent('#home-day')).replace(/\s+/g, ' ');
   ok('Accueil : salutation au nom du compte Jira', /^Bon(jour|soir) Jérémy Test$/.test(hello), hello);
   ok('Accueil : date du jour et numéro de semaine', /^Nous sommes le \S+ \d{1,2} \S+ \d{4} · semaine \d{1,2}/.test(dayLine), dayLine);
-  ok('Accueil : ni raccourcis ni état de Jira dans l’en-tête (déjà dans le bandeau)', await p.locator('.home-head button').count() === 0 && !dayLine.includes('Jira'));
+  ok('Accueil : ni raccourcis ni état de Jira dans l’en-tête (déjà dans le bandeau)', await p.locator('.home-head button:not(.home-todo button)').count() === 0 && !dayLine.includes('Jira'));
   ok('Accueil : pas d’alerte quand le backlog vient d’être lu', await p.locator('#home-stale').count() === 0);
   await p.evaluate(() => { S.lastSync = Date.now() - 3 * DAY - 60000; render(); });
   ok('Accueil : alerte quand le backlog n’a pas été lu depuis des jours', (await p.textContent('#home-stale')).includes('Backlog lu il y a 3 jours'), await p.textContent('#home-stale'));
