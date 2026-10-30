@@ -59,6 +59,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length > 0, null, { timeout: 15000 });
   const calls0 = (await jiraCalls()).length;
+  // Les rappels automatiques (sprint, releases) ont leur suite, rappels.test.js : ici, la liste des tâches saisies seule
+  await p.evaluate(() => { TD_RULES.length = 0; });
   await toHome(); await p.waitForSelector('#home-kpis');
   ok('Backlog lu : la tâche est toujours là', JSON.stringify(await rows()) === '["Préparer la démo du comité"]', JSON.stringify(await rows()));
 

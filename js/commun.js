@@ -57,6 +57,7 @@ const ICONS = {
   undo: '<path d="M5.5 3.5 2.5 6.5l3 3"/><path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7"/>',
   note: '<path d="M4 1.5h5.5l3 3v10H4z"/><path d="M6.5 8h4M6.5 11h4"/>',
   info: '<circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4"/><path d="M8 4.8v.1"/>',
+  bell: '<path d="M3.5 11.5h9l-1.2-1.7V7a3.3 3.3 0 0 0-6.6 0v2.8z"/><path d="M6.6 13.5a1.5 1.5 0 0 0 2.8 0"/>',
 };
 const ico = (n, label = '') => `<svg class="ico" viewBox="0 0 16 16" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${ICONS[n] || ''}</svg>`;
 function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
