@@ -65,6 +65,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 2. WSJF
   await tab('wsjf');
+  // Tuiles de l'onglet : tickets affichés, et notation avec sa barre
+  const wTiles = await p.evaluate(() => { const g = wsjfList().flatMap(x => x.list); return { n: g.length, sc: g.filter(i => wsjf(i.key) !== null).length }; });
+  const nTile = (await p.textContent('.tiles .tile:nth-child(2)')).replace(/\s+/g, ' ');
+  ok('WSJF : deux tuiles, tickets affichés puis notation « n sur N » avec barre et reste à noter', await p.locator('.tiles .tile').count() === 2
+    && (await p.textContent('.tiles .tile:nth-child(1) .tile-v')) === String(wTiles.n) && nTile.includes(`${wTiles.sc} sur ${wTiles.n}`) && nTile.includes(`${wTiles.n - wTiles.sc} à noter`)
+    && await p.locator('.tiles .tile:nth-child(2) .home-bar').count() === 1 && await p.locator('.stats, .stat').count() === 0, nTile);
   // Couleur par type de ticket : Epics / Features violet, Stories vert, Bugs rouge, Tâches bleu
   const typeCls = await p.evaluate(() => [['Epic', 2], ['Feature', 1], ['Story', 0], ['User Story', 0], ['Bug', 0], ['Tâche', 0], ['Task', 0], ['Sous-tâche', -1], ['Enabler', 0]]
     .map(([type, level]) => typeClass({ type, level, subtask: level < 0 })).join());
