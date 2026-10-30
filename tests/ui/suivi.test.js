@@ -34,12 +34,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const calls0 = (await jiraCalls()).length;
 
   // 2. Place dans le menu : entre Sprint planning et Sprint review
-  const order = await p.$$eval('nav.tabs .tab-group[data-group="backlog"] button[data-tab]', l => l.map(x => x.dataset.tab));
-  ok('Menu « Gestion du backlog » : suivi entre planning et review', order.indexOf('suivi') === order.indexOf('planning') + 1 && order.indexOf('review') === order.indexOf('suivi') + 1, order.join(','));
+  const order = await p.$$eval('nav.tabs .tab-group[data-group="sprint"] button[data-tab]', l => l.map(x => x.dataset.tab));
+  ok('Menu « Sprint » : suivi entre planning et review', order.indexOf('suivi') === order.indexOf('planning') + 1 && order.indexOf('review') === order.indexOf('suivi') + 1, order.join(','));
   ok('Onglet « Suivi du sprint », libellé court « Suivi »', await p.getAttribute('nav.tabs button[data-tab="suivi"]', 'data-short') === 'Suivi'
     && (await p.textContent('nav.tabs button[data-tab="suivi"]')).trim() === 'Suivi du sprint');
   await tab('suivi'); await p.waitForSelector('#suivi');
-  ok('Titre du menu : « Suivi »', (await txt('nav.tabs .tab-group[data-group="backlog"] .tab-group-btn')).includes('Suivi'));
+  ok('Titre du menu : « Sprint · Suivi »', (await txt('nav.tabs .tab-group[data-group="sprint"] .tab-group-btn')).includes('Suivi'));
 
   // 3. Sans engagement figé
   ok('Sprint en cours : Sprint 12, dates', (await txt('#suivi')).includes('Sprint 12') && (await txt('#su-dates')).includes('Du '), await txt('#su-dates'));

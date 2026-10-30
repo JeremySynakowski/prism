@@ -1,4 +1,4 @@
-/* Prism — Onglet Suivi du sprint (menu Gestion du backlog) : où en est le sprint en cours, face à son engagement. */
+/* Prism — Onglet Suivi du sprint (menu Sprint) : où en est le sprint en cours, face à son engagement. */
 'use strict';
 
 /* =====================================================================

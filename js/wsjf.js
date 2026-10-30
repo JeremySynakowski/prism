@@ -132,7 +132,7 @@ const WSJF_HELP = () => [
 ];
 function wsjfHelp() { helpModal('wsjf-help', 'Priorisation WSJF : comment ça marche', WSJF_HELP(), null, [{ label: 'Fermer' }]); }
 
-const wsjfHead = () => ({ title: 'Priorisation WSJF du backlog Jira', help: WSJF_HELP_BTN,
+const wsjfHead = () => ({ title: 'Priorisation WSJF', help: WSJF_HELP_BTN,
   sub: 'Notez chaque ticket : Prism calcule son score et propose l’ordre qui livre le plus de valeur au plus tôt.' });
 function viewWsjf() {
   if (!S.order.length) return pageNeedJira(wsjfHead());

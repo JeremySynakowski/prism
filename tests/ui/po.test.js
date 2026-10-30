@@ -732,10 +732,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Santé du backlog : aucune écriture vers Jira', (await readLog()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   await mock('base'); await syncTop();
 
-  // 7 ter. Synchronisation automatique (Réglages) : à l'ouverture et à intervalle régulier
-  await tab('settings'); await p.check('[data-jopt="autoSync"]');
+  // 7 ter. Synchronisation automatique (onglet Jira) : à l'ouverture et à intervalle régulier
+  await tab('jira'); await p.check('[data-jopt="autoSync"]');
   await p.selectOption('[data-syncevery]', '15');
-  ok('Fréquence de rafraîchissement enregistrée', (await st()).settings.sync.every === 15 && await p.locator('nav.tabs button.on[data-tab="settings"]').count() === 1);
+  ok('Fréquence de rafraîchissement enregistrée', (await st()).settings.sync.every === 15 && await p.locator('nav.tabs button.on[data-tab="jira"]').count() === 1);
   const tAuto = (await st()).lastSync;
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
   const auto = await p.waitForFunction(t => !jiraBusy && S.lastSync > t, tAuto, { timeout: 15000 }).then(() => true, () => false);
@@ -752,7 +752,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Lecture automatique à l’échéance', ran);
   tDue = await p.evaluate(() => S.lastSync); await p.evaluate(() => autoSyncTick());
   ok('Pas de lecture avant l’échéance', await p.evaluate(t => !jiraBusy && S.lastSync === t, tDue));
-  await tab('settings'); await p.uncheck('[data-jopt="autoSync"]'); await p.selectOption('[data-syncevery]', '0');
+  await tab('jira'); await p.uncheck('[data-jopt="autoSync"]'); await p.selectOption('[data-syncevery]', '0');
 
   // 8. Sauvegarde / restauration / rechargement
   const [bk] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);

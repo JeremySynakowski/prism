@@ -42,13 +42,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
   const calls0 = (await jiraCalls()).length;
 
-  // 2. Onglet dans le menu « Gestion du backlog »
-  const menuTxt = await txt('nav.tabs .tab-group[data-group="backlog"] .tab-menu');
-  ok('Menu « Gestion du backlog » : « Sprint planning » (libellé court Planning)', menuTxt.includes('Sprint planning')
-    && await p.getAttribute('nav.tabs .tab-group[data-group="backlog"] button[data-tab="planning"]', 'data-short') === 'Planning', menuTxt);
+  // 2. Onglet dans le menu « Sprint »
+  const menuTxt = await txt('nav.tabs .tab-group[data-group="sprint"] .tab-menu');
+  ok('Menu « Sprint » : « Sprint planning » (libellé court Planning)', menuTxt.includes('Sprint planning')
+    && await p.getAttribute('nav.tabs .tab-group[data-group="sprint"] button[data-tab="planning"]', 'data-short') === 'Planning', menuTxt);
   await tab('planning');
   await p.waitForSelector('#planning');
-  ok('Titre du menu : libellé court de l’onglet ouvert', (await txt('nav.tabs .tab-group[data-group="backlog"] .tab-group-btn')).includes('Planning'));
+  ok('Titre du menu : libellé court de l’onglet ouvert', (await txt('nav.tabs .tab-group[data-group="sprint"] .tab-group-btn')).includes('Planning'));
 
   // 3. Sprint à venir par défaut, proposition reprise du sprint Jira, comparée à la capacité
   ok('Sprint par défaut : le premier à venir (Sprint 13)', await p.inputValue('#pl-sprint') === 'Sprint 13');
