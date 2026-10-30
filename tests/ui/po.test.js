@@ -803,6 +803,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : indicateur Santé, même nombre que la carte, anneau en %', (await kpi('health')).includes(`${hn[0]} à corriger`) && /\d+ ?%/.test(await p.textContent('#kpi-health .home-ring')), await kpi('health'));
   ok('Accueil : indicateur Prochaine échéance (jalon du jour)', (await kpi('next')).includes('Aujourd’hui') && (await kpi('next')).includes('MEP v2.3'), await kpi('next'));
   ok('Accueil : indicateur Discovery, fiches hors abandonnées', (await kpi('discovery')).includes('2 fiches'), await kpi('discovery'));
+  // Tuiles : même ossature, destination visible
+  ok('Accueil : chaque tuile montre une flèche et annonce sa destination', await p.locator('#home-kpis .home-kpi .home-kpi-go svg').count() === 5
+    && (await p.getAttribute('#kpi-health', 'title')) === 'Ouvrir la santé du backlog' && (await p.textContent('#kpi-next .sr-only')).includes('Ouvrir la roadmap'));
+  const vTops = await p.$$eval('#home-kpis .home-kpi-v', l => l.map(x => Math.round(x.getBoundingClientRect().top)));
+  ok('Accueil : les cinq chiffres clés sont alignés (libellé sur une ligne)', new Set(vTops).size === 1, vTops.join(','));
+  ok('Accueil : Prochaine échéance a sa barre et le mot « Bientôt » (échéance du jour)', await p.locator('#kpi-next .home-bar').count() === 1 && (await kpi('next')).includes('Bientôt'), await kpi('next'));
   ok('Accueil : barres du top WSJF, la première pleine', await p.locator('#home-wsjf .home-bar').count() === shownTop.length
     && (await p.getAttribute('#home-wsjf .home-bar i >> nth=0', 'style')).includes('width:100%'));
   await p.click('#kpi-health');
