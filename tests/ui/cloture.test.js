@@ -321,6 +321,22 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
   ok('Annuler : la release reste clôturée', (await st()).slices[1].delivered === await iso(-1));
 
+  // 7 bis. Nom d'une release clôturée : figé (fenêtre du jalon et fonction), redevient modifiable une fois rouverte
+  await ms2.click();
+  ok('Release clôturée : champ « Nom » inactif dans la fenêtre du jalon', await p.locator('.modal #rel-name').isDisabled());
+  await p.fill('.modal #rel-deliv', '');
+  await p.locator('.modal #rel-deliv').dispatchEvent('input');
+  ok('Date de livraison effacée : le nom redevient modifiable', await p.locator('.modal #rel-name').isEnabled());
+  await p.fill('.modal #rel-deliv', await iso(-1));
+  await p.locator('.modal #rel-deliv').dispatchEvent('input');
+  ok('Date de livraison remise : le nom est de nouveau figé', await p.locator('.modal #rel-name').isDisabled());
+  await p.locator('.modal footer button', { hasText: 'Annuler' }).click();
+  const refus = await p.evaluate(id => { const r = relById(id); return [relRename(r, 'Autre'), r.name, document.getElementById('toast').textContent]; }, r2);
+  ok('Fonction : renommer une release clôturée est refusé, message en français', refus[0] === false && refus[1] === 'Release 2'
+    && refus[2].includes('Rouvrez-la') && refus[2].includes('date de livraison') && (await st()).slices[1].name === 'Release 2', JSON.stringify(refus));
+  ok('Fonction : une release ouverte se renomme', await p.evaluate(id => { const r = relById(id); return [relRename(r, 'Release 3 bis'), r.name]; }, r3).then(x => x[0] === true && x[1] === 'Release 3 bis'));
+  await p.evaluate(id => relRename(relById(id), 'Release 3'), r3);
+
   // 8. Reprise d'anciennes données sans date de livraison (ou abîmée), et données gardées au rechargement
   await p.evaluate(async () => {
     const s = clone(Object.assign({}, S)); delete s.issues; delete s.order;

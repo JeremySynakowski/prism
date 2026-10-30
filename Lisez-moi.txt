@@ -512,7 +512,9 @@ RELEASES
   ligne signale « n tickets rouverts après livraison » et l'Epic /
   Feature concernée « Rouverte après livraison » ; ce travail ne
   retarde pas les releases suivantes (rattachez l'Epic / Feature à une
-  autre release pour le prévoir). Effacer la date de livraison rouvre
+  autre release pour le prévoir). Le nom d'une release clôturée ne se modifie pas (il la relie à la
+  version Jira du même nom) : pour la renommer, videz d'abord sa date
+  de livraison, ce qui la rouvre. Effacer la date de livraison rouvre
   la release : un avertissement le signale avant l'enregistrement.
 - Epic / Feature terminée (statut Jira terminé, ou toutes ses stories
   terminées) rattachée à une release : sa ligne est sur
