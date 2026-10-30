@@ -597,6 +597,10 @@ STORY MAP
   Pendant le glisser, approchez le pointeur du haut ou du bas de la
   fenêtre (ou d'un bord de la story map) : la vue défile toute seule,
   d'autant plus vite que vous êtes près du bord.
+- Cliquez sur le nom d'une release (ou sur « À découper (backlog) »)
+  pour la plier : seuls son nom et son total (stories, points) restent
+  affichés. Cliquez de nouveau pour la déplier. Prism s'en souvient ;
+  l'export HTML et l'impression montrent toujours toutes les releases.
 - « Gérer les releases » (nom, ordre et date prévue de chaque release),
   « Releases depuis les versions Jira », export HTML et impression.
 - Release livrée (date de livraison saisie) : elle sort de la grille.
