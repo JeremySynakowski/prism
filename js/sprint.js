@@ -39,7 +39,8 @@ function sprintIndex() {
 function sprintRules() {
   return HEALTH_RULES.filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
 }
-// { need } ou { vel, rules, future: [{ name, start, end, items, pts, unest, verdict, notReady: [{ i, why }] }], active: [{ name, end, near, risky }] }
+// { need } ou { vel, rules, future: [{ name, start, end, items, pts, unest, verdict, notReady: [{ i, why }] }],
+//   active: [{ name, end, near, risky, goal, left, len, day, total, done, pts, ptsDone }] }  (total, done, pts, ptsDone : avancement, terminés compris)
 function sprintReport() {
   const need = sprintNeed();
   if (need) return { need };
@@ -68,7 +69,10 @@ function sprintReport() {
       if (near && i.cat === 'new') why.push('encore « à faire »');
       return { i, why };
     }).filter(y => y.why.length);
-    return Object.assign(x, { near, risky });
+    // Avancement : tous les tickets de travail du sprint, terminés compris (x.items n'a que les ouverts)
+    const all = ordered().filter(i => sprWork(i) && (i.sprints || []).some(s => s.name === x.name && s.state === 'active')), fin = all.filter(i => !isOpen(i));
+    const goal = (sprintIndex().get(x.name) || {}).goal || '', day = x.start && x.end && c.today >= x.start && c.today <= x.end ? Math.min(len, d2n(c.today) - d2n(x.start) + 1) : 0;
+    return Object.assign(x, { near, risky, goal, left, len: x.start && x.end ? len : 0, day, total: all.length, done: fin.length, pts: sprPts(all), ptsDone: sprPts(fin) });
   });
   return { vel, rules, future, active };
 }
