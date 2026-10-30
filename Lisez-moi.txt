@@ -120,7 +120,7 @@ LES ONGLETS
 En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
-Roadmap, Releases, Story map, Découpage INVEST, Sprint planning et Sprint review ; « Discovery » regroupe les
+Roadmap, Releases, Story map, Découpage INVEST, Sprint planning, Suivi du sprint et Sprint review ; « Discovery » regroupe les
 fiches de cadrage, les Entretiens, les Expériences et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
@@ -278,6 +278,33 @@ SPRINT PLANNING (menu Gestion du backlog)
   relisez le backlog, puis figez à nouveau.
 - Les préparations sont dans les sauvegardes et la synchronisation
   entre postes.
+
+SUIVI DU SPRINT (menu Gestion du backlog, entre Sprint planning et
+Sprint review)
+- Où en est le sprint en cours, par rapport à ce que vous vous êtes
+  engagé à livrer : objectif, jours restants, avancement, rythme et
+  tickets à surveiller. « Comment ça marche ? » explique chaque partie.
+- Trois tuiles : points terminés (sur les points engagés si
+  l'engagement est figé au sprint planning, sinon sur ceux du sprint
+  dans Jira), jours restants avec la part du temps écoulé, nombre de
+  tickets à surveiller. S'il y a plusieurs sprints en cours, un
+  sélecteur apparaît.
+- Rythme : part du temps écoulé face à la part des points terminés.
+  Il n'est lu qu'à partir de 20 % du sprint : « en retard », « dans le
+  rythme » ou « en avance » (plus de 20 points d'écart), avec une
+  estimation des points qui ne seraient pas terminés. C'est une
+  extrapolation, pas une prévision : Prism ne connaît pas l'historique
+  des statuts, donc pas de burndown.
+- Engagement figé : tickets engagés terminés, en cours ou à faire,
+  tickets ajoutés après l'engagement, tickets retirés du sprint. Sans
+  engagement figé, Prism le dit et propose d'ouvrir le Sprint planning.
+- À surveiller : tickets non terminés bloqués par un ticket ouvert,
+  sans estimation, reportés d'un sprint déjà terminé, ou encore
+  « à faire » dans le dernier tiers du sprint.
+- Sans sprint en cours dans les tickets lus, l'onglet l'explique et
+  renvoie au Sprint planning. « Préparer la sprint review » ouvre la
+  Sprint review du sprint.
+- Rien n'est enregistré ni écrit dans Jira : lecture seule.
 
 SPRINT REVIEW (menu Gestion du backlog)
 - Prépare et accompagne la sprint review : ce qui a été terminé,

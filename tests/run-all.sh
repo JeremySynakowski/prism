@@ -52,7 +52,7 @@ run_ui() {
   ( cd "$DIR/ui" && { [ -d node_modules ] || npm install --silent; } && npx playwright install chromium >/dev/null ) \
     || { record "Interface" 1 "installation de Playwright impossible"; return; }
   local t tmp; tmp="$(mktemp -d)"
-  local -a suites=(po invest discovery refinement entretiens libelle synchro prevision releases onglet-releases bilan sprint planning review ergonomie experiences cloture smlivree theme frise doublons afaire rappels rappels-discovery)
+  local -a suites=(po invest discovery refinement entretiens libelle synchro prevision releases onglet-releases bilan sprint planning review ergonomie experiences cloture smlivree theme frise doublons afaire rappels rappels-discovery suivi)
   # Suites lancées en même temps, PRISM_TESTS_EN_MEME_TEMPS au plus (par défaut, le nombre de cœurs : au-delà, sur un
   # poste chargé, les délais d'attente de Playwright sont dépassés), chacune avec son faux serveur sur un port libre ; la plus longue
   # (synchro) part en premier. Résultats affichés ensuite dans l'ordre de la liste. Une après l'autre si

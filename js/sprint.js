@@ -36,6 +36,27 @@ function sprintIndex() {
   }));
   return m;
 }
+// Dernier sprint d'un ticket (celui où il est terminé, comme la vélocité de la prévision de release)
+const sprLast = i => { const l = i.sprints || []; return l.length ? l[l.length - 1].name : ''; };
+// Temps d'un sprint : { len (jours), left (jours restants, null sans date de fin), elapsed (jours écoulés, null sans date de début), near (fin proche) }
+function sprTime(s, today) {
+  const len = s.start && s.end ? d2n(s.end) - d2n(s.start) : fcDays(fcHistory()).n, left = s.end ? d2n(s.end) - d2n(today) : null;
+  return { len, left, elapsed: s.start ? d2n(today) - d2n(s.start) : null, near: left !== null && left <= Math.max(1, Math.ceil(len / 3)) };
+}
+// Chiffres d'un sprint partagés par la Sprint review et le Suivi du sprint : tickets du sprint, terminés (dernier sprint du ticket),
+// engagement figé au sprint planning (engagés terminés, ajoutés, retirés), objectif et d'où il vient
+// { plan, com, items, done, open, later, pts, comPts, comDone, added, removed, goal, goalFrom }
+function sprFigures(s) {
+  const name = s.name, plan = plOf(name), com = plan && plan.committed && plan.committed.items.length ? plan.committed : null;
+  const items = ordered().filter(i => sprWork(i) && (i.sprints || []).some(x => x.name === name));
+  const done = items.filter(i => i.cat === 'done' && sprLast(i) === name), rest = items.filter(i => !done.includes(i));
+  const keys = new Set(items.map(i => i.key)), doneKeys = new Set(done.map(i => i.key)), comKeys = new Set(com ? com.items.map(x => x.key) : []);
+  const goal = String((com && com.goal) || (plan && plan.goal) || s.goal || '').trim();
+  return { plan, com, items, done, open: rest.filter(isOpen), later: rest.filter(i => !isOpen(i)), pts: plSum(done),
+    comPts: com ? com.items.reduce((a, x) => a + (x.sp || 0), 0) : 0, comDone: com ? com.items.filter(x => doneKeys.has(x.key)).length : 0,
+    added: com ? items.filter(i => !comKeys.has(i.key)) : [], removed: com ? com.items.filter(x => !keys.has(x.key)) : [],
+    goal, goalFrom: !goal ? '' : com && com.goal ? 'engagement' : plan && plan.goal ? 'planning' : 'Jira' };
+}
 function sprintRules() {
   return HEALTH_RULES.filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
 }
@@ -58,10 +79,8 @@ function sprintReport() {
     const notReady = x.items.map(i => ({ i, why: rules.map(r => ({ r, d: r.test(i, c) })).filter(y => y.d) })).filter(y => y.why.length);
     return Object.assign(x, { pts, unest, verdict, notReady });
   });
-  const days = fcDays(fcHistory()).n;
   const active = all.filter(x => x.state === 'active').map(x => {
-    const len = x.start && x.end ? d2n(x.end) - d2n(x.start) : days, left = x.end ? d2n(x.end) - d2n(c.today) : null;
-    const near = left !== null && left <= Math.max(1, Math.ceil(len / 3));
+    const near = sprTime(x, c.today).near;
     const risky = x.items.map(i => {
       const closed = closedSprints(i).map(s => s.name), why = [];
       if (closed.length) why.push(`reporté : déjà dans ${closed.join(', ')}`);

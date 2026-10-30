@@ -877,3 +877,9 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
   .spinner { animation-duration: 2s !important; animation-iteration-count: infinite !important; }
 }
+
+/* Suivi du sprint (suivi.js) */
+#suivi h3 { margin: 14px 0 6px; }
+#suivi > .toolbar { align-items: flex-end; flex-wrap: wrap; }
+#su-list h4 { margin: 10px 0 4px; }
+.su-pace-late { color: var(--danger); } .su-pace-ok { color: var(--ok); } .su-pace-ahead { color: var(--ok); }

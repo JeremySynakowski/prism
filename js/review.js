@@ -28,20 +28,8 @@ function rvCur() {
   const l = rvChoices();
   return l.find(s => s.name === RV.sel) || l[0] || null;
 }
-const rvLast = i => { const l = i.sprints || []; return l.length ? l[l.length - 1].name : ''; };
-// Modèle : { s, plan, com, rev, items, done, open, later, pts, comPts, comDone, added, removed, goal, goalFrom }
-function rvModel(s) {
-  const name = s.name, plan = plOf(name), com = plan && plan.committed && plan.committed.items.length ? plan.committed : null, rev = rvOf(name);
-  const items = ordered().filter(i => sprWork(i) && (i.sprints || []).some(x => x.name === name));
-  // Terminé dans ce sprint : statut « terminé » et ce sprint est son dernier (comme la vélocité de la prévision)
-  const done = items.filter(i => i.cat === 'done' && rvLast(i) === name), rest = items.filter(i => !done.includes(i));
-  const keys = new Set(items.map(i => i.key)), doneKeys = new Set(done.map(i => i.key)), comKeys = new Set(com ? com.items.map(x => x.key) : []);
-  const goal = String((com && com.goal) || (plan && plan.goal) || s.goal || '').trim();
-  return { s, plan, com, rev, items, done, open: rest.filter(isOpen), later: rest.filter(i => !isOpen(i)), pts: plSum(done),
-    comPts: com ? com.items.reduce((a, x) => a + (x.sp || 0), 0) : 0, comDone: com ? com.items.filter(x => doneKeys.has(x.key)).length : 0,
-    added: com ? items.filter(i => !comKeys.has(i.key)) : [], removed: com ? com.items.filter(x => !keys.has(x.key)) : [],
-    goal, goalFrom: !goal ? '' : com && com.goal ? 'engagement' : plan && plan.goal ? 'planning' : 'Jira' };
-}
+// Modèle : { s, rev } et les chiffres partagés avec le Suivi du sprint (sprFigures, sprint.js)
+const rvModel = s => Object.assign({ s, rev: rvOf(s.name) }, sprFigures(s));
 
 /* ---- Actions ---- */
 function rvOpen(name) { RV.sel = name; drawerKey = null; $('#drawer-root').innerHTML = ''; go('review'); }
@@ -181,7 +169,7 @@ function viewReview() {
   <div class="home-grid rv-grid">
     <section class="panel" id="rv-demo"><h3>À montrer : terminés <span class="muted">(${m.done.length})</span></h3>${rvDemoHTML(m)}</section>
     <section class="panel" id="rv-open"><h3>Non terminés <span class="muted">(${m.open.length + m.later.length})</span></h3>
-      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p><ul class="home-list">${m.open.map(i => rvItem(i, esc(i.status))).join('')}${m.later.map(i => rvItem(i, `terminé plus tard (${esc(rvLast(i))})`)).join('')}</ul>` : `<p class="home-ok">${ico('check')} Tout est terminé</p>`}</section>
+      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p><ul class="home-list">${m.open.map(i => rvItem(i, esc(i.status))).join('')}${m.later.map(i => rvItem(i, `terminé plus tard (${esc(sprLast(i))})`)).join('')}</ul>` : `<p class="home-ok">${ico('check')} Tout est terminé</p>`}</section>
     <section class="panel" id="rv-feedback"><h3>Retours des parties prenantes</h3>${rvFbHTML(m)}</section>
     <section class="panel" id="rv-rel"><h3>Releases</h3>${rvRelHTML()}</section>
   </div>`;
