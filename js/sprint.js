@@ -60,7 +60,8 @@ function sprFigures(s) {
 function sprintRules() {
   return HEALTH_RULES.filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
 }
-// { need } ou { vel, rules, future: [{ name, start, end, items, pts, unest, verdict, notReady: [{ i, why }] }], active: [{ name, end, near, risky }] }
+// { need } ou { vel, rules, future: [{ name, start, end, items, pts, unest, verdict, notReady: [{ i, why }] }],
+//   active: [{ name, end, near, risky, goal, left, len, day, total, done, pts, ptsDone }] }  (total, done, pts, ptsDone : avancement, terminés compris)
 function sprintReport() {
   const need = sprintNeed();
   if (need) return { need };

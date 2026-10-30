@@ -38,7 +38,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : verdict « trop chargé » face à la vélocité de 10 à 16', card.includes('Trop chargé') && card.includes('10 à 16'), card);
   ok('Accueil : tickets pas prêts comptés', card.includes('3 tickets pas prêts'), card);
   ok('Accueil : autre sprint à venir signalé', card.includes('1 autre sprint à venir'), card);
-  ok('Accueil : sprint en cours, tickets qui risquent de déborder', card.includes('Sprint 12') && card.includes('2 tickets risquent de déborder'), card);
+  ok('Accueil : la carte « Prochain sprint » ne parle plus du sprint en cours', !card.includes('Sprint 12') && !card.includes('déborder'), card);
+  const cur = await txt('#home-sprint-active');
+  ok('Accueil : carte « Sprint en cours » (titre, nom, jour 13 sur 14, 2 jours restants)', cur.includes('Sprint en cours') && cur.includes('Sprint 12') && cur.includes('jour 13 sur 14') && cur.includes('2 jours restants'), cur);
+  ok('Accueil : carte « Sprint en cours », avancement en tickets terminés et en points', /\d+ \/ \d+ tickets? terminés?/.test(cur) && /\d+ \/ \d+ pts?/.test(cur) && await p.locator('#home-sprint-active .home-bar').count() === 1, cur);
+  ok('Accueil : carte « Sprint en cours », tickets à surveiller (ou rien à surveiller)', /\d+ tickets? à surveiller|Rien à surveiller/.test(cur), cur);
+  const sm = await p.evaluate(() => { const m = suiviModel('Sprint 12'); return { done: m.finished.length, total: m.total, pts: m.doneBase, base: m.base }; });
+  ok('Accueil : carte « Sprint en cours », mêmes chiffres que le suivi du sprint', cur.includes(`${sm.done} / ${sm.total} ticket`) && cur.includes(`${String(sm.pts).replace('.', ',')} / ${String(sm.base).replace('.', ',')} pt`), cur + JSON.stringify(sm));
+  ok('Accueil : carte « Sprint en cours », objectif absent signalé, sinon repris de Jira', cur.includes('Objectif') || cur.includes('Aucun objectif saisi dans Jira'), cur);
+  ok('Accueil : carte « Sprint en cours » : mène à l’onglet Suivi du sprint', await p.locator('#home-sprint-active [data-act="goto"][data-tab="suivi"]').count() === 1);
   ok('Accueil : capacité présentée comme une estimation', card.includes('estim'), card);
   const hd = await txt('#home-day');
   ok('Accueil : jour du sprint en cours dans l’en-tête (Sprint 12, commencé il y a 12 jours)', hd.includes('jour 13 sur 14 du Sprint 12'), hd);
@@ -103,12 +111,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 6. Sans sprint à venir, puis sans champ Sprint : message utile, pas d'erreur
   const backup = await p.evaluate(() => JSON.stringify(S.issues));
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { if (i.sprints) i.sprints = i.sprints.filter(s => s.state !== 'future'); }); render(); });
+  ok('Sans sprint à venir, la carte « Sprint en cours » reste affichée', await p.locator('#home-sprint-active').count() === 1);
   const none = await txt('#home-sprint');
   ok('Aucun sprint à venir : message utile', none.includes('Aucun sprint à venir') && none.includes('Jira'), none);
   await p.click('#home-sprint [data-act="sprint"]');
   ok('Aucun sprint à venir : panneau sans erreur', (await txt('#sprint')).includes('Aucun sprint à venir'));
   await p.click('#sprint [data-act="close-drawer"] >> nth=-1');
   await p.evaluate(b => { S.issues = JSON.parse(b); S.settings.jira.fields.sprint = ''; render(); }, backup);
+  ok('Champ Sprint non associé : pas de carte « Sprint en cours »', await p.locator('#home-sprint-active').count() === 0);
   const nofield = await txt('#home-sprint');
   ok('Champ Sprint non associé : comment l’associer', nofield.includes('Associez le champ « Sprint »'), nofield);
 
