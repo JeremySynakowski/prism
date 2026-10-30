@@ -199,6 +199,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Toasts : en bas au centre sur petit écran, pleine largeur', sb && sb.x <= 24 && sb.x + sb.width >= 390 - 24 && sb.y + sb.height > 800 - 40, JSON.stringify(sb));
   await p.screenshot({ path: SHOT + '/toasts-mobile.png' });
 
+  await p.setViewportSize({ width: 1500, height: 1000 });
   // Vocabulaire : « release » partout (plus de « tranche »), pluriels accordés, écritures Jira annoncées, job sans tiret isolé
   const voc = await p.evaluate(() => ({ p: [plural(0, 'ticket'), plural(1, 'ticket'), plural(2, 'ticket'), plural(1, 'story', 'stories'), plural(3, 'story', 'stories')], sx: [sx(1), sx(2)],
     pt: [sprPt(1), sprPt(5)], diff: pcDiff({ slices: [{ id: 'a', name: 'x' }], jalons: [] }, { slices: [] }) }));
