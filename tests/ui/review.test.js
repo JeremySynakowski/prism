@@ -36,10 +36,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
   const calls0 = (await jiraCalls()).length;
 
-  // 2. Onglet dans le menu « Gestion du backlog », sprint en cours par défaut
-  const menuTxt = await txt('nav.tabs .tab-group[data-group="backlog"] .tab-menu');
-  ok('Menu « Gestion du backlog » : « Sprint review » (libellé court Review)', menuTxt.includes('Sprint review')
-    && await p.getAttribute('nav.tabs .tab-group[data-group="backlog"] button[data-tab="review"]', 'data-short') === 'Review', menuTxt);
+  // 2. Onglet dans le menu « Sprint », sprint en cours par défaut
+  const menuTxt = await txt('nav.tabs .tab-group[data-group="sprint"] .tab-menu');
+  ok('Menu « Sprint » : « Sprint review » (libellé court Review)', menuTxt.includes('Sprint review')
+    && await p.getAttribute('nav.tabs .tab-group[data-group="sprint"] button[data-tab="review"]', 'data-short') === 'Review', menuTxt);
   await tab('review'); await p.waitForSelector('#review');
   ok('Sprint par défaut : celui en cours (Sprint 12)', await p.inputValue('#rv-sprint') === 'Sprint 12');
   const opts = await p.$$eval('#rv-sprint option', l => l.map(o => o.textContent));

@@ -24,7 +24,7 @@ function homeStack(segs) {
 const homeBar = (pct, cls = '', tip = '') => `<span class="home-bar ${cls}"${tip ? ` title="${esc(tip)}"` : ''}><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
 // Indicateur cliquable de la rangée du haut
 // Destination de chaque tuile : flèche visible, et phrase lue en plus par les lecteurs d'écran
-const HOME_KPI_GO = { backlog: 'la priorisation WSJF', sprint: 'le prochain sprint', health: 'la santé du backlog', next: 'la roadmap', discovery: 'les fiches de cadrage' };
+const HOME_KPI_GO = { backlog: 'la priorisation WSJF', sprint: 'le sprint planning', health: 'la santé du backlog', next: 'la roadmap', discovery: 'les fiches de cadrage' };
 const homeKpi = (id, act, label, value, sub, viz = '', cls = '') => `<button class="home-kpi ${cls}" id="kpi-${id}" ${act} title="Ouvrir ${HOME_KPI_GO[id]}">
   <span class="home-kpi-l">${label}</span><span class="home-kpi-go" aria-hidden="true">${ico('right')}</span><span class="home-kpi-v">${value}</span>${viz}<span class="home-kpi-s">${sub}</span><span class="sr-only"> Ouvrir ${HOME_KPI_GO[id]}.</span></button>`;
 
@@ -37,9 +37,11 @@ function homeKpiBacklog() {
     `${homePct(done, l.length)} % terminés sur ${plural(l.length, 'ticket')}`,
     homeStack([['à faire', todo, 'c-new'], ['en cours', doing, 'c-ind'], ['terminés', done, 'c-done']]));
 }
+// Le sprint planning du premier sprint à venir (sinon l'onglet, sans sprint choisi)
+const homePlanAct = r => r.future && r.future[0] ? `data-act="pl-open" data-name="${esc(r.future[0].name)}"` : 'data-act="goto" data-tab="planning"';
 // Charge du prochain sprint face à la fourchette de vélocité (zone hachurée sur la jauge)
 function homeKpiSprint(r) {
-  const act = 'data-act="sprint"';
+  const act = homePlanAct(r);
   if (r.need) return homeKpi('sprint', act, 'Prochain sprint', '–', 'Champ « Sprint » à associer ou backlog à relire');
   const x = r.future[0], v = r.vel;
   if (!x) return homeKpi('sprint', act, 'Prochain sprint', '–', 'Aucun sprint à venir');
@@ -145,7 +147,7 @@ function homeActive(r) {
 }
 // 4. Prochain sprint (voir sprint.js) : le premier sprint à venir et le nombre d'autres
 function homeSprint(r) {
-  const more = goBtn('Le sprint est-il prêt ?', 'data-act="sprint"', 'small');
+  const more = goBtn('Préparer le sprint planning', homePlanAct(r), 'small') + ' <button type="button" class="btn small" data-act="sprint">Le sprint est-il prêt ?</button>';
   if (r.need) return homeCard('sprint', 'Prochain sprint', `<p class="muted">${esc(r.need)}</p>`);
   const x = r.future[0], v = r.vel, n = r.future.length - 1;
   const head = x ? `<p><b>${esc(x.name)}</b>${x.start ? ` <span class="muted">· début le ${frDate(x.start)}</span>` : ''}<br>${plural(x.items.length, 'ticket')} · ${sprVerdictHTML(x, v)}</p>`
@@ -164,7 +166,7 @@ function homeWsjf() {
   const best = list.length ? wsjf(list[0].key) : 0;
   const body = list.length ? `<ol class="home-list home-rank">${list.map(i => `<li>${homeKey(i.key)} ${esc(short(i.summary, 50))} <span class="home-right home-score">${scoreHTML(i.key)}</span>${homeBar(homePct(wsjf(i.key), best), 'wsjf')}</li>`).join('')}</ol>`
     : '<p class="muted">Aucun epic ni feature ouvert n’est encore noté.</p>';
-  return homeCard('wsjf', `Top ${HOME_TOP} WSJF <span class="muted">· ${FAMS.big}</span>`, body, goBtn('Prioriser', 'data-act="goto" data-tab="wsjf"', 'small'));
+  return homeCard('wsjf', `Top ${HOME_TOP} WSJF <span class="muted">· ${FAMS.big}</span>`, body, goBtn('Priorisation WSJF', 'data-act="goto" data-tab="wsjf"', 'small'));
 }
 // 6. Prochains jalons de la roadmap (aujourd'hui compris), précédés des releases livrées depuis HOME_DELIVERED jours
 // (texte vert, « Livrée le … ») ; une release ouverte et datée est un jalon à venir

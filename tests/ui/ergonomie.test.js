@@ -28,6 +28,19 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
   ok('Backlog lu', await p.evaluate(() => S.order.length) === 49);
 
+  // Rangement des menus : « Sprint » séparé de « Gestion du backlog », un seul réglage de lecture de Jira (onglet Jira)
+  const grp = g => p.$$eval(`nav.tabs .tab-group[data-group="${g}"] button[data-tab]`, l => l.map(x => x.dataset.tab).join(','));
+  ok('Menu « Gestion du backlog » : WSJF, Roadmap, Releases, Story map, INVEST', await grp('backlog') === 'wsjf,roadmap,releases,storymap,invest', await grp('backlog'));
+  ok('Menu « Sprint » : planning, suivi, review', await grp('sprint') === 'planning,suivi,review', await grp('sprint'));
+  ok('Libellé « Priorisation WSJF » dans le bandeau et la page', (await p.textContent('nav.tabs button[data-tab="wsjf"]')).trim() === 'Priorisation WSJF');
+  ok('Onglet Jira : section « Synchronisation avec Jira » (fréquence et lecture à l’ouverture)', (await p.textContent('#view')).includes('Synchronisation avec Jira')
+    && await p.locator('#view [data-syncevery]').count() === 1 && await p.locator('#view [data-jopt="autoSync"]').count() === 1);
+  await tab('settings');
+  ok('Réglages : plus de section « Synchronisation avec Jira »', !(await p.textContent('#view')).includes('Synchronisation avec Jira') && await p.locator('#view [data-syncevery]').count() === 0);
+  await tab('wsjf');
+  ok('Page WSJF titrée « Priorisation WSJF »', (await p.textContent('#view .page-head h2')).trim() === 'Priorisation WSJF');
+  await tab('jira');
+
   // 1. Notifications
   await synced(() => p.click('header [data-act="jira-sync"]'));
   await synced(() => p.click('header [data-act="jira-sync"]'));
@@ -160,7 +173,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Aide WSJF : aucune requête vers Jira en écriture', !(await (await p.request.get(ORIGIN + '/__test/log')).text()).includes('/api/jira/wsjf'));
 
   // 4 bis. En-tête commun des onglets : titre, explication, aide « Comment ça marche ? » toujours en haut à droite
-  const HEADS = { wsjf: ['Priorisation WSJF du backlog Jira', 'wsjf-help'], roadmap: [null, 'rm-help'], storymap: ['Story map', 'sm-help'], invest: ['Découpage INVEST', 'iv-help'],
+  const HEADS = { wsjf: ['Priorisation WSJF', 'wsjf-help'], roadmap: [null, 'rm-help'], storymap: ['Story map', 'sm-help'], invest: ['Découpage INVEST', 'iv-help'],
     planning: ['Sprint planning', 'pl-help'], review: ['Sprint review', 'rv-help'], discovery: ['Discovery', 'disc-guide'], interviews: ['Entretiens', 'itw-help'],
     experiences: ['Expériences', 'exp-help'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], jira: ['Jira', 'jira-help'], settings: ['Réglages', 'set-help'] };
   for (const [t, [title, act]] of Object.entries(HEADS)) {

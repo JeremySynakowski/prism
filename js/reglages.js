@@ -7,7 +7,6 @@ const SET_HELP_BTN = '<button class="btn small disc-help-btn" data-act="set-help
 const SET_HELP = () => [
   ['save', 'Enregistrement', `<p>Tout réglage est enregistré dès que vous le modifiez, dans le navigateur de ce poste : pas de bouton « Enregistrer ».</p>`],
   ['sections', 'Les sections', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », releases.</dd>
-    <dt>Synchronisation avec Jira</dt><dd>Lecture automatique du backlog, à l’ouverture et à la fréquence choisie.</dd>
     <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille de santé du bandeau ; décochez celles qui ne vous concernent pas.</dd>
     <dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>
     <dt>Synchronisation entre postes</dt><dd>Vos données recopiées dans un dossier OneDrive, pour travailler sur plusieurs postes.</dd></dl>`],
@@ -20,7 +19,7 @@ function setHelp() { helpModal('set-help', 'Réglages : comment ça marche', SET
 function viewSettings() {
   const s = S.settings;
   return `${pageHead({ title: 'Réglages', help: SET_HELP_BTN,
-    sub: 'Les réglages de Prism sur ce poste : roadmap et story map, lecture de Jira, santé du backlog, prévision de release, synchronisation entre postes et données.' })}
+    sub: 'Les réglages de Prism sur ce poste : roadmap et story map, santé du backlog, prévision de release, synchronisation entre postes et données.' })}
   <section class="panel">
     <h2>Roadmap et story map</h2>
     <p class="sub">Cadence des PI, colonnes de la vue « Maintenant / Ensuite / Plus tard » et releases de la story map.</p>
@@ -33,13 +32,6 @@ function viewSettings() {
         <textarea rows="6" data-set="columns">${esc(s.roadmap.columns.join('\n'))}</textarea></div>
       <div><h3>Releases de la story map</h3><p class="muted">${S.slices.map(x => esc(x.name)).join(' · ') || 'Aucune'}</p><button class="btn" data-act="sm-slices">Gérer les releases</button></div>
     </div>
-  </section>
-  <section class="panel">
-    <h2>Synchronisation avec Jira</h2>
-    <p class="sub">Prism relit le backlog Jira tout seul, avec la connexion de l’onglet Jira. Il attend que vous ayez fini une saisie, une fenêtre ou un glisser-déposer, et rattrape la lecture quand vous revenez sur son onglet.</p>
-    <div class="grid3"><div><label class="f">Rafraîchissement automatique</label>
-      <select class="f-input" data-syncevery="1">${SYNC_EVERY.map(([v, l]) => `<option value="${v}" ${s.sync.every === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-    <label class="chk" style="margin-top:10px"><input type="checkbox" data-jopt="autoSync" ${s.jira.autoSync ? 'checked' : ''}> Lire le backlog à l’ouverture de Prism (token mémorisé sur ce poste)</label>
   </section>
   <section class="panel">
     <h2>Santé du backlog</h2>

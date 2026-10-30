@@ -326,12 +326,12 @@ const JIRA_HELP = () => [
     <p>Le token reste dans le serveur de Prism, sur ce poste : il n’est jamais envoyé à la page ni mis dans les sauvegardes. Mémorisé, il est chiffré par Windows.</p>`],
   ['backlog', 'Le backlog à lire', `<p>Indiquez la clé du projet (ex. PAY), ou une requête JQL pour un périmètre plus précis. Gardez <b>ORDER BY rank</b> : Prism suit l’ordre du backlog Jira.</p>
     <p>Incluez les tickets terminés : ils servent à l’avancement des epics et features, et à la vélocité.</p>
-    <p class="disc-help-tip">Ensuite, « Synchroniser » (en haut de l’écran) relit Jira depuis n’importe quel onglet ; la lecture automatique se règle dans Réglages.</p>`],
+    <p class="disc-help-tip">Ensuite, « Synchroniser » (en haut de l’écran) relit Jira depuis n’importe quel onglet ; la lecture automatique se règle dans l’onglet Jira.</p>`],
   ['fields', 'Les champs', `<p>Les noms des champs varient d’une entreprise à l’autre : « Charger les champs Jira », puis vérifiez l’association.</p>
     <dl class="disc-help-dl"><dt>Équipe, story points, sprint</dt><dd>Regroupements de la roadmap, estimations, sprints et vélocité.</dd>
     <dt>Champs WSJF</dt><dd>Leurs valeurs servent de point de départ à vos notes.</dd></dl>`],
   ['write', 'Ce que Prism écrit', `<p>Prism lit Jira. Il n’y écrit que deux choses, à votre demande, après aperçu et confirmation :</p>
-    <ul class="disc-help-ul"><li>« Envoyer vers Jira » (onglet WSJF) : vos notes et le score WSJF, dans les champs associés ici.</li>
+    <ul class="disc-help-ul"><li>« Envoyer vers Jira » (onglet Priorisation WSJF) : vos notes et le score WSJF, dans les champs associés ici.</li>
     <li>« Figer l’engagement » (Sprint planning) : le sprint des tickets retenus.</li></ul>
     <p>Il ne crée jamais de ticket et ne change jamais l’ordre du backlog.</p>`],
 ];
@@ -350,7 +350,7 @@ function viewJira() {
   ${HAS_PROXY ? '' : `<div class="warnbox"><b>Connexion Jira indisponible.</b> Prism a été ouvert directement. Fermez cet onglet et lancez <b>Lancer-Prism.cmd</b>.</div>`}
   <section class="panel">
     <h2>Connexion à Jira Cloud</h2>
-    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande et après aperçu : « Envoyer vers Jira » (onglet WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous, et « Figer l’engagement » (Sprint planning) peut mettre à jour le sprint des tickets. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
+    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande et après aperçu : « Envoyer vers Jira » (onglet Priorisation WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous, et « Figer l’engagement » (Sprint planning) peut mettre à jour le sprint des tickets. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
     ${jiraSess.authenticated ? `<div class="okbox">Connecté à <b>${esc(jiraSess.url)}</b> en tant que <b>${esc(jiraSess.name)}</b> (${esc(jiraSess.email)})${jiraSess.hasSavedToken ? ' · token mémorisé sur ce poste (chiffré par Windows)' : ''}.</div>
       <div class="toolbar"><button class="btn" data-act="jira-logout">Se déconnecter</button>${jiraSess.hasSavedToken ? '<button class="btn danger" data-act="jira-forget">Se déconnecter et oublier le token</button>' : ''}</div>` : `
     <div class="grid3">
@@ -369,13 +369,20 @@ function viewJira() {
         <input type="text" class="f-input" data-j="jql" value="${esc(j.jql)}" placeholder="${esc(`project = "${j.project || 'PAY'}" ORDER BY rank`)}"></div>
     </div>
     <p class="muted">Gardez <b>ORDER BY rank</b> pour conserver l’ordre du backlog Jira. Incluez les tickets terminés pour calculer l’avancement des epics et features.</p>
-    <p class="muted">Au quotidien, relisez Jira avec <b>Synchroniser</b> en haut de l’écran, depuis n’importe quel onglet. Lecture automatique : onglet <b>Réglages</b>.</p>
+    <p class="muted">Au quotidien, relisez Jira avec <b>Synchroniser</b> en haut de l’écran, depuis n’importe quel onglet. Lecture automatique : section ci-dessous.</p>
     <div class="toolbar"><button class="btn" data-act="jira-sync">Enregistrer et lire le backlog</button></div>
     ${tp.length ? `<p class="muted">Hiérarchie détectée : ${tp.map(t => `${esc(t.name)} <span class="muted">(niv. ${t.level})</span>`).join(' · ')}</p>
     <p class="muted" style="margin-bottom:4px">Familles WSJF : les Epics / Features (niveau Feature ou au-dessus) sont dimensionnées en jours, les Stories / Tâches en Fibonacci, et chaque famille a son propre classement. Déplacez un type si besoin :</p>
     <div class="toolbar chips">${tp.map(t => { const def = t.level >= 1 ? 'big' : 'work', cur = (S.settings.wsjf.famTypes || {})[t.name] || '';
       return `<label class="chk">${typeBadge({ type: t.name, level: t.level })} <select data-famtype="${esc(t.name)}" aria-label="${esc('Famille WSJF : ' + t.name)}">
         <option value="">${esc(FAMS[def])} (par défaut)</option>${['big', 'work'].filter(f => f !== def).map(f => `<option value="${f}" ${cur === f ? 'selected' : ''}>${esc(FAMS[f])}</option>`).join('')}</select></label>`; }).join('')}</div>` : ''}
+  </section>
+  <section class="panel">
+    <h2>Synchronisation avec Jira</h2>
+    <p class="sub">Prism relit le backlog Jira tout seul, avec la connexion ci-dessus. Il attend que vous ayez fini une saisie, une fenêtre ou un glisser-déposer, et rattrape la lecture quand vous revenez sur son onglet.</p>
+    <div class="grid3"><div><label class="f">Rafraîchissement automatique</label>
+      <select class="f-input" data-syncevery="1">${SYNC_EVERY.map(([v, l]) => `<option value="${v}" ${S.settings.sync.every === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" data-jopt="autoSync" ${S.settings.jira.autoSync ? 'checked' : ''}> Lire le backlog à l’ouverture de Prism (token mémorisé sur ce poste)</label>
   </section>
   <section class="panel">
     <h2>Champs Jira utilisés</h2>
@@ -386,7 +393,7 @@ function viewJira() {
       <div><label class="f">Story points</label>${sel('sp', ['number'])}</div>
       <div><label class="f">Sprint (sprint actif, tickets reportés)</label>${sel('sprint', ['array'])}</div>
     </div>
-    <p class="muted" style="margin-top:12px">Champs WSJF de Jira : leurs valeurs servent de point de départ à vos notes, et « Envoyer vers Jira » (onglet WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
+    <p class="muted" style="margin-top:12px">Champs WSJF de Jira : leurs valeurs servent de point de départ à vos notes, et « Envoyer vers Jira » (onglet Priorisation WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
     <div class="grid4">${WSJF_FIELDS.filter(([k]) => k !== 'js').map(([k, l]) => `<div><label class="f">${l}</label>${sel(k, ['number'])}</div>`).join('')}
       <div><label class="f">Score WSJF (les deux familles)</label>${sel('ws', ['number'])}</div></div>
     <div class="grid4" style="margin-top:8px">

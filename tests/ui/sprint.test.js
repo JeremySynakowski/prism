@@ -55,6 +55,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && kpi.includes('3 tickets pas prêts') && await p.locator('#kpi-sprint .home-gauge.over').count() === 1, kpi);
   await p.screenshot({ path: SHOT + '/01-accueil.png', fullPage: true });
 
+  ok('Accueil : l’indicateur du sprint et la carte ouvrent le Sprint planning du Sprint 13', await p.locator('#kpi-sprint[data-act="pl-open"][data-name="Sprint 13"]').count() === 1
+    && await p.locator('#home-sprint [data-act="pl-open"][data-name="Sprint 13"]').count() === 1);
+  await p.click('#kpi-sprint'); await p.waitForSelector('#planning');
+  ok('Clic sur l’indicateur : onglet Sprint planning, Sprint 13', await p.inputValue('#pl-sprint') === 'Sprint 13');
+  await tab('home');
+
   // 3. Panneau du tiroir
   await p.click('#home-sprint [data-act="sprint"]');
   await p.waitForSelector('#sprint');

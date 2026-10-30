@@ -1,4 +1,4 @@
-/* Prism — Onglet Sprint planning (menu Gestion du backlog) : la proposition du PO pour le prochain sprint. */
+/* Prism — Onglet Sprint planning (menu Sprint) : la proposition du PO pour le prochain sprint. */
 'use strict';
 
 /* =====================================================================

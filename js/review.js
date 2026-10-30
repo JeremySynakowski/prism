@@ -1,4 +1,4 @@
-/* Prism — Onglet Sprint review (menu Gestion du backlog) : ce qui a été livré, les retours, la suite du produit. */
+/* Prism — Onglet Sprint review (menu Sprint) : ce qui a été livré, les retours, la suite du produit. */
 'use strict';
 
 /* =====================================================================

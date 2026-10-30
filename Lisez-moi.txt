@@ -49,7 +49,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    « Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
    onglet. Vos notes (WSJF, dates, releases…) sont conservées d'une
    synchronisation à l'autre.
-   Synchronisation automatique : onglet Réglages, section « Synchronisation
+   Synchronisation automatique : onglet Jira, section « Synchronisation
    avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
    15 ou 30 minutes, toutes les heures ou toutes les 2 heures) et cochez
    « Lire le backlog à l'ouverture de Prism » pour qu'il soit relu au
@@ -69,7 +69,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    parent, version, estimation, titre) et sortis du backlog (supprimés
    dans Jira ou ne correspondant plus à la requête). Cliquez sur une clé
    pour ouvrir le ticket, puis « ← Changements » pour revenir à la liste.
-   Dans l'onglet WSJF, une pastille « nouveau » ou « modifié » signale ces
+   Dans l'onglet Priorisation WSJF, une pastille « nouveau » ou « modifié » signale ces
    tickets jusqu'à la lecture suivante. Si vous changez la clé du projet
    ou la requête, la comparaison est sautée pour cette lecture : le
    panneau d'état affiche « requête Jira modifiée » (détail dans
@@ -100,7 +100,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    « Santé du backlog » : activez ou désactivez chaque règle et choisissez
    l'ancienneté d'un ticket ancien et le nombre de sprints terminés à
    partir duquel un ticket est « reporté ». Ces tickets portent une
-   pastille « 3 sprints » (icône de reprise) dans l'onglet WSJF et dans leur détail, qui
+   pastille « 3 sprints » (icône de reprise) dans l'onglet Priorisation WSJF et dans leur détail, qui
    liste aussi leurs sprints (terminé, en cours, à venir). Les tickets lus
    avant cette version n'ont leur historique de sprints qu'après la
    prochaine lecture du backlog.
@@ -120,9 +120,9 @@ LES ONGLETS
 En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
-Roadmap, Releases, Story map, Découpage INVEST, Sprint planning, Suivi du sprint et Sprint review ; « Discovery » regroupe les
+Roadmap, Releases, Story map et Découpage INVEST ; « Sprint » regroupe Sprint planning, Suivi du sprint et Sprint review ; « Discovery » regroupe les
 fiches de cadrage, les Entretiens, les Expériences et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
-le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
+le menu affiche l'outil ouvert (« Sprint · Suivi », « Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
 
 Chaque onglet, sauf l'Accueil, commence par le même en-tête : son titre,
@@ -209,7 +209,9 @@ ACCUEIL
   fourchette » ou « De la marge ». Cette capacité est une estimation
   tirée de la vélocité (celle de la prévision de release : historique
   des sprints Jira, ou vélocité saisie dans Réglages) : confirmez-la
-  avec l'équipe. « Le sprint est-il prêt ? » ouvre le détail de chaque
+  avec l'équipe. « Préparer le sprint planning » (comme un clic sur l'indicateur en haut
+  de l'Accueil) ouvre l'onglet Sprint planning de ce sprint ; « Le sprint
+  est-il prêt ? » ouvre le détail de chaque
   sprint à venir : les tickets pas prêts et pourquoi (sans estimation,
   sans parent, bloqué par un ticket ouvert ; WSJF non noté dès que
   vous notez des Stories / Tâches en WSJF ; les règles désactivées dans
@@ -228,7 +230,7 @@ ACCUEIL
   l'onglet Sprint planning sur ce sprint ; « Préparer la sprint
   review », sous le sprint en cours, l'onglet Sprint review.
 
-SPRINT PLANNING (menu Gestion du backlog)
+SPRINT PLANNING (menu Sprint)
 - Prépare ce que le PO apporte au sprint planning : un objectif de
   sprint et une proposition de tickets, comparée à la capacité de
   l'équipe. « Comment ça marche ? » explique chaque partie.
@@ -284,7 +286,7 @@ SPRINT PLANNING (menu Gestion du backlog)
 - Les préparations sont dans les sauvegardes et la synchronisation
   entre postes.
 
-SUIVI DU SPRINT (menu Gestion du backlog, entre Sprint planning et
+SUIVI DU SPRINT (menu Sprint, entre Sprint planning et
 Sprint review)
 - Où en est le sprint en cours, par rapport à ce que vous vous êtes
   engagé à livrer : objectif, jours restants, avancement, rythme et
@@ -311,7 +313,7 @@ Sprint review)
   Sprint review du sprint.
 - Rien n'est enregistré ni écrit dans Jira : lecture seule.
 
-SPRINT REVIEW (menu Gestion du backlog)
+SPRINT REVIEW (menu Sprint)
 - Prépare et accompagne la sprint review : ce qui a été terminé,
   l'objectif du sprint, les retours des parties prenantes et ce que
   cela change pour les releases. « Comment ça marche ? » explique
@@ -460,7 +462,7 @@ ROADMAP
 - Bouton « Classement » : tableau à côté de la frise (ou des colonnes),
   sans changer d'onglet ; cliquez de nouveau pour le masquer. Choisissez
   le niveau (epics, features ou stories) et l'ordre (Jira ou WSJF, comme
-  dans l'onglet WSJF : les stories sont classées dans leur parent), et au
+  dans l'onglet Priorisation WSJF : les stories sont classées dans leur parent), et au
   besoin « Inclure les tickets terminés ».
   Cliquez sur une clé pour modifier ses notes WSJF ou ses dates : le
   classement suit. Ces choix sont mémorisés ; le classement ne figure ni
