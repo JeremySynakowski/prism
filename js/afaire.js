@@ -91,10 +91,10 @@ const TD_RULES = [
     return tdRem('refine', f.name, { text: `Planifier une séance de refinement avant le ${f.name}`, due: c.J,
       sub: ses ? '' : `${tdNotReady(f.notReady.length)} · sprint planning le ${tdShort(c.J)}`,
       done: ses ? `Séance planifiée le ${tdShort(ses.date)}` : '', go: tdGo('goto', 'Planifier →', { tab: 'refinement' }) }); } },
-  // R5 : ordre du jour vide d'une séance de refinement aujourd'hui ou demain
+  // R5 : séance de refinement aujourd'hui ou demain sans aucune Story rattachée
   { id: 'agenda', test: c => {
     const s = refSessions().filter(x => (x.date === c.t || x.date === addDays(c.t, 1)) && !refItems(x).length).sort((a, b) => a.date.localeCompare(b.date))[0];
-    return s ? tdRem('agenda', s.id, { text: `Séance de refinement ${s.date === c.t ? 'aujourd’hui' : 'demain'} : ordre du jour vide`, due: s.date,
+    return s ? tdRem('agenda', s.id, { text: `Aucune Story rattachée à la séance de refinement ${s.date === c.t ? 'd’aujourd’hui' : 'de demain'}`, due: s.date,
       sub: String(s.title || '').trim(), go: tdGo('td-ref', 'Préparer →', { id: s.id }) }) : null; } },
   // R6 à R8 : releases ; jamais d'avancement chiffré (ni pourcentage, ni tickets, ni points) : nom, état et date seulement
   { id: 'rel-due', test: c => {

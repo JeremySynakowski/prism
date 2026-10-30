@@ -159,8 +159,8 @@ ACCUEIL
   Sprint planning, qui demande toujours votre confirmation), préparer
   puis saisir le verdict de la sprint review (de la veille de la fin du sprint à 5
   jours après), planifier une séance de refinement (tickets du prochain
-  sprint pas prêts, planning dans 7 jours ou moins), une séance dont
-  l'ordre du jour est vide, une release échue non clôturée, en retard ou
+  sprint pas prêts, planning dans 7 jours ou moins), une séance d'aujourd'hui
+  ou de demain sans aucune Story rattachée (le titre ne compte pas), une release échue non clôturée, en retard ou
   à risque (date dans 30 jours ou moins ; son nom, son état et sa date,
   sans chiffres d'avancement). Si Jira ne donne aucune date de sprint,
   une ligne le dit. « Préparer → » ouvre l'écran concerné ; « C'est

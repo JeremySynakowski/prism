@@ -161,14 +161,17 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { S.refinement.sessions[0].date = addDays(todayS(), -1); render(); });
   ok('Séance passée : pas dans la fenêtre, rappel à faire', !(await one('refine|Sprint 13')).done);
 
-  // 6. Ordre du jour vide d'une séance de refinement aujourd'hui ou demain
+  // 6. Séance de refinement aujourd'hui ou demain sans aucune Story rattachée
   await setup(sp(20, 30));
   const ag = {};
   for (const k of [0, 1, 2, -1]) { await p.evaluate(k => { S.refinement.sessions = [{ id: 'ag', date: addDays(todayS(), k), title: 'Paiement <b>1</b>', items: [], created: 1 }]; render(); }, k); ag[k] = await has('agenda|ag'); }
-  ok('Ordre du jour vide : séance aujourd’hui ou demain seulement', JSON.stringify(ag) === JSON.stringify({ 0: true, 1: true, 2: false, '-1': false }), JSON.stringify(ag));
+  ok('Séance sans Story : aujourd’hui ou demain seulement', JSON.stringify(ag) === JSON.stringify({ 0: true, 1: true, 2: false, '-1': false }), JSON.stringify(ag));
   await p.evaluate(() => { S.refinement.sessions[0].date = todayS(); S.refinement.sessions[0].items = []; render(); });
   x = await one('agenda|ag');
-  ok('Ordre du jour vide : texte, titre de la séance échappé en sous-ligne', x.text === 'Séance de refinement aujourd’hui : ordre du jour vide' && x.sub === 'Paiement <b>1</b>' && await p.locator('#home-todo b').count() === 0, JSON.stringify(x));
+  ok('Séance sans Story : texte, titre de la séance échappé en sous-ligne', x.text === 'Aucune Story rattachée à la séance de refinement d’aujourd’hui' && x.sub === 'Paiement <b>1</b>' && await p.locator('#home-todo b').count() === 0, JSON.stringify(x));
+  await p.evaluate(() => { S.refinement.sessions[0].title = ''; S.refinement.sessions[0].items = [{ key: 'PAY-10', status: '' }]; render(); });
+  ok('Séance sans titre mais avec une Story : pas de rappel', !(await has('agenda|ag')));
+  await p.evaluate(() => { S.refinement.sessions[0].title = 'Paiement <b>1</b>'; S.refinement.sessions[0].items = []; render(); });
   await p.click('[data-td-auto="agenda|ag"] button:has-text("Préparer")');
   ok('« Préparer → » ouvre le Refinement sur cette séance', await p.evaluate(() => tab === 'refinement' && refCur().id === 'ag'));
   await p.evaluate(() => { S.refinement.sessions[0].items = [{ key: 'PAY-106', status: '' }]; go('home'); });
