@@ -443,7 +443,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('storymap');
   await p.waitForSelector('table.sm');
   const acts = await p.locator('.sm-act').count(), steps = await p.locator('.sm-step:not(.none)').count();
-  ok('Story map 3 niveaux : 3 epics + orphelines, 7 features', acts === 4 && steps === 7, `${acts} activités, ${steps} étapes`);
+  // PAY-3 et ses Features PAY-15, PAY-16 sont terminées : hors de la grille, dans le bandeau « Sans release » (smterminee)
+  ok('Story map 3 niveaux : 2 epics en cours + orphelines, 5 features (terminées à part)', acts === 3 && steps === 5
+    && await p.locator('.sm-fin-rel [data-smitem="PAY-15"]').count() === 1, `${acts} activités, ${steps} étapes`);
   ok('Sous-tâches exclues', !(await p.textContent('table.sm')).includes('Sous-tâche technique'));
   await p.click('[data-act="sm-versions"]');
   s = await st();
@@ -475,13 +477,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // Story map : 2 ou 3 niveaux, étapes propres à Prism quand Jira n'a pas de niveau intermédiaire
   await p.click('[data-act="sm-levels"][data-v="2"]');
   ok('Story map 2 niveaux : epics → stories, sans étapes', (await st()).settings.storymap.levels === 2 && await p.locator('.sm-step:not(.none)').count() === 0
-    && await p.locator('.sm-act').count() === 4 && await p.locator('[data-cell][data-akey="PAY-1"] [data-story="PAY-104"]').count() === 1);
+    && await p.locator('.sm-act').count() === 3 && await p.locator('[data-cell][data-akey="PAY-1"] [data-story="PAY-104"]').count() === 1);
   await p.click('[data-act="sm-levels"][data-v="3"]');
-  ok('Retour à 3 niveaux : features en étapes', await p.locator('.sm-step:not(.none)').count() === 7 && await p.locator('[data-act="sm-steps"]').count() === 0);
+  ok('Retour à 3 niveaux : features en étapes', await p.locator('.sm-step:not(.none)').count() === 5 && await p.locator('[data-act="sm-steps"]').count() === 0);
   await p.click('.panel details summary');
   await p.selectOption('[data-smtypes="step"]', []);
   ok('3 niveaux sans niveau Jira intermédiaire : étapes Prism', await p.locator('.hint', { hasText: 'étapes sont propres à Prism' }).count() === 1
-    && await p.locator('[data-act="sm-steps"]').count() === 3 && await p.locator('.sm-step.none', { hasText: 'Sans étape' }).count() === 3);
+    && await p.locator('[data-act="sm-steps"]').count() === 2 && await p.locator('.sm-step.none', { hasText: 'Sans étape' }).count() === 2);
   await p.click('[data-act="sm-steps"][data-key="PAY-1"]');
   await p.click('#st-add'); await p.click('#st-add');
   await p.locator('#st-list input').first().fill('Choisir');
@@ -507,10 +509,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   s = await st();
   ok('Étape supprimée : ses stories retournent dans « Sans étape »', s.smSteps['PAY-1'].length === 1 && s.local['PAY-104'].step === undefined);
   await p.click('.panel details summary'); await p.click('[data-act="sm-auto"]');
-  ok('Détection automatique : 3 niveaux Jira', (await st()).settings.storymap.levels === null && await p.locator('.sm-step:not(.none)').count() === 7);
+  ok('Détection automatique : 3 niveaux Jira', (await st()).settings.storymap.levels === null && await p.locator('.sm-step:not(.none)').count() === 5);
   // Défilement automatique pendant le glisser : une carte tout en bas de la page, déposée dans la première tranche, hors de la vue.
   // Vrai glisser-déposer HTML5 de Chromium (souris de Playwright) ; le pointeur reste près du bord haut, sous le bandeau collant.
   await p.setViewportSize({ width: 1500, height: 600 });
+  await p.evaluate(() => { $('#toast').innerHTML = ''; });   // toast d'erreur précédent : il couvrirait la cellule cible
   const lane1 = (await st()).slices[0].id;
   const low = await p.evaluate(lane => {
     const cs = [...document.querySelectorAll('[data-story]')].filter(c => c.closest('[data-cell]').dataset.lane !== lane);
@@ -535,7 +538,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const yAfter = await p.evaluate(() => scrollY); await p.waitForTimeout(200);
   ok('Défilement arrêté après le dépôt', await p.evaluate(() => scrollY) === yAfter);
   await p.screenshot({ path: SHOT + '/05c-storymap-defilement.png' });
-  // Bord gauche de la story map, qui défile horizontalement : elle revient vers les premières activités
+  // Bord gauche de la story map, qui défile horizontalement : elle revient vers les premières activités (fenêtre étroite :
+  // sans les Epics / Features terminées, la story map tient en largeur dans 1500 px)
+  await p.setViewportSize({ width: 1000, height: 600 });
   const sl0 = await p.evaluate(k => { const c = document.querySelector(`[data-story="${k}"]`); c.scrollIntoView({ block: 'center', inline: 'center' }); return document.querySelector('.sm-scroll').scrollLeft; }, low.key);
   const cb2 = await p.locator(`[data-story="${low.key}"]`).boundingBox(), smb = await p.locator('.sm-scroll').boundingBox();
   await p.mouse.move(cb2.x + 20, cb2.y + 10); await p.mouse.down(); await p.mouse.move(cb2.x + 25, cb2.y + 15);

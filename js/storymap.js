@@ -73,12 +73,42 @@ function smModel() {
     const orphans = ordered().filter(i => isStory(i) && !placed.has(i.key) && !(i.parent && iss(i.parent) && isStory(iss(i.parent))));
     if (orphans.length) { heads.push({ a: null, n: 1 }); cols.push({ act: null, step: null, all: orphans, orphan: true }); }
   }
-  // Stories d'une release livrée : hors de la grille, résumées par release (done), terminées affichées ou non
+  // Stories d'une release livrée : hors de la grille, résumées par release (done), terminées affichées ou non ;
+  // groupées sous leur Feature (sinon leur Epic), lien cliquable
   const doneOf = new Map(cols.flatMap(c => c.all.map(s => [s.key, smDoneRel(s.key)])));
   cols.forEach(c => { c.stories = c.all.filter(s => vis(s) && !doneOf.get(s.key)); });
-  const done = S.slices.filter(relClosed).map(r => ({ r, stories: cols.flatMap(c => c.all.filter(s => doneOf.get(s.key) === r.id).map(s => ({ s, act: c.act }))) }));
+  const done = S.slices.filter(relClosed).map(r => ({ r, stories: cols.flatMap(c => c.all.filter(s => doneOf.get(s.key) === r.id).map(s => ({ s, act: c.step || c.act }))) }));
+  // Epic / Feature terminée (relItemDone) : sa colonne sort de la grille ; elle est résumée dans la ligne de sa release (fin)
+  const fin = smFinished(cols, doneOf);
+  const kept = cols.filter(c => !c.fin);
+  const heads2 = heads.map(h => ({ a: h.a, n: kept.filter(c => c.act === h.a && (h.a || c.orphan)).length })).filter(h => h.n);
   const lanes = [...S.slices.filter(s => !relClosed(s)).map(s => ({ id: s.id, name: s.name })), { id: '', name: 'À découper (backlog)' }];
-  return { cols, heads, lanes, done, sliceOf: smSliceId, act, step, levels, local };
+  return { cols: kept, heads: heads2, lanes, done, fin, sliceOf: smSliceId, act, step, levels, local };
+}
+/* Epics / Features terminées : la colonne d'une Feature terminée (en 3 niveaux Jira), sinon de l'Epic terminée (2 niveaux,
+   étapes Prism, stories directes) sort de la grille. Elle est rangée dans la ligne de sa release : celle qui lui est rattachée
+   (ou à son Epic), sinon celle où sont posées la plupart de ses stories, sinon « sans release ». Une release livrée garde son
+   propre bandeau (smDoneRel). Renvoie [{ r (release, null : sans release), items: [{ it, stories }] }] dans l'ordre des releases. */
+function smFinished(cols, doneOf) {
+  const by = new Map();
+  cols.forEach(c => {
+    const it = c.step ? (relItemDone(c.step) ? c.step : null) : c.act && relItemDone(c.act) ? c.act : null;
+    if (!it) return;
+    c.fin = true;
+    const stories = c.all.filter(s => !doneOf.get(s.key));
+    if (!stories.length && c.all.length) return;   // toutes dans une release livrée : déjà dans son bandeau
+    const r = smFinRel(it, stories);
+    if (r && relClosed(relById(r))) return;
+    const g = by.get(r) || by.set(r, new Map()).get(r);
+    const x = g.get(it.key) || g.set(it.key, { it, stories: [] }).get(it.key);
+    x.stories.push(...stories);
+  });
+  return [...S.slices.map(s => s.id), ''].filter(id => by.has(id)).map(id => ({ r: id ? relById(id) : null, items: [...by.get(id).values()] }));
+}
+function smFinRel(it, stories) {
+  const r = relModel().of.get(it.key); if (r && relById(r.id)) return r.id;
+  const n = new Map(); stories.forEach(s => { const id = smSliceId(s.key); if (id) n.set(id, (n.get(id) || 0) + 1); });
+  return [...n].sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || '';
 }
 function smHTML(m, interactive) {
   const simple = S.settings.storymap.simple;
@@ -125,22 +155,35 @@ const SM_HELP = () => [
   ['slices', 'Les releases', `<p>Les releases (MVP, Release 2…) sont celles de la roadmap et de l’onglet Releases. « Gérer les releases » les crée, les renomme et les ordonne ; « Releases depuis les versions Jira » en crée une par version.</p>
     <p>Glissez une story d’une release à l’autre pour préparer le découpage des releases. Ce rangement reste dans Prism et ne change pas la prévision de release.</p>
     <p>Le rattachement d’une story à son parent se modifie dans Jira.</p>
+    <p>Une Feature terminée (statut Jira terminé, ou toutes ses stories terminées) sort de la grille, comme une Epic terminée en 2 niveaux : un bandeau vert au-dessus la range dans sa release (celle qui lui est rattachée, sinon celle de la plupart de ses stories), avec ses stories en dessous. Seules les Epics / Features terminées y figurent ; cliquez sur leur nom pour ouvrir leur détail.</p>
     <p>Une release livrée (date de livraison saisie) sort de la grille : un bandeau vert la résume au-dessus, dépliable en lecture seule. Pour la modifier, rouvrez-la en effaçant sa date de livraison.</p>`],
   ['share', 'Partager', `<p>« Vue parties prenantes » allège les cartes pour une présentation. « Exporter en HTML » crée une page autonome à envoyer ; « Imprimer / PDF » ouvre l’impression (choisissez « Enregistrer au format PDF »).</p>`],
 ];
 function smHelp() { helpModal('sm-help', 'Story map : comment ça marche', SM_HELP(), null, [{ label: 'Fermer' }]); }
+const smStoryLi = (s, interactive) => { const sp = num((iss(s.key) || {}).sp) || 0;
+  return `<li data-smkey="${esc(s.key)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}">${esc(s.summary)}</button>` : esc(s.summary)} <span class="key">${esc(s.key)}</span> ${stBadge(s)}${sp ? ` <span class="muted">${sprPt(sp)}</span>` : ''}</li>`; };
+// Epic / Feature en tête de groupe dans un bandeau : lien vers son détail
+const smItemHTML = (a, interactive) => `<span class="sm-done-item">${interactive ? `<button class="link" data-act="open" data-key="${esc(a.key)}">${esc(a.summary)}</button>` : esc(a.summary)} <span class="key">${esc(a.key)}</span></span>`;
+// Epics / Features terminées d'une release ouverte (ou sans release) : une ligne repliée par release, dépliable
+function smFinHTML(m, interactive) {
+  return m.fin.map(({ r, items }) => {
+    const all = items.flatMap(x => x.stories), pts = all.reduce((a, s) => a + (num((iss(s.key) || {}).sp) || 0), 0), open = all.filter(s => s.cat !== 'done').length;
+    const pl = items.length > 1, types = [...new Set(items.map(x => x.it.type))].map(t => pl && !/[sxz]$/i.test(t) ? t + 's' : t).join(' / ');
+    return `<details class="sm-done-rel sm-fin-rel" data-smfin="${esc(r ? r.id : '')}"><summary title="${esc(types)} terminée${pl ? 's' : ''}"><b>${ico('check')} ${esc(r ? r.name : 'Sans release')}</b> · ${items.length} ${esc(types)} terminée${pl ? 's' : ''} : ${items.map(x => esc(short(x.it.summary, 40))).join(', ')} · ${plural(all.length, 'story', 'stories')}${pts ? ` · ${sprPt(pts)}` : ''}${open ? ` · <span class="sm-done-open">${open} non terminée${open > 1 ? 's' : ''}</span>` : ''}</summary>
+      <ul class="sm-done-list">${items.map(({ it, stories }) => `<li data-smitem="${esc(it.key)}">${smItemHTML(it, interactive)}${stories.length ? `<ul>${stories.map(s => smStoryLi(s, interactive)).join('')}</ul>` : '<p class="muted">Aucune story.</p>'}</li>`).join('')}</ul></details>`;
+  }).join('');
+}
 // Releases livrées : une ligne repliée par release, en vert avec une coche (comme la roadmap et l'Accueil), dépliable en lecture seule
 function smDoneHTML(m, interactive) {
-  if (!m.done.length) return '';
+  if (!m.done.length && !m.fin.length) return '';
   const sp = k => num((iss(k) || {}).sp) || 0;
-  return `<div class="sm-done" role="group" aria-label="Releases livrées">${m.done.map(({ r, stories }) => {
+  return `<div class="sm-done" role="group" aria-label="Releases livrées et Epics / Features terminées">${m.done.map(({ r, stories }) => {
     const n = stories.length, pts = stories.reduce((a, x) => a + sp(x.s.key), 0), open = stories.filter(x => x.s.cat !== 'done').length;
-    const list = [...new Set(stories.map(x => x.act))].map(a => `<li><span class="muted">${esc(a ? a.summary : 'Stories non rattachées')}</span><ul>${stories.filter(x => x.act === a).map(({ s }) =>
-      `<li data-smkey="${esc(s.key)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}">${esc(s.summary)}</button>` : esc(s.summary)} <span class="key">${esc(s.key)}</span> ${stBadge(s)}${sp(s.key) ? ` <span class="muted">${sprPt(sp(s.key))}</span>` : ''}</li>`).join('')}</ul></li>`).join('');
+    const list = [...new Set(stories.map(x => x.act))].map(a => `<li>${a ? smItemHTML(a, interactive) : '<span class="muted">Stories non rattachées</span>'}<ul>${stories.filter(x => x.act === a).map(({ s }) => smStoryLi(s, interactive)).join('')}</ul></li>`).join('');
     return `<details class="sm-done-rel" data-smdone="${esc(r.id)}"><summary title="Release clôturée"><b>${ico('check')} ${esc(r.name)}</b> · livrée le ${frDate(r.delivered)} · ${n} stor${n > 1 ? 'ies' : 'y'}${pts ? ` · ${sprPt(pts)}` : ''}${open ? ` · <span class="sm-done-open">${open} non terminée${open > 1 ? 's' : ''}</span>` : ''}</summary>
       <p class="muted">Release livrée : en lecture seule, hors de la grille. Pour la modifier, rouvrez-la en effaçant sa date de livraison (« Gérer les releases »).</p>
       ${n ? `<ul class="sm-done-list">${list}</ul>` : '<p class="muted">Aucune story.</p>'}</details>`;
-  }).join('')}</div>`;
+  }).join('')}${smFinHTML(m, interactive)}</div>`;
 }
 function viewStorymap() {
   if (!S.order.length) return pageNeedJira({ title: 'Story map', help: SM_HELP_BTN, sub: 'Le parcours de l’utilisateur, de gauche à droite, et ses stories rangées par release.' });
