@@ -295,8 +295,8 @@ function ivTocHTML(st) {
 function ivGoto(i) {
   const el = document.getElementById('iv-us-' + i); if (!el) return;
   const toc = $('.iv-toc'), top = $('header.top');
-  el.style.scrollMarginTop = ((top ? top.offsetHeight : 0) + (toc ? toc.offsetHeight : 0) + 12) + 'px';
-  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  const y = el.getBoundingClientRect().top + scrollY - (top ? top.offsetHeight : 0) - (toc ? toc.offsetHeight : 0) - 12;
+  scrollTo({ top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   el.focus({ preventScroll: true });
 }
 // Prochaine US à valider sous le sommaire, sinon la première de la liste
