@@ -332,6 +332,11 @@ WSJF (PRIORISATION)
   epic à défaut), un groupe par parent, plus un groupe « Sans parent » ;
   les groupes suivent l'ordre du parent (Jira, ou WSJF parmi les epics /
   features). Pratique pour prioriser le travail au sein d'une feature.
+- Au-dessus du tableau, deux tuiles : les tickets affichés, et « Notés »
+  (« 3 sur 7 », avec une barre et le nombre de tickets encore à noter).
+  Dans le découpage INVEST, les résultats ont de même trois tuiles : US
+  validées (barre acceptées / à valider), rejets du contrôle qualité
+  (icône d'alerte quand il y en a) et documents analysés.
 - « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
   l'écart avec le rang Jira (▲ à remonter, ▼ à descendre), dans la
   famille (ou dans le groupe du parent pour les stories).

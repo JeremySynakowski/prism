@@ -86,6 +86,9 @@ function parseCsv(t) {
   await p.screenshot({ path: SHOT + '/02-progress.png' });
   ok('Progression en direct (étapes du serveur)', true);
   await p.waitForSelector('.iv-story', { timeout: 20000 });
+  const ivTiles = (await p.textContent('.tiles')).replace(/\s+/g, ' ');
+  ok('Découpage : trois tuiles (US validées avec barre acceptées / à valider, rejets, documents), plus de .stat', await p.locator('.tiles .tile').count() === 3
+    && ivTiles.includes('US validées') && ivTiles.includes('à valider') && ivTiles.includes('Documents analysés') && await p.locator('.stats, .stat').count() === 0, ivTiles);
   const req = (await log()).filter(l => l.p === '/api/invest/analyze').pop().body;
   ok('Requête : clé, IA et document envoyés', req.input === 'PAY-10' && req.ai.provider === 'anthropic' && req.ai.apiKey === 'sk-ant-test' && req.documents.length === 1 && req.documents[0].name === 'specs.docx' && req.documents[0].data.startsWith('data:'));
   ok('2 User Stories au format du template', await p.locator('.iv-story').count() === 2 && (await card(0).textContent()).includes('Pourquoi faisons-nous cette US') && (await card(0).textContent()).includes('Étant donné'));

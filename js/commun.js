@@ -225,6 +225,9 @@ function confirmBox(msg) {
    et l'aide « Comment ça marche ? » toujours au même endroit, en haut à droite.
    o = { title (texte, échappé ici) ou titleHtml, sub (HTML déjà échappé), actions (HTML), help (bouton d'aide), extra (HTML sous l'explication),
        topClass (classe ajoutée à la ligne du titre) } */
+/* Tuile d'indicateur des onglets, même ossature que celles de l'Accueil : libellé, chiffre clé (HTML déjà échappé), visuel
+   facultatif (homeBar / homeStack, accueil.js) et phrase de pied ; cls 'bad' : à regarder (toujours dit aussi par une icône). */
+const statTile = (label, value, viz = '', sub = '', cls = '') => `<div class="tile${cls ? ' ' + cls : ''}"><span class="tile-l">${label}</span><span class="tile-v">${value}</span>${viz}${sub ? `<span class="tile-s">${sub}</span>` : ''}</div>`;
 /* État vide : une phrase qui dit pourquoi (texte déjà échappé) et, au plus, une action de sortie (HTML d'un bouton data-act). */
 const emptyBlock = (text, act = '') => `<div class="empty-state" role="status">${ico('info')}<p>${text}</p>${act}</div>`;
 function pageHead(o) {

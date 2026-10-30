@@ -65,6 +65,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 2. WSJF
   await tab('wsjf');
+  // Tuiles de l'onglet : tickets affichés, et notation avec sa barre
+  const wTiles = await p.evaluate(() => { const g = wsjfList().flatMap(x => x.list); return { n: g.length, sc: g.filter(i => wsjf(i.key) !== null).length }; });
+  const nTile = (await p.textContent('.tiles .tile:nth-child(2)')).replace(/\s+/g, ' ');
+  ok('WSJF : deux tuiles, tickets affichés puis notation « n sur N » avec barre et reste à noter', await p.locator('.tiles .tile').count() === 2
+    && (await p.textContent('.tiles .tile:nth-child(1) .tile-v')) === String(wTiles.n) && nTile.includes(`${wTiles.sc} sur ${wTiles.n}`) && nTile.includes(`${wTiles.n - wTiles.sc} à noter`)
+    && await p.locator('.tiles .tile:nth-child(2) .home-bar').count() === 1 && await p.locator('.stats, .stat').count() === 0, nTile);
   // États vides du tableau : la raison, et le geste qui le remplit
   await p.fill('[data-filter="q"]', 'zzzqq');
   ok('WSJF : recherche sans résultat, la phrase cite la recherche et propose de l’effacer', (await p.textContent('.empty-state')).includes('« zzzqq »') && await p.locator('.empty-state [data-act="filters-clear"]').count() === 1);

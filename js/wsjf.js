@@ -155,10 +155,10 @@ function viewWsjf() {
   const famTypes = typesPresent().filter(t => famOfType(t.name, t.level) === fam), tips = wsjfTips(fam);
   return `${pageHead(wsjfHead())}
   <section class="panel">
-    <div class="stats">
-      <div class="stat"><b>${all.length}</b><span>tickets affichés</span></div>
-      <div class="stat"><b>${scored}</b><span>notés</span></div>
-      <div class="stat"><b>${all.length - scored}</b><span>à noter</span></div>
+    <div class="tiles">
+      ${statTile('Tickets affichés', all.length)}
+      ${statTile('Notés', `${scored}<small> sur ${all.length}</small>`, homeBar(all.length ? scored / all.length * 100 : 0, '', `${scored} notés sur ${all.length}`),
+        all.length - scored ? `${all.length - scored} à noter` : 'Tout est noté')}
     </div>
     <div class="toolbar">
       <div class="seg" role="group" aria-label="Famille">

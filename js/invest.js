@@ -324,12 +324,10 @@ function ivResultsHTML() {
   const res = IV.cur && IV.cur.result, view = IV.early && IV.running ? IV.early : res;
   if (!view) return '';
   return `<section class="panel">
-    <div class="stats">
-      <div class="stat"><b class="sc-high">${res && !IV.running ? st.length : 0}</b><span>US validées</span></div>
-      <div class="stat"><b>${res && !IV.running ? c.accepted : 0}</b><span>acceptées</span></div>
-      <div class="stat"><b>${res && !IV.running ? c.pending : 0}</b><span>à valider</span></div>
-      <div class="stat"><b style="color:var(--danger)">${(view && view.qualityRejected) || 0}</b><span>rejetées par le contrôle qualité</span></div>
-      <div class="stat"><b>${(view && view.documentsAnalyzed) || 0}</b><span>documents analysés</span></div>
+    <div class="tiles">
+      ${statTile('US validées', res && !IV.running ? st.length : 0, res && !IV.running ? homeStack([['acceptées', c.accepted, 'c-done'], ['à valider', c.pending, 'c-new']]) : '')}
+      ${statTile('Rejetées par le contrôle qualité', `${(view && view.qualityRejected) ? ico('warn') + ' ' : ''}${(view && view.qualityRejected) || 0}`, '', '', (view && view.qualityRejected) ? 'bad' : '')}
+      ${statTile('Documents analysés', (view && view.documentsAnalyzed) || 0)}
     </div>
     <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">User Stories générées</h2><div class="muted">${esc((view && view.title) || '')}${res && !IV.running ? ` · ${st.length} US · ${res.aiUsed ? 'IA' : 'moteur local'} · ${plural(c.accepted, 'acceptée')}, ${plural(c.rejected, 'rejetée')}, ${c.pending} à valider` : ''}</div></div>
       <div class="toolbar" style="margin:0"><button class="btn" data-act="iv-copyall" ${res && !IV.running && st.length ? '' : 'disabled'}>Copier tout</button>
