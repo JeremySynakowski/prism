@@ -516,7 +516,7 @@ function forecastHTML() {
   // Release clôturée : « + Ajouter » limité aux Epics / Features terminées (relAddHTML), ligne absente s'il n'y en a pas
   const COLS = 6;
   const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${r.delivered && r.items.length && !relAddHTML(r.sc.rel) ? ''
-    : `<tr class="fc-add" data-rel="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée.</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;
+    : `<tr class="fc-add${r.items.length ? '' : ' fc-add-empty'}" data-rel="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée : ${relAddHTML(r.sc.rel) ? 'rattachez-en une pour obtenir sa date probable.' : 'toutes sont déjà dans une release.'}</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;
   const grp = t => `<tr class="grp"><td colspan="${COLS}"><b>${t}</b></td></tr>`;
   const rows = (rels.length ? grp('Releases') + rels.map(relTr).join('') : '') + (vers.length ? grp('Versions Jira') + vers.map(tr).join('') : '');
   // Alerte au-dessus du tableau : Epics / Features rattachées, non terminées, sans « Date d'échéance » dans Jira

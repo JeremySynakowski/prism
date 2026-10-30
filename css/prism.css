@@ -428,6 +428,15 @@ table.sm th, table.sm td { vertical-align: top; width: 210px; min-width: 210px; 
 .sm-done-list, .sm-done-list ul { list-style: none; margin: 0; padding: 0; }
 .sm-done-list > li { margin: 4px 0 8px; } .sm-done-list ul { padding-left: 14px; } .sm-done-list ul li { margin: 2px 0; }
 .sm-done-list .key { color: var(--muted); font-size: var(--t-2xs); }
+/* Release sans story : bande basse (les cases restent des cibles de dépôt), qui s'ouvre quand on y glisse une story */
+.sm-lane-empty td.cell { height: 24px; min-height: 24px; padding: 2px; }
+.sm-lane-empty td.cell.drag-over { height: 60px; }
+.sm-lane-empty .lane-meta { font-style: italic; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.empty-state p { margin: 0; }
+.empty-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.empty-state .ico { width: 22px; height: 22px; opacity: .7; }
+.fc-table tr.fc-add-empty td { padding-top: 4px; padding-bottom: 8px; }
 td.cell { background: var(--panel2); border-radius: 10px; padding: 6px; min-height: 60px; height: 60px; }
 .scard { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; cursor: grab; box-shadow: var(--shadow); font-size: var(--t-sm); }
 .scard .m { display: flex; justify-content: space-between; gap: 2px 8px; font-size: var(--t-2xs); color: var(--muted); align-items: center; flex-wrap: wrap; margin-top: 3px; }

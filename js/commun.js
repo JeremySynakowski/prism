@@ -225,6 +225,8 @@ function confirmBox(msg) {
    et l'aide « Comment ça marche ? » toujours au même endroit, en haut à droite.
    o = { title (texte, échappé ici) ou titleHtml, sub (HTML déjà échappé), actions (HTML), help (bouton d'aide), extra (HTML sous l'explication),
        topClass (classe ajoutée à la ligne du titre) } */
+/* État vide : une phrase qui dit pourquoi (texte déjà échappé) et, au plus, une action de sortie (HTML d'un bouton data-act). */
+const emptyBlock = (text, act = '') => `<div class="empty-state" role="status">${ico('info')}<p>${text}</p>${act}</div>`;
 function pageHead(o) {
   return `<section class="panel page-head">
     <div class="page-head-top${o.topClass ? ' ' + o.topClass : ''}">${o.titleHtml || `<h2>${esc(o.title)}</h2>`}<span class="grow"></span>${o.actions ? `<div class="page-head-act">${o.actions}</div>` : ''}${o.help || ''}</div>
