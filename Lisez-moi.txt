@@ -120,7 +120,7 @@ LES ONGLETS
 En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). « Gestion du backlog » regroupe Priorisation WSJF,
-Roadmap, Releases, Story map, Découpage INVEST, Sprint planning et Sprint review ; « Discovery » regroupe les
+Roadmap, Releases, Story map, Découpage INVEST, Sprint planning, Suivi du sprint et Sprint review ; « Discovery » regroupe les
 fiches de cadrage, les Entretiens, les Expériences et le Refinement. Survolez le menu (ou cliquez dessus) puis choisissez ;
 le menu affiche l'outil ouvert (« Gestion du backlog · WSJF »).
 Documents, Jira et Réglages restent des onglets directs.
@@ -283,6 +283,33 @@ SPRINT PLANNING (menu Gestion du backlog)
   relisez le backlog, puis figez à nouveau.
 - Les préparations sont dans les sauvegardes et la synchronisation
   entre postes.
+
+SUIVI DU SPRINT (menu Gestion du backlog, entre Sprint planning et
+Sprint review)
+- Où en est le sprint en cours, par rapport à ce que vous vous êtes
+  engagé à livrer : objectif, jours restants, avancement, rythme et
+  tickets à surveiller. « Comment ça marche ? » explique chaque partie.
+- Trois tuiles : points terminés (sur les points engagés si
+  l'engagement est figé au sprint planning, sinon sur ceux du sprint
+  dans Jira), jours restants avec la part du temps écoulé, nombre de
+  tickets à surveiller. S'il y a plusieurs sprints en cours, un
+  sélecteur apparaît.
+- Rythme : part du temps écoulé face à la part des points terminés.
+  Il n'est lu qu'à partir de 20 % du sprint : « en retard », « dans le
+  rythme » ou « en avance » (plus de 20 points d'écart), avec une
+  estimation des points qui ne seraient pas terminés. C'est une
+  extrapolation, pas une prévision : Prism ne connaît pas l'historique
+  des statuts, donc pas de burndown.
+- Engagement figé : tickets engagés terminés, en cours ou à faire,
+  tickets ajoutés après l'engagement, tickets retirés du sprint. Sans
+  engagement figé, Prism le dit et propose d'ouvrir le Sprint planning.
+- À surveiller : tickets non terminés bloqués par un ticket ouvert,
+  sans estimation, reportés d'un sprint déjà terminé, ou encore
+  « à faire » dans le dernier tiers du sprint.
+- Sans sprint en cours dans les tickets lus, l'onglet l'explique et
+  renvoie au Sprint planning. « Préparer la sprint review » ouvre la
+  Sprint review du sprint.
+- Rien n'est enregistré ni écrit dans Jira : lecture seule.
 
 SPRINT REVIEW (menu Gestion du backlog)
 - Prépare et accompagne la sprint review : ce qui a été terminé,
@@ -602,8 +629,21 @@ STORY MAP
   Pendant le glisser, approchez le pointeur du haut ou du bas de la
   fenêtre (ou d'un bord de la story map) : la vue défile toute seule,
   d'autant plus vite que vous êtes près du bord.
+- Cliquez sur le nom d'une release (ou sur « À découper (backlog) »)
+  pour la plier : seuls son nom et son total (stories, points) restent
+  affichés. Cliquez de nouveau pour la déplier. Prism s'en souvient ;
+  l'export HTML et l'impression montrent toujours toutes les releases.
 - « Gérer les releases » (nom, ordre et date prévue de chaque release),
   « Releases depuis les versions Jira », export HTML et impression.
+- Feature terminée (statut Jira terminé, ou toutes ses stories
+  terminées) : elle sort de la grille, avec ses stories ; en 2 niveaux,
+  c'est l'Epic terminée qui en sort. Un bandeau vert au-dessus la range
+  dans la ligne de sa release (« ✓ Release 2 · 1 Feature terminée :
+  Paiement sans contact · 5 stories ») : la release rattachée à la
+  Feature ou à son Epic, sinon celle où sont posées la plupart de ses
+  stories, sinon « Sans release ». Seules les Epics / Features terminées
+  y figurent. Cliquez sur le bandeau pour voir leurs stories, et sur le
+  nom d'une Feature pour ouvrir son détail.
 - Release livrée (date de livraison saisie) : elle sort de la grille.
   Un bandeau vert replié la résume au-dessus (« ✓ MVP · livrée le … ·
   6 stories », avec les stories pas terminées signalées) ; cliquez
