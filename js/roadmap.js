@@ -329,7 +329,7 @@ function rmDisplayHTML(rm, types, tl) {
     <div class="rm-row chips"><span class="muted">Types affichés :</span>
       ${typesPresent().map(t => `<label class="chk"><input type="checkbox" data-rmtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('')}</div>`;
   return rmMenuHTML('display', `Affichage${n ? ` <span class="rm-n">${n}</span>` : ''} ▾`, body,
-    `title="${esc(`${tl ? 'Période, dépendances, ' : ''}tickets terminés, vue parties prenantes, types affichés${n ? ` · ${n} réglage(s) modifié(s)` : ''}`)}"`, 'rm-display');
+    `title="${esc(`${tl ? 'Période, dépendances, ' : ''}tickets terminés, vue parties prenantes, types affichés${n ? ` · ${plural(n, 'réglage')} modifié${sx(n)}` : ''}`)}"`, 'rm-display');
 }
 
 /* ---- Aide « Comment ça marche » (fenêtre générique helpModal de discovery.js) ----
@@ -379,7 +379,7 @@ function rmHelpSections() {
       <p>Les deux reprennent ce qui est affiché : vue, échelle, période, regroupement, types et vue parties prenantes, sans les menus ni le classement.</p>`, 'Partager'],
     ['errors', 'Erreurs courantes', `<ul class="disc-help-ul"><li><b>Croire que glisser une barre modifie Jira</b> : non, la date reste dans Prism (✎). Prévenez l’équipe, ou reportez-la dans Jira vous-même.</li>
       <li><b>Oublier une date ajustée</b> : elle prend le pas sur Jira. Repérez le ✎ et utilisez « Revenir aux dates Jira ».</li>
-      <li><b>Chercher un ticket absent</b> : type décoché, ticket terminé masqué ou période trop courte dans « Affichage ▾ », ou ticket dans « Sans dates ». Sous la frise, « n élément(s) hors de la période affichée » le signale.</li>
+      <li><b>Chercher un ticket absent</b> : type décoché, ticket terminé masqué ou période trop courte dans « Affichage ▾ », ou ticket dans « Sans dates ». Sous la frise, « n éléments hors de la période affichée » le signale.</li>
       <li><b>Attendre une barre estimée</b> sans stories estimées, sans vélocité ou sans aucune story démarrée.</li>
       <li><b>Exporter la vue complète</b> pour des parties prenantes : cochez d’abord « Vue parties prenantes ».</li>
       <li><b>Laisser une période figée</b> (« Du… au… ») : les nouveaux tickets peuvent en sortir. Videz-la pour revenir à la période automatique.</li></ul>`, 'Repères'],
@@ -393,7 +393,7 @@ function viewRoadmap() {
   if (rm.view === 'timeline') {
     const m = lastModel = tlModel(tlAvail);
     body = (m.rows.length ? tlHTML(m, true) : `<div class="empty">Aucun élément daté dans la période.${m.undated.length ? ' Planifiez les éléments ci-dessous.' : ''}</div>`) + legendHTML() +
-      (m.outside ? `<p class="muted">${m.outside} élément(s) hors de la période affichée.</p>` : '') +
+      (m.outside ? `<p class="muted">${plural(m.outside, 'élément')} hors de la période affichée.</p>` : '') +
       (m.undated.length ? `<div id="rm-undated"><h3 style="margin-top:18px">Sans dates <span class="muted">(${m.undated.length})</span></h3>
         <p class="sub">À placer sur la frise, ou à rattacher à une release pour une barre estimée. ${rmHelpBtn('undated')}</p>
         <div class="tablewrap"><table class="grid"><tbody>${m.undated.map(r => `<tr><td>${typeBadge(r.i)}</td><td class="key">${esc(r.i.key)}</td>
@@ -532,5 +532,5 @@ function versionsToMilestones() {
     S.milestones.push({ id: uid(), date, label: name, kind: 'Release', fromVersion: name }); n++;
   });
   save(); render();
-  toast(vs.size ? `${n} jalon(s) créé(s) depuis les versions Jira` : 'Aucune version Jira avec date de livraison', vs.size ? 'ok' : 'err');
+  toast(vs.size ? `${plural(n, 'jalon')} créé${sx(n)} depuis les versions Jira` : 'Aucune version Jira avec date de livraison', vs.size ? 'ok' : 'err');
 }

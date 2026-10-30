@@ -45,7 +45,7 @@ function mapQAdd(a) {
 async function mapRuleDel(a) {
   const mk = mapKeyOf(a), m = mapOwner(mk), i = mapRules(m).findIndex(r => r.id === a.dataset.id); if (i < 0) return;
   const r = m.rules[i], n = mapExs(r).length;
-  if ((String(r.text || '').trim() || n) && !await confirmBox(`Supprimer la règle R${i + 1}${n ? ` et ses ${n} exemple(s)` : ''} ?`)) return;
+  if ((String(r.text || '').trim() || n) && !await confirmBox(`Supprimer la règle R${i + 1}${n ? ` et ses ${plural(n, 'exemple')}` : ''} ?`)) return;
   m.rules.splice(i, 1); mapDone(m, mk);
 }
 function mapExDel(a) {
@@ -213,7 +213,7 @@ function refSuggestHTML(s) {
   const l = refSuggest(s); if (!l.length) return '';
   return `<details class="ref-suggest"${REF.sug ? ' open' : ''}><summary data-act="ref-sug"><b>Stories pas prêtes (${l.length})</b> <span class="muted">· repérées par la santé du backlog</span></summary>
     <ul class="ref-found">${l.slice(0, 12).map(({ i, why }) => `<li><button class="link" data-act="ref-add" data-key="${esc(i.key)}">+ ${esc(i.key)}</button> ${esc(short(i.summary, 80))} <span class="muted">· ${esc(why.join(', '))}</span></li>`).join('')}</ul>
-    ${l.length > 12 ? `<p class="muted" style="margin:4px 0 0">… et ${l.length - 12} autre(s) : cherchez-les par leur clé ou leur titre.</p>` : ''}</details>`;
+    ${l.length > 12 ? `<p class="muted" style="margin:4px 0 0">… et ${plural(l.length - 12, 'autre')} : cherchez-les par leur clé ou leur titre.</p>` : ''}</details>`;
 }
 
 /* ---- Saisie ---- */
@@ -324,13 +324,13 @@ function viewRefinement() {
     <section class="panel disc-list"><h3>Séances <span class="muted">(${refSessions().length})</span></h3>
       <div class="toolbar list-act"><button class="btn primary small" data-act="ref-new">+ Nouvelle séance</button></div>
       ${refSorted().map(x => `<button class="disc-item ${x === s ? 'on' : ''}" data-act="ref-sel" data-id="${esc(x.id)}"><span class="disc-t">${esc(refName(x))}</span>
-        <span class="chips"><span class="chip">${refNS(refItems(x).length)}</span>${refItems(x).length ? `<span class="muted">${refItems(x).filter(y => y.status === 'ready').length} prête(s)</span>` : ''}</span></button>`).join('')}
+        <span class="chips"><span class="chip">${refNS(refItems(x).length)}</span>${refItems(x).length ? `<span class="muted">${plural(refItems(x).filter(y => y.status === 'ready').length, 'prête')}</span>` : ''}</span></button>`).join('')}
     </section>
     <div>
       <section class="panel ref-session">
         <div class="grid2"><div><label class="f" for="ref-date">Date</label><input type="date" class="f-input" id="ref-date" data-ref="date" value="${esc(s.date || '')}"></div>
           <div><label class="f" for="ref-title">Titre</label><input type="text" class="f-input" id="ref-title" data-ref="title" value="${esc(s.title || '')}" placeholder="ex. Refinement du sprint 12"></div></div>
-        <div class="toolbar" style="margin-top:12px"><h4 style="margin:0">Ordre du jour</h4><span class="muted">${refNS(items.length)}${items.length ? `, ${ready} prête(s)` : ''}</span><span class="grow"></span>
+        <div class="toolbar" style="margin-top:12px"><h4 style="margin:0">Ordre du jour</h4><span class="muted">${refNS(items.length)}${items.length ? `, ${plural(ready, 'prête')}` : ''}</span><span class="grow"></span>
           <button class="btn" data-act="ref-show" ${items.length ? '' : 'disabled'} title="Afficher la séance en plein écran, Story par Story, pour la projeter (Échap pour sortir)">Présenter la séance</button>
           <button class="btn danger" data-act="ref-del">Supprimer la séance</button></div>
         ${refAgendaHTML(s, k)}

@@ -160,7 +160,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // 8. Statut de la Story dans la séance
   await p.click('#ref-story [data-act="ref-status"][data-v="ready"]');
   ok('Statut « Prête » enregistré et affiché', (await cur()).items.find(x => x.key === 'PAY-101').status === 'ready' && (await p.textContent('.ref-item.on .ref-st')).includes('Prête')
-    && await p.getAttribute('#ref-story [data-v="ready"]', 'aria-pressed') === 'true' && (await p.textContent('.ref-session')).includes('1 prête(s)'));
+    && await p.getAttribute('#ref-story [data-v="ready"]', 'aria-pressed') === 'true' && (await p.textContent('.ref-session')).includes('1 prête'));
   await p.click('#ref-story [data-act="ref-status"][data-v="ready"]');
   ok('Second clic : retour à « À affiner »', (await cur()).items.find(x => x.key === 'PAY-101').status === '' && (await p.textContent('.ref-item.on .ref-st')).includes('À affiner'));
   await p.click('#ref-story [data-act="ref-status"][data-v="review"]');
@@ -252,7 +252,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.waitForFunction(() => S.refinement.sessions.length === 1);
   ok('Restauration : séance et Example Mapping repris', await agenda() === 'PAY-200,PAY-101,PAY-999' && (await ref()).maps['PAY-101'].rules.length === 3);
   const diff = await p.evaluate(() => { const o = clone(pcPart()); o.refinement.sessions[0].title = 'autre'; o.refinement.maps['PAY-101'].rules.pop(); return pcDiff(pcPart(), o); });
-  ok('Conflit de synchronisation : séance et Example Mapping signalés', diff.includes('1 séance(s) de refinement') && diff.includes('1 Story(s) à l’Example Mapping différent'), diff.join(' | '));
+  ok('Conflit de synchronisation : séance et Example Mapping signalés', diff.includes('1 séance de refinement') && diff.includes('1 Story à l’Example Mapping différent'), diff.join(' | '));
   ok('Synchronisation entre postes : séances dans les données envoyées', await p.evaluate(() => 'refinement' in pcPart()));
   // État enregistré par une version sans Refinement, ou abîmé : chargé sans erreur
   const old = await p.evaluate(() => { const st = clone(S); delete st.refinement; loadState(st); return JSON.stringify(S.refinement); });

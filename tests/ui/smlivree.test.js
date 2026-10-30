@@ -100,21 +100,21 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => render());
   // Détail du ticket : tranche figée pour une story livrée, release livrée non proposée aux autres
   await p.evaluate(k => openDrawer(k), inMvp);
-  ok('Détail : « Tranche de la story map » inactive pour une story livrée', await p.locator('.drawer select[data-lslice]').isDisabled());
+  ok('Détail : « Release (story map) » inactive pour une story livrée', await p.locator('.drawer select[data-lslice]').isDisabled());
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.evaluate(k => openDrawer(k), inR2);
   const opt = p.locator(`.drawer select[data-lslice] option[value="${mvp}"]`);
   ok('Détail : release livrée marquée « (livrée) » et inactive', await opt.isDisabled() && (await opt.textContent()).includes('(livrée)') && await p.locator('.drawer select[data-lslice]').isEnabled());
   await p.click('.drawer header [data-act="close-drawer"]');
 
-  // 5. « Gérer les tranches » : release livrée figée, sauf sa date de livraison (pour la rouvrir)
+  // 5. « Gérer les releases » : release livrée figée, sauf sa date de livraison (pour la rouvrir)
   await p.click('[data-act="sm-slices"]');
   const row = id => p.locator(`.modal [data-sid="${id}"]`);
   const dis = async (id, sel) => row(id).locator(sel).isDisabled();
-  ok('Gérer les tranches : nom, date prévue, ordre et suppression inactifs pour la release livrée', await dis(mvp, '[data-slicename]') && await dis(mvp, '[data-slicedate]')
+  ok('Gérer les releases : nom, date prévue, ordre et suppression inactifs pour la release livrée', await dis(mvp, '[data-slicename]') && await dis(mvp, '[data-slicedate]')
     && await dis(mvp, '[data-sl="up"]') && await dis(mvp, '[data-sl="down"]') && await dis(mvp, '[data-sl="del"]') && !(await dis(mvp, '[data-slicedeliv]')));
-  ok('Gérer les tranches : explication sur la ligne livrée', (await row(mvp).textContent()).includes('Livrée'));
-  ok('Gérer les tranches : une release ouverte ne passe pas au-dessus d’une livrée', await dis(r2, '[data-sl="up"]') && !(await dis(r3, '[data-sl="up"]')) && !(await dis(r2, '[data-slicename]')));
+  ok('Gérer les releases : explication sur la ligne livrée', (await row(mvp).textContent()).includes('Livrée'));
+  ok('Gérer les releases : une release ouverte ne passe pas au-dessus d’une livrée', await dis(r2, '[data-sl="up"]') && !(await dis(r3, '[data-sl="up"]')) && !(await dis(r2, '[data-slicename]')));
   await row(r3).locator('[data-sl="up"]').click();
   ok('Ordre : les releases ouvertes s’échangent, la livrée garde sa place', JSON.stringify((await st()).slices.map(s => s.id)) === JSON.stringify([mvp, r3, r2]));
   await row(r3).locator('[data-sl="down"]').click();
@@ -132,10 +132,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const after = JSON.stringify({ slices: (await st()).slices, local: Object.fromEntries(Object.entries((await st()).local).map(([k, v]) => [k, v.slice || ''])) });
   ok('Données inchangées (tranches et rattachements)', after === before);
 
-  // 8. « Tranches depuis les versions Jira » : jamais vers une release livrée
+  // 8. « Releases depuis les versions Jira » : jamais vers une release livrée
   const free = await p.evaluate(() => { const i = ordered().find(i => !i.subtask && i.level <= 0 && !L(i.key).slice && !smDoneRel(i.key)); S.issues[i.key].fixVersions = [{ name: 'MVP' }]; return i.key; });
   await p.click('[data-act="sm-versions"]');
-  ok('Tranches depuis les versions : aucune story rangée dans la release livrée', await slice(free) !== mvp && JSON.stringify((await st()).slices.slice(0, 3).map(s => s.id)) === JSON.stringify([mvp, r2, r3])
+  ok('Releases depuis les versions : aucune story rangée dans la release livrée', await slice(free) !== mvp && JSON.stringify((await st()).slices.slice(0, 3).map(s => s.id)) === JSON.stringify([mvp, r2, r3])
     && await slice(noSlice) === "" && await slice(inMvp) === mvp, await slice(free));
 
   // 9. Réouverture : la tranche revient dans la grille, modifiable

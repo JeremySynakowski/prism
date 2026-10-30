@@ -53,7 +53,7 @@ function itwUncite(x, f) {
 async function itwDelete() {
   const x = itwCur(); if (!x) return;
   const n = itwUses(x).length;
-  if (!await confirmBox(`Supprimer l’entretien « ${itwName(x)} » ?${n ? `\nIl n’étaiera plus les ${n} hypothèse(s) qui le citent.` : ''}`)) return;
+  if (!await confirmBox(`Supprimer l’entretien « ${itwName(x)} » ?${n ? `\nIl n’étaiera plus les ${plural(n, 'hypothèse')} qui le citent.` : ''}`)) return;
   itwUncite(x); S.interviews = S.interviews.filter(y => y !== x); ITW.sel = null; save(); render();
 }
 // Saisie : enregistrée pendant la frappe, sans redessiner (le curseur reste en place)
