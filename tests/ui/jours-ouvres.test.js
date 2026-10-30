@@ -1,0 +1,55 @@
+// Jours ouvrés (lundi à vendredi) : isWorkDay, workDays, addWorkDays, daysUntil (commun.js), durée d'un sprint (fcDays),
+// dates probables (fcDates), temps du sprint (sprTime), délais des rappels (tdDays). Un week-end compte comme le vendredi.
+// Fonctions pures appelées dans la page : aucune connexion à Jira. La date du jour est figée par le faux serveur (un mercredi).
+const { chromium } = require('playwright');
+const ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+(async () => {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  await p.goto(URL0); await p.waitForSelector('nav.tabs');
+  const ev = (f, a) => p.evaluate(f, a);
+  // 2026-11-02 lundi, 03 mardi, 04 mercredi, 05 jeudi, 06 vendredi, 07 samedi, 08 dimanche, 09 lundi, 13 vendredi, 16 lundi
+  ok('Date du jour figée par le faux serveur (mercredi 2026-11-04)', await ev(() => todayS() === '2026-11-04' && new Date().getDay() === 3));
+  ok('isWorkDay : lundi à vendredi oui, samedi et dimanche non', JSON.stringify(await ev(() => ['2026-11-02', '2026-11-06', '2026-11-07', '2026-11-08', '2026-11-09'].map(isWorkDay))) === '[true,true,false,false,true]');
+  ok('isWorkDay : jours d’avant 1970 et d’une autre année', await ev(() => isWorkDay('1969-12-31') && !isWorkDay('1969-12-28') && isWorkDay('2028-02-29') && !isWorkDay('2027-01-02')));
+  const wd = await ev(() => [['2026-11-02', '2026-11-03'], ['2026-11-06', '2026-11-09'], ['2026-11-07', '2026-11-09'], ['2026-11-08', '2026-11-09'], ['2026-11-02', '2026-11-16'],
+    ['2026-11-04', '2026-11-04'], ['2026-11-07', '2026-11-08'], ['2026-11-09', '2026-11-04'], ['2026-11-04', '2026-11-18']].map(([a, c]) => workDays(a, c)));
+  ok('workDays : lundi → mardi 1, vendredi → lundi 1, samedi → lundi 1, 2 semaines 10, le week-end ne compte pas, négatif avant', JSON.stringify(wd) === '[1,1,1,1,10,0,0,-3,10]', JSON.stringify(wd));
+  const aw = await ev(() => [['2026-11-04', 1], ['2026-11-06', 1], ['2026-11-04', 3], ['2026-11-04', 10], ['2026-11-07', 1], ['2026-11-08', 0], ['2026-11-07', 0], ['2026-11-09', -1], ['2026-11-04', -3], ['2026-11-04', 0]].map(([s, k]) => addWorkDays(s, k)));
+  ok('addWorkDays : saute le week-end, jamais un samedi ni un dimanche, le week-end part du vendredi', JSON.stringify(aw) === JSON.stringify(['2026-11-05', '2026-11-09', '2026-11-09', '2026-11-18', '2026-11-09', '2026-11-06', '2026-11-06', '2026-11-06', '2026-10-30', '2026-11-04']), JSON.stringify(aw));
+  ok('addWorkDays et workDays sont réciproques sur 400 jours', await ev(() => { let s = '2026-11-02'; for (let k = 0; k < 400; k++, s = addDays(s, 1)) for (const j of [-23, -1, 0, 1, 7, 30]) { const r = addWorkDays(s, j); if (!isWorkDay(r) || (isWorkDay(s) && workDays(s, r) !== j)) return false; } return true; }));
+  ok('daysUntil : jamais 0 pour une autre date (échéance un samedi → demain si on est vendredi)', JSON.stringify(await ev(() => [daysUntil('2026-11-04', '2026-11-04'), daysUntil('2026-11-07', '2026-11-06'), daysUntil('2026-11-05'), daysUntil('2026-11-09', '2026-11-06'), daysUntil('2026-11-03')])) === '[0,1,1,1,-1]');
+
+  // Durée d'un sprint : jours ouvrés entre le début et la fin (14 jours calendaires = 10), sinon semaines × 5
+  const fd = await ev(() => {
+    const h = (a, c) => [{ name: 'A', start: a, end: c, pts: 1 }];
+    const r = [fcDays(h('2026-10-05', '2026-10-19')).n, fcDays(h('2026-10-05', '2026-10-16')).n, fcDays(h('2026-10-05', '2026-10-26')).n];
+    S.settings.forecast.weeks = 3; r.push(fcDays([]).n, fcDays([]).jira); S.settings.forecast.weeks = 2; return r;
+  });
+  ok('fcDays : sprint Jira lundi → lundi 10, lundi → vendredi 9, lundi → lundi à 3 semaines 15 ; réglage 3 semaines = 15', JSON.stringify(fd) === '[10,9,15,15,false]', JSON.stringify(fd));
+  // Date probable : jamais un week-end, sprints × durée en jours ouvrés
+  const fc = await ev(() => {
+    const v = { src: 'manual', low: 5, high: 10, days: { n: 10, jira: false } }, out = [];
+    ['2026-11-04', '2026-11-06', '2026-11-07', '2026-11-09'].forEach(t => { const r = fcDates({ target: '' }, 20, v, t); out.push(r.opt, r.pes); });
+    return out;
+  });
+  ok('fcDates : 2 sprints de 10 jours depuis un mercredi → +20 jours ouvrés, 4 sprints → +40 ; depuis un week-end, comme le vendredi',
+    JSON.stringify(fc) === JSON.stringify(['2026-12-02', '2026-12-30', '2026-12-04', '2027-01-01', '2026-12-04', '2027-01-01', '2026-12-07', '2027-01-04']), JSON.stringify(fc));
+  ok('Dates probables toujours un jour ouvré', await ev(() => { const v = { src: 'manual', low: 3, high: 7, days: { n: 10, jira: false } }; for (let k = 0; k < 60; k++) for (const l of [1, 9, 40]) { const r = fcDates({ target: '' }, l, v, addDays('2026-11-02', k)); if (!isWorkDay(r.opt) || !isWorkDay(r.pes)) return false; } return true; }));
+  // Temps du sprint : jours restants / écoulés en jours ouvrés
+  const st = await ev(() => ['2026-11-05', '2026-11-06', '2026-11-07', '2026-11-09', '2026-11-10'].map(t => { const x = sprTime({ start: '2026-10-26', end: '2026-11-09' }, t); return [x.len, x.left, x.elapsed]; }));
+  ok('sprTime : sprint du 26/10 au 09/11 (10 jours) ; jeudi 6 jours restants… dimanche 1, lundi dernier jour, mardi fin dépassée', JSON.stringify(st) === '[[10,2,8],[10,1,9],[10,1,9],[10,0,10],[10,-1,11]]', JSON.stringify(st));
+  ok('sprWhen : « dans 2 j » pour un jeudi + 2 jours ouvrés, vendredi → lundi = 1 jour', await ev(() => sprWhen('2026-11-06') === 'dans 2 j' && sprWhen('2026-11-04') === 'aujourd’hui' && sprWhen('2026-11-03') === 'il y a 1 j'));
+  // Rappels : les délais comptent en jours ouvrés
+  ok('tdDays : vendredi → lundi = 1 jour, mercredi → mercredi suivant = 5, pas de jour de week-end', JSON.stringify(await ev(() => [tdDays('2026-11-09', '2026-11-06'), tdDays('2026-11-11', '2026-11-04'), tdDays('2026-11-03', '2026-11-06')])) === '[1,5,-3]');
+  ok('tdIn : fenêtre de 14 à 30 jours ouvrés écoulés', JSON.stringify(await ev(() => ['2026-10-16', '2026-10-15', '2026-09-23', '2026-09-22'].map(d => tdIn(d, '2026-11-04', [14, 30])))) === '[false,true,true,false]');
+  const kn = await ev(() => ['2026-11-06', '2026-11-16', '2026-11-04'].map(d => homeKpiNext({ date: d, label: 'Jalon' }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')));
+  ok('Prochaine échéance : J-2 (vendredi), J-8 (lundi suivant, week-end non compté), aujourd’hui', kn[0].includes('J-2') && kn[1].includes('J-8') && kn[2].includes('Aujourd’hui') && kn[0].includes('Bientôt') && !kn[1].includes('Bientôt'), JSON.stringify(kn));
+  ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });

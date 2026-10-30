@@ -62,7 +62,7 @@ function homeKpiHealth(h) {
 function homeKpiNext(next) {
   const act = 'data-act="goto" data-tab="roadmap"';
   if (!next) return homeKpi('next', act, 'Prochaine échéance', '–', 'Aucun jalon à venir');
-  const k = d2n(next.date) - d2n(todayS());
+  const k = Math.max(0, daysUntil(next.date));
   // Barre « 14 jours avant l'échéance » : pleine le jour J (au-delà de 14 jours, vide)
   const soon = k <= 7, bar = homeBar(100 - Math.min(k, 14) / 14 * 100, soon ? 'warn' : '', k ? `Dans ${plural(k, 'jour')}` : 'Aujourd’hui');
   return homeKpi('next', act, 'Prochaine échéance', k ? `J-${k}` : 'Aujourd’hui', `${soon ? `<span class="home-warn">${ico('bell')} Bientôt</span> ` : ''}<b>${esc(next.label)}</b> · ${frDate(next.date)}`, bar, soon ? 'soon' : '');
@@ -89,8 +89,8 @@ function homeWeek(d) {
 function homeSprintDay(r) {
   const x = r && !r.need && r.active.find(s => isDate(s.start) && isDate(s.end));
   if (!x) return '';
-  const t = d2n(todayS()), len = Math.max(1, d2n(x.end) - d2n(x.start)), k = Math.min(len, t - d2n(x.start) + 1);
-  return t >= d2n(x.start) && t <= d2n(x.end) ? `jour ${k} sur ${len} du ${esc(x.name)}` : '';
+  const t = todayS(), len = Math.max(1, workDays(x.start, x.end)), k = Math.min(len, workDays(x.start, t) + 1);
+  return t >= x.start && t <= x.end ? `jour ${k} sur ${len} du ${esc(x.name)}` : '';
 }
 function homeHello(r) {
   const now = new Date(), name = jiraSess.authenticated ? String(jiraSess.name || '').trim() : '';
@@ -185,7 +185,7 @@ function homeMilestones(up) {
   const t = todayS(), from = addDays(t, -HOME_DELIVERED);
   const done = S.slices.filter(r => relClosed(r) && r.delivered >= from).sort((a, b) => a.delivered.localeCompare(b.delivered));
   const list = up.slice(0, HOME_MS);
-  const when = d => { const k = d2n(d) - d2n(t); return k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : `dans ${k} j`; };
+  const when = d => { const k = daysUntil(d, t); return k === 0 ? 'aujourd’hui' : k === 1 ? 'demain' : `dans ${k} j`; };
   const doneLi = r => `<li class="home-ms-done" title="Release clôturée"><b>${ico('check')} ${esc(r.name)}</b> <span>Release livrée</span><span class="home-right">Livrée le ${frDate(r.delivered)}</span></li>`;
   const body = list.length || done.length ? `<ul class="home-list">${done.map(doneLi).join('')}${list.map(m => `<li><b>${esc(m.label)}</b> <span class="muted">${esc(m.kind || '')}</span><span class="home-right">${frDate(m.date)} · ${when(m.date)}</span>${m.rel ? homeRelBar(m.rel) : ''}</li>`).join('')}</ul>`
     : '<p class="muted">Aucun jalon à venir : ajoutez-en dans la Roadmap.</p>';

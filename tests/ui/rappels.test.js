@@ -34,7 +34,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // Remise à zéro : dates relatives des sprints (début, fin), rien de saisi, aucune release, toute la liste affichée
   const setup = o => p.evaluate(o => {
-    const d = k => k === null || k === undefined ? '' : addDays(todayS(), k);
+    const d = k => k === null || k === undefined ? '' : addWorkDays(todayS(), k);
     Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => {
       const k = o.dates && o.dates[s.name];
       if (k) { s.start = d(k[0]); s.end = d(k[1]); }
@@ -51,7 +51,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const ids = async () => (await rem()).map(x => x.id);
   const has = async id => (await ids()).includes(id);
   const one = async id => (await rem()).find(x => x.id === id);
-  const t = await p.evaluate(() => todayS()), day = k => p.evaluate(k => addDays(todayS(), k), k);
+  const t = await p.evaluate(() => todayS()), day = k => p.evaluate(k => addWorkDays(todayS(), k), k);
   const short = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
   const PL = 'planning|Sprint 13', RV = 'review|Sprint 12';
 
@@ -148,8 +148,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Le lendemain : le rappel fait disparaît', !(await has(RV)));
   // Le sprint suivant n'est pas masqué : le Sprint 13 devient le sprint en cours et se termine demain
   await p.evaluate(() => { Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => {
-    if (s.name === 'Sprint 12') { s.state = 'closed'; s.end = addDays(todayS(), -9); }
-    if (s.name === 'Sprint 13') { s.state = 'active'; s.start = addDays(todayS(), -13); s.end = addDays(todayS(), 1); } })); render(); });
+    if (s.name === 'Sprint 12') { s.state = 'closed'; s.end = addWorkDays(todayS(), -9); }
+    if (s.name === 'Sprint 13') { s.state = 'active'; s.start = addWorkDays(todayS(), -13); s.end = addWorkDays(todayS(), 1); } })); render(); });
   ok('« C’est fait » ne masque pas l’occurrence suivante (autre sprint)', await has('review|Sprint 13') && !(await has(RV)));
 
   // 5. Refinement : tickets pas prêts, sprint planning dans 7 jours ou moins, aucune séance datée d'ici là
@@ -158,18 +158,18 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Refinement : de J−7 à J, pas avant (J−8) ni après le début du sprint', JSON.stringify(rf) === JSON.stringify({ 8: false, 7: true, 0: true, '-1': false }), JSON.stringify(rf));
   await setup(sp(20, 5)); x = await one('refine|Sprint 13');
   ok('Refinement : texte, tickets pas prêts et date du planning', x.text === 'Planifier une séance de refinement avant le Sprint 13' && /pas prêts?/.test(x.sub) && x.sub.includes(short(await day(5))) && x.btns[0] === 'Planifier', JSON.stringify(x));
-  await p.evaluate(() => { S.refinement.sessions.push({ id: 's1', date: addDays(todayS(), 3), title: '', items: [{ key: 'PAY-106', status: '' }], created: 1 }); render(); });
+  await p.evaluate(() => { S.refinement.sessions.push({ id: 's1', date: addWorkDays(todayS(), 3), title: '', items: [{ key: 'PAY-106', status: '' }], created: 1 }); render(); });
   x = await one('refine|Sprint 13');
   ok('Séance datée dans la fenêtre : rappel coché avec sa preuve', x.done && x.sub === `Séance planifiée le ${short(await day(3))}`, JSON.stringify(x));
-  await p.evaluate(() => { S.refinement.sessions[0].date = addDays(todayS(), 6); render(); });
+  await p.evaluate(() => { S.refinement.sessions[0].date = addWorkDays(todayS(), 6); render(); });
   ok('Séance après le sprint planning : pas dans la fenêtre, rappel à faire', !(await one('refine|Sprint 13')).done);
-  await p.evaluate(() => { S.refinement.sessions[0].date = addDays(todayS(), -1); render(); });
+  await p.evaluate(() => { S.refinement.sessions[0].date = addWorkDays(todayS(), -1); render(); });
   ok('Séance passée : pas dans la fenêtre, rappel à faire', !(await one('refine|Sprint 13')).done);
 
   // 6. Séance de refinement aujourd'hui ou demain sans aucune Story rattachée
   await setup(sp(20, 30));
   const ag = {};
-  for (const k of [0, 1, 2, -1]) { await p.evaluate(k => { S.refinement.sessions = [{ id: 'ag', date: addDays(todayS(), k), title: 'Paiement <b>1</b>', items: [], created: 1 }]; render(); }, k); ag[k] = await has('agenda|ag'); }
+  for (const k of [0, 1, 2, -1]) { await p.evaluate(k => { S.refinement.sessions = [{ id: 'ag', date: addWorkDays(todayS(), k), title: 'Paiement <b>1</b>', items: [], created: 1 }]; render(); }, k); ag[k] = await has('agenda|ag'); }
   ok('Séance sans Story : aujourd’hui ou demain seulement', JSON.stringify(ag) === JSON.stringify({ 0: true, 1: true, 2: false, '-1': false }), JSON.stringify(ag));
   await p.evaluate(() => { S.refinement.sessions[0].date = todayS(); S.refinement.sessions[0].items = []; render(); });
   x = await one('agenda|ag');

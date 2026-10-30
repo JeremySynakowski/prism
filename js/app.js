@@ -85,7 +85,7 @@ const ACT = {
   'rm-print': () => printDoc(roadmapExport()),
   'rm-help': a => rmHelp(a.dataset.sec),
   'rel-help': a => relHelp(a.dataset.sec),
-  'tl-place': a => { const l = L(a.dataset.key), s = todayS(); l.start = s; l.end = addDays(s, 55); save(); render(); },
+  'tl-place': a => { const l = L(a.dataset.key), s = todayS(); l.start = s; l.end = addWorkDays(s, 40); save(); render(); },
   'ms-new': () => msModal(null),
   'ms-edit': a => msModal(S.milestones.find(m => m.id === a.dataset.ms)),
   'ms-versions': () => versionsToMilestones(),

@@ -50,7 +50,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const vel = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('Vélocité calculée sur les 3 derniers sprints terminés (le sprint 8 est écarté)', vel.includes('10 à 16 points par sprint') && vel.includes('3 derniers sprints terminés')
     && vel.includes('Sprint 9 : 10') && vel.includes('Sprint 10 : 12') && vel.includes('Sprint 11 : 16') && !vel.includes('Sprint 8'), vel);
-  ok('Durée des sprints tirée de leurs dates Jira (14 jours)', vel.includes('sprints de 14 jours') && vel.includes('dates des sprints Jira'), vel);
+  ok('Durée des sprints tirée de leurs dates Jira (10 jours ouvrés)', vel.includes('sprints de 10 jours') && vel.includes('dates des sprints Jira'), vel);
 
   // R1 : 8 tickets ouverts sur 14 (un sans estimation), 10 points restants, 9 terminés ; 1 sprint ; prévue dans 10 jours → rouge
   let r = await row('v:R1');
@@ -172,13 +172,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('settings'); await setFc('weeks', 3); await setFc('source', 'auto');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
-  ok('Retour à l’historique : durée des sprints Jira prioritaire sur la durée saisie', v.includes('10 à 16 points par sprint') && v.includes('sprints de 14 jours'), v);
+  ok('Retour à l’historique : durée des sprints Jira prioritaire sur la durée saisie', v.includes('10 à 16 points par sprint') && v.includes('sprints de 10 jours'), v);
 
   // 5. Données anciennes : tickets lus sans historique de sprint (avant cette version)
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { delete i.sprints; }); jiraDirty = true; save(); render(); });
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
-  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 21 jours') && r.date.endsWith('dans 5 à 8 sprints')
+  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 15 jours') && r.date.endsWith('dans 5 à 8 sprints')
     && r.date.includes(await day(105)) && r.date.includes(await day(168)), v + ' ' + JSON.stringify(r));
   await tab('settings'); await setFc('low', ''); await setFc('high', '');
   await tab('releases');

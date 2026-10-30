@@ -14,9 +14,16 @@ SP9 = {"id": 9, "name": "Sprint 9", "state": "closed"}; SP10 = {"id": 10, "name"
 SPRINTS = {"PAY-10": [SP12], "PAY-11": [SP11, SP13]}
 I = []
 # Date de création (champ « created ») : récente pour tous, sauf ce que change la variante « sante »
-import time as _t
-ago = lambda d: _t.strftime('%Y-%m-%dT09:00:00.000+0200', _t.localtime(_t.time() - d * 86400))
-day = lambda d: _t.strftime('%Y-%m-%d', _t.localtime(_t.time() + d * 86400))
+import time as _t, datetime as _dt
+# Date du jour figée (PRISM_TEST_TODAY=AAAA-MM-JJ, un mercredi dans run-tests.sh) : les résultats en jours ouvrés ne dépendent plus du jour où le test tourne.
+# L'heure garde son cours ; le même décalage est appliqué à Date dans la page (voir la page servie) et aux dates calculées ici.
+_fix = os.environ.get('PRISM_TEST_TODAY', '')
+_off = 0
+if _fix:
+    _n = _dt.datetime.now(); _off = (_dt.datetime.combine(_dt.date.fromisoformat(_fix), _n.time()) - _n).total_seconds()
+_now = lambda: _t.time() + _off
+ago = lambda d: _t.strftime('%Y-%m-%dT09:00:00.000+0200', _t.localtime(_now() - d * 86400))
+day = lambda d: _t.strftime('%Y-%m-%d', _t.localtime(_now() + d * 86400))
 def add(key, summary, t, cat="new", parent=None, **f):
     fields = {"summary": summary, "issuetype": it(t), "status": st(cat), "labels": f.pop("labels", []), "components": [{"name": c} for c in f.pop("components", [])],
               "fixVersions": f.pop("fixVersions", []), "issuelinks": f.pop("links", []), "duedate": f.pop("due", None), "created": f.pop("created", ago(10)),
@@ -158,7 +165,11 @@ class H(http.server.BaseHTTPRequestHandler):
         f = os.path.join(ROOT, rel)
         if not os.path.isfile(f) or not rel.endswith(('.html', '.js', '.css')): return self.send(404, b'', 'text/plain')
         data = open(f, 'rb').read()
-        if f.endswith('.html'): data = data.replace(b'__OUTIL_PO_KEY__', KEY.encode()); ct = 'text/html; charset=utf-8'
+        if f.endswith('.html'):
+            data = data.replace(b'__OUTIL_PO_KEY__', KEY.encode()); ct = 'text/html; charset=utf-8'
+            if _fix:
+                clock = ('<script>(function(){var R=Date,o=%d;window.Date=class extends R{constructor(...a){a.length?super(...a):super(R.now()+o)}static now(){return R.now()+o}};})();</script>' % int(_off * 1000)).encode()
+                data = data.replace(b'<head>', b'<head>' + clock, 1)
         elif f.endswith('.css'): ct = 'text/css; charset=utf-8'
         else: ct = 'application/javascript'
         self.send(200, data, ct)

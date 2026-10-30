@@ -96,6 +96,17 @@ const DAY = 86400000;
 const d2n = s => Math.floor(Date.parse(s + 'T00:00:00Z') / DAY);
 const n2d = n => new Date(n * DAY).toISOString().slice(0, 10);
 const addDays = (s, k) => n2d(d2n(s) + k);
+/* Jours ouvrés : du lundi au vendredi (jours fériés non pris en compte). isWorkDay est le seul endroit qui décide : un jour férié s'y ajouterait.
+   Un samedi ou un dimanche compte comme le vendredi précédent (rien ne s'écoule). Les durées affichées sont en jours ouvrés. */
+const isWorkDay = s => ((d2n(s) + 3) % 7 + 7) % 7 < 5;
+// Rang d'un jour dans la suite des jours ouvrés (le week-end prend le rang du vendredi)
+const workIdx = s => { const m = d2n(s) + 3, w = Math.floor(m / 7); return w * 5 + Math.min(m - w * 7, 4); };
+// Jours ouvrés de a à b (négatif si b précède a) : lundi → mardi = 1, vendredi → lundi = 1, samedi → lundi = 1
+const workDays = (a, b) => workIdx(b) - workIdx(a);
+// Date k jours ouvrés après s (avant si k < 0) : jamais un samedi ni un dimanche
+const addWorkDays = (s, k) => { const i = workIdx(s) + k, w = Math.floor(i / 5); return n2d(w * 7 + (i - w * 5) - 3); };
+// Jours ouvrés de t à d pour l'affichage : jamais 0 si la date n'est pas aujourd'hui (une échéance un week-end reste « demain », pas « aujourd'hui »)
+const daysUntil = (d, t = todayS()) => { const k = workDays(t, d); return k || (d > t ? 1 : d < t ? -1 : 0); };
 const todayS = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const frDate = s => s ? new Date(String(s).length === 10 ? s + 'T12:00:00' : s).toLocaleDateString('fr-FR') : '';
 const monthStart = s => s.slice(0, 8) + '01';

@@ -40,7 +40,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : autre sprint à venir signalé', card.includes('1 autre sprint à venir'), card);
   ok('Accueil : la carte « Prochain sprint » ne parle plus du sprint en cours', !card.includes('Sprint 12') && !card.includes('déborder'), card);
   const cur = await txt('#home-sprint-active');
-  ok('Accueil : carte « Sprint en cours » (titre, nom, jour 13 sur 14, 2 jours restants)', cur.includes('Sprint en cours') && cur.includes('Sprint 12') && cur.includes('jour 13 sur 14') && cur.includes('2 jours restants'), cur);
+  ok('Accueil : carte « Sprint en cours » (titre, nom, jour 9 sur 10, 2 jours restants)', cur.includes('Sprint en cours') && cur.includes('Sprint 12') && cur.includes('jour 9 sur 10') && cur.includes('2 jours restants'), cur);
   ok('Accueil : carte « Sprint en cours », avancement en tickets terminés et en points', /\d+ \/ \d+ tickets? terminés?/.test(cur) && /\d+ \/ \d+ pts?/.test(cur) && await p.locator('#home-sprint-active .home-bar').count() === 1, cur);
   ok('Accueil : carte « Sprint en cours », tickets à surveiller (ou rien à surveiller)', /\d+ tickets? à surveiller|Rien à surveiller/.test(cur), cur);
   const sm = await p.evaluate(() => { const m = suiviModel('Sprint 12'); return { done: m.finished.length, total: m.total, pts: m.doneBase, base: m.base }; });
@@ -49,7 +49,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : carte « Sprint en cours » : mène à l’onglet Suivi du sprint', await p.locator('#home-sprint-active [data-act="goto"][data-tab="suivi"]').count() === 1);
   ok('Accueil : capacité présentée comme une estimation', card.includes('estim'), card);
   const hd = await txt('#home-day');
-  ok('Accueil : jour du sprint en cours dans l’en-tête (Sprint 12, commencé il y a 12 jours)', hd.includes('jour 13 sur 14 du Sprint 12'), hd);
+  ok('Accueil : jour du sprint en cours dans l’en-tête (Sprint 12, du 23/10 au 06/11)', hd.includes('jour 9 sur 10 du Sprint 12'), hd);
   const kpi = await txt('#kpi-sprint');
   ok('Accueil : indicateur du sprint, points face à la capacité et verdict', kpi.includes('Sprint 13') && kpi.includes('17 / 10 à 16 pts') && kpi.includes('Trop chargé')
     && kpi.includes('3 tickets pas prêts') && await p.locator('#kpi-sprint .home-gauge.over').count() === 1, kpi);
