@@ -28,9 +28,30 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
   ok('Backlog lu', await p.evaluate(() => S.order.length) === 49);
 
-  // Rangement des menus : « Sprint » séparé de « Gestion du backlog », un seul réglage de lecture de Jira (onglet Jira)
+  // Rangement des menus par cadence du PO (Discovery, Backlog, Roadmap & releases, Sprint, Configuration), un seul réglage de lecture de Jira (onglet Jira)
   const grp = g => p.$$eval(`nav.tabs .tab-group[data-group="${g}"] button[data-tab]`, l => l.map(x => x.dataset.tab).join(','));
-  ok('Menu « Gestion du backlog » : WSJF, Roadmap, Releases, Story map, INVEST', await grp('backlog') === 'wsjf,roadmap,releases,storymap,invest', await grp('backlog'));
+  ok('Menu « Discovery » : fiches, entretiens, expériences', await grp('discovery') === 'discovery,interviews,experiences', await grp('discovery'));
+  ok('Menu « Backlog » : WSJF, INVEST, Refinement', await grp('backlog') === 'wsjf,invest,refinement', await grp('backlog'));
+  ok('Menu « Roadmap & releases » : Roadmap, Releases, Story map', await grp('roadmap') === 'roadmap,releases,storymap', await grp('roadmap'));
+  ok('Menu « Configuration » : Jira, Réglages', await grp('config') === 'jira,settings', await grp('config'));
+  ok('Bandeau : Accueil, cinq menus et Documents, dans l’ordre', JSON.stringify(await p.$$eval('nav.tabs > button, nav.tabs > .tab-group', l => l.map(x => x.matches('button') ? x.dataset.tab : x.dataset.group)))
+    === '["home","discovery","backlog","roadmap","sprint","docs","config"]');
+  ok('Titres de menu : Discovery, Backlog, Roadmap & releases, Sprint, Configuration', JSON.stringify(await p.$$eval('nav.tabs .tab-group-btn', l => l.map(b => { const c = b.cloneNode(true); c.querySelector('.cur').remove(); return c.textContent.trim(); })))
+    === '["Discovery","Backlog","Roadmap & releases","Sprint","Configuration"]');
+  ok('Chaque onglet du menu a un libellé court distinct du titre du menu', await p.$$eval('nav.tabs .tab-menu button[data-tab]', l => l.every(b => b.dataset.short && (() => { const c = b.closest('.tab-group').querySelector('.tab-group-btn').cloneNode(true); c.querySelector('.cur').remove(); return b.dataset.short !== c.textContent.trim(); })())));
+  // Portable (1366 px), titre de menu le plus long : l'état de Jira reste lisible, bandeau sur une ligne
+  await p.setViewportSize({ width: 1366, height: 768 }); await tab('storymap');
+  const fit = await p.evaluate(() => { const s = document.querySelector('#sync-short'), h = document.querySelector('header.top'), n = document.querySelector('nav.tabs');
+    return { cut: s.scrollWidth > s.clientWidth + 1, h: h.getBoundingClientRect().height, title: document.querySelector('.tab-group.on .tab-group-btn').textContent.replace(/\s+/g, ' ').trim() }; });
+  ok('1366 px : titre de menu réduit, état de Jira non tronqué, bandeau sur une ligne', !fit.cut && fit.h < 70 && fit.title.includes('Story map'), JSON.stringify(fit));
+  await p.setViewportSize({ width: 1500, height: 1000 }); await tab('jira');
+  // Clavier : Tab atteint le titre de chaque menu, Entrée l'ouvre, Échap le referme
+  await p.focus('nav.tabs .tab-group[data-group="roadmap"] .tab-group-btn'); await p.keyboard.press('Enter');
+  ok('Clavier : Entrée ouvre le menu « Roadmap & releases » et ses entrées se tabulent', await p.locator('nav.tabs .tab-group[data-group="roadmap"] .tab-menu').isVisible());
+  await p.keyboard.press('Tab');
+  ok('Clavier : Tab va à la première entrée du menu', await p.evaluate(() => document.activeElement.dataset.tab) === 'roadmap');
+  await p.keyboard.press('Escape'); await p.mouse.move(5, 600);
+  ok('Clavier : Échap referme le menu', !(await p.locator('nav.tabs .tab-group[data-group="roadmap"] .tab-menu').isVisible()));
   ok('Menu « Sprint » : planning, suivi, review', await grp('sprint') === 'planning,suivi,review', await grp('sprint'));
   ok('Libellé « Priorisation WSJF » dans le bandeau et la page', (await p.textContent('nav.tabs button[data-tab="wsjf"]')).trim() === 'Priorisation WSJF');
   ok('Onglet Jira : section « Synchronisation avec Jira » (fréquence et lecture à l’ouverture)', (await p.textContent('#view')).includes('Synchronisation avec Jira')

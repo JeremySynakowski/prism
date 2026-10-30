@@ -22,7 +22,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // Lecture du backlog (variante « sprint » : Sprint 12 en cours, Sprint 13 et 14 à venir, tickets pas prêts dans le Sprint 13)
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
-  await p.click('nav.tabs button[data-tab="jira"]');
+  await p.hover('nav.tabs .tab-group[data-group="config"]'); await p.click('nav.tabs button[data-tab="jira"]');
   await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');

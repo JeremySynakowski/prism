@@ -1,4 +1,4 @@
-// Onglet « Releases » (menu « Gestion du backlog », juste après « Roadmap ») : la prévision de release, autrefois
+// Onglet « Releases » (menu « Roadmap & releases », juste après « Roadmap ») : la prévision de release, autrefois
 // panneau de l'onglet Roadmap ouvert par le bouton « Prévision de release », a son propre onglet. Même contenu
 // (section #forecast), même fonctionnement ; liens croisés « Voir sur la frise » / « Releases » ; aide propre à
 // l'onglet, avec renvoi depuis l'aide de la Roadmap ; invitation à connecter Jira tant que le backlog n'est pas lu.
@@ -23,7 +23,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const on = t => p.locator(`nav.tabs button.on[data-tab="${t}"]`).count();
   const text = async sel => (await p.textContent(sel)).replace(/\s+/g, ' ');
 
-  // 1. Menu « Gestion du backlog » : « Releases » juste après « Roadmap »
+  // 1. Menu « Roadmap & releases » : « Releases » juste après « Roadmap »
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
   const menu = await p.$$eval('nav.tabs .tab-group', gs => gs.map(g => [...g.querySelectorAll('button[data-tab]')].map(x => `${x.dataset.tab}:${x.dataset.short}:${x.textContent.trim()}`)));
   const backlog = menu.find(l => l.some(x => x.startsWith('roadmap:'))) || [];

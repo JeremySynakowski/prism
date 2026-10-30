@@ -1,4 +1,4 @@
-// Onglet Sprint planning (menu Gestion du backlog) : objectif du sprint (repris de Jira), capacité (vélocité × disponibilité),
+// Onglet Sprint planning (menu Sprint) : objectif du sprint (repris de Jira), capacité (vélocité × disponibilité),
 // proposition de tickets dans l'ordre du backlog avec cumul et ligne de capacité, Definition of Ready, écarts avec le sprint Jira,
 // engagement figé, copie du plan, sprint pas encore dans Jira, forme contrôlée au chargement. Variante « sprint » du faux serveur.
 // Ajout d'un ticket par sa clé ou par recherche, retrait ; « Figer l'engagement » met à jour le sprint Jira après aperçu et

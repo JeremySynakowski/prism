@@ -1,4 +1,4 @@
-// Onglet Sprint review (menu Gestion du backlog) : sprint en cours ou terminé, objectif et verdict, tickets terminés
+// Onglet Sprint review (menu Sprint) : sprint en cours ou terminé, objectif et verdict, tickets terminés
 // regroupés par Feature, non terminés, comparaison avec l'engagement figé au sprint planning (ajoutés, retirés), retours
 // des parties prenantes, releases (prévision), compte rendu copié, forme contrôlée au chargement. Variante « sprint » du
 // faux serveur. Aucune requête ni écriture Jira de plus.

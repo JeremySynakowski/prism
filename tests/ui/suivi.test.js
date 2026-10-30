@@ -1,4 +1,4 @@
-// Onglet Suivi du sprint (menu Gestion du backlog, entre Sprint planning et Sprint review) : sprint en cours, objectif, jours
+// Onglet Suivi du sprint (menu Sprint, entre Sprint planning et Sprint review) : sprint en cours, objectif, jours
 // restants, avancement (points, tickets) face à l'engagement figé au sprint planning (engagés terminés / en cours / à faire,
 // ajoutés, retirés), rythme, tickets à surveiller, état vide sans sprint actif, lien vers la Sprint review. Variante « sprint » du
 // faux serveur (Sprint 12 actif : début il y a 12 jours, fin dans 2 jours). Lecture seule : aucune requête Jira de plus.

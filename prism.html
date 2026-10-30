@@ -14,14 +14,28 @@
   <nav class="tabs" aria-label="Sections">
     <button data-tab="home">Accueil</button>
     <!-- data-short : le mot qui distingue l’onglet, sans le nom du menu (affiché dans le titre du menu : « Sprint · Suivi ») -->
+    <div class="tab-group" data-group="discovery">
+      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Discovery<span class="cur"></span> <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
+      <div class="tab-menu" role="menu">
+        <button data-tab="discovery" data-short="Cadrage" role="menuitem">Fiches de cadrage</button>
+        <button data-tab="interviews" data-short="Entretiens" role="menuitem">Entretiens</button>
+        <button data-tab="experiences" data-short="Expériences" role="menuitem">Expériences</button>
+      </div>
+    </div>
     <div class="tab-group" data-group="backlog">
-      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Gestion du backlog<span class="cur"></span> <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
+      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Backlog<span class="cur"></span> <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
       <div class="tab-menu" role="menu">
         <button data-tab="wsjf" data-short="WSJF" role="menuitem">Priorisation WSJF</button>
+        <button data-tab="invest" data-short="INVEST" role="menuitem">Découpage INVEST</button>
+        <button data-tab="refinement" data-short="Refinement" role="menuitem">Refinement</button>
+      </div>
+    </div>
+    <div class="tab-group" data-group="roadmap">
+      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Roadmap<span class="gn-x"> &amp; releases</span><span class="cur"></span> <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
+      <div class="tab-menu" role="menu">
         <button data-tab="roadmap" data-short="Roadmap" role="menuitem">Roadmap</button>
         <button data-tab="releases" data-short="Releases" role="menuitem">Releases</button>
         <button data-tab="storymap" data-short="Story map" role="menuitem">Story map</button>
-        <button data-tab="invest" data-short="INVEST" role="menuitem">Découpage INVEST</button>
       </div>
     </div>
     <div class="tab-group" data-group="sprint">
@@ -32,18 +46,14 @@
         <button data-tab="review" data-short="Review" role="menuitem">Sprint review</button>
       </div>
     </div>
-    <div class="tab-group" data-group="discovery">
-      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Discovery<span class="cur"></span> <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
+    <button data-tab="docs">Documents</button>
+    <div class="tab-group" data-group="config">
+      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Configuration<span class="cur"></span> <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></button>
       <div class="tab-menu" role="menu">
-        <button data-tab="discovery" data-short="Cadrage" role="menuitem">Fiches de cadrage</button>
-        <button data-tab="interviews" data-short="Entretiens" role="menuitem">Entretiens</button>
-        <button data-tab="experiences" data-short="Expériences" role="menuitem">Expériences</button>
-        <button data-tab="refinement" data-short="Refinement" role="menuitem">Refinement</button>
+        <button data-tab="jira" data-short="Jira" role="menuitem">Jira</button>
+        <button data-tab="settings" data-short="Réglages" role="menuitem">Réglages</button>
       </div>
     </div>
-    <button data-tab="docs">Documents</button>
-    <button data-tab="jira">Jira</button>
-    <button data-tab="settings">Réglages</button>
   </nav>
   <div class="spacer"></div>
   <button class="health-pill" id="health-badge" data-act="health" hidden></button>

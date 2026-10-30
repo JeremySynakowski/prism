@@ -13,7 +13,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
-  // Onglet : directement, ou via le menu « Gestion du backlog » / « Discovery » (ouvert au survol)
+  // Onglet : directement, ou via son menu (ouvert au survol)
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   // Attend la fin d'une lecture du backlog (bandeau du haut ou onglet Jira)
@@ -619,12 +619,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const menu = g => p.locator(`nav.tabs .tab-group[data-group="${g}"] .tab-menu`);
   ok('Menus fermés par défaut', !(await menu('backlog').isVisible()) && !(await menu('discovery').isVisible()));
   await p.hover('nav.tabs .tab-group[data-group="backlog"]');
-  ok('Survol : le menu « Gestion du backlog » s’ouvre', await menu('backlog').isVisible()
-    && (await menu('backlog').textContent()).replace(/\s+/g, ' ').includes('Priorisation WSJF Roadmap Releases Story map Découpage INVEST'));
+  ok('Survol : le menu « Backlog » s’ouvre', await menu('backlog').isVisible()
+    && (await menu('backlog').textContent()).replace(/\s+/g, ' ').includes('Priorisation WSJF Découpage INVEST Refinement'));
   await p.screenshot({ path: SHOT + '/00-menu.png', clip: { x: 0, y: 0, width: 1500, height: 260 } });
-  await p.click('nav.tabs button[data-tab="roadmap"]');
-  ok('Choix dans le menu : onglet affiché et menu refermé', await p.locator('nav.tabs button.on[data-tab="roadmap"]').count() === 1 && !(await menu('backlog').isVisible())
-    && (await p.textContent('nav.tabs .tab-group.on .tab-group-btn')).includes('Roadmap'));
+  await p.click('nav.tabs button[data-tab="wsjf"]');
+  ok('Choix dans le menu : onglet affiché et menu refermé', await p.locator('nav.tabs button.on[data-tab="wsjf"]').count() === 1 && !(await menu('backlog').isVisible())
+    && (await p.textContent('nav.tabs .tab-group.on .tab-group-btn')).includes('WSJF'));
   await p.mouse.move(5, 600);
   await p.click('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn');
   ok('Clic : le menu « Discovery » s’ouvre', await menu('discovery').isVisible());

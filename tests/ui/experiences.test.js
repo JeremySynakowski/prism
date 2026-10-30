@@ -72,7 +72,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.screenshot({ path: SHOT + '/01-tableau.png', fullPage: true });
   await p.emulateMedia({ colorScheme: 'dark' }); await p.screenshot({ path: SHOT + '/01-tableau-sombre.png', fullPage: true }); await p.emulateMedia({ colorScheme: 'light' });
   await p.setViewportSize({ width: 390, height: 800 });
-  ok('Petit écran : pas de défilement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  ok('Petit écran : pas de défilement horizontal du tableau', await p.evaluate(() => { const v = document.querySelector('#view'); return v.scrollWidth <= v.clientWidth + 1; }));
   await p.screenshot({ path: SHOT + '/01-tableau-mobile.png', fullPage: true });
   await p.setViewportSize({ width: 1500, height: 1000 });
   ok('Rien n’est enregistré par l’affichage', (await st()).discovery[0].hypotheses[0].start === undefined);

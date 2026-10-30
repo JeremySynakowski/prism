@@ -1,4 +1,4 @@
-// Onglet Refinement (menu Discovery) : séances, ordre du jour de Stories, Example Mapping par Story (rangé par clé Jira),
+// Onglet Refinement (menu Backlog) : séances, ordre du jour de Stories, Example Mapping par Story (rangé par clé Jira),
 // statut dans la séance, mode présentation, copie des critères d'acceptation ; retrait de l'atelier de la fiche de cadrage.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -68,11 +68,11 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const imp = (await st()).discovery[0];
   ok('Import d’une fiche exportée avec l’atelier : acceptée, atelier ignoré', imp.title === 'Fiche de la version précédente' && !('rules' in imp) && !('questions' in imp));
 
-  // 2. Onglet Refinement dans le menu Discovery
-  const menuTxt = (await p.textContent('nav.tabs .tab-group[data-group="discovery"] .tab-menu')).replace(/\s+/g, ' ').trim();
-  ok('Menu « Discovery » : entrées « Fiches de cadrage », « Entretiens », « Expériences » et « Refinement », dans cet ordre', menuTxt === 'Fiches de cadrage Entretiens Expériences Refinement', menuTxt);
+  // 2. Onglet Refinement dans le menu Backlog
+  const menuTxt = (await p.textContent('nav.tabs .tab-group[data-group="backlog"] .tab-menu')).replace(/\s+/g, ' ').trim();
+  ok('Menu « Backlog » : « Priorisation WSJF », « Découpage INVEST » et « Refinement », dans cet ordre', menuTxt === 'Priorisation WSJF Découpage INVEST Refinement', menuTxt);
   await tab('refinement');
-  ok('Titre du menu : « Discovery · Refinement »', (await p.textContent('nav.tabs .tab-group.on .tab-group-btn')).includes('Refinement'));
+  ok('Titre du menu : « Backlog · Refinement »', (await p.textContent('nav.tabs .tab-group.on .tab-group-btn')).includes('Refinement'));
   ok('Aucune séance : message et bouton de création', (await p.textContent('#view')).includes('Aucune séance de refinement') && (await p.textContent('#view')).includes('rien n’est écrit dans Jira'));
   const topH = await p.evaluate(() => $('header.top').getBoundingClientRect().height);
   ok('Bandeau sur une seule ligne (1 500 px) avec l’onglet Refinement', topH < 70, topH + ' px');

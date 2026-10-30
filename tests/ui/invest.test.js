@@ -29,7 +29,7 @@ function parseCsv(t) {
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
-  // Onglet : directement, ou via le menu « Gestion du backlog » / « Discovery » (ouvert au survol)
+  // Onglet : directement, ou via son menu (ouvert au survol)
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const card = n => p.locator('.iv-story').nth(n);
