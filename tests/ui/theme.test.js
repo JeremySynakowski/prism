@@ -42,6 +42,15 @@ for (const f of jsFiles.filter(f => f !== 'js/invest-template.js')) fs.readFileS
   if (EMOJI.test(l)) emojiHits.push(`${f}:${i + 1} ${l.trim().slice(0, 50)}`);
 });
 ok('Icônes : plus d’emoji dans l’interface (HTML et JS)', !emojiHits.length, emojiHits.join(' | '));
+// Glyphes servant d'icônes (coche, croix, flèches de bouton, triangles, losange, crayon, chiffres cerclés…) : ico() ou stepNo() à la place.
+// Restent permis : « → » dans le texte (Epic → Feature, début → fin), « ↳ » dans les listes déroulantes (<option>, sans SVG possible).
+const GLYPH = /[✓✔✗✘▾▴▸◂▲▼◆✎↺↻⇄⤓↗←↑↓①-⑳]|\p{Extended_Pictographic}|→\s*<\/(?:button|a)>/u;
+const glyphHits = [];
+for (const f of jsFiles.filter(f => f !== 'js/invest-template.js')) fs.readFileSync(ROOT + '/' + f, 'utf8').split('\n').forEach((l, i) => {
+  if (GLYPH.test(l)) glyphHits.push(`${f}:${i + 1} ${l.trim().slice(0, 60)}`);
+});
+const cssGlyph = [...css.matchAll(/content:\s*(["'])([^"']*)\1/g)].map(m => m[2]).filter(t => GLYPH.test(t));
+ok('Icônes : plus de glyphe ni d’emoji servant d’icône (HTML, JS et contenus CSS)', !glyphHits.length && !cssGlyph.length, [...glyphHits, ...cssGlyph].join(' | '));
 
 // 2. Contrastes des paires de jetons, en clair et en sombre
 const PAIRS = [
@@ -124,6 +133,16 @@ const PAIRS = [
       ok('Icônes : décoratives (aria-hidden) par défaut, libellé accessible si demandé, libellé échappé', ic.deco && ic.labelled && ic.esc, JSON.stringify(ic));
       ok('Icônes : à la taille du texte, de la couleur du texte', ic.size >= 14 && ic.size <= 20 && ic.stroke, JSON.stringify(ic));
       ok('Icônes : nom inconnu sans erreur ; bouton « Synchroniser » du bandeau avec son icône', ic.unknown && ic.sync, JSON.stringify(ic));
+      const ic2 = await p.evaluate(() => {
+        const names = ['caret', 'next', 'right', 'left', 'up', 'down', 'ext', 'swap', 'download', 'reset', 'clip', 'docs', 'idea', 'diamond'];
+        const d = document.createElement('div'); d.innerHTML = stepNo(3) + stepNo('<b>'); document.querySelector('main').appendChild(d);
+        const n = d.querySelector('.step-no'), r = n.getBoundingClientRect();
+        const out = { missing: names.filter(k => !ICONS[k]), step: n.textContent, round: getComputedStyle(n).borderTopLeftRadius !== '0px' && Math.abs(r.width - r.height) < 2,
+          esc: d.innerHTML.includes('&lt;b&gt;'), carets: document.querySelectorAll('.tab-group-btn svg.ico, .hdr-caret svg.ico').length };
+        d.remove(); return out;
+      });
+      ok('Icônes : flèches, menus, lien externe, losange… dans ico() ; menus du bandeau avec leur flèche SVG', !ic2.missing.length && ic2.carets === 3, JSON.stringify(ic2));
+      ok('Numéro d’étape (stepNo) : chiffre dans un rond, échappé', ic2.step === '3' && ic2.round && ic2.esc, JSON.stringify(ic2));
     }
     // Composants : surfaces plates, ombre réservée à ce qui flotte, cibles de 32 px, segment choisi lisible sans la couleur
     const co = await p.evaluate(() => {

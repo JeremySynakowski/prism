@@ -58,6 +58,9 @@ a { color: var(--accent); }
 /* Icônes (ico(), commun.js) : SVG en ligne, trait de la couleur du texte, à la taille du texte */
 .ico { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .ico .f { fill: currentColor; stroke: none; }
+/* Numéro d'étape (stepNo(), commun.js) : chiffre dans un rond, de la couleur du texte */
+.step-no { display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; padding: 0 .2em; border: 1.5px solid currentColor; border-radius: 999px;
+  font-size: var(--t-2xs); font-weight: 600; line-height: 1; vertical-align: .1em; }
 header.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); flex-wrap: wrap; }
 .brand { font-weight: 600; font-size: var(--t-lg); display: flex; align-items: center; gap: 8px; margin-right: 10px; }
 .brand .logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-size: var(--t-sm); }
@@ -273,6 +276,9 @@ td.key, .key { font-family: var(--font-mono); font-size: var(--t-xs); white-spac
 .rm-rank tr[data-tc] td:first-child { padding-left: 10px; }
 /* Prévision de release (onglet Roadmap) : voyant par version / tranche */
 .fc-table td.num, .fc-table th.num { text-align: right; white-space: nowrap; }
+.fc-legend-box { margin: 0 0 8px; font-size: var(--t-sm); }
+.fc-legend-box > summary { cursor: pointer; font-weight: 600; color: var(--muted); margin-bottom: 6px; width: max-content; }
+.fc-legend-box:not([open]) > summary { margin-bottom: 0; }
 .fc-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 8px; padding: 0; font-size: var(--t-sm); }
 .fc-note { margin: 0 0 12px; font-size: var(--t-sm); }
 .fc-vel .muted { font-size: var(--t-sm); margin-top: 2px; }
@@ -346,7 +352,10 @@ table.grid.fc-table td[data-c="name"] { min-width: 240px; }
 .tl-canvas .bar.pt::before { content: ""; position: absolute; left: 2px; top: 50%; width: 11px; height: 11px; border-radius: 2px; background: var(--st-new); transform: translateY(-50%) rotate(45deg); box-shadow: var(--shadow); }
 .tl-canvas .bar.pt.indeterminate::before { background: var(--st-ind); } .tl-canvas .bar.pt.done::before { background: var(--st-done); }
 .tl-canvas .bar.pt span { position: absolute; left: 20px; color: var(--text); padding: 0; overflow: visible; max-width: 260px; text-overflow: ellipsis; }
-.tl-canvas .bar.ovr::after { content: "✎"; position: absolute; right: -14px; top: -2px; font-size: var(--t-2xs); color: var(--muted); }
+.tl-canvas .bar.ovr::after { content: ""; position: absolute; right: -15px; top: 50%; width: 12px; height: 12px; margin-top: -6px; background: var(--muted);
+  /* Crayon de l'icône edit (ico(), commun.js) en masque, de la couleur --muted : dates ajustées dans Prism */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.6 2.4l3 3-8.1 8.1H2.5v-3z'/%3E%3Cpath d='M9 4l3 3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.6 2.4l3 3-8.1 8.1H2.5v-3z'/%3E%3Cpath d='M9 4l3 3'/%3E%3C/svg%3E") center / contain no-repeat; }
 .tl-canvas svg.deps { position: absolute; left: 0; pointer-events: none; z-index: 2; overflow: visible; }
 .tl-canvas svg.deps path { fill: none; stroke-width: 1.6; }
 .tl-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--t-xs); color: var(--muted); margin-top: 10px; align-items: center; }

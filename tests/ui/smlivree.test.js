@@ -1,6 +1,6 @@
 // Story map et releases livrées : une release clôturée (date de livraison saisie) sort de la grille de travail. Ses stories
 // (posées dans sa tranche, ou sans tranche sous une Epic / Feature qui y est rattachée) ne sont plus à placer : un bandeau
-// replié « ✓ MVP · livrée le … · n stories » les résume, dépliable en lecture seule. Plus aucune modification depuis la
+// replié « MVP · livrée le … · n stories » les résume, dépliable en lecture seule. Plus aucune modification depuis la
 // story map (glisser-déposer, détail du ticket, renommage, date prévue, ordre, suppression, tranches depuis les versions),
 // refusée dans le modèle. Effacer la date de livraison la remet dans la grille. Données inchangées, aucune écriture vers Jira.
 const { chromium } = require('playwright');
@@ -69,8 +69,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const ban = p.locator(`.sm-done-rel[data-smdone="${mvp}"]`);
   const sum = (await ban.locator('summary').textContent()).replace(/\s+/g, ' ').trim();
   const n = s10.length + 1;
-  ok('Bandeau replié « ✓ MVP · livrée le … · n stories »', await ban.count() === 1 && !(await ban.evaluate(e => e.open))
-    && sum.startsWith('✓ MVP') && sum.includes(`livrée le ${await day(-2)}`) && sum.includes(`${n} stories`), sum);
+  ok('Bandeau replié « MVP · livrée le … · n stories »', await ban.count() === 1 && !(await ban.evaluate(e => e.open))
+    && sum.startsWith('MVP') && !!await ban.locator('summary svg.ico').count() && sum.includes(`livrée le ${await day(-2)}`) && sum.includes(`${n} stories`), sum);
   ok('Bandeau : story pas terminée signalée', sum.includes('1 non terminée'), sum);
   const okColor = await p.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ok)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; });
   ok('Bandeau en vert (comme sur la roadmap et l’Accueil)', await ban.locator('summary b').evaluate(e => getComputedStyle(e).color) === okColor);
@@ -126,7 +126,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 6. Export HTML : la release livrée résumée
   const dl = p.waitForEvent('download'); await p.click('[data-act="sm-export"]'); const smx = await dl;
   const html = fs.readFileSync(await smx.path(), 'utf8');
-  ok('Export : bandeau de la release livrée, sans sa tranche dans la grille', html.includes('✓ MVP') && !html.includes(`data-lane="${mvp}"`) && !html.includes('data-story='));
+  ok('Export : bandeau de la release livrée, sans sa tranche dans la grille', /MVP<\/b> · livrée le/.test(html) && !html.includes(`data-lane="${mvp}"`) && !html.includes('data-story='));
 
   // 7. Données inchangées
   const after = JSON.stringify({ slices: (await st()).slices, local: Object.fromEntries(Object.entries((await st()).local).map(([k, v]) => [k, v.slice || ''])) });

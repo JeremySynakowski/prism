@@ -18,7 +18,7 @@ function smLevels() {
 const smSteps = k => (S.smSteps && S.smSteps[k]) || [];
 /* Releases livrées (date de livraison saisie : relClosed) : elles sortent de la grille de travail et ne se modifient plus
    depuis la story map. Leurs stories (posées dans leur tranche, ou sans tranche sous une Epic / Feature qui y est
-   rattachée) ne sont plus à placer : un bandeau replié « ✓ MVP · livrée le … » les résume, en lecture seule. Effacer
+   rattachée) ne sont plus à placer : un bandeau replié « MVP · livrée le … », coché, les résume, en lecture seule. Effacer
    la date de livraison rouvre la release et la remet dans la grille. Les données (S.slices, L(clé).slice) ne changent pas. */
 const SM_LOCKED = 'release livrée : plus modifiable depuis la story map (effacez sa date de livraison pour la rouvrir)';
 const smSliceId = k => { const s = LV(k).slice; return s && relById(s) ? s : ''; };
@@ -129,7 +129,7 @@ const SM_HELP = () => [
   ['share', 'Partager', `<p>« Vue parties prenantes » allège les cartes pour une présentation. « Exporter en HTML » crée une page autonome à envoyer ; « Imprimer / PDF » ouvre l’impression (choisissez « Enregistrer au format PDF »).</p>`],
 ];
 function smHelp() { helpModal('sm-help', 'Story map : comment ça marche', SM_HELP(), null, [{ label: 'Fermer' }]); }
-// Releases livrées : une ligne repliée par release, en vert avec ✓ (comme la roadmap et l'Accueil), dépliable en lecture seule
+// Releases livrées : une ligne repliée par release, en vert avec une coche (comme la roadmap et l'Accueil), dépliable en lecture seule
 function smDoneHTML(m, interactive) {
   if (!m.done.length) return '';
   const sp = k => num((iss(k) || {}).sp) || 0;
@@ -137,7 +137,7 @@ function smDoneHTML(m, interactive) {
     const n = stories.length, pts = stories.reduce((a, x) => a + sp(x.s.key), 0), open = stories.filter(x => x.s.cat !== 'done').length;
     const list = [...new Set(stories.map(x => x.act))].map(a => `<li><span class="muted">${esc(a ? a.summary : 'Stories non rattachées')}</span><ul>${stories.filter(x => x.act === a).map(({ s }) =>
       `<li data-smkey="${esc(s.key)}">${interactive ? `<button class="link" data-act="open" data-key="${esc(s.key)}">${esc(s.summary)}</button>` : esc(s.summary)} <span class="key">${esc(s.key)}</span> ${stBadge(s)}${sp(s.key) ? ` <span class="muted">${sp(s.key)} pts</span>` : ''}</li>`).join('')}</ul></li>`).join('');
-    return `<details class="sm-done-rel" data-smdone="${esc(r.id)}"><summary title="Release clôturée"><b>✓ ${esc(r.name)}</b> · livrée le ${frDate(r.delivered)} · ${n} stor${n > 1 ? 'ies' : 'y'}${pts ? ` · ${pts} pts` : ''}${open ? ` · <span class="sm-done-open">${open} non terminée${open > 1 ? 's' : ''}</span>` : ''}</summary>
+    return `<details class="sm-done-rel" data-smdone="${esc(r.id)}"><summary title="Release clôturée"><b>${ico('check')} ${esc(r.name)}</b> · livrée le ${frDate(r.delivered)} · ${n} stor${n > 1 ? 'ies' : 'y'}${pts ? ` · ${pts} pts` : ''}${open ? ` · <span class="sm-done-open">${open} non terminée${open > 1 ? 's' : ''}</span>` : ''}</summary>
       <p class="muted">Release livrée : en lecture seule, hors de la grille. Pour la modifier, rouvrez-la en effaçant sa date de livraison (« Gérer les tranches »).</p>
       ${n ? `<ul class="sm-done-list">${list}</ul>` : '<p class="muted">Aucune story.</p>'}</details>`;
   }).join('')}</div>`;
@@ -220,11 +220,11 @@ function slicesModal() {
   const rows = () => S.slices.map(s => `<div class="slice-row" data-sid="${s.id}">${field('Nom', `<input type="text" class="f-input" value="${esc(s.name)}" data-slicename="${s.id}">`)}
     ${field('Date prévue', `<input type="date" class="f-input sl-date" value="${esc(s.date || '')}" data-slicedate="${s.id}" aria-label="${esc('Date prévue : ' + s.name)}" title="Date prévue (vide : celle de la version Jira du même nom)">`)}
     ${field('Date de livraison', `<input type="date" class="f-input sl-date" value="${esc(s.delivered || '')}" data-slicedeliv="${s.id}" aria-label="${esc('Date de livraison : ' + s.name)}" title="Saisie : la release est clôturée (« Terminée »)">`)}
-    <button class="btn small" data-sl="up">▲</button><button class="btn small" data-sl="down">▼</button>
+    <button class="btn small" data-sl="up" title="Monter" aria-label="Monter">${ico('up')}</button><button class="btn small" data-sl="down" title="Descendre" aria-label="Descendre">${ico('down')}</button>
     <button class="btn small danger" data-sl="del">Supprimer</button>
     <p class="muted sl-locked" hidden>Livrée : nom, date prévue, place et suppression figés. Effacez la date de livraison pour la rouvrir.</p>
     <p class="warnbox sl-reopen" ${reopen(s, s.delivered) ? '' : 'hidden'}>${esc(REL_REOPEN)}</p></div>`).join('');
-  // Release livrée : ligne figée sauf la date de livraison ; ▲ / ▼ seulement vers une release ouverte. Mis à jour sans
+  // Release livrée : ligne figée sauf la date de livraison ; Monter / Descendre seulement vers une release ouverte. Mis à jour sans
   // redessiner les lignes (une date de livraison en cours de saisie garde le focus)
   const locks = () => $$('[data-sid]', m).forEach(row => {
     const n = S.slices.findIndex(s => s.id === row.dataset.sid), lock = relClosed(S.slices[n]);
@@ -268,7 +268,7 @@ function stepsModal(k) {
   const a = iss(k); if (!a) return;
   const list = () => (S.smSteps = S.smSteps || {})[k] = S.smSteps[k] || [];
   const rows = () => list().map((s, n, all) => `<div class="slice-row" data-sid="${s.id}"><input type="text" class="f-input" value="${esc(s.name)}" data-stepname="${s.id}" aria-label="Nom de l’étape">
-    <button class="btn small" data-st="up" ${n === 0 ? 'disabled' : ''}>▲</button><button class="btn small" data-st="down" ${n === all.length - 1 ? 'disabled' : ''}>▼</button>
+    <button class="btn small" data-st="up" ${n === 0 ? 'disabled' : ''} title="Monter" aria-label="Monter">${ico('up')}</button><button class="btn small" data-st="down" ${n === all.length - 1 ? 'disabled' : ''} title="Descendre" aria-label="Descendre">${ico('down')}</button>
     <button class="btn small danger" data-st="del">Supprimer</button></div>`).join('');
   const m = modal(`Étapes de ${a.key} · ${short(a.summary, 40)}`, `<p class="muted">De gauche à droite : les étapes du parcours utilisateur. Elles sont propres à Prism : rien n’est écrit dans Jira. Les stories d’une étape supprimée retournent dans « Sans étape ».</p>
     <div id="st-list">${rows()}</div><button class="btn small" id="st-add">+ Ajouter une étape</button>`, [{ label: 'Fermer', cls: 'primary' }], () => {

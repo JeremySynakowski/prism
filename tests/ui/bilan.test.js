@@ -64,7 +64,8 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   await tab('discovery');
   await key('PAY-15');
   const steps = await p.locator('.disc-path li').allTextContents();
-  ok('Ticket terminé : étape ⑤ « Mesurer » ajoutée à la frise', steps.length === 5 && steps[4].includes('Mesurer') && steps[4].includes('⑤'), steps.join(' | '));
+  const n5 = await p.locator('.disc-path li').nth(4).locator('.step-no').textContent().catch(() => '');
+  ok('Ticket terminé : étape 5 « Mesurer » ajoutée à la frise (numéro dans un rond)', steps.length === 5 && steps[4].includes('Mesurer') && n5 === '5', steps.join(' | '));
   ok('Étape ⑤ pas en évidence tant qu’une étape précédente est à faire', (await pathStates()) === 'done,todo,done,on,', await pathStates());
   ok('Section du bilan : ticket nommé par son type Jira, une ligne par critère', await p.locator('#disc-bilan').count() === 1
     && (await p.textContent('#disc-bilan')).includes('Feature PAY-15') && await p.locator('#disc-bilan .disc-bil').count() === 3, (await p.textContent('#disc-bilan')).replace(/\s+/g, ' ').slice(0, 200));

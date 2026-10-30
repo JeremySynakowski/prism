@@ -211,19 +211,19 @@ function pcLine() {
   if (!pcOn()) return 'Désactivée : vos données restent dans le navigateur de ce poste.';
   const at = PC.at ? ` à ${new Date(PC.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : '';
   return { ok: `Activée${PC.at ? ` · dernière synchronisation${at}` : ''}.`, wait: PC.msg || 'Modifications en attente d’écriture…',
-    conflict: `Conflit : ${PC.msg}. Cliquez sur « ⇄ Conflit » dans le bandeau pour choisir la version à garder.`, err: `Erreur : ${PC.msg}` }[PC.state] || 'Activée.';
+    conflict: `Conflit : ${PC.msg}. Cliquez sur « Conflit » dans le bandeau pour choisir la version à garder.`, err: `Erreur : ${PC.msg}` }[PC.state] || 'Activée.';
 }
 function pcPaint() {
   const el = $('#pc-status'), line = $('#pc-line'), row = $('#st-pc'), btn = $('#st-pc-btn');
   if (line) line.textContent = pcLine();
   if (row) row.textContent = pcLine();
-  if (btn) btn.textContent = PC.conflict ? 'Choisir la version à garder' : 'Réglages ▸';
+  if (btn) btn.innerHTML = PC.conflict ? 'Choisir la version à garder' : 'Réglages ' + ico('next');
   if (!el) return;
   // Bandeau : seulement quand il faut agir (conflit, erreur) ; sinon l'état est dans le panneau de l'indicateur d'état
   el.hidden = !pcOn() || !['conflict', 'err'].includes(PC.state);
   if (el.hidden) return;
   el.className = 'pc-pill ' + PC.state;
-  el.textContent = PC.state === 'conflict' ? '⇄ Conflit' : '⇄ Postes !';
+  el.innerHTML = ico('swap') + (PC.state === 'conflict' ? ' Conflit' : ' Postes !');
   el.title = `Synchronisation entre postes : ${pcLine()}`;
 }
 function viewPostes() {

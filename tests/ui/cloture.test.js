@@ -191,8 +191,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Frise : jalon à la date de livraison (et non plus à la date prévue)', await ms.count() === 1 && (await ms.getAttribute('title')).includes(`Livrée le ${await day(-2)}`)
     && Math.abs(parseFloat(await ms.evaluate(e => e.style.left)) - await msX(await iso(-2))) < 1);
   ok('Frise : bandeau de la release avec sa date de livraison', (await p.locator('.tl-left .r.g').first().textContent()).includes(`livrée le ${await day(-2)}`));
-  ok('Frise : release clôturée affichée « Terminée » (✓, jalon et bandeau en vert)', (await ms.textContent()).startsWith('✓') && await p.locator('.tl-canvas .ms.rel.done').count() === 1
-    && (await p.locator('.tl-left .r.g.done').first().textContent()).includes('✓ Terminée') && await p.locator('.tl-canvas .band.done').count() === 1
+  ok('Frise : release clôturée affichée « Terminée » (coche, jalon et bandeau en vert)', await ms.evaluate(e => !!e.firstElementChild && e.firstElementChild.matches('svg.ico')) && await p.locator('.tl-canvas .ms.rel.done').count() === 1
+    && (await p.locator('.tl-left .r.g.done').first().textContent()).includes('Terminée') && await p.locator('.tl-left .r.g.done .lbl > svg.ico').count() === 1 && await p.locator('.tl-canvas .band.done').count() === 1
     && await p.locator('.tl-canvas .ms.rel:not(.done)').count() === (await p.evaluate(() => S.slices.filter(s => !relClosed(s) && relMarkDate(s)).length)));
   // Frise : Epic / Feature terminée (ici PAY-11 : stories toutes terminées, statut Jira encore en cours) en vert, avec ✓
   const b11 = p.locator('.tl-canvas .bar[data-bar="PAY-11"]'), b12 = p.locator('.tl-canvas .bar[data-bar="PAY-12"]');
@@ -222,7 +222,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('home');
   const okColor = await p.evaluate(() => { const i = document.createElement('i'); i.style.color = 'var(--ok)'; document.body.appendChild(i); const c = getComputedStyle(i).color; i.remove(); return c; });
   let hm = p.locator('#home-milestones .home-ms-done');
-  ok('Accueil : release livrée dans « Prochains jalons », avec sa date de livraison', await hm.count() === 1 && (await hm.textContent()).includes('✓ MVP')
+  ok('Accueil : release livrée dans « Prochains jalons », avec sa date de livraison', await hm.count() === 1 && (await hm.textContent()).includes('MVP') && await hm.locator('b svg.ico').count() === 1
     && (await hm.textContent()).includes(`Livrée le ${await day(-2)}`) && (await p.locator('#home-milestones li').first().getAttribute('class')) === 'home-ms-done', await hm.count() ? await hm.textContent() : '');
   ok('Accueil : release livrée en texte vert, différent des autres jalons', await hm.evaluate(e => getComputedStyle(e).color) === okColor
     && await p.locator('#home-milestones li:not(.home-ms-done)').first().evaluate(e => getComputedStyle(e).color) !== okColor);

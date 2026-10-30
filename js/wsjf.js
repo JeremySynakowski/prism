@@ -43,10 +43,10 @@ function grpHead(k, n, cols) {
   return `<tr class="grp" data-grp="${esc(k)}"><td colspan="${cols}">${who} <span class="muted">· ${n} ticket${n > 1 ? 's' : ''}${s ? ` · WSJF ${s}` : ''}</span></td></tr>`;
 }
 const grpAttr = g => g.grp === null ? '' : ` data-grp="${esc(g.grp)}"`;
-// Rang WSJF et écart avec le rang Jira (▲ plus haut, ▼ plus bas)
+// Rang WSJF et écart avec le rang Jira (flèche vers le haut : plus haut ; vers le bas : plus bas)
 function wRankHTML(jr, wr) {
   const d = wr ? jr - wr : 0;
-  return wr ? `<b>${wr}</b> ${d > 0 ? `<span class="delta up" title="${d} place(s) plus haut que dans Jira">▲${d}</span>` : d < 0 ? `<span class="delta down" title="${-d} place(s) plus bas que dans Jira">▼${-d}</span>` : ''}` : '<span class="muted">–</span>';
+  return wr ? `<b>${wr}</b> ${d > 0 ? `<span class="delta up" title="${d} place(s) plus haut que dans Jira">${ico('up')}${d}</span>` : d < 0 ? `<span class="delta down" title="${-d} place(s) plus bas que dans Jira">${ico('down')}${-d}</span>` : ''}` : '<span class="muted">–</span>';
 }
 function fibSelect(k, f) {
   const v = num(LV(k)[f]);
@@ -74,7 +74,7 @@ function wsjfTips(fam) {
   return {
     jira: `Rang Jira : position du ticket dans le backlog Jira${inP}. Où l’équipe le prendrait-elle aujourd’hui ?`,
     score: 'Score WSJF (Weighted Shortest Job First) = (VM + Urg. + RR|OE) ÷ Taille. Quel ticket rapporte le plus pour l’effort ? Plus le score est élevé, plus tôt le faire.',
-    rank: `Rang WSJF : position selon le score WSJF${inP}, et écart avec le rang Jira (▲ plus haut, ▼ plus bas). Faut-il réordonner le backlog dans Jira ?`,
+    rank: `Rang WSJF : position selon le score WSJF${inP}, et écart avec le rang Jira (flèche vers le haut : plus haut ; vers le bas : plus bas). Faut-il réordonner le backlog dans Jira ?`,
   };
 }
 
@@ -100,7 +100,7 @@ const WSJF_HELP = () => [
     <p>Sans taille, pas de score : la colonne WSJF affiche « – » et le ticket n’a pas de rang WSJF.</p>`, 'Comprendre'],
   ['ordre', 'Ordre Jira, ordre WSJF', `<ul class="disc-help-ul"><li><b>Ordre Jira</b> : les tickets dans l’ordre du backlog Jira, tel que l’équipe le voit.</li>
     <li><b>Ordre WSJF</b> : du score le plus élevé au plus bas.</li>
-    <li>La colonne <b>Rang WSJF</b> montre l’écart : <b>▲2</b>, le ticket monterait de 2 places ; <b>▼1</b>, il descendrait d’une place.</li></ul>
+    <li>La colonne <b>Rang WSJF</b> montre l’écart : <b class="delta up">${ico('up')}2</b>, le ticket monterait de 2 places ; <b class="delta down">${ico('down')}1</b>, il descendrait d’une place.</li></ul>
     <p>Prism ne modifie <b>jamais</b> l’ordre du backlog dans Jira. Le classement WSJF est une proposition : à vous de réordonner le backlog dans Jira si vous le décidez.</p>`, 'Utiliser'],
   ['envoi', 'Envoyer vers Jira', `<p>Vos notes restent dans Prism tant que vous ne les envoyez pas.</p>
     <ol class="disc-help-ul"><li>Une fois : onglet Jira, « Champs Jira utilisés », associez les champs WSJF de Jira (Valeur métier, Urgence, Réduction de risque, tailles, Score WSJF).</li>

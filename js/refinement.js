@@ -233,7 +233,7 @@ function refChange(el) {
 /* ---- Affichage d'une Story : clé, titre, statut Jira, lien vers Jira (Story absente du backlog lu : sa clé seule) ---- */
 function refStoryHead(k, big) {
   const i = iss(k), url = jiraUrl(k);
-  const link = url ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ↗</a>` : '';
+  const link = url ? `<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir dans Jira ${ico('ext')}</a>` : '';
   return `<div class="ref-head${big ? ' big' : ''}"><div class="grow"><span class="ref-key">${esc(k)}</span>${i ? ` ${typeBadge(i)} ${stBadge(i)}` : ''}
     <h3 class="ref-title">${i ? esc(i.summary) : '<span class="muted">Story absente du backlog lu (supprimée, ou hors de la requête JQL) : son Example Mapping est conservé.</span>'}</h3></div>${link}</div>`;
 }
@@ -251,7 +251,7 @@ function refAgendaHTML(s, cur) {
     return `<li class="ref-item${it.key === cur ? ' on' : ''}"><span class="ref-n">${n + 1}</span>
       <button class="ref-pick" data-act="ref-pick" data-key="${esc(it.key)}"><b>${esc(it.key)}</b> ${i ? esc(short(i.summary, 80)) : '<span class="muted">absente du backlog lu</span>'}</button>
       ${i ? stBadge(i) : ''} ${refBadge(it)} <small class="muted map-sum" data-mk="${esc(it.key)}">${esc(mapSum(m))}</small>
-      <span class="ref-tools"><button class="btn small" data-act="ref-move" data-key="${esc(it.key)}" data-d="-1" ${n ? '' : 'disabled'} title="Monter" aria-label="Monter ${esc(it.key)}">↑</button><button class="btn small" data-act="ref-move" data-key="${esc(it.key)}" data-d="1" ${n < l.length - 1 ? '' : 'disabled'} title="Descendre" aria-label="Descendre ${esc(it.key)}">↓</button><button class="btn small danger" data-act="ref-remove" data-key="${esc(it.key)}" title="Retirer de l’ordre du jour (l’Example Mapping de la Story est conservé)" aria-label="Retirer ${esc(it.key)}">×</button></span></li>`;
+      <span class="ref-tools"><button class="btn small" data-act="ref-move" data-key="${esc(it.key)}" data-d="-1" ${n ? '' : 'disabled'} title="Monter" aria-label="Monter ${esc(it.key)}">${ico('up')}</button><button class="btn small" data-act="ref-move" data-key="${esc(it.key)}" data-d="1" ${n < l.length - 1 ? '' : 'disabled'} title="Descendre" aria-label="Descendre ${esc(it.key)}">${ico('down')}</button><button class="btn small danger" data-act="ref-remove" data-key="${esc(it.key)}" title="Retirer de l’ordre du jour (l’Example Mapping de la Story est conservé)" aria-label="Retirer ${esc(it.key)}">×</button></span></li>`;
   }).join('')}</ol>`;
 }
 function refStoryHTML(s, k) {
@@ -269,7 +269,7 @@ function refShowHTML(s) {
   const keys = refItems(s).map(x => x.key), k = refStoryKey(s), n = keys.indexOf(k), it = refItemOf(s, k), m = refMap(k);
   return `<div id="ref-show" class="ref-show" role="dialog" aria-modal="true" aria-label="Séance de refinement">
     <div class="show-head"><small>Refinement · ${esc(refName(s))} · Story ${n + 1} / ${keys.length}</small><span class="grow"></span>
-      <button class="btn" data-act="ref-prev" ${n > 0 ? '' : 'disabled'}>← Précédente</button><button class="btn" data-act="ref-next" ${n < keys.length - 1 ? '' : 'disabled'}>Suivante →</button>
+      <button class="btn" data-act="ref-prev" ${n > 0 ? '' : 'disabled'}>${ico('left')} Précédente</button><button class="btn" data-act="ref-next" ${n < keys.length - 1 ? '' : 'disabled'}>Suivante ${ico('right')}</button>
       <button class="btn" data-act="ref-show-off">Quitter (Échap)</button></div>
     ${refStoryHead(k, true)}
     <div class="toolbar">${refStatusHTML(it)}<span class="grow"></span>${mapSumHTML(m, k)}</div>
