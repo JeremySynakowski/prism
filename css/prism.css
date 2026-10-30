@@ -732,6 +732,12 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .home-todo-form .td-date { width: 150px; }
 .home-todo-form .td-key { width: 140px; }
 .home-todo-form [hidden] { display: none; }
+/* Rappels automatiques : icône à la place de la case, texte sur deux lignes, boutons toujours visibles */
+.home-todo-mark .home-todo-ico { display: flex; justify-content: center; color: var(--accent); }
+.home-todo-mark.done .home-todo-ico { color: var(--muted); }
+.home-todo-mark .home-todo-txt { flex-direction: column; align-items: flex-start; gap: 0; padding: 3px 0; }
+.home-todo-main { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-todo-sub { max-width: 100%; font-size: var(--t-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Action discrète (bordure et fond transparents) ; texte lu par les seuls lecteurs d'écran */
 .btn.quiet { border-color: transparent; background: transparent; color: var(--muted); }
 .btn.quiet:hover { background: var(--panel2); color: var(--text); }
