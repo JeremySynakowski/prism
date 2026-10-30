@@ -365,7 +365,7 @@ function helpModal(id, title, sections, start, buttons) {
   const panels = sections.map(([k, t, html], i) => {
     const next = sections[i + 1];
     return `<section role="tabpanel" class="disc-help-sec" id="${id}-p-${k}" data-sec="${k}" aria-labelledby="${id}-t-${k}"${k === cur ? '' : ' hidden'}><h3>${esc(t)}</h3>${html}
-      ${next ? `<p class="disc-help-next"><button type="button" class="btn small" data-act="disc-help-sec" data-sec="${next[0]}">Suivant : ${esc(next[1])} ${ico('right')}</button></p>` : ''}</section>`;
+      ${next ? `<p class="disc-help-next">${goBtn('Suivant : ' + next[1], `data-act="disc-help-sec" data-sec="${next[0]}"`, 'small')}</p>` : ''}</section>`;
   }).join('');
   const root = modal(title, `<div id="${id}" class="disc-help-root"><nav class="disc-help-nav${groups.length ? ' grp' : ''}" role="tablist" aria-label="Sommaire de l’aide">${nav}</nav>${panels}</div>`, buttons);
   $('.modal', root).classList.add('disc-help-modal');
@@ -435,7 +435,7 @@ function discGuideSections() {
       ${tip('<b>Données personnelles :</b> un pseudonyme, ni nom ni coordonnées. Les entretiens restent dans le navigateur, les sauvegardes et la synchronisation entre postes ; ils ne partent jamais vers Jira ni vers l’IA, ni dans l’export de la fiche.')}`, 'Valider'],
     ['hyp', 'Hypothèses', `<p>Ce qui doit être vrai pour que la solution marche, formulé « Nous pensons que… ». Chaque hypothèse a un type, une importance et une preuve actuelle, qui la placent dans la matrice, puis sa <i>test card</i> : expérience, critère de succès défini avant, résultat observé, verdict.</p>
       <p>Testez d’abord la case « À tester d’abord » : les hypothèses importantes et peu prouvées. Les hypothèses confirmées partent dans « Copier pour Jira », pas dans le découpage.</p>
-      <p><button type="button" class="btn small disc-help-btn" data-act="disc-hyp-help">Ouvrir l’aide détaillée des hypothèses ${ico('right')}</button></p>
+      <p>${goBtn('Ouvrir l’aide détaillée des hypothèses', 'data-act="disc-hyp-help"', 'small disc-help-btn')}</p>
       <p class="muted">Pourquoi, types, bien écrire, matrice, test card, entretiens, effet sur la fiche, exemple, erreurs courantes.</p>`, 'Valider'],
     ['status', 'Statut et décisions', `<dl class="disc-help-dl"><dt>À explorer</dt><dd>L’idée est cadrée ; rien n’est encore testé.</dd><dt>En test</dt><dd>Des expériences sont en cours.</dd>
       <dt>Validée</dt><dd>On construit : la fiche peut devenir un ticket ${T}.</dd><dt>Abandonnée</dt><dd>On ne construit pas, et on garde ce qu’on a appris.</dd></dl>

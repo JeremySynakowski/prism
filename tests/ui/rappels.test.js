@@ -61,8 +61,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Planning : rappelé de J−2 à J+1, pas la veille (J−3) ni le lendemain (J+2)', JSON.stringify(win) === JSON.stringify({ 3: false, 2: true, 1: true, 0: true, '-1': true, '-2': false }), JSON.stringify(win));
   await setup(sp(9, 2));
   let x = await one(PL);
-  ok('Planning à J−2 : texte, bouton « Préparer → », « C’est fait » et « Plus tard » toujours visibles', x.text === 'Préparer le sprint planning du Sprint 13'
-    && JSON.stringify(x.btns) === '["Préparer →","C’est fait","Plus tard"]' && x.when.includes(short(await day(2))), JSON.stringify(x));
+  ok('Planning à J−2 : texte, bouton « Préparer », « C’est fait » et « Plus tard » toujours visibles', x.text === 'Préparer le sprint planning du Sprint 13'
+    && JSON.stringify(x.btns) === '["Préparer","C’est fait","Plus tard"]' && x.when.includes(short(await day(2))), JSON.stringify(x));
+  // Convention des boutons de navigation (goBtn) : classe « go », flèche décorative, libellé sans flèche, nulle part sur l'Accueil
+  const gb = await p.$$eval('#view .btn.go', l => l.map(b => ({ t: b.textContent.trim(), svg: !!b.querySelector('svg.ico[aria-hidden="true"]') })));
+  ok('Boutons de navigation de l’Accueil : classe « go », flèche en icône décorative, libellé sans « → »', gb.length >= 3 && gb.every(b => b.svg && !b.t.includes('→') && b.t.length > 0), JSON.stringify(gb));
+  ok('Aucun bouton de l’Accueil ne finit par une flèche en caractère', await p.$$eval('#view button', l => l.every(b => !/[→➔➜]\s*$/.test(b.textContent))));
   ok('Sous-ligne : tickets pas prêts', /^\d+ tickets? pas prêts?$/.test(x.sub) || /pas prêts?/.test(x.sub), x.sub);
   await p.evaluate(() => Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => { if (s.name === 'Sprint 13') s.goal = ''; })));
   await p.evaluate(() => render());
@@ -97,7 +101,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const snap = await p.evaluate(() => JSON.stringify(Object.entries(S.issues).map(([k, i]) => [k, i.sprints])));
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { if (i.sprints) i.sprints = i.sprints.filter(s => s.name !== 'Sprint 13' && s.name !== 'Sprint 14'); }); render(); });
   x = await one('planning|après Sprint 12');
-  ok('Prochain sprint pas encore créé : rappel pour le créer, puis préparer', x && x.text === 'Créer le prochain sprint dans Jira, puis préparer le sprint planning' && x.btns[0] === 'Préparer →', JSON.stringify(x));
+  ok('Prochain sprint pas encore créé : rappel pour le créer, puis préparer', x && x.text === 'Créer le prochain sprint dans Jira, puis préparer le sprint planning' && x.btns[0] === 'Préparer', JSON.stringify(x));
   await p.evaluate(s => JSON.parse(s).forEach(([k, l]) => { S.issues[k].sprints = l; }), snap);
 
   // 2. Sprint Jira à mettre à jour après l'engagement : aucune écriture tant qu'on ne confirme pas
@@ -119,14 +123,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   for (const k of [2, 1, 0, -5, -6]) { await setup(sp(k, 20)); rw[k] = await has(RV); }
   ok('Review : de fin−1 jour à fin+5 jours, pas avant ni après', JSON.stringify(rw) === JSON.stringify({ 2: false, 1: true, 0: true, '-5': true, '-6': false }), JSON.stringify(rw));
   await setup(sp(1, 20)); x = await one(RV);
-  ok('Review avant la fin : « Préparer → », fin du sprint en sous-ligne', x.text === 'Préparer la sprint review du Sprint 12' && x.btns[0] === 'Préparer →' && x.sub === `Fin du sprint le ${short(await day(1))}`, JSON.stringify(x));
+  ok('Review avant la fin : « Préparer », fin du sprint en sous-ligne', x.text === 'Préparer la sprint review du Sprint 12' && x.btns[0] === 'Préparer' && x.sub === `Fin du sprint le ${short(await day(1))}`, JSON.stringify(x));
   await setup(sp(-1, 20)); x = await one(RV);
-  ok('Review après la fin : verdict à saisir, en retard', x.text === 'Saisir le verdict de la sprint review du Sprint 12' && x.btns[0] === 'Saisir →' && x.when.startsWith('En retard'), JSON.stringify(x));
+  ok('Review après la fin : verdict à saisir, en retard', x.text === 'Saisir le verdict de la sprint review du Sprint 12' && x.btns[0] === 'Saisir' && x.when.startsWith('En retard'), JSON.stringify(x));
   await p.evaluate(() => { rvEnsure('Sprint 12').verdict = 'partial'; render(); });
   x = await one(RV);
   ok('Verdict saisi : rappel coché tout seul avec sa preuve', x.done && x.sub === 'Verdict saisi : En partie' && x.btns.length === 0, JSON.stringify(x));
   await setup(sp(-1, 20)); await p.click(`[data-td-auto="${RV}"] button:has-text("Saisir")`);
-  ok('« Saisir → » ouvre la Sprint review de ce sprint', await p.evaluate(() => tab === 'review' && rvCur().name === 'Sprint 12'));
+  ok('« Saisir » ouvre la Sprint review de ce sprint', await p.evaluate(() => tab === 'review' && rvCur().name === 'Sprint 12'));
 
   // 4. « Plus tard » et « C'est fait »
   await setup(sp(1, 20));
@@ -152,7 +156,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   for (const k of [8, 7, 0, -1]) { await setup(sp(20, k)); rf[k] = await has('refine|Sprint 13'); }
   ok('Refinement : de J−7 à J, pas avant (J−8) ni après le début du sprint', JSON.stringify(rf) === JSON.stringify({ 8: false, 7: true, 0: true, '-1': false }), JSON.stringify(rf));
   await setup(sp(20, 5)); x = await one('refine|Sprint 13');
-  ok('Refinement : texte, tickets pas prêts et date du planning', x.text === 'Planifier une séance de refinement avant le Sprint 13' && /pas prêts?/.test(x.sub) && x.sub.includes(short(await day(5))) && x.btns[0] === 'Planifier →', JSON.stringify(x));
+  ok('Refinement : texte, tickets pas prêts et date du planning', x.text === 'Planifier une séance de refinement avant le Sprint 13' && /pas prêts?/.test(x.sub) && x.sub.includes(short(await day(5))) && x.btns[0] === 'Planifier', JSON.stringify(x));
   await p.evaluate(() => { S.refinement.sessions.push({ id: 's1', date: addDays(todayS(), 3), title: '', items: [{ key: 'PAY-106', status: '' }], created: 1 }); render(); });
   x = await one('refine|Sprint 13');
   ok('Séance datée dans la fenêtre : rappel coché avec sa preuve', x.done && x.sub === `Séance planifiée le ${short(await day(3))}`, JSON.stringify(x));
@@ -173,7 +177,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Séance sans titre mais avec une Story : pas de rappel', !(await has('agenda|ag')));
   await p.evaluate(() => { S.refinement.sessions[0].title = 'Paiement <b>1</b>'; S.refinement.sessions[0].items = []; render(); });
   await p.click('[data-td-auto="agenda|ag"] button:has-text("Préparer")');
-  ok('« Préparer → » ouvre le Refinement sur cette séance', await p.evaluate(() => tab === 'refinement' && refCur().id === 'ag'));
+  ok('« Préparer » ouvre le Refinement sur cette séance', await p.evaluate(() => tab === 'refinement' && refCur().id === 'ag'));
   await p.evaluate(() => { S.refinement.sessions[0].items = [{ key: 'PAY-106', status: '' }]; go('home'); });
   ok('Ordre du jour rempli : plus de rappel', !(await has('agenda|ag')));
 
@@ -182,7 +186,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await setup(sp(20, 30));
   await slice(await day(-3));
   x = await one('rel-due|r1');
-  ok('Release échue non clôturée : rappel avec son nom et sa date', x && x.text === `Release « R1 » échue le ${short(await day(-3))}, pas encore clôturée` && x.when.startsWith('En retard') && x.btns[0] === 'Voir →', JSON.stringify(x));
+  ok('Release échue non clôturée : rappel avec son nom et sa date', x && x.text === `Release « R1 » échue le ${short(await day(-3))}, pas encore clôturée` && x.when.startsWith('En retard') && x.btns[0] === 'Voir', JSON.stringify(x));
   await slice(t);
   ok('Release datée d’aujourd’hui : pas encore échue', !(await has('rel-due|r1')));
   await slice(await day(-3)); await p.evaluate(() => { S.slices[0].delivered = todayS(); render(); });

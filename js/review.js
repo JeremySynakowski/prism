@@ -94,7 +94,7 @@ function rvRelHTML() {
   if (!l.length) return `<p class="muted">Aucune ${esc(relBigLabel())} rattachée à une release : rattachez-les dans l’onglet Releases pour montrer ce que le sprint change aux dates.</p>`;
   return `<ul class="home-list">${l.map(r => `<li data-rel="${esc(r.sc.rel.id)}"><b>${esc(r.sc.name)}</b> <span class="fc-light ${r.light}">${esc(FC_LIGHTS[r.light])}</span>
     <span class="muted">${esc(rvRelTxt(r).split(', ').slice(1).join(', '))}</span></li>`).join('')}</ul>
-    <p><button class="btn small" data-act="goto" data-tab="releases">Releases ${ico('right')}</button></p>`;
+    <p>${goBtn('Releases', 'data-act="goto" data-tab="releases"', 'small')}</p>`;
 }
 
 /* ---- Aide « Comment ça marche ? » (fenêtre à sommaire helpModal, discovery.js) ---- */

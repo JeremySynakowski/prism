@@ -171,7 +171,7 @@ ACCUEIL
   sur le bilan), une fiche validée depuis 7 à 45 jours sans ticket Jira lié
   (à créer dans Jira vous-même, avec « Copier pour Jira » : Prism n'en crée
   aucun). Ces rappels attendent que le backlog ait été lu. Si Jira ne donne aucune date de sprint,
-  une ligne le dit. « Préparer → » ouvre l'écran concerné ; « C'est
+  une ligne le dit. « Préparer » ouvre l'écran concerné ; « C'est
   fait » ne vaut que pour ce sprint ou cette release ; « Plus tard »
   masque la ligne jusqu'à demain. Quand l'action est faite (engagement
   figé, verdict saisi, séance planifiée), la ligne se coche toute seule
@@ -222,11 +222,11 @@ ACCUEIL
 - Carte « Sprint en cours » (Accueil, à côté de « Prochain sprint », absente
   s'il n'y a pas de sprint en cours) : jour du sprint et jours restants,
   objectif, tickets et points terminés avec une barre, rythme, tickets à
-  surveiller, et « Ouvrir le suivi du sprint → » (mêmes chiffres que
+  surveiller, et « Ouvrir le suivi du sprint » (mêmes chiffres que
   l'onglet Suivi du sprint). Rien n'est écrit dans Jira.
-  « Préparer le sprint planning → », sous chaque sprint à venir, ouvre
+  « Préparer le sprint planning », sous chaque sprint à venir, ouvre
   l'onglet Sprint planning sur ce sprint ; « Préparer la sprint
-  review → », sous le sprint en cours, l'onglet Sprint review.
+  review », sous le sprint en cours, l'onglet Sprint review.
 
 SPRINT PLANNING (menu Gestion du backlog)
 - Prépare ce que le PO apporte au sprint planning : un objectif de
@@ -392,7 +392,7 @@ WSJF (PRIORISATION)
 ROADMAP
 - En haut de l'onglet, l'en-tête : le titre de la roadmap (cliquez
   dessus pour le modifier ; il est repris à l'export) et les actions
-  (« + Jalon », « Releases → », « Classement », « Exporter ▾ »).
+  (« + Jalon », « Releases », « Classement », « Exporter ▾ »).
   Puis, en tête de la roadmap, l'affichage : la vue (« Chronologie » ou
   « Maintenant / Ensuite / Plus tard »), l'échelle, « Regrouper par » et
   « Affichage ▾ » (période
@@ -472,9 +472,9 @@ RELEASES
 - Onglet du menu « Gestion du backlog », juste après « Roadmap » (avant,
   c'était le panneau « Prévision de release » ouvert sous la roadmap :
   le contenu et le fonctionnement sont les mêmes). En haut, l'en-tête :
-  « Voir sur la frise → » ouvre la Roadmap (releases datées en jalons,
+  « Voir sur la frise » ouvre la Roadmap (releases datées en jalons,
   Epics / Features dans le bandeau de leur release) ; sur la Roadmap,
-  « Releases → » ramène ici. « Comment ça marche ? » ouvre l'aide de
+  « Releases » ramène ici. « Comment ça marche ? » ouvre l'aide de
   l'onglet (lire la prévision, rattacher, clôturer une release, vélocité
   et calcul). Tant que le backlog n'a pas été lu, l'onglet invite à
   connecter Jira.

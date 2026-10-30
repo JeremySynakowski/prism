@@ -74,6 +74,9 @@ const ICONS = {
   bell: '<path d="M3.5 11.5h9l-1.2-1.7V7a3.3 3.3 0 0 0-6.6 0v2.8z"/><path d="M6.6 13.5a1.5 1.5 0 0 0 2.8 0"/>',
 };
 const ico = (n, label = '') => `<svg class="ico" viewBox="0 0 16 16" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'} focusable="false">${ICONS[n] || ''}</svg>`;
+// Bouton de navigation (« aller voir ailleurs ») : une seule convention, le libellé suivi d'une flèche dans une pastille d'accent ; la flèche est décorative (aria-hidden), le libellé se lit sans elle.
+// attrs : attributs HTML déjà échappés (data-act, data-tab…) ; cls : classes en plus (« small »).
+const goBtn = (label, attrs = '', cls = '') => `<button type="button" class="btn go${cls ? ' ' + cls : ''}" ${attrs}><span>${esc(label)}</span>${ico('right')}</button>`;
 // Numéro d'étape dans un rond (parcours d'une fiche Discovery, aide), à la place des chiffres cerclés Unicode, dessinés autrement d'une police à l'autre
 const stepNo = n => `<span class="step-no">${esc(n)}</span>`;
 function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }

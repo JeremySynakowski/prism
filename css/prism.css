@@ -889,3 +889,9 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 #suivi > .toolbar { align-items: flex-end; flex-wrap: wrap; }
 #su-list h4 { margin: 10px 0 4px; }
 .su-pace-late { color: var(--danger); } .su-pace-ok { color: var(--ok); } .su-pace-ahead { color: var(--ok); }
+
+/* Bouton de navigation (goBtn dans commun.js) : renvoie vers un autre onglet ou une autre vue. Pastille d'accent douce, flèche intégrée qui avance au survol. */
+.btn.go { display: inline-flex; align-items: center; gap: 6px; background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+.btn.go:hover { background: var(--accent-soft); border-color: var(--accent); }
+.btn.go .ico { width: 1em; height: 1em; vertical-align: 0; transition: transform .15s; }
+.btn.go:hover .ico, .btn.go:focus-visible .ico { transform: translateX(3px); }
