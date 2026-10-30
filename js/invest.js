@@ -20,7 +20,7 @@ const REVIEW_LABELS = { pending: 'À VALIDER', accepted: ico('check') + ' ACCEPT
 const MAX_ANALYSES = 30;
 const IV = {
   input: '', picked: {}, running: false, controller: null, runId: 0, msg: null, aiMsg: null, run: null, timer: null, early: null,
-  cur: null, ui: { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {} },
+  cur: null, sel: 0, filter: 'all', ui: { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {} },
 };
 function ivResetUi() { IV.ui = { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {}, more: {} }; }
 
@@ -142,7 +142,7 @@ async function ivAnalyze() {
     if (runId !== IV.runId) return;
     const stories = (Array.isArray(d.stories) ? d.stories : (d.stories ? [d.stories] : [])).map(x => Object.assign({}, upgradeStory(x), { reviewStatus: 'pending' }));
     const result = Object.assign({}, d); delete result.stories;
-    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories }; ivResetUi(); saveAnalysis();
+    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories }; IV.sel = 0; IV.filter = 'all'; ivResetUi(); saveAnalysis();
     const disc = discLinkAnalysis(input, IV.cur.featureKey);
     let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` Attention : ${d.contextWarning}`; if (disc) extra += ' ' + disc;
     IV.msg = { kind: 'ok', text: `Analyse terminée : ${plural(stories.length, 'US', 'US')} validée${sx(stories.length)}, ${plural(d.qualityRejected || 0, 'rejetée')} par le contrôle qualité, ${plural(d.documentsAnalyzed || 0, 'document')} analysé(s), ${plural(d.imageDocuments || 0, 'image')}, ${plural(d.fileDocuments || 0, 'fichier')} transmis à l’IA.${extra}` };
@@ -190,7 +190,7 @@ async function ivRegen(i, split) {
 function ivUnsplit(i) {
   const st = ivStories(), group = st[i].splitGroup, original = st[i].splitFrom; if (!group || !original) return;
   const first = st.findIndex(s => s.splitGroup === group);
-  IV.cur.stories = st.filter(s => s.splitGroup !== group); IV.cur.stories.splice(first, 0, original);
+  IV.cur.stories = st.filter(s => s.splitGroup !== group); IV.cur.stories.splice(first, 0, original); IV.sel = first;
   renumberStories(); ivResetUi();
 }
 function ivStoryOp(op, i, btn) {
@@ -258,11 +258,11 @@ function ivCsv(one) {
     { label: 'Télécharger le CSV', cls: 'primary', act: () => { download(new Blob([ex.csv], { type: 'text/csv;charset=utf-8' }), name); toast(`${plural(ex.count, 'US', 'US')} exportée${sx(ex.count)} : importez le fichier dans Jira`, 'ok'); } },
   ]);
 }
-function ivOpen(k) { const a = analysesOf(k); if (!a) return; IV.cur = Object.assign({}, a, { stories: a.stories.map(upgradeStory) }); IV.input = a.input || ''; ivResetUi(); IV.msg = { kind: 'info', text: `Reprise de l’analyse « ${(a.result && a.result.title) || a.featureKey} » du ${new Date(a.savedAt).toLocaleString('fr-FR')}, avec vos validations et modifications.` }; go('invest'); }
+function ivOpen(k) { const a = analysesOf(k); if (!a) return; IV.sel = 0; IV.filter = 'all'; IV.cur = Object.assign({}, a, { stories: a.stories.map(upgradeStory) }); IV.input = a.input || ''; ivResetUi(); IV.msg = { kind: 'info', text: `Reprise de l’analyse « ${(a.result && a.result.title) || a.featureKey} » du ${new Date(a.savedAt).toLocaleString('fr-FR')}, avec vos validations et modifications.` }; go('invest'); }
 function ivReset() {
   IV.runId++; if (IV.controller) IV.controller.abort();
   clearInterval(IV.timer); IV.timer = null;
-  Object.assign(IV, { input: '', picked: {}, running: false, controller: null, msg: null, run: null, early: null, cur: null }); ivResetUi(); render();
+  Object.assign(IV, { input: '', picked: {}, running: false, controller: null, msg: null, run: null, early: null, cur: null, sel: 0, filter: 'all' }); ivResetUi(); render();
 }
 
 /* ---- Rendu de l'onglet ---- */
@@ -283,28 +283,71 @@ function editFormHtml(x, i) {
 const IV_MAIN = ['objective', 'businessValue', 'scenarios'];
 const IV_SHORT = { context: 'Contexte', dependencies: 'Dépendances', risks: 'Risques', technicalInfo: 'Infos techniques', businessRules: 'Règles métier', docLinks: 'Liens doc', dashboardLinks: 'Tableau de bord' };
 const IV_ST_ICON = { pending: '<span class="iv-toc-o" aria-hidden="true"></span>', accepted: ico('check'), rejected: ico('x') };
-// Sommaire collant des User Stories : une pastille par US (icône + identifiant + titre), clic = aller à la carte
-function ivTocHTML(st) {
-  const c = { pending: 0, accepted: 0, rejected: 0 }; st.forEach(x => c[x.reviewStatus || 'pending']++);
-  return `<nav class="iv-toc" aria-label="Sommaire des User Stories"><div class="iv-toc-head"><span class="iv-toc-legend"><b>${plural(st.length, 'US', 'US')}</b>
-    <span>${IV_ST_ICON.pending} ${c.pending} à valider</span><span>${IV_ST_ICON.accepted} ${plural(c.accepted, 'acceptée')}</span><span>${IV_ST_ICON.rejected} ${plural(c.rejected, 'rejetée')}</span></span>
-    <button class="btn small" data-act="iv-next" ${c.pending ? '' : 'disabled'} title="${c.pending ? 'Aller à la prochaine US encore à valider' : 'Toutes les US sont traitées'}">Prochaine à valider ${ico('down')}</button></div>
-    <ul class="iv-toc-list">${st.map((x, k) => { const r = x.reviewStatus || 'pending', lab = r === 'accepted' ? 'acceptée' : r === 'rejected' ? 'rejetée' : 'à valider';
-      return `<li><button class="iv-toc-i rv-${r}" data-act="iv-goto" data-index="${k}" title="${esc((x.id || 'US') + ' : ' + (x.title || '') + ' (' + lab + ')')}">${IV_ST_ICON[r]}<b>${esc(x.id || 'US')}</b><span class="iv-toc-t">${esc(x.title || '')}</span><span class="sr-only"> (${lab})</span></button></li>`; }).join('')}</ul></nav>`;
+const IV_ST_LABEL = { pending: 'À valider', accepted: 'Acceptée', rejected: 'Rejetée' };
+const IV_FILTERS = [['all', 'Toutes'], ['pending', 'À valider'], ['accepted', 'Acceptées'], ['rejected', 'Rejetées']];
+const ivStatus = x => (x && x.reviewStatus) || 'pending';
+// US affichée à droite (index), toujours dans les bornes : le découpage, l'annulation et la suppression changent la liste
+const ivSel = () => Math.min(Math.max(IV.sel || 0, 0), Math.max(ivStories().length - 1, 0));
+// US du sommaire : celles du filtre, plus l'US affichée même si elle n'y est plus (on vient de l'accepter, par exemple)
+const ivVisible = () => ivStories().map((x, k) => k).filter(k => IV.filter === 'all' || ivStatus(ivStories()[k]) === IV.filter || k === ivSel());
+function ivSideHTML(st) {
+  const c = { pending: 0, accepted: 0, rejected: 0 }; st.forEach(x => c[ivStatus(x)]++); const n = { all: st.length, ...c }, sel = ivSel();
+  const list = ivVisible();
+  return `<aside class="iv-side"><nav aria-label="Sommaire des User Stories">
+    <div class="iv-filters" role="group" aria-label="Filtrer les User Stories">${IV_FILTERS.map(([f, l]) => `<button class="iv-filter" data-act="iv-filter" data-f="${f}" aria-pressed="${IV.filter === f}">${l} <span class="iv-filter-n">${n[f]}</span></button>`).join('')}</div>
+    <ul class="iv-toc-list">${list.map(k => { const x = st[k], r = ivStatus(x);
+      return `<li><button class="iv-toc-i rv-${r}" data-act="iv-goto" data-index="${k}" ${k === sel ? 'aria-current="true"' : ''}>${IV_ST_ICON[r]}<span class="iv-toc-id">${esc(x.id || 'US')}</span><span class="iv-toc-t">${esc(x.title || '')}</span><span class="iv-toc-s">${IV_ST_LABEL[r]}</span></button></li>`; }).join('') || '<li class="muted iv-toc-none">Aucune US dans ce filtre.</li>'}</ul></nav></aside>`;
 }
-function ivGoto(i) {
-  const el = document.getElementById('iv-us-' + i); if (!el) return;
-  const toc = $('.iv-toc'), top = $('header.top');
-  const y = el.getBoundingClientRect().top + scrollY - (top ? top.offsetHeight : 0) - (toc ? toc.offsetHeight : 0) - 12;
-  scrollTo({ top: Math.max(0, y), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  el.focus({ preventScroll: true });
+function ivDetailBarHTML(st) {
+  const sel = ivSel(), x = st[sel], r = ivStatus(x), vis = ivVisible(), pos = vis.indexOf(sel), hasPending = st.some(s => ivStatus(s) === 'pending');
+  const b = (act, label, extra = '', cls = '') => `<button class="btn small ${cls}" data-act="${act}" ${extra}>${label}</button>`;
+  return `<div class="iv-dbar"><span class="iv-dpos" aria-hidden="true">${esc(x.id || 'US')} · ${pos + 1} / ${vis.length}</span>
+    ${b('iv-step', `${ico('down')}`, `data-dir="-1" aria-label="US précédente" title="US précédente (K, ou ↑ dans le sommaire)" ${pos > 0 ? '' : 'disabled'}`, 'iv-prev')}${b('iv-step', ico('down'), `data-dir="1" aria-label="US suivante" title="US suivante (J, ou ↓ dans le sommaire)" ${pos < vis.length - 1 ? '' : 'disabled'}`, 'iv-nextb')}
+    <span class="grow"></span>
+    ${r !== 'rejected' ? `<button class="btn small" data-act="iv-story" data-op="reject" data-index="${sel}" title="Rejeter (R)">${ico('x')} Rejeter</button>` : ''}
+    ${r !== 'accepted' && r !== 'rejected' ? `<button class="btn small ok" data-act="iv-story" data-op="accept" data-index="${sel}" title="Accepter (A)">${ico('check')} Accepter</button>` : ''}
+    ${r !== 'rejected' ? `<button class="btn small primary" data-act="iv-accnext" ${hasPending || r === 'pending' ? '' : 'disabled'} title="${r === 'pending' ? 'Accepter cette US et aller à la prochaine à valider' : 'Aller à la prochaine à valider'}">${r === 'pending' ? 'Accepter et suivante' : 'Suivante à valider'} ${ico('down')}</button>` : ''}</div>`;
 }
-// Prochaine US à valider sous le sommaire, sinon la première de la liste
-function ivNext() {
-  const toc = $('.iv-toc'), limit = (toc ? toc.getBoundingClientRect().bottom : 0) + 24;
-  const todo = ivStories().map((x, k) => k).filter(k => (ivStories()[k].reviewStatus || 'pending') === 'pending'); if (!todo.length) return;
-  ivGoto(todo.find(k => { const el = document.getElementById('iv-us-' + k); return el && el.getBoundingClientRect().top > limit; }) ?? todo[0]);
+function ivLive(text) {
+  let el = document.getElementById('iv-live');
+  if (!el) { el = document.createElement('div'); el.id = 'iv-live'; el.className = 'sr-only'; el.setAttribute('aria-live', 'polite'); document.body.appendChild(el); }
+  el.textContent = text;
 }
+// Affiche l'US i : le détail est redessiné, le focus revient là où l'utilisateur agissait, la page remonte au détail si besoin
+function ivSelect(i, focus) {
+  const n = ivStories().length; if (!n) return;
+  IV.sel = Math.min(Math.max(i, 0), n - 1); const x = ivStories()[IV.sel];
+  render();
+  const sel = ivSel(), q = focus === 'card' ? '#iv-us-' + sel : focus === 'item' ? `.iv-side [data-index="${sel}"]` : focus;
+  const f = q && $(q); if (f && !f.disabled) f.focus({ preventScroll: true });
+  const d = $('.iv-detail'), top = $('header.top');
+  if (d && d.getBoundingClientRect().top < (top ? top.offsetHeight : 0)) scrollTo({ top: Math.max(0, d.getBoundingClientRect().top + scrollY - (top ? top.offsetHeight : 0) - 12), behavior: 'auto' });
+  ivLive(`${x.id || 'US'} sur ${n}, ${IV_ST_LABEL[ivStatus(x)].toLowerCase()} : ${x.title || ''}`);
+}
+function ivStep(dir, focus) { const vis = ivVisible(), p = vis.indexOf(ivSel()), k = vis[p + dir]; if (k !== undefined) ivSelect(k, focus); }
+// Prochaine US à valider après l'US affichée (en repartant du début s'il n'y en a plus après)
+function ivNextPending() { const st = ivStories(), sel = ivSel(), order = st.map((x, k) => k); return order.slice(sel + 1).concat(order.slice(0, sel)).find(k => ivStatus(st[k]) === 'pending'); }
+function ivAccNext() {
+  const st = ivStories(), sel = ivSel(); if (!st[sel]) return;
+  if (ivStatus(st[sel]) === 'pending') { st[sel].reviewStatus = 'accepted'; saveAnalysis(); }
+  const k = ivNextPending();
+  if (k === undefined) { render(); toast('Toutes les US sont traitées', 'ok'); return; }
+  ivSelect(k, 'card');
+}
+// Clavier : ↑ ↓ (ou K J) changent d'US, A accepte, R rejette ; jamais pendant une saisie, une modification, une régénération ou une fenêtre ouverte
+document.addEventListener('keydown', e => {
+  if (tab !== 'invest' || IV.running || !ivStories().length || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+  if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]') || $('#modal-root .modal-back')) return;
+  const u = IV.ui, k = e.key.toLowerCase(), sel = ivSel(), x = ivStories()[sel];
+  if (u.editing >= 0 || u.regen >= 0 || u.split >= 0 || u.busy >= 0) return;
+  const where = e.target.closest && e.target.closest('.iv-side') ? 'item' : 'card';
+  // Les flèches ne servent qu'au sommaire (ailleurs elles font défiler la page) ; J et K marchent partout
+  const arrows = where === 'item';
+  if (k === 'j' || (arrows && k === 'arrowdown')) { e.preventDefault(); ivStep(1, where); }
+  else if (k === 'k' || (arrows && k === 'arrowup')) { e.preventDefault(); ivStep(-1, where); }
+  else if (k === 'a' && ivStatus(x) === 'pending') { e.preventDefault(); ivStoryOp('accept', sel); ivSelect(sel, where); }
+  else if (k === 'r' && ivStatus(x) !== 'rejected') { e.preventDefault(); ivStoryOp('reject', sel); ivSelect(sel, where); }
+});
 document.addEventListener('toggle', e => { const d = e.target; if (d.matches && d.matches('details.iv-more') && IV.ui) IV.ui.more[d.dataset.index] = d.open; }, true);
 function storyCardHTML(x, i) {
   const u = IV.ui, st = x.reviewStatus || 'pending', isAi = Boolean(x.quality && String(x.quality).includes('IA')), ready = aiReady(), busy = u.busy === i;
@@ -363,7 +406,7 @@ function ivResultsHTML() {
       <div class="toolbar" style="margin:0"><button class="btn" data-act="iv-copyall" ${res && !IV.running && st.length ? '' : 'disabled'}>Copier tout</button>
       <button class="btn" data-act="iv-csv" title="Fichier CSV à importer dans Jira (import CSV natif) : une Story par US gardée, rattachée au ticket ${esc(lvl1Label())} si possible" ${res && !IV.running && st.length ? '' : 'disabled'}>Exporter pour Jira (CSV)</button></div></div>
     ${contextHTML(view)}
-    ${IV.running ? `<div class="empty">Ticket ${esc(lvl1Label())} récupéré. Analyse des documents et génération des User Stories en cours…</div>` : st.length ? (st.length > 1 ? ivTocHTML(st) : '') + st.map(storyCardHTML).join('') : '<div class="empty">Aucune User Story validée n’a été générée.</div>'}
+    ${IV.running ? `<div class="empty">Ticket ${esc(lvl1Label())} récupéré. Analyse des documents et génération des User Stories en cours…</div>` : st.length ? `<div class="iv-md">${ivSideHTML(st)}<div class="iv-detail">${ivDetailBarHTML(st)}${storyCardHTML(st[ivSel()], ivSel())}</div></div>` : '<div class="empty">Aucune User Story validée n’a été générée.</div>'}
   </section>`;
 }
 function paintInvest() { [['#iv-featinfo', ivFeatInfoHTML], ['#iv-docs', ivDocsHTML], ['#iv-results', ivResultsHTML]].forEach(([id, f]) => { const el = $(id); if (el) el.innerHTML = f(); }); }

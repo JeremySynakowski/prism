@@ -924,13 +924,19 @@ DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
   choisi ; respectez les règles de votre entreprise.
 - Revue : accepter, rejeter, modifier, régénérer avec une consigne,
   découper une US trop grosse (2 à 6), revenir en arrière.
-- Dès deux User Stories, un sommaire reste collé en haut de l'écran :
-  une pastille par US (icône : cercle = à valider, coche = acceptée,
-  croix = rejetée), un clic va à la carte, « Prochaine à valider » saute à
-  la suivante non traitée. Sur chaque carte, l'objectif, la valeur métier
-  et les critères d'acceptation sont visibles ; contexte, dépendances,
-  risques, infos techniques, règles et liens sont repliés dans « Plus de
-  détails » (seulement ceux qui sont renseignés).
+- Les User Stories s'affichent une à une : à gauche, le sommaire (une
+  ligne par US : icône - cercle = à valider, coche = acceptée, croix =
+  rejetée - et statut écrit ; filtres Toutes / À valider / Acceptées /
+  Rejetées avec leur nombre) ; à droite, l'US choisie. En haut de l'US :
+  sa position (3 / 8), précédente / suivante, Rejeter, Accepter, et
+  « Accepter et suivante » qui passe à la prochaine à valider.
+- Clavier (hors saisie et hors modification) : J / K changent d'US, les
+  flèches haut / bas aussi quand le focus est dans le sommaire, A accepte,
+  R rejette.
+- Sur chaque US, l'objectif, la valeur métier et les critères d'acceptation
+  sont visibles ; contexte, dépendances, risques, infos techniques, règles
+  et liens sont repliés dans « Plus de détails » (seulement ceux qui sont
+  renseignés). « Copier tout » et les exports gardent toutes les US.
 - « Copier le titre » (champ Résumé de Jira), « Copier la description »
   (à coller dans la description Jira), « Copier tout ».
 - « Exporter pour Jira (CSV) » : un fichier à importer dans Jira, une
