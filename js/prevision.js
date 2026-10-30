@@ -615,7 +615,7 @@ const relHelpBtn = sec => `<button type="button" class="btn small disc-help-btn"
 function viewReleases() {
   const o = { title: 'Releases', help: relHelpBtn(''), sub: 'Tient-on la release ? Date probable de chaque release et de ses Epics / Features, d’après la vélocité, comparée à la date prévue.' };
   if (!S.order.length) return pageNeedJira(o);
-  return pageHead(Object.assign(o, { actions: '<button class="btn" data-act="goto" data-tab="roadmap" title="Les releases datées en jalons, les Epics / Features rattachées en bandeaux">Voir sur la frise ' + ico('right') + '</button>' })) + forecastHTML();
+  return pageHead(Object.assign(o, { actions: goBtn('Voir sur la frise', 'data-act="goto" data-tab="roadmap" title="Les releases datées en jalons, les Epics / Features rattachées en bandeaux"') })) + forecastHTML();
 }
 // Aide « Comment ça marche ? » (fenêtre générique helpModal de discovery.js, comme l'aide de la roadmap) ; contenu statique, libellés alignés sur l'onglet
 function relHelpSections() {

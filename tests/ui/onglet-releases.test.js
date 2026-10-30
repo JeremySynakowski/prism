@@ -1,6 +1,6 @@
 // Onglet « Releases » (menu « Gestion du backlog », juste après « Roadmap ») : la prévision de release, autrefois
 // panneau de l'onglet Roadmap ouvert par le bouton « Prévision de release », a son propre onglet. Même contenu
-// (section #forecast), même fonctionnement ; liens croisés « Voir sur la frise → » / « Releases → » ; aide propre à
+// (section #forecast), même fonctionnement ; liens croisés « Voir sur la frise » / « Releases » ; aide propre à
 // l'onglet, avec renvoi depuis l'aide de la Roadmap ; invitation à connecter Jira tant que le backlog n'est pas lu.
 // Le réglage ancien S.settings.forecast.show est conservé dans les données mais n'a plus d'effet. Aucune écriture vers Jira.
 const { chromium } = require('playwright');
@@ -52,12 +52,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Roadmap : ni bouton « Prévision de release » ni panneau, même avec l’ancien réglage affiché', await p.locator('[data-act="fc-toggle"]').count() === 0 && await p.locator('#forecast').count() === 0
     && !(await text('#view .page-head')).includes('Prévision de release'));
   ok('Ancien réglage conservé dans les données', await p.evaluate(() => S.settings.forecast.show) === true);
-  ok('Roadmap : bouton « Releases → » dans l’en-tête', await p.locator('#view .page-head [data-act="goto"][data-tab="releases"]', { hasText: 'Releases' }).count() === 1);
+  ok('Roadmap : bouton « Releases » dans l’en-tête', await p.locator('#view .page-head [data-act="goto"][data-tab="releases"]', { hasText: 'Releases' }).count() === 1);
   await p.click('#view .page-head [data-act="goto"][data-tab="releases"]');
 
   // 5. Onglet Releases : même tableau (#forecast), en-tête propre
-  ok('« Releases → » ouvre l’onglet Releases', await on('releases') === 1 && await p.locator('#forecast').count() === 1 && await p.locator('#forecast tr[data-fc]').count() > 0);
-  ok('Onglet Releases : titre, « Voir sur la frise → » et aide', await p.locator('#view .page-head h2', { hasText: 'Releases' }).count() === 1
+  ok('« Releases » ouvre l’onglet Releases', await on('releases') === 1 && await p.locator('#forecast').count() === 1 && await p.locator('#forecast tr[data-fc]').count() > 0);
+  ok('Onglet Releases : titre, « Voir sur la frise » et aide', await p.locator('#view .page-head h2', { hasText: 'Releases' }).count() === 1
     && await p.locator('#view .page-head [data-act="goto"][data-tab="roadmap"]', { hasText: 'Voir sur la frise' }).count() === 1 && await p.locator('#view .page-head [data-act="rel-help"]').count() === 1);
   const h2 = await p.$$eval('#view h2', l => l.map(x => x.textContent.trim()));
   ok('Onglet Releases : un seul titre (pas de « Prévision de release » en double sous « Releases »)', h2.length === 1 && h2[0] === 'Releases' && await p.locator('#forecast h2').count() === 0, h2.join(' | '));
@@ -95,9 +95,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Aide de l’onglet Releases : sommaire', helpTabs.length >= 4 && ['Tient-on la release ?', 'Rattacher', 'Clôturer une release', 'Vélocité et calcul'].every(t => helpTabs.includes(t)), helpTabs.join(' | ') + ' / ' + helpTitle);
   await p.keyboard.press('Escape');
 
-  // 7. « Voir sur la frise → » ramène à la Roadmap, où l'Epic rattachée est dans son bandeau de release
+  // 7. « Voir sur la frise » ramène à la Roadmap, où l'Epic rattachée est dans son bandeau de release
   await p.click('#view .page-head [data-act="goto"][data-tab="roadmap"]');
-  ok('« Voir sur la frise → » ouvre la Roadmap', await on('roadmap') === 1 && await p.locator('#tl-scroll').count() === 1 && await p.locator('#forecast').count() === 0);
+  ok('« Voir sur la frise » ouvre la Roadmap', await on('roadmap') === 1 && await p.locator('#tl-scroll').count() === 1 && await p.locator('#forecast').count() === 0);
 
   // 8. Aide de la Roadmap : renvoi vers l'aide de l'onglet Releases
   await p.click('#view .page-head [data-act="rm-help"]');

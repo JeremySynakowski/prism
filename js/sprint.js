@@ -120,12 +120,12 @@ function sprintHTML() {
       <p>${plural(x.items.length, 'ticket')} · ${sprVerdictHTML(x, v)}</p>
       ${x.unest ? `<p class="muted">${plural(x.unest, 'ticket')} non estimé${x.unest > 1 ? 's' : ''} : la charge réelle est plus élevée.</p>` : ''}
       ${nr}${ready.length ? `<details><summary>Prêts (${ready.length})</summary>${ready.map(i => sprItem(i, '')).join('')}</details>` : ''}
-      <p><button class="btn small" data-act="pl-open" data-name="${esc(x.name)}">Préparer le sprint planning ${ico('right')}</button></p></section>`;
+      <p>${goBtn('Préparer le sprint planning', `data-act="pl-open" data-name="${esc(x.name)}"`, 'small')}</p></section>`;
   }).join('') || `<p>${esc(sprNoFuture)}</p>`;
   const act = r.active.map(x => `<section class="spr" id="spr-active"><h4>Sprint en cours : ${esc(x.name)}${x.end ? ` <span class="muted">· fin le ${frDate(x.end)} (${sprWhen(x.end)})</span>` : ''}</h4>
     ${x.risky.length ? `<p>${plural(x.risky.length, 'ticket')} risque${x.risky.length > 1 ? 'nt' : ''} de déborder${x.near ? '' : ' (reportés d’un sprint précédent)'} :</p>${x.risky.map(y => sprItem(y.i, esc(y.why.join(' · ')))).join('')}`
       : `<p class="home-ok">${ico('check')} Aucun ticket ne semble devoir déborder</p>`}
-    <p><button class="btn small" data-act="rv-open" data-name="${esc(x.name)}">Préparer la sprint review ${ico('right')}</button></p></section>`).join('');
+    <p>${goBtn('Préparer la sprint review', `data-act="rv-open" data-name="${esc(x.name)}"`, 'small')}</p></section>`).join('');
   return head + fut + act;
 }
 function openSprint() { drawerKey = SPRINT; drawerFrom = null; renderDrawer(); }

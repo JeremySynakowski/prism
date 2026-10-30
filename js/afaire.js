@@ -61,11 +61,11 @@ const TD_RULES = [
     const f = c.r.future[0], k = c.J ? tdDays(c.J, c.t) : null;
     if (k === null || k > TD_PLAN_BEFORE || k < -TD_PLAN_AFTER) return null;
     if (!f) return tdRem('planning', `après ${c.r.active[0].name}`, { text: 'Créer le prochain sprint dans Jira, puis préparer le sprint planning', due: c.J,
-      sub: 'Aucun sprint à venir dans les tickets lus.', go: tdGo('goto', 'Préparer →', { tab: 'planning' }) });
+      sub: 'Aucun sprint à venir dans les tickets lus.', go: tdGo('goto', 'Préparer', { tab: 'planning' }) });
     const p = plOf(f.name), com = p && p.committed, goal = (p && p.goal) || (sprintIndex().get(f.name) || {}).goal;
     const sub = [f.notReady.length ? tdNotReady(f.notReady.length) : '', goal ? '' : 'objectif non saisi'].filter(Boolean).join(' · ');
     return tdRem('planning', f.name, { text: `Préparer le sprint planning du ${f.name}`, due: c.J, sub: com ? '' : sub,
-      done: com ? `Engagement figé le ${tdShort(com.at)}` : '', go: tdGo('pl-open', 'Préparer →', { name: f.name }) }); } },
+      done: com ? `Engagement figé le ${tdShort(com.at)}` : '', go: tdGo('pl-open', 'Préparer', { name: f.name }) }); } },
   // R2 : engagement figé mais sprint Jira différent : le planning propose la mise à jour (aperçu et confirmation, écriture existante)
   { id: 'jira-sprint', test: c => {
     const idx = sprintIndex();
@@ -75,7 +75,7 @@ const TD_RULES = [
       const m = plModel(s);
       if (!m.toAdd.length && !m.notProposed.length) continue;
       const sub = [m.toAdd.length ? `${m.toAdd.length} à ajouter au sprint` : '', m.notProposed.length ? `${m.notProposed.length} à renvoyer au backlog` : ''].filter(Boolean).join(' · ');
-      return tdRem('jira-sprint', s.name, { text: `Mettre à jour le sprint Jira du ${s.name} après l’engagement`, sub, go: tdGo('pl-open', 'Ouvrir →', { name: s.name }) });
+      return tdRem('jira-sprint', s.name, { text: `Mettre à jour le sprint Jira du ${s.name} après l’engagement`, sub, go: tdGo('pl-open', 'Ouvrir', { name: s.name }) });
     }
     return null; } },
   // R3 : sprint review, de la veille de la fin du sprint à 5 jours après ; cochée quand le verdict est saisi
@@ -84,7 +84,7 @@ const TD_RULES = [
     if (!s) return null;
     const k = tdDays(s.end, c.t), v = rvOf(s.name) && rvOf(s.name).verdict, lab = (RV_VERDICT.find(x => x[0] === v) || [])[1];
     return tdRem('review', s.name, { text: k >= 0 ? `Préparer la sprint review du ${s.name}` : `Saisir le verdict de la sprint review du ${s.name}`, due: s.end,
-      sub: v ? '' : `Fin du sprint le ${tdShort(s.end)}`, done: v ? `Verdict saisi : ${lab || v}` : '', go: tdGo('rv-open', k >= 0 ? 'Préparer →' : 'Saisir →', { name: s.name }) }); } },
+      sub: v ? '' : `Fin du sprint le ${tdShort(s.end)}`, done: v ? `Verdict saisi : ${lab || v}` : '', go: tdGo('rv-open', k >= 0 ? 'Préparer' : 'Saisir', { name: s.name }) }); } },
   // R4 : des tickets du prochain sprint pas prêts, sprint planning dans 7 jours ou moins, et aucune séance de refinement datée d'ici là
   { id: 'refine', test: c => {
     const f = c.r.future[0], k = c.J ? tdDays(c.J, c.t) : -1;
@@ -92,19 +92,19 @@ const TD_RULES = [
     const ses = refSessions().filter(x => isDate(x.date) && x.date >= c.t && x.date <= c.J).sort((a, b) => a.date.localeCompare(b.date))[0];
     return tdRem('refine', f.name, { text: `Planifier une séance de refinement avant le ${f.name}`, due: c.J,
       sub: ses ? '' : `${tdNotReady(f.notReady.length)} · sprint planning le ${tdShort(c.J)}`,
-      done: ses ? `Séance planifiée le ${tdShort(ses.date)}` : '', go: tdGo('goto', 'Planifier →', { tab: 'refinement' }) }); } },
+      done: ses ? `Séance planifiée le ${tdShort(ses.date)}` : '', go: tdGo('goto', 'Planifier', { tab: 'refinement' }) }); } },
   // R5 : séance de refinement aujourd'hui ou demain sans aucune Story rattachée
   { id: 'agenda', test: c => {
     const s = refSessions().filter(x => (x.date === c.t || x.date === addDays(c.t, 1)) && !refItems(x).length).sort((a, b) => a.date.localeCompare(b.date))[0];
     return s ? tdRem('agenda', s.id, { text: `Aucune Story rattachée à la séance de refinement ${s.date === c.t ? 'd’aujourd’hui' : 'de demain'}`, due: s.date,
-      sub: String(s.title || '').trim(), go: tdGo('td-ref', 'Préparer →', { id: s.id }) }) : null; } },
+      sub: String(s.title || '').trim(), go: tdGo('td-ref', 'Préparer', { id: s.id }) }) : null; } },
   // R6 à R8 : releases ; jamais d'avancement chiffré (ni pourcentage, ni tickets, ni points) : nom, état et date seulement
   { id: 'rel-due', test: c => {
     const s = S.slices.filter(x => !relClosed(x) && isDate(relDate(x)) && relDate(x) < c.t && relItems(x.id).length).sort((a, b) => relDate(b).localeCompare(relDate(a)))[0];
     if (!s) return null;
     const row = c.rels().find(x => x.sc.rel === s);
     return tdRem('rel-due', s.id, { text: `Release « ${s.name} » échue le ${tdShort(relDate(s))}, pas encore clôturée`, due: relDate(s),
-      sub: row && row.light === 'ready' ? 'Prête à clôturer' : 'Des Epics / Features restent à terminer', go: tdGo('goto', 'Voir →', { tab: 'releases' }) }); } },
+      sub: row && row.light === 'ready' ? 'Prête à clôturer' : 'Des Epics / Features restent à terminer', go: tdGo('goto', 'Voir', { tab: 'releases' }) }); } },
   { id: 'rel-late', test: c => tdRelRule(c, 'late', n => `Release « ${n} » en retard sur sa date`, 'La prévision dépasse la date prévue') },
   { id: 'rel-risk', test: c => tdRelRule(c, 'risk', n => `Release « ${n} » à risque pour sa date`, 'La date n’est tenue qu’au rythme le plus rapide') },
   // R9 à R12 : Discovery ; jamais de contenu d'hypothèse ni d'entretien : l'étiquette Hn, le titre de la fiche, des dates
@@ -112,12 +112,12 @@ const TD_RULES = [
   { id: 'hyp-late', test: c => {
     const x = tdHyps(c.t, TD_HLATE, 'end', h => discHypOpen(h) && isDate(h.end))[0];
     return x ? tdRem('hyp-late', `${x.h.id}|${x.h.end}`, { text: `Expérience ${x.n} de la fiche « ${x.name} » : fin prévue dépassée, verdict à rendre`, due: x.h.end,
-      sub: `Fin prévue le ${tdShort(x.h.end)}`, go: tdGo('exp-open', 'Trancher →', { id: x.f.id }) }) : null; } },
+      sub: `Fin prévue le ${tdShort(x.h.end)}`, go: tdGo('exp-open', 'Trancher', { id: x.f.id }) }) : null; } },
   // R10 : expérience lancée depuis 14 à 60 jours, sans date de fin ni verdict (le cas que R9 ne voit pas)
   { id: 'hyp-open', test: c => {
     const x = tdHyps(c.t, TD_HOPEN, 'start', h => discHypRunning(h) && !isDate(h.end))[0];
     return x ? tdRem('hyp-open', `${x.h.id}|${x.h.start}`, { text: `Expérience ${x.n} de la fiche « ${x.name} » lancée le ${tdShort(x.h.start)} sans date de fin`,
-      sub: 'Fixez une échéance ou rendez le verdict', go: tdGo('exp-open', 'Fixer →', { id: x.f.id }) }) : null; } },
+      sub: 'Fixez une échéance ou rendez le verdict', go: tdGo('exp-open', 'Fixer', { id: x.f.id }) }) : null; } },
   // R11 : ticket de la fiche livré depuis 14 à 120 jours (date de clôture Jira), bilan des critères de succès pas fait ; coché quand chaque critère a son verdict
   { id: 'bilan', test: c => {
     const l = S.discovery.filter(f => f && f.status !== 'drop' && f.jiraKey && discShipped(f) && discLines(f.success).length && tdIn(iss(f.jiraKey).resolved, c.t, TD_BILAN))
@@ -125,13 +125,13 @@ const TD_RULES = [
     if (!l) return null;
     const f = l.f, n = discLines(f.success).length, j = discLines(f.success).filter(k => !discRevOf(f, k).verdict).length;
     return tdRem('bilan', `${f.id}|${f.jiraKey}`, { text: `Bilan à faire pour la fiche « ${tdName(f)} » : ${f.jiraKey} est livré`, sub: `${j > 1 ? j + ' critères' : '1 critère'} sur ${n} à juger`,
-      done: l.done ? 'Bilan fait' : '', go: tdGo('td-disc', 'Mesurer →', { id: f.id, part: 'review' }) }); } },
+      done: l.done ? 'Bilan fait' : '', go: tdGo('td-disc', 'Mesurer', { id: f.id, part: 'review' }) }); } },
   // R12 : fiche validée depuis 7 à 45 jours (date de la décision) sans ticket Jira lié ; cochée quand la clé est saisie (aucune création dans Jira : le PO copie la fiche)
   { id: 'valid', test: c => {
     const l = S.discovery.filter(f => f && f.status === 'valid').map(f => ({ f, d: (discDecs(f).find(x => x.status === 'valid') || {}).date }))
       .filter(x => tdIn(x.d, c.t, TD_VALID)).map(x => Object.assign(x, { done: !!x.f.jiraKey })).sort((a, b) => a.done - b.done || a.d.localeCompare(b.d))[0];
     return l ? tdRem('valid', `${l.f.id}|${l.d}`, { text: `Fiche « ${tdName(l.f)} » validée le ${tdShort(l.d)} : créer le ticket dans Jira, puis le lier`,
-      sub: 'Le bouton « Copier pour Jira » prépare la description', done: l.done ? `Ticket lié : ${l.f.jiraKey}` : '', go: tdGo('td-disc', 'Ouvrir →', { id: l.f.id, part: 'delivery' }) }) : null; } },
+      sub: 'Le bouton « Copier pour Jira » prépare la description', done: l.done ? `Ticket lié : ${l.f.jiraKey}` : '', go: tdGo('td-disc', 'Ouvrir', { id: l.f.id, part: 'delivery' }) }) : null; } },
 ];
 // Date d (AAAA-MM-JJ) dont le nombre de jours écoulés est dans la fenêtre [min, max]
 const tdIn = (d, t, w) => isDate(d) && -tdDays(d, t) >= w[0] && -tdDays(d, t) <= w[1];
@@ -145,7 +145,7 @@ function tdHyps(t, w, field, test) {
 function tdRelRule(c, light, text, sub) {
   const row = c.rels().filter(x => x.light === light && isDate(x.target) && tdDays(x.target, c.t) >= 0 && tdDays(x.target, c.t) <= TD_REL_DAYS)
     .sort((a, b) => a.target.localeCompare(b.target))[0];
-  return row ? tdRem('rel-' + light, row.sc.rel.id, { text: `${text(row.sc.name)} du ${tdShort(row.target)}`, due: row.target, sub, go: tdGo('goto', 'Voir →', { tab: 'releases' }) }) : null;
+  return row ? tdRem('rel-' + light, row.sc.rel.id, { text: `${text(row.sc.name)} du ${tdShort(row.target)}`, due: row.target, sub, go: tdGo('goto', 'Voir', { tab: 'releases' }) }) : null;
 }
 // Rappels du jour, après les décisions du PO : { open, done } (done : cochés tout seuls, ou par « C'est fait » aujourd'hui)
 function tdAutos(t, r) {
@@ -170,7 +170,7 @@ function tdAutos(t, r) {
 }
 function tdAutoRow(x, t) {
   const id = esc(x.id), late = !x.done && !!x.due && x.due < t, when = x.due && !x.done ? tdWhen({ due: x.due, done: '' }, t) : '';
-  const go = x.go ? `<button class="btn small" data-act="${esc(x.go.act)}"${Object.keys(x.go.data).map(k => ` data-${k}="${esc(x.go.data[k])}"`).join('')}>${esc(x.go.label)}</button>` : '';
+  const go = x.go ? goBtn(x.go.label, `data-act="${esc(x.go.act)}"${Object.keys(x.go.data).map(k => ` data-${k}="${esc(x.go.data[k])}"`).join('')}`, 'small') : '';
   const acts = x.done ? '' : `${go}<button class="btn small quiet" data-act="td-auto" data-id="${id}" data-do="done">C’est fait</button><button class="btn small quiet" data-act="td-auto" data-id="${id}" data-do="later">Plus tard</button>`;
   return `<li class="home-todo-item home-todo-mark auto${x.done ? ' done' : ''}" data-td-auto="${id}"><span class="home-todo-ico">${ico(x.done ? 'check' : 'bell')}</span>
     <span class="home-todo-txt"><span class="home-todo-main" title="${esc(x.text)}">${x.done ? `<s>${esc(x.text)}</s>` : esc(x.text)}</span>

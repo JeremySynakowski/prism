@@ -100,14 +100,14 @@ function viewSuivi() {
   if (need) return head + `<section class="panel"><div class="hint">${esc(need)}</div></section>`;
   const m = suiviModel();
   if (!m) return head + `<section class="panel">${emptyBlock('Aucun sprint en cours dans les tickets lus : le sprint n’a pas démarré dans Jira, ou le backlog n’a pas été relu depuis.',
-    `<button class="btn small" data-act="goto" data-tab="planning">Sprint planning ${ico('right')}</button>`)}</section>`;
+    goBtn('Sprint planning', 'data-act="goto" data-tab="planning"', 'small'))}</section>`;
   SU.sel = m.s.name;
   const choices = suChoices(), s = m.s;
   const sel = choices.length > 1 ? `<div><label class="f" for="su-sprint">Sprint en cours</label><select class="f-input" id="su-sprint" data-su="sprint">${choices.map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>` : '';
   return `${head}
   <section class="panel" id="suivi">
     <div class="toolbar">${sel}<h3 style="margin:0">${esc(s.name)}</h3>${s.start || s.end ? `<span class="muted" id="su-dates">Du ${s.start ? frDate(s.start) : '?'} au ${s.end ? frDate(s.end) : '?'}</span>` : ''}
-      <span class="grow"></span><button class="btn" data-act="rv-open" data-name="${esc(s.name)}">Préparer la sprint review ${ico('right')}</button></div>
+      <span class="grow"></span>${goBtn('Préparer la sprint review', `data-act="rv-open" data-name="${esc(s.name)}"`)}</div>
     <h3>Objectif du sprint</h3>
     <p id="su-goal">${m.goal ? `« ${esc(m.goal)} » <span class="muted">(${SU_GOAL[m.goalFrom]})</span>` : '<span class="muted">Aucun objectif : saisissez-le au sprint planning.</span>'}</p>
     ${suTilesHTML(m)}

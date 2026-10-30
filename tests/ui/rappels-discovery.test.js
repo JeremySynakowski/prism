@@ -56,10 +56,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Échéance dépassée : de fin+1 à fin+30 jours (pas le jour même ni à fin+31)', JSON.stringify(w) === JSON.stringify({ 0: 0, '-1': 1, '-30': 1, '-31': 0 }), JSON.stringify(w));
   await setup(await late(-3)); let x = (await mine(/^hyp-late/))[0];
   ok('Échéance dépassée : texte, date, bouton, clé d’occurrence', x.text === 'Expérience H1 de la fiche « Paiement » : fin prévue dépassée, verdict à rendre' && x.sub === `Fin prévue le ${short(await day(-3))}`
-    && JSON.stringify(x.btns) === '["Trancher →","C’est fait","Plus tard"]' && x.id === `hyp-late|h1|${await day(-3)}`, JSON.stringify(x));
+    && JSON.stringify(x.btns) === '["Trancher","C’est fait","Plus tard"]' && x.id === `hyp-late|h1|${await day(-3)}`, JSON.stringify(x));
   ok('Aucun texte de l’hypothèse dans le rappel', !(x.text + x.sub).includes('SECRET') && await p.locator('#home-todo b').count() === 0);
   await p.click('[data-td-auto^="hyp-late"] button:has-text("Trancher")');
-  ok('« Trancher → » ouvre la fiche sur ses hypothèses', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
+  ok('« Trancher » ouvre la fiche sur ses hypothèses', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
   await setup(await late(-3)); await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addDays(todayS(), 4); render(); });
   ok('Fin prolongée : plus de rappel', !(await mine(/^hyp-late/)).length);
   await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.end = addDays(todayS(), -3); h.verdict = 'confirmed'; render(); });
@@ -76,10 +76,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   w = await win(open, /^hyp-open/, [-13, -14, -60, -61]);
   ok('Sans date de fin : de début+14 à début+60 jours', JSON.stringify(w) === JSON.stringify({ '-13': 0, '-14': 1, '-60': 1, '-61': 0 }), JSON.stringify(w));
   await setup(await open(-20)); x = (await mine(/^hyp-open/))[0];
-  ok('Sans date de fin : texte, bouton, clé', x.text === `Expérience H1 de la fiche « Paiement » lancée le ${short(await day(-20))} sans date de fin` && x.btns[0] === 'Fixer →'
+  ok('Sans date de fin : texte, bouton, clé', x.text === `Expérience H1 de la fiche « Paiement » lancée le ${short(await day(-20))} sans date de fin` && x.btns[0] === 'Fixer'
     && x.id === `hyp-open|h1|${await day(-20)}` && !(x.text + x.sub).includes('SECRET'), JSON.stringify(x));
   await p.click('[data-td-auto^="hyp-open"] button:has-text("Fixer")');
-  ok('« Fixer → » ouvre la fiche', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
+  ok('« Fixer » ouvre la fiche', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
   await setup(await open(-20)); await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addDays(todayS(), 5); render(); });
   ok('Date de fin saisie : plus de rappel', !(await mine(/^hyp-open/)).length);
   await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.end = ''; h.verdict = 'refuted'; render(); });
@@ -95,9 +95,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const bw = {}; for (const k of [-13, -14, -120, -121]) { await shipAt(k); bw[k] = (await mine(/^bilan/)).length; }
   ok('Bilan : de 14 à 120 jours après la clôture', JSON.stringify(bw) === JSON.stringify({ '-13': 0, '-14': 1, '-120': 1, '-121': 0 }), JSON.stringify(bw));
   await shipAt(-20); x = (await mine(/^bilan/))[0];
-  ok('Bilan : texte, critères à juger, bouton, clé', x.text === `Bilan à faire pour la fiche « Paiement » : ${key} est livré` && x.sub === '2 critères sur 2 à juger' && x.btns[0] === 'Mesurer →' && x.id === `bilan|f1|${key}`, JSON.stringify(x));
+  ok('Bilan : texte, critères à juger, bouton, clé', x.text === `Bilan à faire pour la fiche « Paiement » : ${key} est livré` && x.sub === '2 critères sur 2 à juger' && x.btns[0] === 'Mesurer' && x.id === `bilan|f1|${key}`, JSON.stringify(x));
   await p.click('[data-td-auto^="bilan"] button:has-text("Mesurer")');
-  ok('« Mesurer → » ouvre la fiche sur le bilan', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && DISC_NAV.lock === 'review' && !!$('#disc-rev')));
+  ok('« Mesurer » ouvre la fiche sur le bilan', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && DISC_NAV.lock === 'review' && !!$('#disc-rev')));
   await shipAt(-20, { review: [{ crit: 'Abandon < 25 %', value: '', verdict: 'met', date: '' }] }); x = (await mine(/^bilan/))[0];
   ok('Bilan commencé : 1 critère sur 2 à juger', x.sub === '1 critère sur 2 à juger', x.sub);
   await shipAt(-20, { review: [{ crit: 'Abandon < 25 %', value: '', verdict: 'met', date: '' }, { crit: 'CSAT > 4', value: '', verdict: 'missed', date: '' }] }); x = (await mine(/^bilan/))[0];
@@ -116,10 +116,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   w = await win(valid, /^valid\|/, [-6, -7, -45, -46]);
   ok('Fiche validée sans ticket : de 7 à 45 jours après la décision', JSON.stringify(w) === JSON.stringify({ '-6': 0, '-7': 1, '-45': 1, '-46': 0 }), JSON.stringify(w));
   await setup(await valid(-10)); x = (await mine(/^valid\|/))[0];
-  ok('Fiche validée : texte, bouton, clé, rien de la raison', x.text === `Fiche « Paiement » validée le ${short(await day(-10))} : créer le ticket dans Jira, puis le lier` && x.btns[0] === 'Ouvrir →'
+  ok('Fiche validée : texte, bouton, clé, rien de la raison', x.text === `Fiche « Paiement » validée le ${short(await day(-10))} : créer le ticket dans Jira, puis le lier` && x.btns[0] === 'Ouvrir'
     && x.id === `valid|f1|${await day(-10)}` && !(x.text + x.sub).includes('SECRET'), JSON.stringify(x));
   await p.click('[data-td-auto^="valid|"] button:has-text("Ouvrir")');
-  ok('« Ouvrir → » ouvre la fiche sur sa partie « livraison »', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && DISC_NAV.lock === 'delivery'));
+  ok('« Ouvrir » ouvre la fiche sur sa partie « livraison »', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && DISC_NAV.lock === 'delivery'));
   await setup(await valid(-10, { jiraKey: key })); x = (await mine(/^valid\|/))[0];
   ok('Clé du ticket saisie : coché avec sa preuve', x.done && x.sub === `Ticket lié : ${key}` && x.btns.length === 0, JSON.stringify(x));
   await setup(await valid(-10, { status: 'test' }));
