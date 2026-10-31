@@ -202,7 +202,7 @@ const log = readLog;
   await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 250 €.');
   await p.click('[data-act="disc-cut"]');
   await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
-  ok('Fiche modifiée : son découpage est retrouvé', await p.locator('.iv-story').count() === 2 && (await p.inputValue('[data-iv="input"]')).includes('250 €'));
+  ok('Fiche modifiée : son découpage est retrouvé', await p.locator('.iv-side .iv-toc-i').count() === 2 && (await p.inputValue('[data-iv="input"]')).includes('250 €'));
   ok('Fiche modifiée : invitation à relancer', (await p.textContent('#view')).includes('La fiche a changé'));
 
   // 5. Clé Jira de la Feature et lien depuis le tiroir

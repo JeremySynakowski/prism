@@ -32,7 +32,9 @@ function parseCsv(t) {
   // Onglet : directement, ou via son menu (ouvert au survol)
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
-  const card = n => p.locator('.iv-story').nth(n);
+  const card = () => p.locator('.iv-story');
+  // Vue maître-détail : une seule US est dans la page, on l'affiche par le sommaire
+  const show = async n => { if (await p.locator(`.iv-toc-i[data-index="${n}"]`).getAttribute('aria-current') !== 'true') await p.locator(`.iv-toc-i[data-index="${n}"]`).click(); };
 
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
   // 1. Connexion Jira côté serveur
@@ -91,57 +93,64 @@ function parseCsv(t) {
     && ivTiles.includes('US validées') && ivTiles.includes('à valider') && ivTiles.includes('Documents analysés') && await p.locator('.stats, .stat').count() === 0, ivTiles);
   const req = (await log()).filter(l => l.p === '/api/invest/analyze').pop().body;
   ok('Requête : clé, IA et document envoyés', req.input === 'PAY-10' && req.ai.provider === 'anthropic' && req.ai.apiKey === 'sk-ant-test' && req.documents.length === 1 && req.documents[0].name === 'specs.docx' && req.documents[0].data.startsWith('data:'));
-  ok('2 User Stories au format du template', await p.locator('.iv-story').count() === 2 && (await card(0).textContent()).includes('Pourquoi faisons-nous cette US') && (await card(0).textContent()).includes('Étant donné'));
+  await show(0); ok('2 User Stories au format du template', await p.locator('.iv-toc-i').count() === 2 && (await card().textContent()).includes('Pourquoi faisons-nous cette US') && (await card().textContent()).includes('Étant donné'));
   ok('Contexte : Feature Jira + pièce jointe', (await p.textContent('.iv-context')).includes('ticket Feature lu dans Jira') && (await p.textContent('.iv-context')).includes('regles-jira.txt'));
   s = await st();
   ok('Analyse enregistrée par feature', s.analyses['PAY-10'] && s.analyses['PAY-10'].stories.length === 2);
   await p.screenshot({ path: SHOT + '/03-results.png', fullPage: true });
 
-  // 3 bis. Sommaire collant et sections repliées
-  ok('Sommaire : une pastille par US, avec légende des états', await p.locator('.iv-toc .iv-toc-i').count() === 2 && (await p.textContent('.iv-toc-legend')).includes('2 à valider'));
-  ok('Sections secondaires repliées, essentiel visible', await card(0).locator('details.iv-more:not([open])').count() === 1 && await card(0).getByText('Étant donné').first().isVisible() && await card(0).getByText('Je veux').first().isVisible() && !(await card(0).getByText('Pourquoi faisons-nous cette US').first().isVisible()));
-  await card(0).locator('details.iv-more summary').click();
-  ok('Plus de détails : se déplie au clic', await card(0).getByText('Pourquoi faisons-nous cette US').first().isVisible());
-  await card(1).locator('[data-op="edit"]').click();
+  // 3 bis. Vue maître-détail : sommaire à gauche, une US à droite, sections secondaires repliées
+  const cur = () => p.locator('.iv-toc-i[aria-current="true"]').getAttribute('data-index');
+  ok('Sommaire : une ligne par US, la première est l’US affichée, une seule carte dans la page', await p.locator('.iv-side .iv-toc-i').count() === 2 && await cur() === '0' && await p.locator('.iv-story').count() === 1 && (await p.textContent('.iv-dpos')).includes('US-01 · 1 / 2'));
+  ok('Sommaire : statut en texte et filtres avec compteurs', (await p.textContent('.iv-toc-i')).includes('À valider') && (await p.textContent('.iv-filters')).replace(/\s+/g, ' ').includes('Toutes 2') && (await p.textContent('.iv-filters')).includes('À valider 2'));
+  ok('Barre d’actions en tête : précédente désactivée sur la première', await p.locator('.iv-dbar [data-dir="-1"]').isDisabled() && !(await p.locator('.iv-dbar [data-dir="1"]').isDisabled()));
+  ok('Sections secondaires repliées, essentiel visible', await card().locator('details.iv-more:not([open])').count() === 1 && await card().getByText('Étant donné').first().isVisible() && await card().getByText('Je veux').first().isVisible() && !(await card().getByText('Pourquoi faisons-nous cette US').first().isVisible()));
+  await card().locator('details.iv-more summary').click();
+  ok('Plus de détails : se déplie au clic', await card().getByText('Pourquoi faisons-nous cette US').first().isVisible());
+  await p.locator('.iv-toc-i[data-index="1"]').click();
+  ok('Clic sur une US du sommaire : elle s’affiche, marquée aria-current, focus conservé', await cur() === '1' && (await card().textContent()).includes('US-02') && await p.evaluate(() => document.activeElement.dataset.index) === '1');
+  ok('Annonce « US-02 sur 2 » pour les lecteurs d’écran', (await p.textContent('#iv-live[aria-live="polite"]')).includes('US-02 sur 2'));
+  await card().locator('[data-op="edit"]').click();
   ok('Mode édition : tous les champs accessibles', await p.locator('#edit-risks-1').isVisible() && await p.locator('#edit-technicalInfo-1').isVisible());
-  await card(1).locator('[data-op="cancel"]').click();
-  await p.locator('.iv-toc-i').nth(1).click();
-  await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'iv-us-1');
-  ok('Clic sur le sommaire : la carte prend le focus', true);
-  await p.screenshot({ path: SHOT + '/03b-sommaire.png' });
+  await p.locator('#edit-title-1').press('j');
+  ok('Saisie : la touche J ne change pas d’US', await cur() === '1');
+  await card().locator('[data-op="cancel"]').click();
+  await p.keyboard.press('k');
+  ok('Touche K : US précédente', await cur() === '0');
+  await p.screenshot({ path: SHOT + '/03b-maitre-detail.png' });
 
   // 4. Revue
-  await card(0).locator('[data-op="accept"]').click();
-  ok('Accepter une US', (await card(0).textContent()).includes('ACCEPTÉE'));
-  await card(1).locator('[data-op="edit"]').click();
+  await show(0); await card().locator('[data-op="accept"]').click();
+  await show(0); ok('Accepter une US', (await card().textContent()).includes('ACCEPTÉE'));
+  await show(1); await card().locator('[data-op="edit"]').click();
   await p.fill('#edit-title-1', 'Consulter mon échéancier');
-  await card(1).locator('[data-op="save"]').click();
-  ok('Modifier une US', (await card(1).textContent()).includes('Consulter mon échéancier') && (await card(1).textContent()).includes('MODIFIÉE'));
-  await card(1).locator('[data-op="edit"]').click();
+  await show(1); await card().locator('[data-op="save"]').click();
+  await show(1); ok('Modifier une US', (await card().textContent()).includes('Consulter mon échéancier') && (await card().textContent()).includes('MODIFIÉE'));
+  await show(1); await card().locator('[data-op="edit"]').click();
   await p.fill('#edit-scenarios-1', 'Scénario 1 : test\nÉtant donné que le client est connecté');
-  await card(1).locator('[data-op="save"]').click();
+  await show(1); await card().locator('[data-op="save"]').click();
   ok('Validation des critères Gherkin à l’enregistrement', (await p.textContent('#edit-error-1')).includes('Lorsque'));
-  await card(1).locator('[data-op="cancel"]').click();
-  await card(0).locator('[data-op="regen-open"]').click();
+  await show(1); await card().locator('[data-op="cancel"]').click();
+  await show(0); await card().locator('[data-op="regen-open"]').click();
   await p.fill('#regen-0', 'Ajoute le cas du refus bancaire');
-  await card(0).locator('[data-op="regen-run"]').click();
+  await show(0); await card().locator('[data-op="regen-run"]').click();
   await p.waitForSelector('.iv-story >> nth=0 >> text=RÉGÉNÉRÉE');
   const rq = (await log()).filter(l => l.p === '/api/invest/regenerate').pop().body;
   ok('Régénérer avec une consigne', rq.instruction === 'Ajoute le cas du refus bancaire' && rq.analysisId && !rq.splitCount);
-  await card(0).locator('[data-op="undo"]').click();
-  ok('Revenir à la version précédente', !(await card(0).textContent()).includes('RÉGÉNÉRÉE'));
-  await card(1).locator('[data-op="split-open"]').click();
+  await show(0); await card().locator('[data-op="undo"]').click();
+  await show(0); ok('Revenir à la version précédente', !(await card().textContent()).includes('RÉGÉNÉRÉE'));
+  await show(1); await card().locator('[data-op="split-open"]').click();
   await p.selectOption('#split-count-1', '3');
-  await card(1).locator('[data-op="split-run"]').click();
-  await p.waitForSelector('text=DÉCOUPAGE 3/3');
-  ok('Découper une US en 3', await p.locator('.iv-story').count() === 4 && (await log()).filter(l => l.p === '/api/invest/regenerate').pop().body.splitCount === 3);
-  await p.locator('.iv-story', { hasText: 'DÉCOUPAGE 2/3' }).locator('[data-op="unsplit"]').click();
-  ok('Annuler le découpage', await p.locator('.iv-story').count() === 2);
-  await card(0).locator('[data-op="accept"]').click();
-  await card(1).locator('[data-op="reject"]').click();
-  ok('Rejeter une US', (await card(1).textContent()).includes('REJETÉE'));
+  await show(1); await card().locator('[data-op="split-run"]').click();
+  await p.waitForSelector('.iv-toc-i[data-index="3"]');
+  ok('Découper une US en 3', await p.locator('.iv-toc-i').count() === 4 && (await log()).filter(l => l.p === '/api/invest/regenerate').pop().body.splitCount === 3);
+  await show(2); await p.locator('.iv-story', { hasText: 'DÉCOUPAGE 2/3' }).locator('[data-op="unsplit"]').click();
+  ok('Annuler le découpage', await p.locator('.iv-toc-i').count() === 2 && await p.locator('.iv-toc-i[aria-current="true"]').getAttribute('data-index') === '1');
+  await show(0); await card().locator('[data-op="accept"]').click();
+  await show(1); await card().locator('[data-op="reject"]').click();
+  await show(1); ok('Rejeter une US', (await card().textContent()).includes('REJETÉE'));
   // copies
-  await card(0).locator('[data-op="copy-desc"]').click(); await p.waitForTimeout(300);
+  await show(0); await card().locator('[data-op="copy-desc"]').click(); await p.waitForTimeout(300);
   const clip = await p.evaluate(() => navigator.clipboard.readText());
   ok('Copier la description (template + INVEST)', clip.includes('Pourquoi faisons-nous cette US') && clip.includes('Analyse INVEST') && clip.includes('Étant donné'), clip.slice(0, 80));
   await p.click('[data-act="iv-copyall"]'); await p.waitForTimeout(300);
@@ -168,14 +177,14 @@ function parseCsv(t) {
   ok('Export CSV : US rattachée à la Feature par son identifiant numérique, pas sa clé', r1[0] === 'Choisir le paiement en trois fois' && r1[1] === 'Story' && /^\d+$/.test(r1[2]) && r1[2] !== fid && r1[4] === fid && r1[5] === 'prism' && r1[6] === '', JSON.stringify(r1.filter((x, k) => k !== 3)));
   ok('Export CSV : description en wiki markup, sans l’analyse INVEST', /\*En tant que :\* client/.test(r1[3] || '') && (r1[3] || '').includes('* *Étant donné que* le client valide') && (r1[3] || '').includes('* *Alors* trois échéances') && !(r1[3] || '').includes('Analyse INVEST'), (r1[3] || '').slice(0, 300));
   // export d'une seule US, depuis sa carte
-  await card(0).locator('[data-op="csv"]').click();
+  await show(0); await card().locator('[data-op="csv"]').click();
   await p.waitForSelector('.modal:has-text("Exporter cette US pour Jira")');
   ok('Export d’une seule US : aperçu', (await p.textContent('.modal')).includes('Une seule US'));
   const [dl1] = await Promise.all([p.waitForEvent('download'), p.locator('.modal-back button', { hasText: 'Télécharger le CSV' }).click()]);
   const one = parseCsv(fs.readFileSync(await dl1.path()).toString('utf8'));
   ok('Export d’une seule US : fichier à son nom, une ligne', /^US-PAY-10-US-01-\d{4}-\d{2}-\d{2}\.csv$/.test(dl1.suggestedFilename()) && one.length === 2 && one[0].join('|') === HEAD
     && one[1][0] === 'Choisir le paiement en trois fois' && one[1][4] === fid, dl1.suggestedFilename());
-  ok('Export d’une seule US : pas de bouton sur une US rejetée', await card(1).locator('[data-op="csv"]').count() === 0);
+  await show(1); ok('Export d’une seule US : pas de bouton sur une US rejetée', await card().locator('[data-op="csv"]').count() === 0);
   ok('Export CSV : aucune requête envoyée', (await log()).length === nLog);
   // fonction de construction : US à valider incluses, échappement, parent selon le niveau, description libre
   const ex = await p.evaluate(() => {
@@ -206,7 +215,7 @@ function parseCsv(t) {
   await p.click('[data-act="iv-reset"]'); await confirm();
   ok('Réinitialiser l’écran', await p.locator('.iv-story').count() === 0 && (await p.inputValue('[data-iv="input"]')) === '');
   await p.locator('tr', { hasText: 'PAY-10' }).locator('[data-act="iv-open"]').click();
-  ok('Reprendre une analyse enregistrée, avec la revue', (await card(0).textContent()).includes('ACCEPTÉE') && (await card(1).textContent()).includes('REJETÉE'));
+  ok('Reprendre une analyse enregistrée, avec la revue', (await (async()=>{await show(0);return card().textContent();})()).includes('ACCEPTÉE') && (await (async()=>{await show(1);return card().textContent();})()).includes('REJETÉE'));
   await p.click('[data-act="iv-go"]');
   ok('Relancer demande confirmation si une revue existe', (await p.locator('.modal').textContent()).includes('Relancer l’analyse remplacera'));
   await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
@@ -223,7 +232,7 @@ function parseCsv(t) {
   ok('Sauvegarde : analyses incluses, clé IA exclue', bkTxt.includes('"analyses"') && bkTxt.includes('Choisir le paiement') && !bkTxt.includes('sk-ant-test'));
   await p.click('[data-act="jira-sync"]');
   ok('Aucune écriture vers Jira', (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
-  // 7. Beaucoup d'US : sommaire, « Prochaine à valider », défilement conservé après un rendu
+  // 7. Beaucoup d'US : filtres, clavier, accepter et suivante, sélection robuste
   await tab('invest');
   await p.evaluate(() => {
     const mk = k => ({ id: 'US-' + String(k + 1).padStart(2, '0'), title: 'Story ' + (k + 1), story: 'x', role: 'client', want: 'faire ' + k, benefit: 'gagner', context: 'ctx', businessValue: 'v', risks: ['r'], dependencies: [], technicalInfo: [], businessRules: [], docLinks: [], dashboardLinks: [],
@@ -231,23 +240,45 @@ function parseCsv(t) {
     S.analyses['MANY-1'] = { featureKey: 'MANY-1', input: 'MANY-1', savedAt: new Date().toISOString(), result: { title: 'Beaucoup', documentsAnalyzed: 0, qualityRejected: 0 }, stories: Array.from({ length: 14 }, (_, k) => mk(k)) };
     ivOpen('MANY-1');
   });
-  await p.waitForSelector('.iv-toc');
-  ok('Sommaire : 14 pastilles', await p.locator('.iv-toc .iv-toc-i').count() === 14);
-  const topOf = n => p.evaluate(n => document.getElementById('iv-us-' + n).getBoundingClientRect().top, n);
-  const below = () => p.evaluate(() => $('.iv-toc').getBoundingClientRect().bottom);
-  await p.locator('.iv-toc-i').nth(9).click();
-  await p.waitForFunction(() => document.activeElement.id === 'iv-us-9'); await p.waitForTimeout(900);
-  ok('Clic sur une US : carte placée sous le sommaire collant', Math.abs(await topOf(9) - (await below() + 12)) < 8, String(await topOf(9)));
-  const y0 = await p.evaluate(() => scrollY);
-  await p.locator('#iv-us-9 [data-op="accept"]').click();
-  ok('Après un rendu (accepter), la position de défilement est conservée', Math.abs(await p.evaluate(() => scrollY) - y0) < 3 && (await p.textContent('.iv-toc-legend')).includes('9 à valider'));
-  await p.evaluate(() => scrollTo(0, 0)); await p.locator('[data-act="iv-next"]').click(); await p.waitForTimeout(900);
-  ok('Prochaine à valider : va à la première US non traitée', await p.evaluate(() => document.activeElement.id) === 'iv-us-1');
-  await p.locator('[data-act="iv-next"]').click(); await p.waitForTimeout(900);
-  ok('Prochaine à valider : puis la suivante', await p.evaluate(() => document.activeElement.id) === 'iv-us-2');
-  await p.evaluate(() => { ivStories().forEach(x => { x.reviewStatus = 'accepted'; }); render(); });
-  ok('Prochaine à valider désactivé quand tout est traité', await p.locator('[data-act="iv-next"]').isDisabled());
+  await p.waitForSelector('.iv-side');
+  const items = () => p.locator('.iv-side .iv-toc-i').count();
+  const pos = () => p.textContent('.iv-dpos');
+  ok('14 lignes au sommaire, une seule carte affichée', await items() === 14 && await p.locator('.iv-story').count() === 1);
+  await p.click('.iv-filter[data-f="pending"]');
+  ok('Filtre « À valider » : les US à valider, plus l’US affichée', await items() === 11 && (await p.getAttribute('.iv-filter[data-f="pending"]', 'aria-pressed')) === 'true' && (await p.textContent('.iv-filter[data-f="pending"]')).includes('10'));
+  await p.click('.iv-filter[data-f="all"]');
+  await p.locator('.iv-toc-i[data-index="1"]').click();
+  await p.keyboard.press('ArrowDown');
+  ok('Flèche bas dans le sommaire : US suivante, focus resté dans le sommaire', await cur() === '2' && await p.evaluate(() => document.activeElement.dataset.index) === '2');
+  await p.evaluate(() => document.activeElement.blur());
+  await p.keyboard.press('ArrowDown');
+  ok('Flèche bas hors du sommaire : la page défile, l’US ne change pas', await cur() === '2');
+  await p.keyboard.press('j');
+  ok('Touche J : US suivante (position 4 / 14)', await cur() === '3' && (await pos()).includes('4 / 14'));
+  await p.keyboard.press('a');
+  ok('Touche A : accepte l’US affichée', (await card().textContent()).includes('ACCEPTÉE') && (await p.textContent('.iv-filter[data-f="pending"]')).includes('9'));
+  await p.keyboard.press('j'); await p.keyboard.press('r');
+  ok('Touche R : rejette l’US affichée', (await card().textContent()).includes('REJETÉE') && await cur() === '4');
+  await p.locator('.iv-toc-i[data-index="5"]').click();
+  await p.locator('.iv-dbar [data-act="iv-accnext"]').click();
+  ok('Accepter et suivante : accepte et passe à la prochaine à valider', await cur() === '6' && (await p.textContent('.iv-toc-i[data-index="5"]')).includes('Acceptée') && await p.evaluate(() => document.activeElement.id) === 'iv-us-6');
+  await p.locator('.iv-dbar [data-dir="1"]').click();
+  ok('Bouton suivante : US suivante, focus sur le bouton', await cur() === '7' && await p.evaluate(() => document.activeElement.dataset.dir) === '1');
+  await p.locator('.iv-dbar [data-dir="-1"]').click(); await p.locator('.iv-dbar [data-dir="-1"]').click();
+  ok('Bouton précédente', await cur() === '5');
+  await p.locator('.iv-toc-i[data-index="9"]').click(); await card().locator('[data-op="regen-open"]').click().catch(() => {});
+  await p.evaluate(() => { IV.sel = 99; render(); });
+  ok('Sélection hors bornes (liste raccourcie) : ramenée à la dernière US', await cur() === '13');
+  await p.evaluate(() => { IV.sel = 0; render(); });
+  await p.click('.iv-toc-i[data-index="3"]'); await card().locator('[data-op="edit"]').click(); await p.locator('#edit-title-3').press('a'); await p.keyboard.press('r');
+  ok('Modification en cours : A et R ne rejettent rien', !(await card().textContent()).includes('REJETÉE') && await cur() === '3');
+  await card().locator('[data-op="cancel"]').click();
+  await p.evaluate(() => { ivStories().forEach(x => { x.reviewStatus = 'accepted'; }); IV.sel = 0; render(); });
+  ok('Tout est traité : « Suivante à valider » désactivé', await p.locator('.iv-dbar [data-act="iv-accnext"]').isDisabled());
+  await p.setViewportSize({ width: 1366, height: 768 });
+  ok('1366 px : aucun débordement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
   await p.screenshot({ path: SHOT + '/07-beaucoup.png' });
+  await p.setViewportSize({ width: 1500, height: 1000 });
 
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
