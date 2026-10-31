@@ -302,7 +302,7 @@ function ivDetailBarHTML(st) {
   const sel = ivSel(), x = st[sel], r = ivStatus(x), vis = ivVisible(), pos = vis.indexOf(sel), hasPending = st.some(s => ivStatus(s) === 'pending');
   const b = (act, label, extra = '', cls = '') => `<button class="btn small ${cls}" data-act="${act}" ${extra}>${label}</button>`;
   return `<div class="iv-dbar"><span class="iv-dpos" aria-hidden="true">${esc(x.id || 'US')} · ${pos + 1} / ${vis.length}</span>
-    ${b('iv-step', `${ico('down')}`, `data-dir="-1" aria-label="US précédente" title="US précédente (K, ou ↑ dans le sommaire)" ${pos > 0 ? '' : 'disabled'}`, 'iv-prev')}${b('iv-step', ico('down'), `data-dir="1" aria-label="US suivante" title="US suivante (J, ou ↓ dans le sommaire)" ${pos < vis.length - 1 ? '' : 'disabled'}`, 'iv-nextb')}
+    ${b('iv-step', `${ico('down')}`, `data-dir="-1" aria-label="US précédente" title="US précédente (K, ou flèche haut dans le sommaire)" ${pos > 0 ? '' : 'disabled'}`, 'iv-prev')}${b('iv-step', ico('down'), `data-dir="1" aria-label="US suivante" title="US suivante (J, ou flèche bas dans le sommaire)" ${pos < vis.length - 1 ? '' : 'disabled'}`, 'iv-nextb')}
     <span class="grow"></span>
     ${r !== 'rejected' ? `<button class="btn small" data-act="iv-story" data-op="reject" data-index="${sel}" title="Rejeter (R)">${ico('x')} Rejeter</button>` : ''}
     ${r !== 'accepted' && r !== 'rejected' ? `<button class="btn small ok" data-act="iv-story" data-op="accept" data-index="${sel}" title="Accepter (A)">${ico('check')} Accepter</button>` : ''}
@@ -334,7 +334,7 @@ function ivAccNext() {
   if (k === undefined) { render(); toast('Toutes les US sont traitées', 'ok'); return; }
   ivSelect(k, 'card');
 }
-// Clavier : ↑ ↓ (ou K J) changent d'US, A accepte, R rejette ; jamais pendant une saisie, une modification, une régénération ou une fenêtre ouverte
+// Clavier : flèches haut et bas (ou K et J) changent d'US, A accepte, R rejette ; jamais pendant une saisie, une modification, une régénération ou une fenêtre ouverte
 document.addEventListener('keydown', e => {
   if (tab !== 'invest' || IV.running || !ivStories().length || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
   if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]') || $('#modal-root .modal-back')) return;
