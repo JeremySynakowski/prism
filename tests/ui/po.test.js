@@ -286,9 +286,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     ok(`Barre de la roadmap à ${w} px : passage à la ligne propre, rien ne déborde`, ov.out === 0 && ov.sw <= ov.cw, JSON.stringify(ov));
     if (w === 700) await p.screenshot({ path: SHOT + '/03h-roadmap-barre-etroite.png', clip: { x: 0, y: 60, width: 700, height: 300 } });
   }
-  await p.setViewportSize({ width: 1500, height: 950 });
-  // La frise est redessinée 150 ms après un redimensionnement (app.js) : l'attendre, sinon ce rendu remplace la barre en plein glisser
-  await p.waitForFunction(() => { const sc = $('#tl-scroll'); return sc && Math.abs(sc.clientWidth - tlAvail) <= 1; });
+  // La frise est redessinée 150 ms après un redimensionnement (app.js) : attendre qu'elle ait sa nouvelle largeur avant de
+  // mesurer ou de glisser, sinon ce rendu remplace l'élément (boundingBox() nul, barre perdue en plein glisser)
+  const tlResize = async w => { await p.setViewportSize({ width: w, height: 950 }); await p.waitForFunction(() => { const sc = $('#tl-scroll'); return sc && Math.abs(sc.clientWidth - tlAvail) <= 1; }); };
+  await tlResize(1500);
   // déplacement d'une barre (la frise s'étire pour remplir son cadre : pixels par jour lus dans le modèle)
   const ppdW = await p.evaluate(() => lastModel.ppd);
   const bar = p.locator('.bar[data-bar="PAY-11"]');
@@ -434,10 +435,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('[data-act="rm-set"][data-k="view"][data-v="board"]');
   ok('Classement aussi à côté de la vue Maintenant / Ensuite', await p.locator(`.rm-split ${rank}`).count() === 1 && await p.locator('.rm-split .board').count() === 1);
   await p.click('[data-act="rm-set"][data-k="view"][data-v="timeline"]');
-  await p.setViewportSize({ width: 1000, height: 950 });
+  await tlResize(1000);
   const tlN = await p.locator('.tl-wrap').boundingBox(), rkN = await p.locator(rank).boundingBox();
   ok('Écran étroit : classement sous la frise', rkN.y >= tlN.y + tlN.height - 1 && rkN.x + rkN.width <= 1000, JSON.stringify([tlN, rkN]));
-  await p.setViewportSize({ width: 1500, height: 950 });
+  await tlResize(1500);
   await p.click('[data-act="rm-rank"]');
   ok('Masquer le classement', await p.locator(rank).count() === 0 && (await st()).settings.roadmap.rank.show === false);
 
