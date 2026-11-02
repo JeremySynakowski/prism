@@ -936,3 +936,22 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .btn.go .go-ico { display: inline-grid; place-items: center; flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--accent); color: var(--on-accent); overflow: hidden; }
 .btn.go .go-ico .ico { width: 1.05em; height: 1.05em; stroke-width: 1.8; vertical-align: 0; transition: transform .15s; }
 .btn.go:hover .go-ico .ico, .btn.go:focus-visible .go-ico .ico { transform: translateX(2px); }
+/* Burnup d'une release (onglet Releases) : SVG, couleurs du thème ; périmètre en pointillés, terminé en trait plein */
+.fc-burntoggle { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; }
+.fc-burntoggle .ico { transition: transform .15s; } .fc-burntoggle[aria-expanded="false"] .ico { transform: rotate(-90deg); }
+.fc-burnbtn { display: block; width: 100%; padding: 2px 0; text-decoration: none; }
+tr.fc-burn > td { background: var(--panel2); padding: 10px 14px; }
+.bu-wrap { max-width: 720px; }
+.bu-head { margin-bottom: 4px; }
+.bu-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 0 0 4px; padding: 0; font-size: var(--t-xs); color: var(--muted); }
+.bu-k { display: inline-block; width: 18px; height: 0; border-top: 2px solid; margin-right: 6px; vertical-align: middle; }
+.bu-k-scope { border-top-style: dashed; border-color: var(--accent); } .bu-k-done { border-color: var(--st-done); border-top-width: 3px; }
+.bu-svg { display: block; width: 100%; height: auto; }
+.bu-grid { stroke: var(--line); stroke-width: 1; }
+.bu-ax { fill: var(--muted); font-size: var(--t-2xs); }
+.bu-scope { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
+.bu-done { fill: none; stroke: var(--st-done); stroke-width: 3; }
+line.bu-mark { stroke-width: 1.5; stroke-dasharray: 2 3; } line.bu-target { stroke: var(--ms); } line.bu-today { stroke: var(--today); }
+text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill: var(--ms); } text.bu-today { fill: var(--today); }
+.bu-note { margin: 4px 0; font-size: var(--t-xs); }
+.bu-tab { margin: 6px 0; font-size: var(--t-sm); } .bu-tab table { max-width: 360px; }

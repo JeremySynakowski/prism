@@ -93,6 +93,7 @@ const ACT = {
   'rel-edit': a => relModal(a.dataset.id),
   'rel-close': a => relCloseModal(a.dataset.id),
   'rel-del': a => relSet(a.dataset.key, ''),
+  'rel-burn': a => { const id = a.dataset.id; if (!relBurnOpen.delete(id)) relBurnOpen.add(id); render(); },
   'sm-slices': () => slicesModal(),
   'sm-versions': () => slicesFromVersions(),
   'sm-auto': () => { Object.assign(S.settings.storymap, { act: null, step: null, levels: null }); save(); render(); },

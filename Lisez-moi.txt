@@ -555,6 +555,19 @@ RELEASES
   travail ouvert) n'a pas démarré.
 - La ligne de chaque release est sur fond coloré, pour la distinguer de
   ses Epics / Features.
+- Burnup d'une release : cliquez sur la flèche devant son nom (ou sur
+  sa barre d'avancement) pour déplier, sous sa ligne, un graphique en
+  escalier : le périmètre (nombre d'Epics / Features rattachées, en
+  pointillés) et le terminé (nombre d'Epics / Features terminées, en
+  trait plein), avec la date prévue (ou « Livrée ») et aujourd'hui en
+  repères ; « Valeurs en tableau » donne les mêmes chiffres en texte.
+  Jamais de tickets ni de points : une release n'a pas d'avancement
+  chiffré. Le périmètre monte le jour où vous rattachez une Epic /
+  Feature (Prism retient cette date) ; un rattachement fait avant cette
+  évolution compte dès le début du graphique. Une Epic / Feature
+  monte dans « Terminé » à sa date de clôture Jira, jamais avant son
+  rattachement. Limite : une Epic / Feature retirée de la release ne
+  laisse pas de trace. Rien n'est écrit dans Jira.
 - Clôture d'une release : une release n'est jamais terminée toute
   seule. Quand toutes ses Epics / Features sont terminées, son voyant
   passe à « Prête à clôturer » : cliquez sur « Clôturer » (sur sa ligne)

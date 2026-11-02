@@ -36,7 +36,7 @@ const DB = {
     S.local  : vos données par clé Jira (WSJF, dates, tranche, objectif, dépendances, notes)
     S.changes : changements constatés par la dernière synchro (S.lastJql : requête de cette synchro)
     S.slices : releases (tranches de la story map), dans l'ordre : { id, name, date, delivered } (date prévue saisie, sinon celle de la
-               version Jira du même nom ; delivered : date de livraison saisie par le PO, release clôturée, vide si ouverte) ; Epic / Feature rattachée : S.local[clé].release = id ; sa date prévue est sa « Date d'échéance » Jira (prevision.js)
+               version Jira du même nom ; delivered : date de livraison saisie par le PO, release clôturée, vide si ouverte) ; Epic / Feature rattachée : S.local[clé].release = id (et .releaseAt = date du rattachement, pour le burnup) ; sa date prévue est sa « Date d'échéance » Jira (prevision.js)
     S.milestones : jalons de la roadmap (ceux du même nom qu'une release sont repris par relLoad comme date de la release)
     S.smSteps : étapes de story map propres à Prism, par activité (étape d'une story : S.local[clé].step)
     S.discovery : fiches de cadrage de l'onglet Discovery (avant Jira)
