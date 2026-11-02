@@ -897,12 +897,13 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 #review .ref-status .btn[aria-pressed="true"].rv-v-partial { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
 #review .ref-status .btn[aria-pressed="true"].rv-v-missed { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 /* Burndown de la sprint review : palette du thème, trait distinct par série (pas seulement la couleur) */
-#rv-burn { margin-top: 14px; }
+#rv-burn, #su-burn { margin-top: 14px; }
 .bd-svg { width: 100%; max-width: 720px; height: auto; display: block; }
 .bd-grid { stroke: var(--line); stroke-width: 1; } .bd-axis { stroke: var(--line-strong); stroke-width: 1; }
 .bd-t { fill: var(--muted); font-size: var(--t-xs); }
 .bd-ideal { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 4; fill: none; }
 .bd-real { stroke: var(--accent); stroke-width: 2.5; fill: none; } .bd-dot { fill: var(--accent); }
+.bd-today { stroke: var(--text); stroke-width: 1; opacity: .55; } .bd-today-t { fill: var(--text); }
 .bd-adds { stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: 8 3 2 3; fill: none; }
 .bd-legend { list-style: none; margin: 6px 0; padding: 0; display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: var(--t-sm); }
 .bd-legend svg { vertical-align: middle; }

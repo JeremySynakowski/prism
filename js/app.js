@@ -57,6 +57,7 @@ const ACT = {
   'rv-fb-del': a => rvFbDel(a.dataset.id),
   'rv-copy': () => rvCopy(),
   'rv-unit': a => rvUnit(a.dataset.u),
+  'su-unit': a => suUnit(a.dataset.u),
   'rv-help': a => rvHelp(a.dataset.sec),
   'td-open': () => todoToggleForm(),
   'td-add': () => todoAdd(),

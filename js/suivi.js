@@ -9,7 +9,7 @@
    Sprint review viennent de sprFigures (sprint.js). Rien n'est enregistré ni écrit dans Jira : lecture seule.
    suiviModel() est aussi la source de la carte « Sprint en cours » de l'Accueil.
    ===================================================================== */
-const SU = { sel: null };   // sprint affiché quand plusieurs sont actifs
+const SU = { sel: null, unit: '' };   // sprint affiché quand plusieurs sont actifs ; unité du burndown, propre à cet onglet ('pts', 'tickets', '' : points s'il y en a)
 // Sprints actifs dans les tickets lus, du plus ancien au plus récent
 const suChoices = () => [...sprintIndex().values()].filter(s => s.state === 'active')
   .sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999') || a.name.localeCompare(b.name, 'fr', { numeric: true }));
@@ -47,10 +47,11 @@ function suiviModel(name) {
 }
 
 /* ---- Actions ---- */
+function suUnit(u) { SU.unit = u === 'tickets' ? 'tickets' : 'pts'; render(); }
 function suChange(el) { if (el.dataset.su === 'sprint') { SU.sel = el.value; render(); } }
 
 /* ---- Aide « Comment ça marche ? » (fenêtre à sommaire helpModal, discovery.js) ---- */
-const SU_HELP_BTN = '<button class="btn small disc-help-btn" data-act="su-help" title="Le rôle du PO, les chiffres, le rythme, les tickets à surveiller">Comment ça marche ?</button>';
+const SU_HELP_BTN = '<button class="btn small disc-help-btn" data-act="su-help" title="Le rôle du PO, les chiffres, le rythme, le burndown, les tickets à surveiller">Comment ça marche ?</button>';
 const SU_HELP = () => [
   ['role', 'Le rôle du PO', `<p>Pendant le sprint, le PO ne pilote pas l’équipe : il garde le cap sur <b>l’objectif</b>, répond aux questions des développeurs et décide <b>quoi sacrifier</b> si le sprint ne tient pas. Cet onglet répond à « où en est-on, par rapport à ce qu’on s’était engagé à livrer ? » sans ouvrir Jira.</p>`],
   ['chiffres', 'Les chiffres', `<ul class="disc-help-ul"><li><b>Terminé</b> : points des tickets terminés. Avec l’engagement figé au sprint planning, ce sont les points <b>engagés</b> qui sont terminés ; sinon, les points de tous les tickets du sprint dans Jira.</li>
@@ -59,6 +60,8 @@ const SU_HELP = () => [
     <li>Sans engagement figé, Prism le dit et renvoie vers le Sprint planning : le suivi reste possible, sans la comparaison.</li></ul>`],
   ['rythme', 'Le rythme', `<p>Prism compare la part du temps écoulé à la part des points terminés. Une fois 20 % du sprint passés, il dit si le sprint est <b>dans le rythme</b>, <b>en avance</b> ou <b>en retard</b> (plus de 20 points de pourcentage d’écart), et estime les points qui ne seront sans doute pas terminés si le rythme se maintient.</p>
     <p>C’est une extrapolation, pas une prévision : les tickets se terminent souvent en fin de sprint. Prism ne connaît pas l’historique des statuts, seulement l’état actuel de chaque ticket.</p>`],
+  ['burndown', 'Le burndown', `<p>Le graphique montre le <b>reste à faire</b> jour ouvré par jour ouvré, en points ou en tickets (le choix de cet onglet est indépendant de celui de la Sprint review). La ligne idéale va de l’engagement à zéro ; la ligne réelle baisse quand un ticket est clôturé dans Jira et s’arrête à <b>aujourd’hui</b> (repère vertical) ; une troisième remonte quand des tickets sont ajoutés après l’engagement.</p>
+    <p>Limites : un ticket compte comme terminé à sa <b>dernière</b> date de clôture (un ticket rouvert ensuite n’est pas compté) ; Jira ne donne pas la date d’ajout au sprint, les ajouts sont donc comptés dès le jour qui suit l’engagement ; les tickets retirés du sprint restent comptés comme restants ; sans engagement figé, le graphique part des tickets du sprint dans Jira.</p>`],
   ['surveiller', 'À surveiller', `<p>Tickets non terminés du sprint qui méritent un coup d’œil : <b>bloqués</b> par un ticket ouvert, <b>sans estimation</b>, <b>reportés</b> d’un sprint déjà terminé, ou encore <b>« à faire »</b> dans le dernier tiers du sprint. Les règles désactivées dans Réglages sont ignorées.</p>
     <p>Rien n’est écrit dans Jira : déplacez ou retirez les tickets dans Jira, ou, au sprint planning, avec « Figer l’engagement ».</p>`],
 ];
@@ -113,6 +116,7 @@ function viewSuivi() {
     ${suTilesHTML(m)}
     ${suPaceHTML(m)}
     ${suComHTML(m)}
+    ${sprBurnHTML(s, { p: 'su', act: 'su-unit', unit: SU.unit })}
   </section>
   <div class="home-grid">
     <section class="panel" id="su-watch"><h3>À surveiller <span class="muted">(${m.watch.length})</span></h3>

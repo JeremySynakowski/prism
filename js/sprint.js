@@ -102,6 +102,50 @@ function sprBurndown(s, unit, today) {
   const r = sprBurnCalc({ start: s.start, end: s.end, today, closed: s.state === 'closed', unit, committed, added, fallback: !f.com, done, at: f.com ? String(f.com.at || '').slice(0, 10) : '' });
   return Object.assign(r, { unit, total: committed.concat(added).reduce((x, y) => x + y.w, 0) });
 }
+/* ---- Rendu du burndown, partagé par la Sprint review (p 'rv') et le Suivi du sprint (p 'su') : graphique SVG, légende, tableau ---- */
+const sprNum = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
+const sprDay = d => `${d.slice(8)}/${d.slice(5, 7)}`;
+// Graphique SVG : engagement idéal (pointillé), reste réel (trait plein, points), avec les ajouts (tirets mixtes) ; couleurs de la palette
+function sprBurnSVG(b, uLabel, marker) {
+  const W = 640, H = 276, L = 46, R = 16, T = 20, B = 40, pw = W - L - R, ph = H - T - B;
+  const step = Math.max(1, Math.ceil(b.top / 4)), ymax = Math.max(step, Math.ceil(b.top / step) * step);
+  const x = k => (L + k / b.n * pw).toFixed(1), y = v => (T + (1 - v / ymax) * ph).toFixed(1);
+  const line = a => a.map((v, k) => `${k ? 'L' : 'M'}${x(k)},${y(v)}`).join(' ');
+  const ticks = []; for (let v = 0; v <= ymax; v += step) ticks.push(v);
+  const every = Math.ceil(b.n / 10);
+  const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="bd-grid"/><text x="${L - 6}" y="${(+y(v) + 4).toFixed(1)}" text-anchor="end" class="bd-t">${sprNum(v)}</text>`).join('');
+  const xl = [0, ...b.days.map((_, k) => k + 1)].filter(k => k === 0 || k === b.n || (k % every === 0 && b.n - k >= every)).map(k =>
+    `<text x="${x(k)}" y="${T + ph + 16}" text-anchor="middle" class="bd-t">${k === 0 ? 'début' : esc(sprDay(b.days[k - 1]))}</text>`).join('');
+  const mk = marker ? `<line x1="${x(b.todayK)}" x2="${x(b.todayK)}" y1="${T}" y2="${T + ph}" class="bd-today"/><text x="${x(b.todayK)}" y="${T - 3}" text-anchor="${b.todayK > b.n / 2 ? 'end' : 'start'}" class="bd-t bd-today-t">Aujourd’hui</text>` : '';
+  const dots = b.real.map((v, k) => `<circle cx="${x(k)}" cy="${y(v)}" r="3" class="bd-dot"/>`).join('');
+  return `<svg class="bd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="bd-title bd-desc" focusable="false">
+    <title id="bd-title">Burndown du sprint, ${esc(uLabel)}</title>
+    <desc id="bd-desc">Reste à faire de ${sprNum(b.base)} à zéro sur ${b.n} jours ouvrés ; valeurs jour par jour dans le tableau sous le graphique.</desc>
+    ${grid}${mk}<line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" class="bd-axis"/>${xl}
+    <path d="${line(b.ideal)}" class="bd-ideal"/>${b.adds ? `<path d="${line(b.adds)}" class="bd-adds"/>` : ''}<path d="${line(b.real)}" class="bd-real"/>${dots}</svg>`;
+}
+// o = { p: préfixe des identifiants ('rv' | 'su'), act: action de la bascule d'unité, unit: choix de l'onglet ('pts' | 'tickets' | '') }
+function sprBurnHTML(s, o) {
+  const P = o.p, today = todayS(), pts = sprBurndown(s, 'pts', today), unit = o.unit || (pts.total > 0 ? 'pts' : 'tickets');
+  const b = unit === 'pts' ? pts : sprBurndown(s, 'tickets', today), uLabel = unit === 'pts' ? 'en points' : 'en nombre de tickets', u = v => unit === 'pts' ? `${sprNum(v)} pt${v >= 2 ? 's' : ''}` : plural(v, 'ticket');
+  const tog = `<div class="ref-status" role="group" aria-label="Unité du burndown"><span class="muted">Unité</span>
+    ${[['pts', 'Points'], ['tickets', 'Tickets']].map(([k, l]) => `<button class="btn small" data-act="${o.act}" data-u="${k}" aria-pressed="${unit === k}">${l}</button>`).join('')}</div>`;
+  const head = `<h3>Burndown <span class="muted">(${esc(uLabel)})</span></h3>`;
+  if (b.empty) return `<div id="${P}-burn">${head}${tog}<p class="muted" id="${P}-bd-empty">${esc(b.empty)}</p></div>`;
+  const last = b.real[b.todayK], where = s.state === 'closed' ? 'À la fin du sprint' : b.todayK ? `Après ${b.todayK} jour${b.todayK > 1 ? 's' : ''} ouvré${b.todayK > 1 ? 's' : ''} sur ${b.n}` : 'Le sprint n’a pas encore commencé';
+  const sum = `<p id="${P}-bd-sum"><b>${where} : reste ${u(b.adds ? b.adds[b.todayK] : last)}</b> pour ${u(b.base)} engagé${b.adds ? `, dont ${plural(b.addedN, 'ticket ajouté', 'tickets ajoutés')} après l’engagement` : ''}.</p>`;
+  const notes = [b.fallback ? `<p class="muted" id="${P}-bd-fb">Aucun engagement figé au sprint planning : le graphique part de tous les tickets du sprint dans Jira, sans distinguer ceux ajoutés en cours de sprint.</p>` : '',
+    b.undated ? `<p class="muted" id="${P}-bd-undated">${plural(b.undated, 'ticket terminé n’a', 'tickets terminés n’ont')} pas de date de clôture dans Jira : ${b.undated > 1 ? 'ils sont comptés' : 'il est compté'} terminé${b.undated > 1 ? 's' : ''} au dernier jour affiché.</p>` : '',
+    '<p class="muted bd-note">Un ticket compte comme terminé à sa dernière date de clôture dans Jira : un ticket rouvert ensuite n’est pas compté. Jira ne donne pas la date d’ajout d’un ticket au sprint : les ajouts sont comptés dès le jour ouvré qui suit l’engagement. Les tickets retirés du sprint restent comptés comme restants.</p>'].join('');
+  const legend = `<ul class="bd-legend"><li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-ideal"/></svg> Idéal (de l’engagement à zéro)</li>
+    <li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-real"/></svg> ${b.adds ? 'Reste des tickets engagés' : 'Reste à faire'}</li>
+    ${b.adds ? '<li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-adds"/></svg> Avec les tickets ajoutés après l’engagement</li>' : ''}</ul>`;
+  const rows = [0, ...b.days.map((_, k) => k + 1)].map(k => `<tr><th scope="row">${k ? esc(frDate(b.days[k - 1])) : 'Début du sprint'}</th><td>${sprNum(b.ideal[k])}</td>
+    <td>${k <= b.todayK ? sprNum(b.real[k]) : '—'}</td>${b.adds ? `<td>${k <= b.todayK ? sprNum(b.adds[k]) : '—'}</td>` : ''}</tr>`).join('');
+  const table = `<details class="bd-details"><summary>Valeurs jour par jour</summary><table class="bd-table" id="${P}-bd-table"><caption class="muted">Reste à faire ${esc(uLabel)} à la fin de chaque jour ouvré</caption>
+    <thead><tr><th scope="col">Jour</th><th scope="col">Idéal</th><th scope="col">${b.adds ? 'Engagés restants' : 'Restant'}</th>${b.adds ? '<th scope="col">Avec les ajouts</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></details>`;
+  return `<div id="${P}-burn">${head}${tog}${sum}${sprBurnSVG(b, uLabel, s.state !== 'closed')}${legend}${table}${notes}</div>`;
+}
 function sprintRules() {
   return HEALTH_RULES.filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
 }
