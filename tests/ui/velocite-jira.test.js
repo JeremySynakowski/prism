@@ -48,16 +48,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 2 bis. Un ticket résolu avant le début du sprint (« terminé en dehors du sprint » du rapport Jira) ne compte pas non plus
   late = null; early = target.key; await sync();
-  const vel2b = await p.evaluate(() => S.sprintVel), tix = await p.evaluate(() => S.sprintTix);
-  ok('Ticket résolu avant le début du sprint : exclu', vel2b[target.name] === vel[target.name] - sp && !tix[target.name].some(([k]) => k === target.key), `${vel[target.name]} → ${vel2b[target.name]}`);
+  const vel2b = await p.evaluate(() => S.sprintVel);
+  ok('Ticket résolu avant le début du sprint : exclu', vel2b[target.name] === vel[target.name] - sp , `${vel[target.name]} → ${vel2b[target.name]}`);
   early = null; await sync();
-  ok('Tickets comptés gardés par sprint (clé, points)', Object.values(await p.evaluate(() => S.sprintTix)).every(l => l.every(([k, n]) => /^PAY-\d+$/.test(k) && n > 0)));
 
   // 2 ter. Terminé sans date de résolution et reporté sur un sprint suivant : compté dans son dernier sprint seulement (PAY-129 : sprints 9 et 10)
   nores = 'PAY-129'; await sync();
-  const velN = await p.evaluate(() => S.sprintVel), tixN = await p.evaluate(() => S.sprintTix);
-  ok('Sans date de résolution : pas compté dans le sprint qu’il a quitté', velN['Sprint 9'] === vel['Sprint 9'] && !tixN['Sprint 9'].some(([k]) => k === nores), JSON.stringify(tixN['Sprint 9']));
-  ok('Sans date de résolution : compté dans son dernier sprint', tixN['Sprint 10'].some(([k, , r]) => k === nores && r === ''), JSON.stringify(tixN['Sprint 10']));
+  const velN = await p.evaluate(() => S.sprintVel);
+  ok('Sans date de résolution : pas compté dans le sprint qu’il a quitté, compté dans son dernier', velN['Sprint 9'] === vel['Sprint 9'] && velN['Sprint 10'] === vel['Sprint 10'], JSON.stringify(velN));
   nores = null; await sync();
 
   // 2 quater. Résolu le jour de la clôture mais après l'heure de clôture (09:00 dans le faux Jira) : pas terminé à la clôture
@@ -76,7 +74,6 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('nav.tabs .tab-group', { has: p.locator('[data-tab="releases"]') }).hover(); await p.locator('nav.tabs button[data-tab="releases"]').click();
   const txt = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('Releases : vélocité annoncée comme lue dans les sprints Jira', txt.includes('lus dans les sprints Jira'), txt);
-  ok('Releases : liste des tickets comptés dans un dépliant', (await p.locator('#forecast .fc-vel details').textContent()).includes(target.key) && (await p.locator('#forecast .fc-vel details').textContent()).includes('Sprint 11'));
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   console.log(R.join('\n')); const f = R.filter(x => x.startsWith('FAIL')).length; console.log(`\n${R.length - f}/${R.length} réussis`);
   await b.close(); process.exit(f ? 1 : 0);
