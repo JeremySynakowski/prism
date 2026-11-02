@@ -574,6 +574,7 @@ function Invoke-AnalyzeRequest {
             AttachmentTexts = @($attachmentTexts); ImageParts = @($imageParts); FileParts = @($fileParts)
         })
 
+        $rejectedView = @(); if ($qualityGate) { $rejectedView = @(Get-QualityRejectedStories $qualityGate.rejected) }
         $result = [ordered] @{
             ok = $true
             mode = $mode
@@ -587,6 +588,7 @@ function Invoke-AnalyzeRequest {
             aiError = $aiError
             contextWarning = $contextWarning
             qualityRejected = if ($qualityGate) { $qualityGate.rejected.Count } else { 0 }
+            qualityRejectedStories = $rejectedView
             jiraError = $jiraError
             imageDocuments = $imageParts.Count
             fileDocuments = $fileParts.Count

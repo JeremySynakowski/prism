@@ -133,6 +133,8 @@ const ACT = {
   'iv-open': a => ivOpen(a.dataset.k),
   'iv-del': async a => { if (!await confirmBox('Supprimer cette analyse enregistrée ?')) return; delete S.analyses[a.dataset.k]; if (IV.cur && IV.cur.featureKey === a.dataset.k) IV.cur = null; save(); render(); },
   'iv-adddoc': () => $('#file-ivdocs').click(),
+  'qrej-open': () => openQrej(),
+  'qrej-restore': a => qrejRestore(Number(a.dataset.index)),
   'iv-cut': a => { IV.input = a.dataset.key; IV.picked = {}; if (!IV.running) { const prev = analysesOf(a.dataset.key); IV.cur = prev ? Object.assign({}, prev, { stories: prev.stories.map(upgradeStory) }) : null; IV.msg = null; ivResetUi(); } drawerKey = null; $('#drawer-root').innerHTML = ''; go('invest'); },
   'disc-new': () => discNew(),
   'home-disc-new': () => { tab = 'discovery'; discNew(); window.scrollTo(0, 0); },

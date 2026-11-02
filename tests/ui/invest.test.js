@@ -280,6 +280,31 @@ function parseCsv(t) {
   await p.screenshot({ path: SHOT + '/07-beaucoup.png' });
   await p.setViewportSize({ width: 1500, height: 1000 });
 
+  // 8. US rejetées par le contrôle qualité : consultation dans le tiroir, rétablissement
+  await p.click('[data-act="iv-reset"]'); await confirm();
+  await p.fill('[data-iv="input"]', 'PAY-10'); await p.waitForTimeout(300); await p.locator('[data-act="iv-go"]').dispatchEvent('click'); await confirm();
+  await p.waitForSelector('.tile-btn', { timeout: 20000 });
+  s = await st();
+  ok('Rejets : liste rangée dans l’analyse enregistrée, hors du résultat', s.analyses['PAY-10'].rejectedByQuality.length === 2 && s.analyses['PAY-10'].rejectedByQuality[0].qualityIssues.length === 2 && !('qualityRejectedStories' in s.analyses['PAY-10'].result));
+  ok('Rejets : la tuile est un bouton, aucun détail sur l’écran principal', await p.locator('button.tile-btn[data-act="qrej-open"]').count() === 1 && !(await p.textContent('body')).includes('Payer par virement'));
+  await p.click('.tile-btn');
+  await p.waitForSelector('#qrej');
+  const dr = (await p.textContent('#qrej')).replace(/\s+/g, ' ');
+  ok('Panneau : titre, texte « En tant que », motifs, lettres INVEST indicatives', dr.includes('Payer par virement') && dr.includes('En tant que client, je veux payer par virement') && dr.includes('scénario 1 : titre absent') && dr.includes('T (Testable)') && dr.includes('indicatif'), dr);
+  ok('Panneau : scénarios repliés, dépliables', await p.locator('#qrej details:not([open])').count() === 2 && !(await p.locator('#qrej').getByText('le virement est enregistré').isVisible()));
+  await p.locator('#qrej details summary').first().click();
+  ok('Panneau : scénario lisible une fois déplié', await p.locator('#qrej').getByText('le virement est enregistré').isVisible());
+  await p.screenshot({ path: SHOT + '/08-rejets.png' });
+  await p.locator('#qrej [data-act="qrej-restore"]').first().click();
+  s = await st(); const kept = s.analyses['PAY-10'];
+  ok('Rétablir : US ajoutée en « à valider », marquée, renumérotée, retirée du panneau', kept.stories.length === 3 && kept.stories[2].reviewStatus === 'pending' && kept.stories[2].restoredDespiteQuality === true && kept.stories[2].id === 'US-03' && kept.rejectedByQuality.length === 1 && (await p.locator('#qrej .qrej-item').count()) === 1);
+  await p.click('#qrej [data-act="close-drawer"]');
+  ok('Rétablie : étiquette visible dans la carte', (await card().textContent()).includes('RÉTABLIE MALGRÉ LE CONTRÔLE QUALITÉ') && (await card().textContent()).includes('Payer par virement'));
+  ok('Rétablie : jamais envoyée avec l’étiquette interne', await p.evaluate(() => !('restoredDespiteQuality' in storyPayload(ivStories()[2]))));
+  await p.evaluate(() => { delete IV.cur.rejectedByQuality; render(); openQrej(); });
+  ok('Ancienne analyse : message « Non conservé pour cette analyse »', (await p.textContent('#qrej')).includes('Non conservé pour cette analyse (relancez-la)'));
+  await p.click('#qrej [data-act="close-drawer"]');
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
