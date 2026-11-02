@@ -275,7 +275,7 @@ function relBurnSVG(m) {
   const steps = key => m.points.map((p, i) => i ? `L${X(p.d)} ${Y(m.points[i - 1][key])} L${X(p.d)} ${Y(p[key])}` : `M${X(p.d)} ${Y(p[key])}`).join(' ');
   const ticks = Array.from({ length: top + 1 }, (_, n) => n).filter(n => top <= 6 || n % Math.ceil(top / 5) === 0 || n === top);
   const mark = (d, cls, label, dy) => `<line class="bu-mark ${cls}" x1="${X(d)}" x2="${X(d)}" y1="${T0}" y2="${T0 + ph}"/><text class="bu-mk ${cls}" x="${X(d)}" y="${T0 - 5 - dy}" text-anchor="${X(d) > W - 100 ? 'end' : 'start'}">${esc(label)}</text>`;
-  const near = m.target && Math.abs(d2n(m.target) - d2n(m.today)) * pw / span < 80;
+  const near = m.target && Math.abs(d2n(m.target) - d2n(m.today)) * pw / span < 200;
   const aria = `Burnup de ${m.name} : ${m.finished} sur ${m.total} terminée${m.finished > 1 ? 's' : ''}`;
   return `<svg class="bu-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" focusable="false">
     ${ticks.map(n => `<line class="bu-grid" x1="${L0}" x2="${W - R0}" y1="${Y(n)}" y2="${Y(n)}"/><text class="bu-ax" x="${L0 - 6}" y="${(+Y(n) + 4).toFixed(1)}" text-anchor="end">${n}</text>`).join('')}

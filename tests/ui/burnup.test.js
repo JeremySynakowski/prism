@@ -108,6 +108,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 7. Release clôturée : burnup consultable ; ajout d'une Epic / Feature : le périmètre monte aujourd'hui
   await p.evaluate(id => { ['PAY-1', 'PAY-12'].forEach(k => S.issues[k].cat = 'done'); relById(id).delivered = todayS(); invalidateModel(); save(); render(); }, mvp);
   ok('Release clôturée : burnup toujours affiché, repère « Livrée »', await burn.count() === 1 && (await burn.locator('text.bu-target').textContent()).startsWith('Livrée'));
+  await p.evaluate(([id, d]) => { relById(id).delivered = d; invalidateModel(); render(); }, [mvp, await day(-4)]);
+  const ys = async () => burn.locator('text.bu-mk').evaluateAll(t => t.map(x => +x.getAttribute('y')));
+  ok('Repère livré 4 jours avant aujourd’hui : les deux étiquettes ne sont pas à la même hauteur', new Set(await ys()).size === 2, JSON.stringify(await ys()));
   await p.evaluate(id => { relById(id).delivered = ''; ['PAY-1', 'PAY-12'].forEach(k => S.issues[k].cat = 'new'); invalidateModel(); save(); render(); }, mvp);
   await p.locator(`#forecast select[data-fcadd="${mvp}"]`).selectOption({ index: 1 });
   const m4 = await p.evaluate(id => relBurnModel(id), mvp);
