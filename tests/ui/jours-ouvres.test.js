@@ -41,7 +41,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Dates probables toujours un jour ouvré', await ev(() => { const v = { src: 'manual', low: 3, high: 7, days: { n: 10, jira: false } }; for (let k = 0; k < 60; k++) for (const l of [1, 9, 40]) { const r = fcDates({ target: '' }, l, v, addDays('2026-11-02', k)); if (!isWorkDay(r.opt) || !isWorkDay(r.pes)) return false; } return true; }));
   // Temps du sprint : jours restants / écoulés en jours ouvrés
   const st = await ev(() => ['2026-11-05', '2026-11-06', '2026-11-07', '2026-11-09', '2026-11-10'].map(t => { const x = sprTime({ start: '2026-10-26', end: '2026-11-09' }, t); return [x.len, x.left, x.elapsed]; }));
-  ok('sprTime : sprint du 26/10 au 09/11 (10 jours) ; jeudi 6 jours restants… dimanche 1, lundi dernier jour, mardi fin dépassée', JSON.stringify(st) === '[[10,2,8],[10,1,9],[10,1,9],[10,0,10],[10,-1,11]]', JSON.stringify(st));
+  ok('sprTime : sprint du 26/10 au 09/11 (11 jours, premier et dernier compris) ; jeudi 6 jours restants… dimanche 1, lundi dernier jour, mardi fin dépassée', JSON.stringify(st) === '[[11,2,8],[11,1,9],[11,1,9],[11,0,10],[11,-1,11]]', JSON.stringify(st));
   ok('sprWhen : « dans 2 j » pour un jeudi + 2 jours ouvrés, vendredi → lundi = 1 jour', await ev(() => sprWhen('2026-11-06') === 'dans 2 j' && sprWhen('2026-11-04') === 'aujourd’hui' && sprWhen('2026-11-03') === 'il y a 1 j'));
   // Rappels : les délais comptent en jours ouvrés
   ok('tdDays : vendredi → lundi = 1 jour, mercredi → mercredi suivant = 5, pas de jour de week-end', JSON.stringify(await ev(() => [tdDays('2026-11-09', '2026-11-06'), tdDays('2026-11-11', '2026-11-04'), tdDays('2026-11-03', '2026-11-06')])) === '[1,5,-3]');

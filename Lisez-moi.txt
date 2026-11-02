@@ -656,8 +656,8 @@ JOURS OUVRÉS
   Prism compte les jours de travail, du lundi au vendredi (les jours fériés
   ne sont pas pris en compte). Cela vaut pour la date probable des releases
   et les barres estimées de la frise, la durée d'un sprint (deux semaines =
-  10 jours ; entre les dates d'un sprint Jira, les jours ouvrés entre son
-  début et sa fin ; réglage en semaines, multiplié par 5), « jour 6 sur 10 »
+  10 jours ; entre les dates d'un sprint Jira, les jours ouvrés de son premier à son
+  dernier jour inclus ; réglage en semaines, multiplié par 5), « jour 6 sur 10 »
   et les jours restants du sprint, « dans 3 j », « J-3 » et la barre de la
   prochaine échéance, et tous les délais des rappels « À faire » (« 2 jours
   avant », « dans 7 jours ou moins », « 30 jours », fenêtres de la Discovery).
