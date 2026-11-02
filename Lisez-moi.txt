@@ -572,7 +572,10 @@ RELEASES
   Jamais de tickets ni de points : une release n'a pas d'avancement
   chiffré. Le périmètre monte le jour où vous rattachez une Epic /
   Feature (Prism retient cette date) ; un rattachement fait avant cette
-  évolution compte dès le début du graphique. Une Epic / Feature
+  évolution compte dès le début du graphique. Le graphique démarre à la
+  date de début des travaux de la première Epic / Feature (celle placée
+  sur la roadmap ; Prism ne lit pas de début dans Jira), sinon 14 jours
+  avant la fin. Une Epic / Feature
   monte dans « Terminé » à sa date de clôture Jira, même antérieure à
   son rattachement (le périmètre monte alors ce jour-là). Limite : une Epic / Feature retirée de la release ne
   laisse pas de trace. Rien n'est écrit dans Jira.

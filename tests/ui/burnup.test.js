@@ -56,6 +56,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Avant le premier rattachement : périmètre 0', m1.points[0].scope === 0 && m1.points[0].d < await day(-10), JSON.stringify(m1.points[0]));
   ok('Aucune terminée : terminé à 0 partout, total 2', m1.total === 2 && m1.finished === 0 && m1.points.every(x => x.done === 0));
 
+  // 2 bis. Début du graphique : début des travaux de la première Epic / Feature (date placée sur la roadmap)
+  await p.evaluate(() => { L('PAY-12').start = addDays(todayS(), -30); L('PAY-1').start = addDays(todayS(), -20); invalidateModel(); });
+  const ms = await p.evaluate(id => relBurnModel(id), mvp);
+  ok('Début du graphique : début le plus ancien des travaux (-30 j)', ms.start === await day(-30) && ms.workStart === await day(-30) && ms.points[0].d === await day(-30) && ms.points[0].scope === 0, JSON.stringify(ms.points[0]));
+  ok('Avec une date de début : pas de note « aucune date de début »', !(await p.evaluate(id => relBurnHTML(id), mvp)).includes('Aucune date de début'));
+  await p.evaluate(() => { delete L('PAY-12').start; delete L('PAY-1').start; invalidateModel(); });
+  const mn = await p.evaluate(id => relBurnModel(id), mvp);
+  ok('Sans date de début : retour à 14 jours avant la fin, note affichée', mn.workStart === '' && mn.start === await day(-14) && (await p.evaluate(id => relBurnHTML(id), mvp)).includes('Aucune date de début'), mn.start);
+
   // 3. Terminé : date de clôture Jira ; même avant le rattachement
   await p.evaluate(() => { Object.assign(S.issues['PAY-1'], { cat: 'done', resolved: addDays(todayS(), -3) }); Object.assign(S.issues['PAY-12'], { cat: 'done', resolved: addDays(todayS(), -8) }); invalidateModel(); });
   const m2 = await p.evaluate(id => relBurnModel(id), mvp);
