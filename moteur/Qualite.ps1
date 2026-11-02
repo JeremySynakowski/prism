@@ -22,6 +22,35 @@ function Get-QualityRejectionSummary {
     return $summary
 }
 
+function Get-QualityRejectedStories {
+    # Forme des US rejetées par le contrôle qualité renvoyée à l'interface (consultation seule) :
+    # texte, scénarios et motifs, 30 au plus.
+    param($Rejected)
+
+    $list = New-Object System.Collections.Generic.List[object]
+    foreach ($story in @($Rejected | Select-Object -First 30)) {
+        if ($null -eq $story) { continue }
+        $scenarios = @(@($story.scenarios) | Where-Object { $_ } | ForEach-Object {
+            [ordered]@{
+                title = [string]$_.title
+                given = @(@($_.given) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+                when  = @(@($_.when) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+                then  = @(@($_.then) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+            }
+        })
+        $title = [string]$story.title
+        if ([string]::IsNullOrWhiteSpace($title)) { $title = [string]$story.want }
+        $list.Add([ordered]@{
+            id = [string]$story.id
+            title = $title
+            story = [string]$story.story
+            scenarios = $scenarios
+            qualityIssues = @(@($story.qualityIssues) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+        })
+    }
+    return [object[]]$list.ToArray()
+}
+
 function Get-ScenarioIssues {
     param($Scenario, [string] $NormalizedAction)
 

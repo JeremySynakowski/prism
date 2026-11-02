@@ -70,7 +70,7 @@ function upgradeStory(x) {
   if (s.splitFrom) s.splitFrom = upgradeStory(s.splitFrom);
   return s;
 }
-function storyPayload(x) { const s = Object.assign({}, x); ['previous', 'splitFrom', 'reviewStatus', 'edited', 'regenerated', 'splitGroup', 'splitPart', 'splitTotal', 'qualityIssues'].forEach(k => delete s[k]); return s; }
+function storyPayload(x) { const s = Object.assign({}, x); ['previous', 'splitFrom', 'reviewStatus', 'edited', 'regenerated', 'splitGroup', 'splitPart', 'splitTotal', 'qualityIssues', 'restoredDespiteQuality'].forEach(k => delete s[k]); return s; }
 function sectionContentHtml(sec, x) {
   if (sec.type === 'objective') return `<p>${keywordHtml('En tant que', x.role)}</p><p>${keywordHtml('Je veux', x.want)}</p><p>${keywordHtml('Afin de', x.benefit)}</p>`;
   if (sec.type === 'text') return x[sec.key] ? `<p>${esc(x[sec.key]).replace(/\n/g, '<br>')}</p>` : '';

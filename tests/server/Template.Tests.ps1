@@ -71,6 +71,18 @@ Assert-True 'sans titre rejeté' ((Get-Issues @([pscustomobject]@{ title = ''; g
 Assert-True 'Lorsque recopiant la story rejeté' ((Get-Issues @([pscustomobject]@{ title = 'X'; given = @('a'); when = @('choisir le paiement en trois fois lors de la validation de ma commande'); then = @('b est affiché') })) -match 'le Lorsque recopie la User Story')
 Assert-True 'Alors générique rejeté' ((Get-Issues @([pscustomobject]@{ title = 'X'; given = @('a'); when = @('il valide'); then = @('le résultat attendu correspondant au besoin est obtenu') })) -match 'le Alors est générique')
 
+# Consultation des US rejetées : forme renvoyée à l'interface, 30 au plus
+$rej = @((Invoke-StoryQualityGate @(New-TestStory @()) 'Paiement').rejected)
+$view = @(Get-QualityRejectedStories $rej)
+Assert-Equal 'US rejetée : une entrée renvoyée' $view.Count 1
+Assert-True 'US rejetée : texte et motifs conservés' ($view[0].story -match '^En tant que' -and ($view[0].qualityIssues -join ' ') -match "aucun scénario d'acceptation")
+Assert-Equal 'US rejetée : scénarios en tableau' @($view[0].scenarios).Count 0
+$many = 1..40 | ForEach-Object { [pscustomobject]@{ id = "US-$_"; title = "T$_"; story = 'En tant que a, je veux b, afin de c.'; scenarios = @([pscustomobject]@{ title = 'x'; given = @('g'); when = @(); then = @('t') }); qualityIssues = @('étape Lorsque absente') } }
+$viewMany = @(Get-QualityRejectedStories $many)
+Assert-Equal 'US rejetées : plafonnées à 30' $viewMany.Count 30
+Assert-Equal 'US rejetée : scénario aplati (Lorsque vide)' @($viewMany[0].scenarios[0].when).Count 0
+Assert-Equal 'US rejetée : sans rejet, liste vide' @(Get-QualityRejectedStories @()).Count 0
+
 # --- Tâche 4 : moteur local
 $local = @(Build-LocalStories 'Demande de congés' "Le salarié doit pouvoir saisir une demande de congés en indiquant la date de début et la date de fin.`nLe manager reçoit une notification et peut valider ou refuser la demande." @())
 Assert-True 'moteur local : au moins une US' ($local.Count -ge 1)

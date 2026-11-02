@@ -424,6 +424,14 @@ WSJF (PRIORISATION)
   Dans le découpage INVEST, les résultats ont de même trois tuiles : US
   validées (barre acceptées / à valider), rejets du contrôle qualité
   (icône d'alerte quand il y en a) et documents analysés.
+  Quand des US ont été rejetées, la tuile est un bouton : elle ouvre un
+  panneau latéral qui les montre (titre, « En tant que… », scénarios
+  repliés, motifs du rejet avec les lettres INVEST peut-être concernées,
+  à titre indicatif). « Rétablir dans le découpage » ajoute l'US à
+  valider, marquée « rétablie malgré le contrôle qualité ». La liste est
+  conservée avec l'analyse (30 US au plus) ; une analyse plus ancienne
+  affiche « Non conservé pour cette analyse (relancez-la) ». Rien n'est
+  envoyé à Jira.
 - « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
   l'écart avec le rang Jira (▲ à remonter, ▼ à descendre), dans la
   famille (ou dans le groupe du parent pour les stories).

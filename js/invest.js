@@ -18,6 +18,7 @@ const RUN_STEPS = [['Lecture du ticket', 'Récupération et préparation du beso
   ['Analyse métier par l’IA', 'Compréhension fonctionnelle et découpage.'], ['Génération des User Stories', 'Création des US et critères testables.'], ['Contrôle qualité', 'Validation INVEST et cohérence Gherkin.']];
 const REVIEW_LABELS = { pending: 'À VALIDER', accepted: ico('check') + ' ACCEPTÉE', rejected: ico('x') + ' REJETÉE' };
 const MAX_ANALYSES = 30;
+const QREJ_MAX = 30;
 const IV = {
   input: '', picked: {}, running: false, controller: null, runId: 0, msg: null, aiMsg: null, run: null, timer: null, early: null,
   cur: null, sel: 0, filter: 'all', ui: { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {} },
@@ -141,8 +142,10 @@ async function ivAnalyze() {
     if (!d.ok) throw Error(d.error || 'Analyse impossible');
     if (runId !== IV.runId) return;
     const stories = (Array.isArray(d.stories) ? d.stories : (d.stories ? [d.stories] : [])).map(x => Object.assign({}, upgradeStory(x), { reviewStatus: 'pending' }));
-    const result = Object.assign({}, d); delete result.stories;
-    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories }; IV.sel = 0; IV.filter = 'all'; ivResetUi(); saveAnalysis();
+    const result = Object.assign({}, d); delete result.stories; delete result.qualityRejectedStories;
+    // US rejetées par le contrôle qualité : conservées pour consultation (30 au plus), remplacées à chaque relance
+    const rejectedByQuality = (Array.isArray(d.qualityRejectedStories) ? d.qualityRejectedStories : []).slice(0, QREJ_MAX);
+    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories, rejectedByQuality }; IV.sel = 0; IV.filter = 'all'; ivResetUi(); saveAnalysis();
     const disc = discLinkAnalysis(input, IV.cur.featureKey);
     let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` Attention : ${d.contextWarning}`; if (disc) extra += ' ' + disc;
     IV.msg = { kind: 'ok', text: `Analyse terminée : ${plural(stories.length, 'US', 'US')} validée${sx(stories.length)}, ${plural(d.qualityRejected || 0, 'rejetée')} par le contrôle qualité, ${plural(d.documentsAnalyzed || 0, 'document')} analysé(s), ${plural(d.imageDocuments || 0, 'image')}, ${plural(d.fileDocuments || 0, 'fichier')} transmis à l’IA.${extra}` };
@@ -353,7 +356,7 @@ function storyCardHTML(x, i) {
   const u = IV.ui, st = x.reviewStatus || 'pending', isAi = Boolean(x.quality && String(x.quality).includes('IA')), ready = aiReady(), busy = u.busy === i;
   const head = `<div class="iv-head"><span class="iv-id">${esc(x.id || 'US')}</span><span class="iv-title">${esc(x.title || '')}</span>
     <span class="iv-tag ${isAi ? 'ai' : ''}">${isAi ? `${ico('ai')} IA` : 'LOCAL'}</span><span class="iv-tag rv-${st}">${REVIEW_LABELS[st]}</span>
-    ${x.edited ? '<span class="iv-tag ed">MODIFIÉE</span>' : ''}${x.regenerated ? '<span class="iv-tag ed">RÉGÉNÉRÉE</span>' : ''}
+    ${x.restoredDespiteQuality ? '<span class="iv-tag ed" title="Cette US avait été rejetée par le contrôle qualité ; vous l’avez rétablie">RÉTABLIE MALGRÉ LE CONTRÔLE QUALITÉ</span>' : ''}${x.edited ? '<span class="iv-tag ed">MODIFIÉE</span>' : ''}${x.regenerated ? '<span class="iv-tag ed">RÉGÉNÉRÉE</span>' : ''}
     ${x.splitGroup ? `<span class="iv-tag ai" title="Issue du découpage de : ${esc(x.splitFrom && (x.splitFrom.title || x.splitFrom.story) || '')}">${ico('cut')} DÉCOUPAGE ${x.splitPart}/${x.splitTotal}</span>` : ''}</div>`;
   if (st === 'rejected') return `<div class="iv-story rejected" id="iv-us-${i}" tabindex="-1">${head}<div class="toolbar" style="padding:8px 14px;margin:0"><span class="muted" style="flex:1">${esc(x.story || '')}</span><button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}">Rétablir</button></div></div>`;
   if (u.editing === i) return `<div class="iv-story ${st}" id="iv-us-${i}" tabindex="-1">${head}${editFormHtml(x, i)}</div>`;
@@ -392,6 +395,12 @@ function ivDocsHTML() {
   return (linked.length ? linked.map(docRow).join('') : `<p class="muted">${key ? 'Aucun document rattaché à ' + esc(key) + '.' : 'Aucun document rattaché.'}</p>`) +
     (others.length ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">Autres documents de la bibliothèque (${others.length})</summary>${others.map(docRow).join('')}</details>` : '');
 }
+function qrejTile(view) {
+  const n = (view && view.qualityRejected) || 0, inner = `<span class="tile-l">Rejetées par le contrôle qualité</span><span class="tile-v">${n ? ico('warn') + ' ' : ''}${n}</span>`;
+  // Avec des US rejetées, la tuile est un bouton qui ouvre le panneau de consultation (jamais sur cet écran)
+  if (n && !IV.running) return `<button type="button" class="tile tile-btn bad" data-act="qrej-open" title="Consulter les US rejetées par le contrôle qualité">${inner}<span class="tile-s">Voir le détail</span></button>`;
+  return `<div class="tile${n ? ' bad' : ''}">${inner}</div>`;
+}
 function ivResultsHTML() {
   const st = ivStories(), c = { pending: 0, accepted: 0, rejected: 0 }; st.forEach(x => c[x.reviewStatus || 'pending']++);
   const res = IV.cur && IV.cur.result, view = IV.early && IV.running ? IV.early : res;
@@ -399,7 +408,7 @@ function ivResultsHTML() {
   return `<section class="panel">
     <div class="tiles">
       ${statTile('US validées', res && !IV.running ? st.length : 0, res && !IV.running ? homeStack([['acceptées', c.accepted, 'c-done'], ['à valider', c.pending, 'c-new']]) : '')}
-      ${statTile('Rejetées par le contrôle qualité', `${(view && view.qualityRejected) ? ico('warn') + ' ' : ''}${(view && view.qualityRejected) || 0}`, '', '', (view && view.qualityRejected) ? 'bad' : '')}
+      ${qrejTile(view)}
       ${statTile('Documents analysés', (view && view.documentsAnalyzed) || 0)}
     </div>
     <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">User Stories générées</h2><div class="muted">${esc((view && view.title) || '')}${res && !IV.running ? ` · ${st.length} US · ${res.aiUsed ? 'IA' : 'moteur local'} · ${plural(c.accepted, 'acceptée')}, ${plural(c.rejected, 'rejetée')}, ${c.pending} à valider` : ''}</div></div>

@@ -983,3 +983,12 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 #prep-auto .home-bar { max-width: 420px; }
 .prep-alert { display: flex; align-items: center; gap: 6px; color: var(--warn); background: var(--warn-soft); border-radius: var(--r-ctl); padding: 6px 10px; font-weight: 600; }
 @media (max-width: 1100px) { .prep-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Tuile cliquable (US rejetées par le contrôle qualité) et panneau de consultation */
+.tile-btn { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.tile-btn:hover { background: var(--accent-soft); }
+.tile-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qrej-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+.qrej-item h4 { margin: 0 0 6px; }
+.qrej-sc ul, .qrej-why ul { margin: 4px 0 8px; padding-left: 20px; }
+.qrej-why { margin-top: 8px; }
