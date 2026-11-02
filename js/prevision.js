@@ -372,6 +372,8 @@ function fcHistory() {
     const last = i.sprints[i.sprints.length - 1];
     if (i.cat === 'done' && i.level <= 0 && last && last.state === 'closed' && num(i.sp) !== null) m.get(last.name).pts += num(i.sp);
   });
+  // Points calculés comme Jira (tickets lus dans le sprint, S.sprintVel, voir sprintVelocities) quand on les a
+  m.forEach(x => { const v = S.sprintVel && S.sprintVel[x.name]; if (typeof v === 'number') { x.pts = v; x.jira = true; } });
   return [...m.values()].sort((a, b) => a.end.localeCompare(b.end) || a.name.localeCompare(b.name, 'fr', { numeric: true }));
 }
 // Durée d'un sprint : médiane des sprints terminés datés dans Jira, sinon celle des Réglages
@@ -481,7 +483,7 @@ function fcVelHTML(v) {
   if (v.src === 'history') {
     const n = v.used.length;
     return `<div>${pace()}${n > 1 ? ` (moyenne ${fcPts(v.avg)})` : ''}</div>
-      <div class="muted">Points des tickets terminés sur ${n > 1 ? `les ${n} derniers sprints terminés` : 'le dernier sprint terminé'} : ${v.used.map(x => `${esc(x.name)} : ${fcPts(x.pts)}`).join(' · ')} · ${days} · ${set}</div>`;
+      <div class="muted">Points des tickets terminés ${v.used.every(x => x.jira) ? 'lus dans les sprints Jira, comme le rapport de vélocité, ' : ''}sur ${n > 1 ? `les ${n} derniers sprints terminés` : 'le dernier sprint terminé'} : ${v.used.map(x => `${esc(x.name)} : ${fcPts(x.pts)}`).join(' · ')} · ${days} · ${set}</div>`;
   }
   if (v.src === 'manual') return `<div>${pace()}, saisie dans Réglages</div>
     <div class="muted">${v.fallback ? 'Faute d’historique des sprints exploitable (champ Sprint associé, tickets terminés et estimés lus dans Jira). ' : ''}${days} · ${set}</div>`;

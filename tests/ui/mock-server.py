@@ -122,6 +122,11 @@ def variant(name):
             f = x['fields']
             if f['issuetype']['name'] == 'Epic': f['issuetype'] = dict(f['issuetype'], hierarchyLevel=1)
             if f.get('parent') and f['parent']['key'] in feat: f['parent'] = {'key': feat[f['parent']['key']]}
+    # Un ticket terminé dans son dernier sprint clos y est résolu au plus tard à sa clôture (lecture des sprints par l'API agile)
+    for x in I:
+        f = x['fields']; l = f.get('customfield_10020')
+        if f['status']['statusCategory']['key'] == 'done' and isinstance(l, list) and l and isinstance(l[-1], dict) and l[-1].get('completeDate'):
+            f['resolutiondate'] = l[-1]['completeDate']
     if name != 'modifie': return
     get('PAY-106')['fields']['status'] = st('done')
     f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13; f['customfield_10020'] = [SP12]
@@ -310,5 +315,11 @@ class H(http.server.BaseHTTPRequestHandler):
             d = {"issues": page, "isLast": last}
             if not last: d["nextPageToken"] = str(start + size)
             return self.send(200, d)
+        m = re.match(r'/rest/agile/1\.0/sprint/(\d+)/issue$', p)
+        if m:   # tickets d'un sprint (lecture seule), paginés par 50 comme Jira Software
+            sid = int(m.group(1)); fields = q.get('fields', [''])[0].split(','); start = int(q.get('startAt', ['0'])[0]); size = min(50, int(q.get('maxResults', ['50'])[0]))
+            pool = [x for x in I if any(isinstance(s, dict) and s.get('id') == sid for s in (x['fields'].get('customfield_10020') or []))]
+            page = [{"key": x["key"], "id": x["id"], "fields": {k: v for k, v in x["fields"].items() if k in fields}} for x in pool[start:start + size]]
+            return self.send(200, {"startAt": start, "maxResults": size, "total": len(pool), "issues": page})
         return self.send(404, {"errorMessages": ["not found " + p]})
 http.server.ThreadingHTTPServer(('127.0.0.1', PORT), H).serve_forever()
