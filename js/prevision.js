@@ -245,7 +245,7 @@ function relEstimates() {
 // (données anciennes) compte dès le début du graphique. Terminé : date de clôture Jira (resolved), à sa vraie date même
 // avant le rattachement (le périmètre monte alors ce jour-là) ; terminée par ses seules stories (statut Jira ouvert), faute de date : aujourd'hui. Les Epics / Features
 // retirées de la release ne laissent pas de trace. Calcul séparé de l'affichage ; rien n'est écrit dans Jira.
-const REL_BURN_MIN = 14;   // jours affichés au minimum avant la fin du graphique
+const REL_BURN_MIN = 14;   // jours affichés avant la fin du graphique quand aucune Epic / Feature n'a de début
 const relBurnOpen = new Set();   // releases dont le burnup est déplié (la durée de la visite)
 function relBurnModel(id, today = todayS()) {
   const r = relById(id); if (!r) return null;
@@ -258,10 +258,13 @@ function relBurnModel(id, today = todayS()) {
   const target = relMarkDate(r), delivered = relClosed(r) ? r.delivered : '';
   const dates = items.flatMap(x => [x.from, x.done]).filter(Boolean);
   const end = [today, target, delivered, ...dates].filter(isDate).sort().pop();
-  const start = [addDays(end, -REL_BURN_MIN), ...dates].filter(isDate).sort()[0];
+  // Début du graphique : début des travaux de la première Epic / Feature (date de début placée sur la roadmap, jamais
+  // lue dans Jira) ; sans elle, REL_BURN_MIN jours avant la fin. Une date plus ancienne (rattachement, clôture) prime.
+  const workStart = relItems(id).map(i => LV(i.key).start).filter(isDate).sort()[0] || '';
+  const start = [workStart || addDays(end, -REL_BURN_MIN), ...dates].filter(isDate).sort()[0];
   const days = [...new Set([start, ...dates, end])].sort();
   const points = days.map(d => ({ d, scope: items.filter(x => !x.from || x.from <= d).length, done: items.filter(x => x.done && x.done <= d).length }));
-  return { id, name: r.name, total: items.length, finished: items.filter(x => x.done).length, items, start, end, today, target: isDate(target) ? target : '', delivered, points };
+  return { id, name: r.name, workStart, total: items.length, finished: items.filter(x => x.done).length, items, start, end, today, target: isDate(target) ? target : '', delivered, points };
 }
 // Graphique SVG : périmètre et terminé en escalier, date prévue et aujourd'hui en repères (couleurs du thème, css .bu-*)
 function relBurnSVG(m) {
@@ -289,6 +292,7 @@ function relBurnHTML(id) {
   const notes = [];
   if (!m.target) notes.push('Pas de date prévue : saisissez-la dans la colonne « Date prévue » pour la voir sur le graphique.');
   if (!m.finished) notes.push(`Aucune ${esc(big)} terminée pour l’instant : la courbe « Terminé » reste à zéro.`);
+  if (!m.workStart) notes.push('Aucune date de début sur la roadmap pour les Epics / Features de cette release : le graphique démarre sans elle. Placez le début d’une barre sur la roadmap (ou dans le détail du ticket) pour le faire démarrer avec les travaux.');
   if (m.items.some(x => !x.at)) notes.push('Rattachement sans date (fait avant le burnup) : compté dès le début du graphique.');
   return `<div class="bu-wrap">
     <div class="bu-head"><b>Burnup de ${esc(m.name)}</b> <span class="muted">· ${m.finished} sur ${m.total} terminée${m.finished > 1 ? 's' : ''} (${esc(big)})</span></div>
