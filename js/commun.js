@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS = {
   sync: { every: 0 },
   changes: { scope: 'all' },   // panneau des changements : all, sprint (sprint actif) ou backlog   // rafraîchissement automatique, en minutes (0 : désactivé)
   health: { off: [], oldDays: 90, sprints: 2 },   // santé du backlog : règles désactivées, ancienneté (jours) d'un ticket « ancien », sprints terminés d'un ticket « reporté »
+  prep: { maxSp: 13, minAutonomy: 2 },   // préparation du backlog : points au-dessus desquels un ticket est « trop gros », autonomie minimale (sprints de travail prêt)
   wsjf: { types: null, showDone: false, sort: 'jira', family: 'big', famTypes: {} },   // famTypes : famille choisie par type (sinon selon le niveau)
   roadmap: { title: 'Roadmap produit', view: 'timeline', scale: 'month', group: 'release', types: null, showDone: true, simple: false, deps: true,
              from: '', to: '', columns: ['Maintenant', 'Ensuite', 'Plus tard'],

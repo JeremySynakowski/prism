@@ -42,6 +42,14 @@ function viewSettings() {
       <div><label class="f">Ticket reporté : encore ouvert après (sprints terminés)</label>
       <input type="number" min="1" class="f-input" data-hsprints="1" value="${esc(minSprints())}"></div></div>
   </section>
+  <section class="panel" id="prep-settings">
+    <h2>Préparation du backlog</h2>
+    <p class="sub">Réglages de l’onglet Préparation (menu Backlog).</p>
+    <div class="grid3"><div><label class="f" for="prep-max">Ticket trop gros : au-dessus de (story points)</label>
+      <input type="number" min="1" step="1" class="f-input" id="prep-max" data-prep="maxSp" value="${esc(s.prep.maxSp)}"></div>
+      <div><label class="f" for="prep-min">Autonomie minimale du backlog (sprints de travail prêt)</label>
+      <input type="number" min="0" step="0.5" class="f-input" id="prep-min" data-prep="minAutonomy" value="${esc(s.prep.minAutonomy)}"></div></div>
+  </section>
   ${fcSettingsHTML()}
   ${viewPostes()}
   <section class="panel">

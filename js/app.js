@@ -42,6 +42,7 @@ const ACT = {
   'pl-open': a => plOpen(a.dataset.name),
   'pl-new': () => plNew(),
   'pl-more': () => { PL.more++; render(); },
+  'prep-more': a => { PREP.more[a.dataset.col] = (PREP.more[a.dataset.col] || 0) + 1; render(); },
   'pl-jira': () => plFromJira(),
   'pl-goal-jira': () => plGoalJira(),
   'pl-commit': () => plCommit(),
@@ -282,6 +283,7 @@ document.addEventListener('change', async e => {
     S.settings.health.off = off; save(); render(); return;
   }
   if (d.hdays) { S.settings.health.oldDays = Math.max(1, Math.round(+el.value) || 90); save(); render(); return; }
+  if (d.prep) { const v = +String(el.value).replace(',', '.'); S.settings.prep = prepClean(Object.assign({}, S.settings.prep, { [d.prep]: v })); save(); render(); return; }
   if (d.hsprints) { S.settings.health.sprints = Math.max(1, Math.round(+el.value) || 2); save(); render(); return; }
   if (d.syncevery) { S.settings.sync.every = +el.value; save(); paintSync(); toast('Réglage enregistré', 'ok'); return; }
   if (d.wsjfopt) { S.settings.wsjf[d.wsjfopt] = el.checked; save(); render(); return; }
@@ -388,7 +390,7 @@ let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Démarrage ------------------------------ */

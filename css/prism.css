@@ -965,3 +965,21 @@ line.bu-mark { stroke-width: 1.5; stroke-dasharray: 2 3; } line.bu-target { stro
 text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill: var(--ms); } text.bu-today { fill: var(--today); }
 .bu-note { margin: 4px 0; font-size: var(--t-xs); }
 .bu-tab { margin: 6px 0; font-size: var(--t-sm); } .bu-tab table { max-width: 360px; }
+
+/* Préparation du backlog : quatre colonnes de cartes (une par état de préparation), autonomie au-dessus */
+.prep-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.prep-col { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r-card); padding: 10px 10px 12px; min-width: 0; }
+.prep-col h3 { margin: 0; font-size: var(--t-md); display: flex; align-items: center; gap: 8px; }
+.prep-n { display: inline-block; min-width: 22px; text-align: center; border-radius: 999px; background: var(--panel); border: 1px solid var(--line-strong); font-size: var(--t-xs); padding: 0 6px; font-weight: 600; }
+.prep-sum { margin: 2px 0 8px; font-size: var(--t-xs); }
+.prep-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.prep-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 8px 10px; }
+.prep-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.prep-title { margin-top: 4px; font-size: var(--t-sm); overflow-wrap: anywhere; }
+.prep-why, .prep-meta { margin-top: 3px; font-size: var(--t-xs); overflow-wrap: anywhere; }
+.chip.prep-never { background: var(--panel2); color: var(--muted); border: 1px solid var(--line-strong); }
+.prep-empty { margin: 6px 2px; font-size: var(--t-sm); }
+#prep-auto p { margin: 4px 0; }
+#prep-auto .home-bar { max-width: 420px; }
+.prep-alert { display: flex; align-items: center; gap: 6px; color: var(--warn); background: var(--warn-soft); border-radius: var(--r-ctl); padding: 6px 10px; font-weight: 600; }
+@media (max-width: 1100px) { .prep-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -71,6 +71,7 @@ function loadState(st) {
     S.todo = todoClean(S.todo);
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
+    S.settings.prep = prepClean(S.settings.prep);
     S.relMigrated = st.relMigrated === true;
     relLoad();   // releases : forme contrôlée, reprise des anciens jalons et dates (prevision.js)
     return;
