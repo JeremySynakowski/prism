@@ -172,7 +172,7 @@ function viewReview() {
   <div class="home-grid rv-grid">
     <section class="panel" id="rv-demo"><h3>À montrer : terminés <span class="muted">(${m.done.length})</span></h3>${rvDemoHTML(m)}</section>
     <section class="panel" id="rv-open"><h3>Non terminés <span class="muted">(${m.open.length + m.later.length})</span></h3>
-      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p><ul class="home-list">${m.open.map(i => rvItem(i, esc(i.status))).join('')}${m.later.map(i => rvItem(i, `terminé plus tard (${esc(sprLast(i))})`)).join('')}</ul>` : `<p class="home-ok">${ico('check')} Tout est terminé</p>`}</section>
+      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p>${sprTreeHTML([...m.open, ...m.later], i => rvItem(i, m.later.includes(i) ? `terminé plus tard (${esc(sprLast(i))})` : esc(i.status)))}` : `<p class="home-ok">${ico('check')} Tout est terminé</p>`}</section>
     <section class="panel" id="rv-feedback"><h3>Retours des parties prenantes</h3>${rvFbHTML(m)}</section>
     <section class="panel" id="rv-rel"><h3>Releases</h3>${rvRelHTML()}</section>
   </div>`;
