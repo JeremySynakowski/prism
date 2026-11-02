@@ -1,6 +1,6 @@
 // Burnup d'une release (onglet Releases) : périmètre et terminé en nombre d'Epics / Features seulement (jamais de tickets
 // ni de points), périmètre qui monte à la date de rattachement (S.local[clé].releaseAt), données anciennes sans date,
-// terminé jamais avant le rattachement, cas vides, dépli au clic et au clavier, tableau de valeurs. Lecture seule côté Jira.
+// terminé à sa vraie date même avant le rattachement, cas vides, dépli au clic et au clavier, tableau de valeurs. Lecture seule côté Jira.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const S = __dirname, SHOT = S + '/captures/burnup', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
@@ -56,11 +56,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Avant le premier rattachement : périmètre 0', m1.points[0].scope === 0 && m1.points[0].d < await day(-10), JSON.stringify(m1.points[0]));
   ok('Aucune terminée : terminé à 0 partout, total 2', m1.total === 2 && m1.finished === 0 && m1.points.every(x => x.done === 0));
 
-  // 3. Terminé : date de clôture Jira ; jamais avant le rattachement
+  // 3. Terminé : date de clôture Jira ; même avant le rattachement
   await p.evaluate(() => { Object.assign(S.issues['PAY-1'], { cat: 'done', resolved: addDays(todayS(), -3) }); Object.assign(S.issues['PAY-12'], { cat: 'done', resolved: addDays(todayS(), -8) }); invalidateModel(); });
   const m2 = await p.evaluate(id => relBurnModel(id), mvp);
   ok('Terminé : PAY-1 à sa clôture Jira (-3 j)', at(m2, await day(-4)).done === 1 && at(m2, await day(-3)).done === 2, JSON.stringify(m2.points));
-  ok('Terminé avant rattachement : monte à la date de rattachement (-4 j), pas à sa clôture (-8 j)', at(m2, await day(-5)).done === 0 && at(m2, await day(-4)).done === 1, JSON.stringify(m2.points));
+  ok('Terminé avant rattachement : monte à sa clôture (-8 j), le périmètre aussi', at(m2, await day(-9)).done === 0 && at(m2, await day(-8)).done === 1 && at(m2, await day(-8)).scope === 2 && at(m2, await day(-9)).scope === 1, JSON.stringify(m2.points));
   ok('Terminé jamais au-dessus du périmètre', m2.points.every(x => x.done <= x.scope));
 
   // 4. Données anciennes : rattachement sans date, compté dès le début

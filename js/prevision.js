@@ -242,8 +242,8 @@ function relEstimates() {
 // Sous la ligne d'une release : périmètre (nombre d'Epics / Features rattachées) et terminé (nombre d'Epics / Features
 // terminées) au fil du temps. Jamais de tickets, de stories ni de points : une release n'a pas d'avancement chiffré en tickets.
 // Le périmètre monte au jour du rattachement (S.local[clé].releaseAt, posé par relSet) ; un rattachement sans date
-// (données anciennes) compte dès le début du graphique. Terminé : date de clôture Jira (resolved), jamais avant le
-// rattachement ; terminée par ses seules stories (statut Jira ouvert), faute de date : aujourd'hui. Les Epics / Features
+// (données anciennes) compte dès le début du graphique. Terminé : date de clôture Jira (resolved), à sa vraie date même
+// avant le rattachement (le périmètre monte alors ce jour-là) ; terminée par ses seules stories (statut Jira ouvert), faute de date : aujourd'hui. Les Epics / Features
 // retirées de la release ne laissent pas de trace. Calcul séparé de l'affichage ; rien n'est écrit dans Jira.
 const REL_BURN_MIN = 14;   // jours affichés au minimum avant la fin du graphique
 const relBurnOpen = new Set();   // releases dont le burnup est déplié (la durée de la visite)
@@ -252,15 +252,15 @@ function relBurnModel(id, today = todayS()) {
   const items = relItems(id).map(i => {
     const at = isDate(LV(i.key).releaseAt) ? LV(i.key).releaseAt : '';
     let done = '';
-    if (relItemDone(i)) { done = i.cat === 'done' && isDate(i.resolved) ? i.resolved : today; if (at && done < at) done = at; }
-    return { key: i.key, at, done };
+    if (relItemDone(i)) done = i.cat === 'done' && isDate(i.resolved) ? i.resolved : today;
+    return { key: i.key, at, done, from: at && done && done < at ? done : at };
   });
   const target = relMarkDate(r), delivered = relClosed(r) ? r.delivered : '';
-  const dates = items.flatMap(x => [x.at, x.done]).filter(Boolean);
+  const dates = items.flatMap(x => [x.from, x.done]).filter(Boolean);
   const end = [today, target, delivered, ...dates].filter(isDate).sort().pop();
   const start = [addDays(end, -REL_BURN_MIN), ...dates].filter(isDate).sort()[0];
   const days = [...new Set([start, ...dates, end])].sort();
-  const points = days.map(d => ({ d, scope: items.filter(x => !x.at || x.at <= d).length, done: items.filter(x => x.done && x.done <= d).length }));
+  const points = days.map(d => ({ d, scope: items.filter(x => !x.from || x.from <= d).length, done: items.filter(x => x.done && x.done <= d).length }));
   return { id, name: r.name, total: items.length, finished: items.filter(x => x.done).length, items, start, end, today, target: isDate(target) ? target : '', delivered, points };
 }
 // Graphique SVG : périmètre et terminé en escalier, date prévue et aujourd'hui en repères (couleurs du thème, css .bu-*)
