@@ -102,6 +102,13 @@ async function sprintVelocities(list, F) {
   for (const sp of last) {
     try {
       let at = 0, pts = 0, total = 1; const kept = [];
+      // Heure exacte du début et de la clôture (un ticket résolu le jour de la clôture, mais après elle, n'était pas terminé à la clôture) ;
+      // à défaut, début et fin du jour connu
+      let t0 = sp.start ? Date.parse(sp.start + 'T00:00:00') : NaN, t1 = sp.end ? Date.parse(sp.end + 'T23:59:59') : NaN;
+      try {
+        const d = await jira(`/rest/agile/1.0/sprint/${sp.id}`), a = Date.parse(d && d.startDate), b = Date.parse(d && (d.completeDate || d.endDate));
+        if (!isNaN(a)) t0 = a; if (!isNaN(b)) t1 = b;
+      } catch {}
       while (at < total && at < 2000) {
         const d = await jira(`/rest/agile/1.0/sprint/${sp.id}/issue?fields=${fields}&startAt=${at}&maxResults=50`);
         const page = (d && d.issues) || [];
@@ -109,7 +116,7 @@ async function sprintVelocities(list, F) {
           const f = x.fields || {}, it = f.issuetype || {}, done = f.status && f.status.statusCategory && f.status.statusCategory.key === 'done';
           const level = typeof it.hierarchyLevel === 'number' ? it.hierarchyLevel : (it.subtask ? -1 : /epic|épopée/i.test(it.name || '') ? 1 : 0);
           const res = String(f.resolutiondate || '').slice(0, 10), p = num(f[F.sp]), sl = F.sprint ? sprintList(f[F.sprint]) : [], later = sl.length && sl[sl.length - 1].id !== sp.id;
-          const inside = isDate(res) ? (!sp.end || res <= sp.end) && (!sp.start || res >= sp.start) : !later;
+          const tr = Date.parse(f.resolutiondate), inside = isDate(res) ? (isNaN(t1) || tr <= t1) && (isNaN(t0) || tr >= t0) : !later;
           if (done && !it.subtask && level <= 0 && p !== null && inside) { pts += p; kept.push([x.key, p, isDate(res) ? res : '']); }
         });
         total = (d && d.total) || 0; at += page.length || total;

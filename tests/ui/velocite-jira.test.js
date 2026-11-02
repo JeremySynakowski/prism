@@ -11,11 +11,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  let mode = 'normal', late = null, early = null, nores = null;   // late : clé d'un ticket dont on repousse la résolution après la clôture
+  let mode = 'normal', late = null, early = null, nores = null, sameDay = null;   // late : clé d'un ticket dont on repousse la résolution après la clôture
   await p.route('**/jira/rest/agile/1.0/sprint/*/issue*', async route => {
     if (mode === 'down') return route.fulfill({ status: 403, contentType: 'application/json', body: '{"errorMessages":["interdit"]}' });
     const r = await route.fetch(), d = await r.json();
-    (d.issues || []).forEach(x => { if (x.key === late) x.fields.resolutiondate = '2099-01-01T10:00:00.000+0100'; if (x.key === nores) x.fields.resolutiondate = null; if (x.key === early) x.fields.resolutiondate = '2000-01-01T10:00:00.000+0100'; });
+    (d.issues || []).forEach(x => { if (x.key === late) x.fields.resolutiondate = '2099-01-01T10:00:00.000+0100'; if (x.key === sameDay) x.fields.resolutiondate = x.fields.resolutiondate.slice(0, 11) + '23:59:00.000+0000'; if (x.key === nores) x.fields.resolutiondate = null; if (x.key === early) x.fields.resolutiondate = '2000-01-01T10:00:00.000+0100'; });
     route.fulfill({ response: r, json: d });
   });
   const sync = async () => { await p.evaluate(() => jiraSync()); await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 }); };
@@ -59,6 +59,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Sans date de résolution : pas compté dans le sprint qu’il a quitté', velN['Sprint 9'] === vel['Sprint 9'] && !tixN['Sprint 9'].some(([k]) => k === nores), JSON.stringify(tixN['Sprint 9']));
   ok('Sans date de résolution : compté dans son dernier sprint', tixN['Sprint 10'].some(([k, , r]) => k === nores && r === ''), JSON.stringify(tixN['Sprint 10']));
   nores = null; await sync();
+
+  // 2 quater. Résolu le jour de la clôture mais après l'heure de clôture (09:00 dans le faux Jira) : pas terminé à la clôture
+  sameDay = target.key; await sync();
+  const velS = await p.evaluate(() => S.sprintVel);
+  ok('Résolu le jour de la clôture, après l’heure : exclu', velS[target.name] === vel[target.name] - sp, `${vel[target.name]} → ${velS[target.name]}`);
+  sameDay = null; await sync();
 
   // 3. Lecture refusée : le calcul d'après l'historique des tickets reste, sans erreur
   mode = 'down'; late = null; await p.evaluate(() => { S.sprintVel = {}; }); await sync();

@@ -315,6 +315,12 @@ class H(http.server.BaseHTTPRequestHandler):
             d = {"issues": page, "isLast": last}
             if not last: d["nextPageToken"] = str(start + size)
             return self.send(200, d)
+        m = re.match(r'/rest/agile/1\.0/sprint/(\d+)$', p)
+        if m:   # un sprint (dates exactes)
+            for x in I:
+                for s in (x['fields'].get('customfield_10020') or []):
+                    if isinstance(s, dict) and s.get('id') == int(m.group(1)): return self.send(200, {k: s[k] for k in ('id', 'name', 'state', 'startDate', 'endDate', 'completeDate') if k in s})
+            return self.send(404, {"errorMessages": ["sprint inconnu"]})
         m = re.match(r'/rest/agile/1\.0/sprint/(\d+)/issue$', p)
         if m:   # tickets d'un sprint (lecture seule), paginés par 50 comme Jira Software
             sid = int(m.group(1)); fields = q.get('fields', [''])[0].split(','); start = int(q.get('startAt', ['0'])[0]); size = min(50, int(q.get('maxResults', ['50'])[0]))
