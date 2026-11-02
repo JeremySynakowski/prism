@@ -94,7 +94,7 @@ function suComHTML(m) {
     ${m.added.length ? `<p id="su-added">Ajoutés après l’engagement : ${rvKeys(m.added.map(i => i.key))} <span class="muted">· ${sprPt(plSum(m.added))}</span></p>` : ''}
     ${m.removed.length ? `<p id="su-removed">Retirés du sprint : ${rvKeys(m.removed.map(x => x.key))}</p>` : ''}</div>`;
 }
-const suGroup = (id, title, l) => l.length ? `<div id="su-${id}"><h4>${esc(title)} <span class="muted">(${l.length} · ${sprPt(plSum(l))})</span></h4><ul class="home-list">${l.map(i => rvItem(i)).join('')}</ul></div>` : '';
+const suGroup = (id, title, l) => l.length ? `<div id="su-${id}"><h4>${esc(title)} <span class="muted">(${l.length} · ${sprPt(plSum(l))})</span></h4>${sprTreeHTML(l, rvItem)}</div>` : '';
 function viewSuivi() {
   const head = pageHead({ title: 'Suivi du sprint', help: SU_HELP_BTN,
     sub: 'Où en est le sprint en cours : objectif, jours restants, avancement face à l’engagement figé au sprint planning, rythme et tickets à surveiller. Rien n’est écrit dans Jira.' });

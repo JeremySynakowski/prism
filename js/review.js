@@ -120,13 +120,10 @@ const rvHelp = sec => helpModal('rv-help-root', 'Sprint review : comment ça mar
 const rvBurnHTML = s => sprBurnHTML(s, { p: 'rv', act: 'rv-unit', unit: RV.unit });
 const rvKeys = l => l.map(k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`).join(', ');
 const rvItem = (i, why = '') => `<li data-item="${esc(i.key)}">${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 80))}${num(i.sp) !== null ? ` <span class="muted">· ${sprPt(num(i.sp))}</span>` : ''}${why ? ` <span class="muted">· ${why}</span>` : ''}</li>`;
-// Tickets terminés regroupés par Feature / Epic (parent le plus proche de niveau Feature ou au-dessus)
+// Tickets terminés en cascade : release → Feature / Epic (parent le plus proche de niveau Feature ou au-dessus) → tickets
 function rvDemoHTML(m) {
   if (!m.done.length) return '<p class="muted">Aucun ticket terminé dans ce sprint pour l’instant.</p>';
-  const g = new Map();
-  m.done.forEach(i => { const f = fcFeat(i), k = f ? f.key : ''; if (!g.has(k)) g.set(k, { f, l: [] }); g.get(k).l.push(i); });
-  return [...g.values()].sort((a, b) => !a.f - !b.f).map(x => `<div class="rv-group" data-group="${esc(x.f ? x.f.key : '')}"><h4>${x.f ? `${typeBadge(x.f)} <button class="link key" data-act="open" data-key="${esc(x.f.key)}">${esc(x.f.key)}</button> ${esc(x.f.summary)}` : 'Sans parent'}
-    <span class="muted">· ${sprPt(plSum(x.l))}</span></h4><ul class="home-list">${x.l.map(i => rvItem(i)).join('')}</ul></div>`).join('');
+  return sprTreeHTML(m.done, rvItem);
 }
 function rvFigHTML(m) {
   const v = fcVelocity();
@@ -175,7 +172,7 @@ function viewReview() {
   <div class="home-grid rv-grid">
     <section class="panel" id="rv-demo"><h3>À montrer : terminés <span class="muted">(${m.done.length})</span></h3>${rvDemoHTML(m)}</section>
     <section class="panel" id="rv-open"><h3>Non terminés <span class="muted">(${m.open.length + m.later.length})</span></h3>
-      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p><ul class="home-list">${m.open.map(i => rvItem(i, esc(i.status))).join('')}${m.later.map(i => rvItem(i, `terminé plus tard (${esc(sprLast(i))})`)).join('')}</ul>` : `<p class="home-ok">${ico('check')} Tout est terminé</p>`}</section>
+      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p>${sprTreeHTML([...m.open, ...m.later], i => rvItem(i, m.later.includes(i) ? `terminé plus tard (${esc(sprLast(i))})` : esc(i.status)))}` : `<p class="home-ok">${ico('check')} Tout est terminé</p>`}</section>
     <section class="panel" id="rv-feedback"><h3>Retours des parties prenantes</h3>${rvFbHTML(m)}</section>
     <section class="panel" id="rv-rel"><h3>Releases</h3>${rvRelHTML()}</section>
   </div>`;
