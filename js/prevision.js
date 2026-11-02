@@ -482,10 +482,8 @@ function fcVelHTML(v) {
   const pace = () => v.src === 'history' ? `<b>Vélocité moyenne ${fcPts(v.avg)} points par sprint</b>` : `<b>Vélocité : ${v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`} points par sprint</b>`;
   if (v.src === 'history') {
     const n = v.used.length;
-    const tix = v.used.filter(x => x.jira && S.sprintTix && Array.isArray(S.sprintTix[x.name]));
-    const detail = tix.length ? `<details class="muted"><summary>Tickets comptés par sprint</summary>${tix.map(x => `<p><b>${esc(x.name)}</b> : ${S.sprintTix[x.name].map(([k, p, r]) => `${esc(k)} (${fcPts(p)}${r ? `, résolu le ${frDate(r)}` : ', sans date de résolution'})`).join(', ') || 'aucun'}</p>`).join('')}</details>` : '';
     return `<div>${pace()}</div>
-      <div class="muted">Points des tickets terminés ${v.used.every(x => x.jira) ? 'lus dans les sprints Jira, comme le rapport de vélocité, ' : ''}sur ${n > 1 ? `les ${n} derniers sprints terminés` : 'le dernier sprint terminé'} : ${v.used.map(x => `${esc(x.name)} : ${fcPts(x.pts)}`).join(' · ')} · ${days} · ${set}</div>${detail}`;
+      <div class="muted">Points des tickets terminés ${v.used.every(x => x.jira) ? 'lus dans les sprints Jira, comme le rapport de vélocité, ' : ''}sur ${n > 1 ? `les ${n} derniers sprints terminés` : 'le dernier sprint terminé'} : ${v.used.map(x => `${esc(x.name)} : ${fcPts(x.pts)}`).join(' · ')} · ${days} · ${set}</div>`;
   }
   if (v.src === 'manual') return `<div>${pace()}, saisie dans Réglages</div>
     <div class="muted">${v.fallback ? 'Faute d’historique des sprints exploitable (champ Sprint associé, tickets terminés et estimés lus dans Jira). ' : ''}${days} · ${set}</div>`;
