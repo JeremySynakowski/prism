@@ -87,6 +87,35 @@ function parseIssue(x) {
     _links: blocks,
   };
 }
+// Vélocité comme Jira : pour les derniers sprints clos (identifiant connu), points des tickets terminés lus dans le sprint
+// (GET /rest/agile/1.0/sprint/{id}/issue, lecture seule), hors sous-tâches et niveaux au-dessus de la Story, résolus au plus tard le
+// jour de la clôture du sprint (un ticket terminé après, sur un sprint suivant, ne compte pas dans celui-ci).
+// Retourne { 'nom du sprint': points } ; un sprint illisible (droits, erreur) est simplement absent : fcHistory garde alors son calcul.
+async function sprintVelocities(list, F) {
+  const n = Math.max(1, Math.round(+S.settings.forecast.sprints) || 3), byId = new Map();
+  list.forEach(i => (i.sprints || []).forEach(s => { if (s.state === 'closed' && s.id && !byId.has(s.id)) byId.set(s.id, s); }));
+  const last = [...byId.values()].sort((a, b) => (a.end || '').localeCompare(b.end || '') || a.name.localeCompare(b.name, 'fr', { numeric: true })).slice(-n);
+  const out = {}, fields = ['status', 'issuetype', 'resolutiondate', F.sp].filter(Boolean).join(',');
+  if (!F.sp) return out;
+  for (const sp of last) {
+    try {
+      let at = 0, pts = 0, total = 1;
+      while (at < total && at < 2000) {
+        const d = await jira(`/rest/agile/1.0/sprint/${sp.id}/issue?fields=${fields}&startAt=${at}&maxResults=50`);
+        const page = (d && d.issues) || [];
+        page.forEach(x => {
+          const f = x.fields || {}, it = f.issuetype || {}, done = f.status && f.status.statusCategory && f.status.statusCategory.key === 'done';
+          const level = typeof it.hierarchyLevel === 'number' ? it.hierarchyLevel : (it.subtask ? -1 : /epic|épopée/i.test(it.name || '') ? 1 : 0);
+          const res = String(f.resolutiondate || '').slice(0, 10), p = num(f[F.sp]);
+          if (done && !it.subtask && level <= 0 && p !== null && (!isDate(res) || !sp.end || res <= sp.end)) pts += p;
+        });
+        total = (d && d.total) || 0; at += page.length || total;
+      }
+      out[sp.name] = pts;
+    } catch {}
+  }
+  return out;
+}
 async function searchAll(jql, fields, onProgress) {
   let next = null; const out = [];
   do {
@@ -124,6 +153,7 @@ async function jiraSync(auto = false) {
       }
       miss.forEach(k => have.add(k));
     }
+    const vels = await sprintVelocities(list, F);
     const prev = S.issues, hadSync = S.order.length > 0;
     S.issues = {}; S.order = []; jiraDirty = true;
     list.forEach(i => {
@@ -139,6 +169,7 @@ async function jiraSync(auto = false) {
     // Comparaison avec la lecture précédente, seulement si la requête n'a pas changé
     S.changes = !hadSync ? null : { at: Date.now(), since: S.lastSync, ...(S.lastJql && S.lastJql !== jql ? { queryChanged: true } : diffBacklog(prev, S.issues)) };
     S.lastJql = jql; S.lastSync = Date.now();
+    S.sprintVel = Object.assign({}, S.sprintVel, vels);
     jiraBusy = null;
     save(); render(); if (drawerKey) renderDrawer();
     const n = chgCount(S.changes);

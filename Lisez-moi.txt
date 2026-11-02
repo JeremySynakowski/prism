@@ -644,9 +644,13 @@ RELEASES
   nom, un dépliant liste les features d'où viennent les tickets.
 - Vélocité de la prévision : par défaut, tirée de l'historique des
   sprints lu dans Jira (champ « Sprint » associé) : points des tickets
-  terminés, comptés dans leur dernier sprint, sur les 3 derniers sprints
-  terminés (nombre réglable) ; la fourchette va du sprint le plus faible
-  au plus fort. La durée d'un sprint vient des dates des sprints Jira.
+  terminés sur les 3 derniers sprints terminés (nombre réglable) ; la
+  fourchette va du sprint le plus faible au plus fort. Comme le rapport
+  de vélocité de Jira, Prism relit chaque sprint (lecture seule) et
+  compte les stories, bugs et tâches terminés au plus tard à la
+  clôture du sprint : un ticket terminé plus tard n'y compte pas. Si
+  un sprint ne peut pas être relu, Prism compte les tickets terminés
+  dans leur dernier sprint. La durée d'un sprint vient des dates des sprints Jira.
   Sans historique exploitable (tickets lus avant cette version de Prism,
   champ Sprint non associé, tickets terminés hors de la requête), ou si
   vous le choisissez, Prism prend la vélocité saisie dans Réglages,
