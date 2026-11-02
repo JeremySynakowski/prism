@@ -63,8 +63,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Candidats dans l’ordre du backlog, sans les tickets d’un autre sprint (12, 14) ni terminés', r0.indexOf('PAY-105') < r0.indexOf('PAY-109') && r0.indexOf('PAY-109') < r0.indexOf('PAY-110') && r0.indexOf('PAY-110') < r0.indexOf('PAY-200')
     && !r0.includes('PAY-113') && !r0.includes('PAY-103') && !r0.includes('PAY-100') && !r0.includes('PAY-125'), r0.join(','));
   ok('Cochés : les tickets du sprint Jira', JSON.stringify(await checked()) === '["PAY-105","PAY-106","PAY-107","PAY-108","PAY-109","PAY-200"]', JSON.stringify(await checked()));
-  const capRow = await p.evaluate(() => { const r = document.querySelector('#planning tr.pl-cap'); return r && r.nextElementSibling ? r.nextElementSibling.dataset.plRow : ''; });
-  ok('Ligne de capacité juste avant le ticket qui la dépasse (PAY-109, cumul 17)', capRow === 'PAY-109', capRow);
+  const over = await p.$$eval('#planning tr.pl-over', l => l.map(x => x.dataset.plRow));
+  ok('Ticket qui dépasse la capacité haute signalé sur sa ligne (PAY-109, cumul 17)', over[0] === 'PAY-109' && await p.locator('#planning tr.pl-over [title*="Capacité haute"]').count() >= 1, over.join(','));
+  const casc = await p.$$eval('#planning .pl-table tbody tr', l => l.map(x => x.dataset.plEpic !== undefined ? 'E:' + x.dataset.plEpic : x.dataset.plRel !== undefined ? 'R:' + x.dataset.plRel : x.dataset.plRow));
+  ok('Cascade : chaque ticket est rangé sous une ligne Epic, qui précède ses tickets', casc[0].startsWith('E:') || casc[0].startsWith('R:') && casc[1].startsWith('E:'), casc.join(','));
   ok('Raison « pas prêt » sur la ligne', (await txt('#planning [data-pl-row="PAY-107"]')).includes('bloqué par PAY-103'), await txt('#planning [data-pl-row="PAY-107"]'));
   ok('Pastille « Sprint Jira » sur les tickets déjà placés', await p.locator('#planning [data-pl-row="PAY-105"] .chip').count() === 1 && await p.locator('#planning [data-pl-row="PAY-110"] .chip').count() === 0);
   await p.screenshot({ path: SHOT + '/01-planning.png', fullPage: true });

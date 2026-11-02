@@ -127,6 +127,8 @@ planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
 Réglages). Documents reste un onglet direct. Survolez un menu (ou cliquez
 dessus, ou tabulez jusqu'à lui puis Entrée) puis choisissez ; Échap le
 referme. Le menu affiche l'outil ouvert (« Sprint · Suivi », « Backlog · WSJF »).
+Dans Sprint planning, Suivi du sprint et Sprint review, les tickets sont
+rangés en cascade : release, puis Epic / Feature, puis ses stories.
 
 Chaque onglet, sauf l'Accueil, commence par le même en-tête : son titre,
 une phrase qui dit à quoi il sert, ses actions principales et, toujours

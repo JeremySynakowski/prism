@@ -50,8 +50,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const fig = await txt('#rv-fig');
   ok('Chiffres : 2 terminés sur 4, 3 pts, vélocité habituelle', fig.includes('2 tickets terminés sur 4 · 3 pts') && fig.includes('vélocité habituelle 10 à 16'), fig);
   ok('Sans engagement figé : dit et lien vers le sprint planning', (await txt('#rv-nocom')).includes('Aucun engagement figé') && await p.locator('#rv-nocom [data-act="pl-open"]').count() === 1);
-  ok('Terminés regroupés par Feature (PAY-10)', JSON.stringify(await items('#rv-demo')) === '["PAY-100","PAY-101"]' && (await txt('#rv-demo [data-group="PAY-10"] h4')).includes('Paiement QR code')
-    && (await txt('#rv-demo [data-group="PAY-10"] h4')).includes('3 pts'), await txt('#rv-demo'));
+  ok('Terminés regroupés par Feature (PAY-10)', JSON.stringify(await items('#rv-demo')) === '["PAY-100","PAY-101"]' && (await txt('#rv-demo [data-group="PAY-10"] h5')).includes('Paiement QR code')
+    && (await txt('#rv-demo [data-group="PAY-10"] h5')).includes('3 pts'), await txt('#rv-demo'));
   ok('Non terminés : PAY-103, PAY-104', JSON.stringify(await items('#rv-open')) === '["PAY-103","PAY-104"]', await txt('#rv-open'));
   ok('Pas d’objectif : invitation à le saisir au planning', (await txt('#rv-goal')).includes('Aucun objectif'));
   ok('Releases : rien de rattaché, message utile', (await txt('#rv-rel')).includes('rattachée à une release'));

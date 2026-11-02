@@ -241,24 +241,27 @@ const plHelp = sec => helpModal('pl-help-root', 'Sprint planning : comment ça m
 
 /* ---- Rendu de l'onglet ---- */
 function plRowsHTML(m) {
-  let cum = 0, line = false;
-  const hi = m.cap.high;
-  return m.cand.map(x => {
-    const i = x.i, sp = num(i.sp);
-    if (x.on) cum += sp || 0;
-    const cap = x.on && hi !== null && !line && cum > hi ? (line = true, `<tr class="pl-cap"><td colspan="8">${ico('warn')} Capacité haute atteinte (${fcPts(hi)} pts) : les tickets proposés en dessous risquent de ne pas tenir dans le sprint</td></tr>`) : '';
+  let cum = 0;
+  const hi = m.cap.high, cums = new Map(), by = new Map(m.cand.map(x => [x.i.key, x]));
+  // Cumul dans l'ordre du backlog (l'affichage, lui, range les tickets sous leur Epic)
+  m.cand.forEach(x => { if (x.on) cum += num(x.i.sp) || 0; cums.set(x.i.key, x.on ? cum : null); });
+  const row = x => {
+    const i = x.i, sp = num(i.sp), c = cums.get(i.key), over = x.on && hi !== null && c > hi;
     const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">${ico('warn')} Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : `<span class="home-ok">${ico('check')} Prêt</span>`;
-    const f = fcFeat(i), other = plOthers(i, m.s.name);
-    return `${cap}<tr data-pl-row="${esc(i.key)}" class="${x.on ? 'on' : ''}">
+    const other = plOthers(i, m.s.name);
+    return `<tr data-pl-row="${esc(i.key)}" class="pl-ticket ${x.on ? 'on' : ''}${over ? ' pl-over' : ''}">
       <td><input type="checkbox" data-plkey="${esc(i.key)}" ${x.on ? 'checked' : ''} aria-label="${esc('Proposer ' + i.key)}"></td>
-      <td>${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 70))}${f ? `<div class="muted">${esc(f.key)} · ${esc(short(f.summary, 50))}</div>` : ''}</td>
+      <td>${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 70))}</td>
       <td class="num">${sp === null ? '<span class="muted">?</span>' : fcPts(sp)}</td>
-      <td class="num">${x.on ? fcPts(cum) : ''}</td>
+      <td class="num">${c !== null ? `${over ? `<span class="home-warn" title="Capacité haute atteinte (${fcPts(hi)} pts) : ce ticket risque de ne pas tenir dans le sprint">${ico('warn')}</span> ` : ''}${fcPts(c)}` : ''}</td>
       <td class="num">${scoreHTML(i.key)}</td>
       <td>${ready}</td>
       <td>${x.jira ? '<span class="chip" title="Déjà placé dans ce sprint dans Jira">Sprint Jira</span>' : ''}${other.length ? `<span class="chip" title="Dans un autre sprint dans Jira : il le quittera si le sprint Jira est mis à jour">${esc(other.join(', '))}</span>` : ''}</td>
       <td>${x.on ? `<button class="btn small" data-act="pl-remove" data-key="${esc(i.key)}" title="Retirer ce ticket de la proposition">Retirer</button>` : ''}</td></tr>`;
-  }).join('');
+  };
+  const cas = sprCascade(m.cand.map(x => x.i)), withRel = cas.some(g => g.rel);
+  return cas.map(g => `${withRel ? `<tr class="pl-relrow" data-pl-rel="${esc(g.rel ? g.rel.id : '')}"><td colspan="8">${sprRelLabel(g)}</td></tr>` : ''}${g.epics.map(e =>
+    `<tr class="pl-epicrow" data-pl-epic="${esc(e.f ? e.f.key : '')}"><td colspan="8">${sprEpicLabel(e)} <span class="muted">· ${plural(e.l.length, 'ticket')}</span></td></tr>${e.l.map(i => row(by.get(i.key))).join('')}`).join('')}`).join('');
 }
 function plSumHTML(m) {
   const n = m.sel.length, cap = m.cap;

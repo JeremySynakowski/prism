@@ -18,6 +18,29 @@ const SPR_VERDICT = { over: 'Trop chargé', ok: 'Dans la fourchette', under: 'De
 const sprWork = i => !i.subtask && i.level <= 0;
 const sprPts = l => l.reduce((a, i) => a + (num(i.sp) || 0), 0);
 const sprPt = n => `${fcPts(n)} pt${n >= 2 ? 's' : ''}`;
+// Affichage en cascade des onglets de sprint : release → Epic / Feature → tickets. Groupes dans l'ordre du premier ticket,
+// « Sans release » et « Sans parent » en dernier ; pas de niveau release tant qu'aucune release n'existe.
+function sprCascade(list) {
+  const rels = new Map(), of = relModel().of;
+  list.forEach(i => {
+    const r = S.slices.length ? (of.get(i.key) || {}).id || '' : '', f = fcFeat(i), fk = f ? f.key : '';
+    if (!rels.has(r)) rels.set(r, new Map());
+    const e = rels.get(r);
+    if (!e.has(fk)) e.set(fk, { f, l: [] });
+    e.get(fk).l.push(i);
+  });
+  const orphans = (a, b) => !a.f - !b.f;
+  return [...rels].map(([id, e]) => ({ rel: id ? relById(id) : null, epics: [...e.values()].sort(orphans) }))
+    .sort((a, b) => !a.rel - !b.rel);
+}
+const sprRelLabel = g => g.rel ? esc(g.rel.name) : 'Sans release';
+const sprEpicLabel = e => e.f ? `${typeBadge(e.f)} <button class="link key" data-act="open" data-key="${esc(e.f.key)}">${esc(e.f.key)}</button> ${esc(short(e.f.summary, 70))}` : 'Sans parent';
+// Liste en cascade (Suivi, Review) : item(i) rend un <li>
+function sprTreeHTML(list, item) {
+  const cas = sprCascade(list), withRel = cas.some(g => g.rel);
+  return cas.map(g => `<div class="spr-rel">${withRel ? `<h4 class="spr-relh">${sprRelLabel(g)}</h4>` : ''}${g.epics.map(e => `<div class="spr-epic rv-group" data-group="${esc(e.f ? e.f.key : '')}"><h5>${sprEpicLabel(e)}
+    <span class="muted">· ${sprPt(sprPts(e.l))}</span></h5><ul class="home-list">${e.l.map(i => item(i)).join('')}</ul></div>`).join('')}</div>`).join('');
+}
 const sprVel = v => v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`;
 const sprWhen = d => { const k = daysUntil(d); return k === 0 ? 'aujourd’hui' : k > 0 ? `dans ${k} j` : `il y a ${-k} j`; };
 function sprintNeed() {
