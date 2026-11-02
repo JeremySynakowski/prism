@@ -650,8 +650,12 @@ RELEASES
   sous 80 % de cette capacité) ; la fourchette du plus faible au plus
   fort ne sert qu'aux dates probables. Comme le rapport
   de vélocité de Jira, Prism relit chaque sprint (lecture seule) et
-  compte les stories, bugs et tâches terminés au plus tard à la
-  clôture du sprint : un ticket terminé plus tard n'y compte pas. Si
+  compte les stories, bugs et tâches terminés pendant le sprint (à l'heure près : un ticket résolu le jour
+  de la clôture mais après elle n'y compte pas ; sans date de résolution, un ticket reporté
+  sur le sprint suivant ne compte que dans ce dernier) : un
+  ticket terminé avant son début ou après sa clôture n'y compte pas.
+  Le dépliant « Tickets comptés par sprint » liste les tickets
+  retenus, pour les comparer au rapport de Jira. Si
   un sprint ne peut pas être relu, Prism compte les tickets terminés
   dans leur dernier sprint. La durée d'un sprint vient des dates des sprints Jira.
   Sans historique exploitable (tickets lus avant cette version de Prism,
