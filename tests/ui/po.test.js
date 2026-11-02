@@ -811,9 +811,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Accueil : prochains jalons, dans l’ordre, sans les jalons passés', ms.length === 4 && !ms.join().includes('Jalon passé') && ms[0].includes('MEP v2.3') && ms[0].includes('aujourd’hui') && ms[1].includes('PI Planning <b>4</b>') && ms[1].includes('dans 8 j'), ms.join(' | '));
   // Tableau de bord : rangée d'indicateurs cliquables
   const kpi = async id => (await p.textContent('#kpi-' + id)).replace(/\s+/g, ' ');
-  const kOpen = await p.evaluate(() => ordered().filter(i => !i.subtask && i.level <= 0 && i.cat !== 'done').length);
   ok('Accueil : cinq indicateurs en tête', await p.locator('#home-kpis .home-kpi').count() === 5);
-  ok('Accueil : indicateur Backlog, tickets ouverts et barre par statut', (await kpi('backlog')).includes(`${kOpen} ouverts`) && await p.locator('#kpi-backlog .home-stack i').count() >= 1, await kpi('backlog'));
+  ok('Accueil : tuile Préparation (ex-Backlog), autonomie et tickets à affiner / à cadrer, ouvre l’onglet', (await kpi('backlog')).includes('Préparation') && /(sprints? prêts?|pts prêts)/.test(await kpi('backlog')) && /\d+ à affiner · \d+ à cadrer/.test(await kpi('backlog'))
+    && await p.getAttribute('#kpi-backlog', 'data-tab') === 'prep' && (await p.getAttribute('#kpi-backlog', 'title')) === 'Ouvrir la préparation du backlog', await kpi('backlog'));
   ok('Accueil : indicateur Santé, même nombre que la carte, anneau en %', (await kpi('health')).includes(`${hn[0]} à corriger`) && /\d+ ?%/.test(await p.textContent('#kpi-health .home-ring')), await kpi('health'));
   ok('Accueil : indicateur Prochaine échéance (jalon du jour)', (await kpi('next')).includes('Aujourd’hui') && (await kpi('next')).includes('MEP v2.3'), await kpi('next'));
   ok('Accueil : indicateur Discovery, fiches hors abandonnées', (await kpi('discovery')).includes('2 fiches'), await kpi('discovery'));

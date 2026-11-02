@@ -121,7 +121,8 @@ En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). Les autres onglets sont rangés par moment du
 travail du PO, en cinq menus : « Discovery » (Fiches de cadrage, Entretiens,
-Expériences), « Backlog » (Priorisation WSJF, Découpage INVEST, Refinement),
+Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage INVEST,
+Refinement),
 « Roadmap & releases » (Roadmap, Releases, Story map), « Sprint » (Sprint
 planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
 Réglages). Documents reste un onglet direct. Survolez un menu (ou cliquez
@@ -183,8 +184,9 @@ ACCUEIL
   et reste barrée, avec ce qui le prouve, jusqu'à la fin de sa période.
   Les délais sont fixes ; rien n'est écrit dans Jira.
 - Tableau de bord : en haut, cinq indicateurs ; cliquez sur l'un d'eux
-  pour ouvrir le détail. « Backlog » : tickets ouverts et barre à faire /
-  en cours / terminés. « Prochain sprint » : points engagés face à la
+  pour ouvrir le détail. « Préparation » : sprints de travail prêt (ou
+  points prêts sans vélocité) et « N à affiner · N à cadrer » ; ouvre
+  l'onglet Préparation. « Prochain sprint » : points engagés face à la
   capacité estimée (zone hachurée), et le verdict. « Santé du backlog » :
   tickets à corriger, et anneau de la part des tickets sans défaut.
   « Prochaine échéance » : jours restants avant le prochain jalon ou la
@@ -369,6 +371,31 @@ SPRINT REVIEW (menu Sprint)
   (objectif et verdict, chiffres, terminés, non terminés, retours,
   releases). Rien n'est écrit dans Jira ; les reviews sont dans les
   sauvegardes et la synchronisation entre postes.
+
+PRÉPARATION (menu Backlog, première entrée)
+- « Le backlog est-il prêt pour les prochains sprints ? » Les stories,
+  bugs et tâches ouverts lus dans Jira (ni sous-tâches, ni Epics /
+  Features, ni tickets d'un sprint en cours ; ceux d'un sprint à venir
+  restent, avec le nom du sprint) sont rangés, dans l'ordre du backlog, en
+  quatre colonnes avec leur nombre de tickets et leurs points. Un ticket
+  n'est que dans une colonne : la première dont le critère est vrai.
+  « À cadrer » : sans parent dans Jira. « Trop gros » : plus de 13 points
+  (seuil réglable dans Réglages) ou reporté de plusieurs sprints.
+  « À affiner » : sans story points, dernière séance de refinement à
+  affiner, à revoir ou reportée, séance passée sans critère
+  d'acceptation, bloqué par un ticket ouvert, WSJF non noté. « Prêt » :
+  Definition of Ready remplie (mêmes règles que « Prochain sprint »).
+- Chaque carte donne la clé (un clic ouvre le détail du ticket), le
+  titre, la raison en une ligne, les points, le sprint à venir, la
+  release, et les pastilles « bloqué » et « jamais présenté » (jamais à
+  l'ordre du jour d'une séance de refinement ; à titre indicatif). Au-delà
+  de 15 cartes, « Voir les N suivantes ».
+- Autonomie du backlog, en haut : points prêts divisés par la vélocité
+  moyenne, en sprints (« 2,1 sprints d'avance »), avec une barre et une
+  alerte sous le minimum réglé (2 sprints par défaut). Sans vélocité, les
+  points prêts seuls ; les tickets prêts sans estimation sont comptés.
+- Réglages : seuil « trop gros » et autonomie minimale. Calculé sur le
+  dernier backlog lu : rien n'est lu ni écrit dans Jira en plus.
 
 WSJF (PRIORISATION)
 - « Comment ça marche ? », en haut de l'onglet, ouvre une aide pas à

@@ -70,7 +70,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
 
   // 2. Onglet Refinement dans le menu Backlog
   const menuTxt = (await p.textContent('nav.tabs .tab-group[data-group="backlog"] .tab-menu')).replace(/\s+/g, ' ').trim();
-  ok('Menu « Backlog » : « Priorisation WSJF », « Découpage INVEST » et « Refinement », dans cet ordre', menuTxt === 'Priorisation WSJF Découpage INVEST Refinement', menuTxt);
+  ok('Menu « Backlog » : « Préparation », « Priorisation WSJF », « Découpage INVEST » et « Refinement », dans cet ordre', menuTxt === 'Préparation Priorisation WSJF Découpage INVEST Refinement', menuTxt);
   await tab('refinement');
   ok('Titre du menu : « Backlog · Refinement »', (await p.textContent('nav.tabs .tab-group.on .tab-group-btn')).includes('Refinement'));
   ok('Aucune séance : message et bouton de création', (await p.textContent('#view')).includes('Aucune séance de refinement') && (await p.textContent('#view')).includes('rien n’est écrit dans Jira'));

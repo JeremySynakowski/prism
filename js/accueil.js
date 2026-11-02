@@ -24,18 +24,18 @@ function homeStack(segs) {
 const homeBar = (pct, cls = '', tip = '') => `<span class="home-bar ${cls}"${tip ? ` title="${esc(tip)}"` : ''}><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
 // Indicateur cliquable de la rangée du haut
 // Destination de chaque tuile : flèche visible, et phrase lue en plus par les lecteurs d'écran
-const HOME_KPI_GO = { backlog: 'la priorisation WSJF', sprint: 'le sprint planning', health: 'la santé du backlog', next: 'la roadmap', discovery: 'les fiches de cadrage' };
+const HOME_KPI_GO = { backlog: 'la préparation du backlog', sprint: 'le sprint planning', health: 'la santé du backlog', next: 'la roadmap', discovery: 'les fiches de cadrage' };
 const homeKpi = (id, act, label, value, sub, viz = '', cls = '') => `<button class="home-kpi ${cls}" id="kpi-${id}" ${act} title="Ouvrir ${HOME_KPI_GO[id]}">
   <span class="home-kpi-l">${label}</span><span class="home-kpi-go" aria-hidden="true">${ico('right')}</span><span class="home-kpi-v">${value}</span>${viz}<span class="home-kpi-s">${sub}</span><span class="sr-only"> Ouvrir ${HOME_KPI_GO[id]}.</span></button>`;
 
 /* ------------------------- Rangée d'indicateurs ------------------------- */
-// Tickets de travail (stories, bugs, tâches, hors sous-tâches) par catégorie de statut Jira
+// Autonomie du backlog (onglet Préparation) : sprints de travail prêt, ou points prêts sans vélocité ; tickets à affiner et à cadrer
 function homeKpiBacklog() {
-  const l = ordered().filter(i => !i.subtask && i.level <= 0), n = c => l.filter(i => i.cat === c).length;
-  const todo = n('new'), doing = n('indeterminate'), done = n('done');
-  return homeKpi('backlog', 'data-act="goto" data-tab="wsjf"', 'Backlog', `${todo + doing}<small> ouverts</small>`,
-    `${homePct(done, l.length)} % terminés sur ${plural(l.length, 'ticket')}`,
-    homeStack([['à faire', todo, 'c-new'], ['en cours', doing, 'c-ind'], ['terminés', done, 'c-done']]));
+  const m = prepModel(), act = 'data-act="goto" data-tab="prep"';
+  if (m.need) return homeKpi('backlog', act, 'Préparation', '–', 'Backlog Jira à lire');
+  const v = m.sprints === null ? `${fcPts(m.pts.ready)}<small> pts prêts</small>` : `${fcPts(Math.round(m.sprints * 10) / 10)}<small> sprint${m.sprints >= 2 ? 's' : ''} prêt${m.sprints >= 2 ? 's' : ''}</small>`;
+  const viz = m.sprints === null ? '' : homeBar(m.sprints / Math.max(prepMin() * 2, 1) * 100, m.low ? 'warn' : 'rel', `${prepSprintsTxt(m.sprints)} d’avance`);
+  return homeKpi('backlog', act, 'Préparation', v, `${m.cols.refine.length} à affiner · ${m.cols.frame.length} à cadrer`, viz, m.low ? 'soon' : '');
 }
 // Le sprint planning du premier sprint à venir (sinon l'onglet, sans sprint choisi)
 const homePlanAct = r => r.future && r.future[0] ? `data-act="pl-open" data-name="${esc(r.future[0].name)}"` : 'data-act="goto" data-tab="planning"';
