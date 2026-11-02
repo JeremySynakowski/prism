@@ -35,7 +35,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('home');
   const card = await txt('#home-sprint');
   ok('Accueil : carte du prochain sprint (Sprint 13, 6 tickets, 17 points)', card.includes('Sprint 13') && card.includes('6 tickets') && card.includes('17 pts'), card);
-  ok('Accueil : verdict « trop chargé » face à la vélocité de 10 à 16', card.includes('Trop chargé') && card.includes('10 à 16'), card);
+  ok('Accueil : verdict « trop chargé » face à la vélocité moyenne de 12,7', card.includes('Trop chargé') && card.includes('12,7'), card);
   ok('Accueil : tickets pas prêts comptés', card.includes('3 tickets pas prêts'), card);
   ok('Accueil : autre sprint à venir signalé', card.includes('1 autre sprint à venir'), card);
   ok('Accueil : la carte « Prochain sprint » ne parle plus du sprint en cours', !card.includes('Sprint 12') && !card.includes('déborder'), card);
@@ -51,7 +51,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const hd = await txt('#home-day');
   ok('Accueil : jour du sprint en cours dans l’en-tête (Sprint 12, du 23/10 au 06/11)', hd.includes('jour 9 sur 11 du Sprint 12'), hd);
   const kpi = await txt('#kpi-sprint');
-  ok('Accueil : indicateur du sprint, points face à la capacité et verdict', kpi.includes('Sprint 13') && kpi.includes('17 / 10 à 16 pts') && kpi.includes('Trop chargé')
+  ok('Accueil : indicateur du sprint, points face à la capacité et verdict', kpi.includes('Sprint 13') && kpi.includes('17 / 12,7 pts') && kpi.includes('Trop chargé')
     && kpi.includes('3 tickets pas prêts') && await p.locator('#kpi-sprint .home-gauge.over').count() === 1, kpi);
   await p.screenshot({ path: SHOT + '/01-accueil.png', fullPage: true });
 
@@ -71,7 +71,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const names = await p.$$eval('#sprint [data-sprint]', l => l.map(x => x.dataset.sprint));
   ok('Sprints à venir dans l’ordre (dates Jira)', JSON.stringify(names) === '["Sprint 13","Sprint 14"]', JSON.stringify(names));
   const s13 = await txt('#sprint [data-sprint="Sprint 13"]');
-  ok('Sprint 13 : 6 tickets, 17 pts pour une vélocité de 10 à 16 : trop chargé', s13.includes('6 tickets') && s13.includes('17 pts pour une vélocité de 10 à 16') && await p.locator('#sprint [data-sprint="Sprint 13"] .spr-v.over').count() === 1, s13);
+  ok('Sprint 13 : 6 tickets, 17 pts pour une vélocité de 12,7 : trop chargé', s13.includes('6 tickets') && s13.includes('17 pts pour une vélocité de 12,7') && await p.locator('#sprint [data-sprint="Sprint 13"] .spr-v.over').count() === 1, s13);
   ok('Sprint 13 : tickets non estimés signalés', s13.includes('2 tickets non estimés'), s13);
   const notReady = await p.$$eval('#sprint [data-sprint="Sprint 13"] .spr-nr [data-key]', l => [...new Set(l.map(x => x.dataset.key))]);
   ok('Sprint 13 : tickets pas prêts (PAY-106, PAY-107, PAY-200), les autres absents', JSON.stringify(notReady) === '["PAY-106","PAY-107","PAY-200"]', JSON.stringify(notReady));
@@ -81,7 +81,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Raisons cumulées : sans parent et sans estimation', (await why('PAY-200')).includes('Sans parent') && (await why('PAY-200')).includes('Sans estimation'), await why('PAY-200'));
   ok('Des Stories sont notées en WSJF : celles qui ne le sont pas ne sont pas prêtes', (await why('PAY-107')).includes('WSJF non noté') && !(await txt('#sprint [data-sprint="Sprint 14"]')).includes('WSJF'), await why('PAY-107'));
   const s14 = await txt('#sprint [data-sprint="Sprint 14"]');
-  ok('Sprint 14 : 2 tickets, 13 pts, dans la fourchette, tous prêts', s14.includes('2 tickets') && s14.includes('13 pts') && await p.locator('#sprint [data-sprint="Sprint 14"] .spr-v.ok').count() === 1
+  ok('Sprint 14 : 2 tickets, 13 pts, juste au-dessus de la capacité (12,7), tous prêts', s14.includes('2 tickets') && s14.includes('13 pts') && await p.locator('#sprint [data-sprint="Sprint 14"] .spr-v.over').count() === 1
     && s14.includes('Tous les tickets sont prêts') && await p.locator('#sprint [data-sprint="Sprint 14"] .spr-nr').count() === 0, s14);
   ok('Titre Jira échappé', s14.includes('Export <u>brut</u>') && await p.locator('#sprint u').count() === 0, s14);
   const act = await txt('#spr-active');
@@ -107,7 +107,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 5. Vélocité saisie : « de la marge » ; inconnue : pas de verdict
   await p.evaluate(() => { Object.assign(S.settings.forecast, { source: 'manual', low: 30, high: 40 }); save(); renderDrawer(); });
   const m13 = await txt('#sprint [data-sprint="Sprint 13"]');
-  ok('Vélocité saisie de 30 à 40 : de la marge', m13.includes('17 pts pour une vélocité de 30 à 40') && m13.includes('De la marge') && (await txt('#sprint .spr-help')).includes('vélocité saisie'), m13);
+  ok('Vélocité saisie de 30 à 40 : de la marge', m13.includes('17 pts pour une vélocité de 35') && m13.includes('De la marge') && (await txt('#sprint .spr-help')).includes('vélocité saisie'), m13);
   await p.evaluate(() => { Object.assign(S.settings.forecast, { low: null, high: null }); save(); renderDrawer(); });
   const u13 = await txt('#sprint [data-sprint="Sprint 13"]');
   ok('Vélocité inconnue : points affichés, sans verdict', u13.includes('17 pts') && u13.includes('Vélocité inconnue') && await p.locator('#sprint .spr-v').count() === 0, u13);

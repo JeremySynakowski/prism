@@ -48,7 +48,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('releases');
   ok('Onglet Releases : tableau de prévision affiché', await p.locator('#forecast').count() === 1);
   const vel = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
-  ok('Vélocité calculée sur les 3 derniers sprints terminés (le sprint 8 est écarté)', vel.includes('10 à 16 points par sprint') && vel.includes('3 derniers sprints terminés')
+  ok('Vélocité calculée sur les 3 derniers sprints terminés (le sprint 8 est écarté)', vel.includes('Vélocité moyenne 12,7 points par sprint') && vel.includes('3 derniers sprints terminés')
     && vel.includes('Sprint 9 : 10') && vel.includes('Sprint 10 : 12') && vel.includes('Sprint 11 : 16') && !vel.includes('Sprint 8'), vel);
   ok('Durée des sprints tirée de leurs dates Jira (10 jours ouvrés)', vel.includes('sprints de 10 jours') && vel.includes('dates des sprints Jira'), vel);
 
@@ -150,11 +150,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await setFc('sprints', 2);
   await tab('releases');
   let v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
-  ok('2 derniers sprints : vélocité 12 à 16', v.includes('12 à 16 points par sprint') && v.includes('2 derniers sprints terminés') && !v.includes('Sprint 9'), v);
+  ok('2 derniers sprints : vélocité moyenne 14', v.includes('Vélocité moyenne 14 points par sprint') && v.includes('2 derniers sprints terminés') && !v.includes('Sprint 9'), v);
   await tab('settings'); await setFc('sprints', 4);
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
-  ok('4 derniers sprints : le sprint 8 (3 points) compte', v.includes('3 à 16 points par sprint') && v.includes('Sprint 8 : 3'), v);
+  ok('4 derniers sprints : le sprint 8 (3 points) compte', v.includes('Vélocité moyenne 10,3 points par sprint') && v.includes('Sprint 8 : 3'), v);
   await tab('settings'); await setFc('sprints', 3);
 
   // 4. Vélocité saisie : au choix du PO
@@ -172,7 +172,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('settings'); await setFc('weeks', 3); await setFc('source', 'auto');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
-  ok('Retour à l’historique : durée des sprints Jira prioritaire sur la durée saisie', v.includes('10 à 16 points par sprint') && v.includes('sprints de 10 jours'), v);
+  ok('Retour à l’historique : durée des sprints Jira prioritaire sur la durée saisie', v.includes('Vélocité moyenne 12,7 points par sprint') && v.includes('sprints de 10 jours'), v);
 
   // 5. Données anciennes : tickets lus sans historique de sprint (avant cette version)
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { delete i.sprints; }); jiraDirty = true; save(); render(); });

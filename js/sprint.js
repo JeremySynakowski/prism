@@ -4,7 +4,7 @@
 /* ------------------------- Prochain sprint ------------------------- */
 // Calculé sur les tickets déjà lus (champ « Sprint », story points, liens) : aucune requête ni écriture Jira.
 // Pour chaque sprint à venir : tickets ouverts (stories, bugs, tâches, hors sous-tâches, comme la vélocité), points
-// comparés à la fourchette de vélocité de la prévision de release (fcVelocity, capacité estimée), et tickets pas prêts
+// comparés à la vélocité moyenne de la prévision de release (fcVelocity, capacité estimée), et tickets pas prêts
 // selon une Definition of Ready tirée des règles de santé (DOR_RULES, désactivables dans Réglages comme la santé).
 // Sprint en cours : tickets ouverts qui risquent de déborder (reportés d'un sprint terminé, ou encore « à faire » dans
 // le dernier tiers du sprint).
@@ -14,7 +14,7 @@ const SPRINT = '#sprint';
 const DOR_RULES = ['estimate', 'orphan', 'blocked', 'wsjf'];
 // Ticket prêt, dit en positif (règle de santé non signalée)
 const DOR_OK = { estimate: 'estimé', orphan: 'rattaché à un parent', wsjf: 'noté en WSJF', blocked: 'non bloqué par un ticket ouvert' };
-const SPR_VERDICT = { over: 'Trop chargé', ok: 'Dans la fourchette', under: 'De la marge' };
+const SPR_VERDICT = { over: 'Trop chargé', ok: 'Dans la capacité', under: 'De la marge' };
 const sprWork = i => !i.subtask && i.level <= 0;
 const sprPts = l => l.reduce((a, i) => a + (num(i.sp) || 0), 0);
 const sprPt = n => `${fcPts(n)} pt${n >= 2 ? 's' : ''}`;
@@ -41,7 +41,10 @@ function sprTreeHTML(list, item) {
   return cas.map(g => `<div class="spr-rel">${withRel ? `<h4 class="spr-relh">${sprRelLabel(g)}</h4>` : ''}${g.epics.map(e => `<div class="spr-epic rv-group" data-group="${esc(e.f ? e.f.key : '')}"><h5>${sprEpicLabel(e)}
     <span class="muted">· ${sprPt(sprPts(e.l))}</span></h5><ul class="home-list">${e.l.map(i => item(i)).join('')}</ul></div>`).join('')}</div>`).join('');
 }
-const sprVel = v => v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`;
+// Capacité d'un sprint : la vélocité moyenne (v.avg) ; un sprint est « de la marge » sous SPR_MARGIN de cette capacité, « trop chargé » au-dessus
+const SPR_MARGIN = 0.8;
+const sprVel = v => fcPts(v.avg);
+const sprVerdict = (pts, cap) => pts > cap ? 'over' : pts < cap * SPR_MARGIN ? 'under' : 'ok';
 const sprWhen = d => { const k = daysUntil(d); return k === 0 ? 'aujourd’hui' : k > 0 ? `dans ${k} j` : `il y a ${-k} j`; };
 function sprintNeed() {
   if (!J().fields.sprint) return 'Associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») pour voir si le prochain sprint est prêt.';
@@ -193,7 +196,7 @@ function sprintReport() {
   const all = [...m.values()].sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999') || a.name.localeCompare(b.name, 'fr', { numeric: true }));
   const future = all.filter(x => x.state === 'future').map(x => {
     const pts = sprPts(x.items), unest = x.items.filter(i => num(i.sp) === null).length;
-    const verdict = !vel.src ? null : pts > vel.high ? 'over' : pts < vel.low ? 'under' : 'ok';
+    const verdict = !vel.src ? null : sprVerdict(pts, vel.avg);
     const notReady = x.items.map(i => ({ i, why: rules.map(r => ({ r, d: r.test(i, c) })).filter(y => y.d) })).filter(y => y.why.length);
     return Object.assign(x, { pts, unest, verdict, notReady });
   });

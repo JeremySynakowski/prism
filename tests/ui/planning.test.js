@@ -56,15 +56,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Choix : sprints à venir puis en cours', JSON.stringify(opts) === '["Sprint 13 (à venir)","Sprint 14 (à venir)","Sprint 12 (en cours)"]', JSON.stringify(opts));
   ok('Aucune préparation enregistrée tant que rien n’est modifié', (await plans()).length === 0);
   const sum = await txt('#pl-sum');
-  ok('Proposition par défaut : les 6 tickets du sprint Jira, 17 pts, trop chargé pour 10 à 16', sum.includes('6 tickets proposés · 17 pts') && sum.includes('10 à 16') && sum.includes('Trop chargé'), sum);
+  ok('Proposition par défaut : les 6 tickets du sprint Jira, 17 pts, trop chargé pour 12,7', sum.includes('6 tickets proposés · 17 pts') && sum.includes('12,7') && sum.includes('Trop chargé'), sum);
   ok('Tickets non estimés et pas prêts signalés', sum.includes('2 tickets non estimés') && sum.includes('3 tickets pas prêts') && sum.includes('PAY-106') && sum.includes('PAY-107') && sum.includes('PAY-200'), sum);
-  ok('Capacité tirée de la vélocité, disponibilité 100 %', (await txt('#planning .pl-capbox')).includes('Capacité estimée : 10 à 16 points') && (await txt('#planning .pl-capbox')).includes('100 %'), await txt('#planning .pl-capbox'));
+  ok('Capacité tirée de la vélocité, disponibilité 100 %', (await txt('#planning .pl-capbox')).includes('Capacité estimée : 12,7 points') && (await txt('#planning .pl-capbox')).includes('100 %'), await txt('#planning .pl-capbox'));
   const r0 = await rows();
   ok('Candidats dans l’ordre du backlog, sans les tickets d’un autre sprint (12, 14) ni terminés', r0.indexOf('PAY-105') < r0.indexOf('PAY-109') && r0.indexOf('PAY-109') < r0.indexOf('PAY-110') && r0.indexOf('PAY-110') < r0.indexOf('PAY-200')
     && !r0.includes('PAY-113') && !r0.includes('PAY-103') && !r0.includes('PAY-100') && !r0.includes('PAY-125'), r0.join(','));
   ok('Cochés : les tickets du sprint Jira', JSON.stringify(await checked()) === '["PAY-105","PAY-106","PAY-107","PAY-108","PAY-109","PAY-200"]', JSON.stringify(await checked()));
   const over = await p.$$eval('#planning tr.pl-over', l => l.map(x => x.dataset.plRow));
-  ok('Ticket qui dépasse la capacité haute signalé sur sa ligne (PAY-109, cumul 17)', over[0] === 'PAY-109' && await p.locator('#planning tr.pl-over [title*="Capacité haute"]').count() >= 1, over.join(','));
+  ok('Ticket qui dépasse la capacité signalé sur sa ligne (PAY-109, cumul 17)', over[0] === 'PAY-109' && await p.locator('#planning tr.pl-over [title*="Capacité atteinte"]').count() >= 1, over.join(','));
   const casc = await p.$$eval('#planning .pl-table tbody tr', l => l.map(x => x.dataset.plEpic !== undefined ? 'E:' + x.dataset.plEpic : x.dataset.plRel !== undefined ? 'R:' + x.dataset.plRel : x.dataset.plRow));
   ok('Cascade : chaque ticket est rangé sous une ligne Epic, qui précède ses tickets', casc[0].startsWith('E:') || casc[0].startsWith('R:') && casc[1].startsWith('E:'), casc.join(','));
   ok('Raison « pas prêt » sur la ligne', (await txt('#planning [data-pl-row="PAY-107"]')).includes('bloqué par PAY-103'), await txt('#planning [data-pl-row="PAY-107"]'));
@@ -81,10 +81,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 5. Disponibilité, puis ajustement de la proposition
   await p.fill('#pl-avail', '80'); await p.locator('#pl-avail').blur(); await p.waitForTimeout(200);
-  ok('Disponibilité 80 % : capacité de 8 à 12,8', (await txt('#planning .pl-capbox')).includes('8 à 12,8') && (await plans())[0].avail === 80, await txt('#planning .pl-capbox'));
+  ok('Disponibilité 80 % : capacité de 10,1', (await txt('#planning .pl-capbox')).includes('Capacité estimée : 10,1 points') && (await plans())[0].avail === 80, await txt('#planning .pl-capbox'));
   await p.click('[data-plkey="PAY-109"]'); await p.waitForTimeout(200);
   let s2 = await txt('#pl-sum');
-  ok('PAY-109 décoché : 5 tickets, 9 pts, dans la fourchette', s2.includes('5 tickets proposés · 9 pts') && s2.includes('Dans la fourchette'), s2);
+  ok('PAY-109 décoché : 5 tickets, 9 pts, dans la capacité', s2.includes('5 tickets proposés · 9 pts') && s2.includes('Dans la capacité'), s2);
   ok('Écart avec Jira : dans le sprint Jira mais pas proposé', (await txt('#pl-notprop')).includes('PAY-109'));
   await p.click('[data-plkey="PAY-110"]'); await p.waitForTimeout(200);
   s2 = await txt('#pl-sum');
@@ -114,7 +114,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('[data-act="pl-copy"]');
   const copied = await clip();
   ok('Plan copié : sprint, objectif, capacité, tickets, points d’attention', copied.includes('Sprint planning · Sprint 13') && copied.includes('Objectif : Payer sans contact en magasin')
-    && copied.includes('Capacité estimée : 8 à 12,8 points') && copied.includes('PAY-110 Story 1 de Plafonds de paiement') && copied.includes('PAY-106 pas prêt') && copied.includes('À placer dans le sprint Jira : PAY-110'), copied.replace(/\n/g, ' | '));
+    && copied.includes('Capacité estimée : 10,1 points') && copied.includes('PAY-110 Story 1 de Plafonds de paiement') && copied.includes('PAY-106 pas prêt') && copied.includes('À placer dans le sprint Jira : PAY-110'), copied.replace(/\n/g, ' | '));
   await p.screenshot({ path: SHOT + '/02-proposition.png', fullPage: true });
 
   // 7. Rechargement : la préparation est conservée

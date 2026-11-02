@@ -392,7 +392,7 @@ function fcVelocity() {
     const p = used.map(x => x.pts);
     return { src: 'history', low: Math.min(...p), high: Math.max(...p), avg: p.reduce((a, x) => a + x, 0) / p.length, used, days };
   }
-  if (manual) return { src: 'manual', fallback: f.source !== 'manual', ...manual, days };
+  if (manual) return { src: 'manual', fallback: f.source !== 'manual', ...manual, avg: (manual.low + manual.high) / 2, days };
   return { src: null, days };
 }
 // Parent le plus proche de niveau Feature ou au-dessus (null : ticket sans parent)
@@ -479,10 +479,10 @@ function relRows(v, today) {
 function fcVelHTML(v) {
   const days = `sprints de ${v.days.n} jours (${v.days.jira ? 'dates des sprints Jira' : 'durée saisie dans Réglages'})`;
   const set = '<button class="link" data-act="fc-settings">Réglages</button>';
-  const pace = () => `<b>Vélocité : ${v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`} points par sprint</b>`;
+  const pace = () => v.src === 'history' ? `<b>Vélocité moyenne ${fcPts(v.avg)} points par sprint</b>` : `<b>Vélocité : ${v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`} points par sprint</b>`;
   if (v.src === 'history') {
     const n = v.used.length;
-    return `<div>${pace()}${n > 1 ? ` (moyenne ${fcPts(v.avg)})` : ''}</div>
+    return `<div>${pace()}</div>
       <div class="muted">Points des tickets terminés ${v.used.every(x => x.jira) ? 'lus dans les sprints Jira, comme le rapport de vélocité, ' : ''}sur ${n > 1 ? `les ${n} derniers sprints terminés` : 'le dernier sprint terminé'} : ${v.used.map(x => `${esc(x.name)} : ${fcPts(x.pts)}`).join(' · ')} · ${days} · ${set}</div>`;
   }
   if (v.src === 'manual') return `<div>${pace()}, saisie dans Réglages</div>
