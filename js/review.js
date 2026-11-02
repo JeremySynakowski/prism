@@ -8,7 +8,7 @@
    planning.js) et la prévision de release (relRows, prevision.js, onglet Releases). Le verdict, les notes et les retours restent dans
    Prism (S.scrum.reviews, voir scrumClean dans stockage.js) : rien n'est écrit dans Jira.
    ===================================================================== */
-const RV = { sel: null };   // sprint affiché
+const RV = { sel: null, unit: '' };   // sprint affiché ; unité du burndown ('pts', 'tickets', '' : points s'il y en a)
 const RV_VERDICT = [['met', 'Atteint'], ['partial', 'En partie'], ['missed', 'Non atteint']];
 const RV_KINDS = [['idea', 'Idée pour le backlog'], ['prio', 'Priorité à revoir'], ['note', 'Remarque']];
 const rvKind = k => (RV_KINDS.find(x => x[0] === k) || RV_KINDS[2])[1];
@@ -49,6 +49,7 @@ function rvFbDel(id) {
   const s = rvCur(), r = s && rvOf(s.name); if (!r) return;
   r.feedback = r.feedback.filter(f => f.id !== id); save(); render();
 }
+function rvUnit(u) { RV.unit = u === 'tickets' ? 'tickets' : 'pts'; render(); }
 function rvInput(el) {
   const s = rvCur(); if (!s || el.dataset.rv !== 'note') return;
   rvEnsure(s.name).note = el.value.slice(0, 4000); saveSoon();
@@ -105,6 +106,8 @@ const RV_HELP = () => [
   ['chiffres', 'Les chiffres', `<ul class="disc-help-ul"><li><b>Terminé</b> : stories, bugs et tâches terminés dont ce sprint est le dernier dans Jira (même calcul que la vélocité de la prévision de release).</li>
     <li><b>Engagement</b> : si vous l’avez figé au sprint planning, Prism compare ce qui était prévu à ce qui est livré, et liste les tickets ajoutés en cours de sprint ou retirés du sprint.</li>
     <li>Sans engagement figé, seuls les tickets du sprint dans Jira sont comptés.</li></ul>`],
+  ['burndown', 'Le burndown', `<p>Le graphique montre le <b>reste à faire</b> jour ouvré par jour ouvré, en points ou en nombre de tickets (utile quand les stories ne sont pas estimées). La ligne idéale va de l’engagement à zéro ; la ligne réelle baisse quand un ticket est clôturé dans Jira, et une troisième remonte quand des tickets sont ajoutés après l’engagement.</p>
+    <p>Limites : un ticket compte comme terminé à sa <b>dernière</b> date de clôture (un ticket rouvert ensuite n’est pas compté) ; Jira ne donne pas la date d’ajout au sprint, les ajouts sont donc comptés dès le jour qui suit l’engagement. Sans engagement figé, le graphique part des tickets du sprint dans Jira, sans distinguer les ajouts.</p>`],
   ['demo', 'La démonstration', `<p>Les tickets terminés sont regroupés par ${esc(lvl1Label())} (ou Epic) : présentez la valeur livrée par thème plutôt que ticket par ticket. Les tickets non terminés retournent au backlog : dites-le, sans les montrer.</p>`],
   ['retours', 'Les retours', `<p>Notez les retours au fil de la réunion : <b>idée pour le backlog</b>, <b>priorité à revoir</b>, ou simple <b>remarque</b>, avec le ticket concerné s’il y en a un. Ils restent dans Prism : créez ou réordonnez ensuite les tickets dans Jira.</p>`],
   ['releases', 'Les releases', `<p>La prévision de release (onglet Roadmap) est recalculée avec ce qui vient d’être terminé : voyant et date probable de chaque release, à partager pour décider de la suite.</p>
@@ -113,6 +116,48 @@ const RV_HELP = () => [
 const rvHelp = sec => helpModal('rv-help-root', 'Sprint review : comment ça marche ?', RV_HELP(), sec, [{ label: 'Fermer' }]);
 
 /* ---- Rendu de l'onglet ---- */
+/* ---- Burndown : reste à faire jour ouvré par jour ouvré (modèle : sprBurndown, sprint.js) ---- */
+const rvNum = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
+const rvDay = d => `${d.slice(8)}/${d.slice(5, 7)}`;
+// Graphique SVG : engagement idéal (pointillé), reste réel (trait plein, points), avec les ajouts (tirets mixtes) ; couleurs de la palette
+function rvBurnSVG(b, uLabel) {
+  const W = 640, H = 270, L = 46, R = 16, T = 14, B = 40, pw = W - L - R, ph = H - T - B;
+  const step = Math.max(1, Math.ceil(b.top / 4)), ymax = Math.max(step, Math.ceil(b.top / step) * step);
+  const x = k => (L + k / b.n * pw).toFixed(1), y = v => (T + (1 - v / ymax) * ph).toFixed(1);
+  const line = a => a.map((v, k) => `${k ? 'L' : 'M'}${x(k)},${y(v)}`).join(' ');
+  const ticks = []; for (let v = 0; v <= ymax; v += step) ticks.push(v);
+  const every = Math.ceil(b.n / 10);
+  const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="bd-grid"/><text x="${L - 6}" y="${(+y(v) + 4).toFixed(1)}" text-anchor="end" class="bd-t">${rvNum(v)}</text>`).join('');
+  const xl = [0, ...b.days.map((_, k) => k + 1)].filter(k => k === 0 || k === b.n || (k % every === 0 && b.n - k >= every)).map(k =>
+    `<text x="${x(k)}" y="${T + ph + 16}" text-anchor="middle" class="bd-t">${k === 0 ? 'début' : esc(rvDay(b.days[k - 1]))}</text>`).join('');
+  const dots = b.real.map((v, k) => `<circle cx="${x(k)}" cy="${y(v)}" r="3" class="bd-dot"/>`).join('');
+  return `<svg class="bd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="bd-title bd-desc" focusable="false">
+    <title id="bd-title">Burndown du sprint, ${esc(uLabel)}</title>
+    <desc id="bd-desc">Reste à faire de ${rvNum(b.base)} à zéro sur ${b.n} jours ouvrés ; valeurs jour par jour dans le tableau sous le graphique.</desc>
+    ${grid}<line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" class="bd-axis"/>${xl}
+    <path d="${line(b.ideal)}" class="bd-ideal"/>${b.adds ? `<path d="${line(b.adds)}" class="bd-adds"/>` : ''}<path d="${line(b.real)}" class="bd-real"/>${dots}</svg>`;
+}
+function rvBurnHTML(s) {
+  const today = todayS(), pts = sprBurndown(s, 'pts', today), unit = RV.unit || (pts.total > 0 ? 'pts' : 'tickets');
+  const b = unit === 'pts' ? pts : sprBurndown(s, 'tickets', today), uLabel = unit === 'pts' ? 'en points' : 'en nombre de tickets', u = v => unit === 'pts' ? `${rvNum(v)} pt${v >= 2 ? 's' : ''}` : plural(v, 'ticket');
+  const tog = `<div class="ref-status" role="group" aria-label="Unité du burndown"><span class="muted">Unité</span>
+    ${[['pts', 'Points'], ['tickets', 'Tickets']].map(([k, l]) => `<button class="btn small" data-act="rv-unit" data-u="${k}" aria-pressed="${unit === k}">${l}</button>`).join('')}</div>`;
+  const head = `<h3>Burndown <span class="muted">(${esc(uLabel)})</span></h3>`;
+  if (b.empty) return `<div id="rv-burn">${head}${tog}<p class="muted" id="rv-bd-empty">${esc(b.empty)}</p></div>`;
+  const last = b.real[b.todayK], where = s.state === 'closed' ? 'À la fin du sprint' : b.todayK ? `Après ${b.todayK} jour${b.todayK > 1 ? 's' : ''} ouvré${b.todayK > 1 ? 's' : ''} sur ${b.n}` : 'Le sprint n’a pas encore commencé';
+  const sum = `<p id="rv-bd-sum"><b>${where} : reste ${u(b.adds ? b.adds[b.todayK] : last)}</b> pour ${u(b.base)} engagé${b.adds ? `, dont ${plural(b.addedN, 'ticket ajouté', 'tickets ajoutés')} après l’engagement` : ''}.</p>`;
+  const notes = [b.fallback ? '<p class="muted" id="rv-bd-fb">Aucun engagement figé au sprint planning : le graphique part de tous les tickets du sprint dans Jira, sans distinguer ceux ajoutés en cours de sprint.</p>' : '',
+    b.undated ? `<p class="muted" id="rv-bd-undated">${plural(b.undated, 'ticket terminé n’a', 'tickets terminés n’ont')} pas de date de clôture dans Jira : ${b.undated > 1 ? 'ils sont comptés' : 'il est compté'} terminé${b.undated > 1 ? 's' : ''} au dernier jour affiché.</p>` : '',
+    '<p class="muted bd-note">Un ticket compte comme terminé à sa dernière date de clôture dans Jira : un ticket rouvert ensuite n’est pas compté. Jira ne donne pas la date d’ajout d’un ticket au sprint : les ajouts sont comptés dès le jour ouvré qui suit l’engagement. Les tickets retirés du sprint restent comptés comme restants.</p>'].join('');
+  const legend = `<ul class="bd-legend"><li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-ideal"/></svg> Idéal (de l’engagement à zéro)</li>
+    <li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-real"/></svg> ${b.adds ? 'Reste des tickets engagés' : 'Reste à faire'}</li>
+    ${b.adds ? '<li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-adds"/></svg> Avec les tickets ajoutés après l’engagement</li>' : ''}</ul>`;
+  const rows = [0, ...b.days.map((_, k) => k + 1)].map(k => `<tr><th scope="row">${k ? esc(frDate(b.days[k - 1])) : 'Début du sprint'}</th><td>${rvNum(b.ideal[k])}</td>
+    <td>${k <= b.todayK ? rvNum(b.real[k]) : '—'}</td>${b.adds ? `<td>${k <= b.todayK ? rvNum(b.adds[k]) : '—'}</td>` : ''}</tr>`).join('');
+  const table = `<details class="bd-details"><summary>Valeurs jour par jour</summary><table class="bd-table" id="rv-bd-table"><caption class="muted">Reste à faire ${esc(uLabel)} à la fin de chaque jour ouvré</caption>
+    <thead><tr><th scope="col">Jour</th><th scope="col">Idéal</th><th scope="col">${b.adds ? 'Engagés restants' : 'Restant'}</th>${b.adds ? '<th scope="col">Avec les ajouts</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></details>`;
+  return `<div id="rv-burn">${head}${tog}${sum}${rvBurnSVG(b, uLabel)}${legend}${table}${notes}</div>`;
+}
 const rvKeys = l => l.map(k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`).join(', ');
 const rvItem = (i, why = '') => `<li data-item="${esc(i.key)}">${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 80))}${num(i.sp) !== null ? ` <span class="muted">· ${sprPt(num(i.sp))}</span>` : ''}${why ? ` <span class="muted">· ${why}</span>` : ''}</li>`;
 // Tickets terminés regroupés par Feature / Epic (parent le plus proche de niveau Feature ou au-dessus)
@@ -165,6 +210,7 @@ function viewReview() {
     <label class="f" for="rv-note">Notes de la review</label>
     <textarea class="f-input" id="rv-note" data-rv="note" rows="2" placeholder="Ce qu’il faut retenir, ex. Démo appréciée ; le paiement QR code part en production lundi">${esc(r.note || '')}</textarea>
     ${rvFigHTML(m)}
+    ${rvBurnHTML(s)}
   </section>
   <div class="home-grid rv-grid">
     <section class="panel" id="rv-demo"><h3>À montrer : terminés <span class="muted">(${m.done.length})</span></h3>${rvDemoHTML(m)}</section>
