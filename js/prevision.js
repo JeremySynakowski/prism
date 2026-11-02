@@ -86,7 +86,8 @@ function relSet(k, id, sure = false) {
     return;
   }
   const l = L(k);
-  if (r) l.release = id; else delete l.release;
+  // releaseAt : jour du rattachement (le périmètre du burnup monte ce jour-là) ; même release reprise : date conservée
+  if (r) { if (cur !== id) l.releaseAt = todayS(); l.release = id; } else { delete l.release; delete l.releaseAt; }
   save(); render(); if (drawerKey) renderDrawer();
 }
 function relSetDate(id, value) { const r = relById(id); if (!r) return; r.date = isDate(value) ? value : ''; save(); render(); }
@@ -237,6 +238,68 @@ function relEstimates() {
   });
   return est;
 }
+/* ------------------------------ Burnup de release ------------------------------ */
+// Sous la ligne d'une release : périmètre (nombre d'Epics / Features rattachées) et terminé (nombre d'Epics / Features
+// terminées) au fil du temps. Jamais de tickets, de stories ni de points : une release n'a pas d'avancement chiffré en tickets.
+// Le périmètre monte au jour du rattachement (S.local[clé].releaseAt, posé par relSet) ; un rattachement sans date
+// (données anciennes) compte dès le début du graphique. Terminé : date de clôture Jira (resolved), jamais avant le
+// rattachement ; terminée par ses seules stories (statut Jira ouvert), faute de date : aujourd'hui. Les Epics / Features
+// retirées de la release ne laissent pas de trace. Calcul séparé de l'affichage ; rien n'est écrit dans Jira.
+const REL_BURN_MIN = 14;   // jours affichés au minimum avant la fin du graphique
+const relBurnOpen = new Set();   // releases dont le burnup est déplié (la durée de la visite)
+function relBurnModel(id, today = todayS()) {
+  const r = relById(id); if (!r) return null;
+  const items = relItems(id).map(i => {
+    const at = isDate(LV(i.key).releaseAt) ? LV(i.key).releaseAt : '';
+    let done = '';
+    if (relItemDone(i)) { done = i.cat === 'done' && isDate(i.resolved) ? i.resolved : today; if (at && done < at) done = at; }
+    return { key: i.key, at, done };
+  });
+  const target = relMarkDate(r), delivered = relClosed(r) ? r.delivered : '';
+  const dates = items.flatMap(x => [x.at, x.done]).filter(Boolean);
+  const end = [today, target, delivered, ...dates].filter(isDate).sort().pop();
+  const start = [addDays(end, -REL_BURN_MIN), ...dates].filter(isDate).sort()[0];
+  const days = [...new Set([start, ...dates, end])].sort();
+  const points = days.map(d => ({ d, scope: items.filter(x => !x.at || x.at <= d).length, done: items.filter(x => x.done && x.done <= d).length }));
+  return { id, name: r.name, total: items.length, finished: items.filter(x => x.done).length, items, start, end, today, target: isDate(target) ? target : '', delivered, points };
+}
+// Graphique SVG : périmètre et terminé en escalier, date prévue et aujourd'hui en repères (couleurs du thème, css .bu-*)
+function relBurnSVG(m) {
+  const W = 640, H = 230, L0 = 36, R0 = 14, T0 = 22, B0 = 34, pw = W - L0 - R0, ph = H - T0 - B0;
+  const span = Math.max(1, d2n(m.end) - d2n(m.start)), top = Math.max(1, ...m.points.map(p => p.scope));
+  const X = d => (L0 + (d2n(d) - d2n(m.start)) / span * pw).toFixed(1), Y = n => (T0 + ph - n / top * ph).toFixed(1);
+  const last = m.points[m.points.length - 1];
+  const steps = key => m.points.map((p, i) => i ? `L${X(p.d)} ${Y(m.points[i - 1][key])} L${X(p.d)} ${Y(p[key])}` : `M${X(p.d)} ${Y(p[key])}`).join(' ');
+  const ticks = Array.from({ length: top + 1 }, (_, n) => n).filter(n => top <= 6 || n % Math.ceil(top / 5) === 0 || n === top);
+  const mark = (d, cls, label, dy) => `<line class="bu-mark ${cls}" x1="${X(d)}" x2="${X(d)}" y1="${T0}" y2="${T0 + ph}"/><text class="bu-mk ${cls}" x="${X(d)}" y="${T0 - 5 - dy}" text-anchor="${X(d) > W - 100 ? 'end' : 'start'}">${esc(label)}</text>`;
+  const near = m.target && Math.abs(d2n(m.target) - d2n(m.today)) * pw / span < 80;
+  const aria = `Burnup de ${m.name} : ${m.finished} sur ${m.total} terminée${m.finished > 1 ? 's' : ''}`;
+  return `<svg class="bu-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" focusable="false">
+    ${ticks.map(n => `<line class="bu-grid" x1="${L0}" x2="${W - R0}" y1="${Y(n)}" y2="${Y(n)}"/><text class="bu-ax" x="${L0 - 6}" y="${(+Y(n) + 4).toFixed(1)}" text-anchor="end">${n}</text>`).join('')}
+    <text class="bu-ax" x="${L0}" y="${H - 10}">${esc(frDate(m.start))}</text><text class="bu-ax" x="${W - R0}" y="${H - 10}" text-anchor="end">${esc(frDate(m.end))}</text>
+    ${m.target ? mark(m.target, 'bu-target', `${m.delivered ? 'Livrée' : 'Prévue'} ${frDate(m.target)}`, near ? 11 : 0) : ''}${mark(m.today, 'bu-today', 'Aujourd’hui', 0)}
+    <path class="bu-scope" d="${steps('scope')} L${X(m.end)} ${Y(last.scope)}"/><path class="bu-done" d="${steps('done')} L${X(m.end)} ${Y(last.done)}"/>
+  </svg>`;
+}
+function relBurnHTML(id) {
+  const m = relBurnModel(id); if (!m) return '';
+  const big = relBigLabel();
+  if (!m.total) return `<p class="muted bu-empty">Aucune ${esc(big)} rattachée : le burnup apparaît dès qu’une est rattachée à ${esc(m.name)}.</p>`;
+  const rows = m.points.map(p => `<tr><td>${esc(frDate(p.d))}</td><td class="num">${p.scope}</td><td class="num">${p.done}</td></tr>`).join('');
+  const notes = [];
+  if (!m.target) notes.push('Pas de date prévue : saisissez-la dans la colonne « Date prévue » pour la voir sur le graphique.');
+  if (!m.finished) notes.push(`Aucune ${esc(big)} terminée pour l’instant : la courbe « Terminé » reste à zéro.`);
+  if (m.items.some(x => !x.at)) notes.push('Rattachement sans date (fait avant le burnup) : compté dès le début du graphique.');
+  return `<div class="bu-wrap">
+    <div class="bu-head"><b>Burnup de ${esc(m.name)}</b> <span class="muted">· ${m.finished} sur ${m.total} terminée${m.finished > 1 ? 's' : ''} (${esc(big)})</span></div>
+    <ul class="bu-legend"><li><i class="bu-k bu-k-scope"></i>Périmètre : ${esc(big)} rattachées</li><li><i class="bu-k bu-k-done"></i>Terminé</li></ul>
+    ${relBurnSVG(m)}
+    ${notes.map(n => `<p class="muted bu-note">${n}</p>`).join('')}
+    <details class="bu-tab"><summary>Valeurs en tableau</summary><table class="grid"><thead><tr><th>Date</th><th class="num">Périmètre</th><th class="num">Terminé</th></tr></thead><tbody>${rows}</tbody></table></details>
+    <p class="muted bu-note">Une ${esc(big.split(' / ')[0])} retirée de la release ne laisse pas de trace dans le graphique. Rien n’est écrit dans Jira.</p>
+  </div>`;
+}
+
 /* Reprise des données (loadState : base, sauvegarde, synchronisation entre postes) : forme des releases contrôlée ;
    date saisie dans l'ancienne prévision (targets « s:… ») et jalon du même nom qu'une release repris comme date de la
    release, le jalon disparaissant s'il fait doublon ; une seule fois, la frise passe au regroupement par release.
@@ -257,7 +320,11 @@ function relLoad() {
     if (!r.date && ms.date !== jira) r.date = ms.date;
     return (r.date || jira) !== ms.date;
   });
-  Object.values(S.local || {}).forEach(l => { if (o(l)) delete l.relTarget; });
+  Object.values(S.local || {}).forEach(l => {
+    if (!o(l)) return;
+    delete l.relTarget;
+    if (!isDate(l.releaseAt) || !l.release) delete l.releaseAt;   // date de rattachement : valable seulement avec un rattachement
+  });
   if (!S.relMigrated && S.settings.roadmap.group === 'parent') S.settings.roadmap.group = 'release';
   S.relMigrated = true;
 }
@@ -473,7 +540,7 @@ function forecastHTML() {
     if (!r.items.length) return cell('prog', '');
     const pc = r.delivered ? 100 : Math.round(r.items.reduce((a, x) => a + (relItemDone(x.i) ? 100 : x.n ? (x.n - x.open) / x.n * 100 : 0), 0) / r.items.length);
     const lbl = `Avancement des ${relBigLabel().split(' / ').map(t => t + 's').join(' / ')}${r.delivered ? ' : release livrée' : ''} : ${pc} %`;
-    return cell('prog', `<span class="fc-bar fc-relbar" role="img" aria-label="${esc(lbl)}" title="${esc(lbl + (r.delivered ? '' : ' (moyenne de leur avancement, une terminée compte pour 100 %)'))}" data-pct="${pc}"><i style="width:${pc}%"></i></span>`);
+    return cell('prog', `<button type="button" class="link fc-burnbtn" data-act="rel-burn" data-id="${esc(r.sc.rel.id)}" aria-expanded="${relBurnOpen.has(r.sc.rel.id)}" title="Afficher ou masquer le burnup de la release"><span class="fc-bar fc-relbar" role="img" aria-label="${esc(lbl)}" title="${esc(lbl + (r.delivered ? '' : ' (moyenne de leur avancement, une terminée compte pour 100 %)') + ' : cliquez pour le burnup')}" data-pct="${pc}"><i style="width:${pc}%"></i></span></button>`);
   };
   const sprintsTxt = r => r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
   const dateTxt = r => r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)}&nbsp;– ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
@@ -508,7 +575,7 @@ function forecastHTML() {
     </tr>`;
   // Release : barre d'avancement de ses Epics / Features (sans chiffre), sa date probable (fin de tout son travail réuni), sa date prévue, son voyant
   const relHead = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}" class="fc-rel">
-      ${cell('name', `<div class="fc-relname"><b>${esc(r.sc.name)}</b>${r.delivered ? '' : `<button class="btn small${r.light === 'ready' ? ' primary' : ''}" data-act="rel-close" data-id="${esc(r.sc.rel.id)}"
+      ${cell('name', `<div class="fc-relname"><button type="button" class="link fc-burntoggle" data-act="rel-burn" data-id="${esc(r.sc.rel.id)}" aria-expanded="${relBurnOpen.has(r.sc.rel.id)}" title="Burnup de la release : périmètre et Epics / Features terminées au fil du temps">${ico('caret')}<b>${esc(r.sc.name)}</b></button>${r.delivered ? '' : `<button class="btn small${r.light === 'ready' ? ' primary' : ''}" data-act="rel-close" data-id="${esc(r.sc.rel.id)}"
         title="${esc(r.block ? `Clôture impossible : ${r.block}` : 'Saisir sa date de livraison : la release passe à « Terminée » ; ensuite, seule une Epic / Feature terminée peut y être rattachée')}"${r.block ? ' disabled' : ''}>Clôturer</button>`}</div>`)}${relProg(r)}${cell('rest', '', 'num')}
       ${r.delivered ? cell('date', `<b class="fc-deliv">Livrée le ${dd(r.delivered)}</b>${r.open ? `<div class="fc-nodue fc-reopened" title="${esc(REOPENED)}">${ico('warn')} ${r.open} ticket${r.open > 1 ? 's' : ''} rouvert${r.open > 1 ? 's' : ''} après livraison</div>` : ''}`)
         : fin(r, REL_DATE)}${cell('target', target(r))}${light(r)}
@@ -527,7 +594,7 @@ function forecastHTML() {
       ${light(x, relDoneInfo(x.i))}</tr>`;
   // Release clôturée : « + Ajouter » limité aux Epics / Features terminées (relAddHTML), ligne absente s'il n'y en a pas
   const COLS = 6;
-  const relTr = r => `${relHead(r)}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${r.delivered && r.items.length && !relAddHTML(r.sc.rel) ? ''
+  const relTr = r => `${relHead(r)}${relBurnOpen.has(r.sc.rel.id) ? `<tr class="fc-burn" data-burn="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${relBurnHTML(r.sc.rel.id)}</td></tr>` : ''}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${r.delivered && r.items.length && !relAddHTML(r.sc.rel) ? ''
     : `<tr class="fc-add${r.items.length ? '' : ' fc-add-empty'}" data-rel="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée : ${relAddHTML(r.sc.rel) ? 'rattachez-en une pour obtenir sa date probable.' : 'toutes sont déjà dans une release.'}</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;
   const grp = t => `<tr class="grp"><td colspan="${COLS}"><b>${t}</b></td></tr>`;
   const rows = (rels.length ? grp('Releases') + rels.map(relTr).join('') : '') + (vers.length ? grp('Versions Jira') + vers.map(tr).join('') : '');
@@ -563,6 +630,7 @@ function forecastHTML() {
         <li>Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent, même non démarré. Dans une release, les Epics / Features sont indépendantes : chacune part du début de sa release avec son seul travail ; la release finit avec tout son travail.</li>
         <li>Une release n’est jamais terminée toute seule : quand toutes ses Epics / Features sont terminées, elle est « Prête à clôturer ». « Clôturer » (ou « Gérer les releases », ou un clic sur son jalon) enregistre sa date de livraison : « Terminée », jalon à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation (fausse manipulation). La clôture est refusée tant qu’une de ses Epics / Features est ouverte, ou si aucune n’y est rattachée. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison ») : la release reste clôturée et ce travail ne retarde pas les releases suivantes. Effacer la date de livraison rouvre la release.</li>
         <li>Une Epic / Feature terminée garde sa release (fond vert) : son rattachement est figé.</li>
+        <li>Burnup : la flèche devant le nom d’une release (ou sa barre) le déplie. Il compte des Epics / Features, jamais des tickets ni des points : le périmètre monte le jour du rattachement, le terminé à la date de clôture Jira. Une Epic / Feature retirée ne laisse pas de trace.</li>
         <li>Versions Jira (champ fixVersion des tickets) : pour information, chacune comptée depuis aujourd’hui.</li>
       </ul>
     </details>
