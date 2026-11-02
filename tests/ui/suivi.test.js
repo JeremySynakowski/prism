@@ -51,7 +51,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     JSON.stringify(await items('#su-done')) === '["PAY-100","PAY-101"]' && JSON.stringify(await items('#su-todo')) === '["PAY-103","PAY-104"]' && await p.locator('#su-doing').count() === 0,
     await txt('#su-list'));
   const pace = await txt('#su-pace');
-  ok('Rythme : 80 % du temps, 19 % des points, en retard, projection', pace.includes('80 %') && pace.includes('19 %') && pace.includes('en retard'), pace);
+  ok('Rythme : 73 % du temps, 19 % des points, en retard, projection', pace.includes('73 %') && pace.includes('19 %') && pace.includes('en retard'), pace);
   const watch = await txt('#su-watch');
   ok('À surveiller : PAY-103 (à faire), PAY-104 (reporté du Sprint 11)', JSON.stringify(await items('#su-watch')) === '["PAY-103","PAY-104"]' && watch.includes('encore « à faire »') && watch.includes('Sprint 11'), watch);
   await p.screenshot({ path: SHOT + '/01-sans-engagement.png', fullPage: true });

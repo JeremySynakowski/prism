@@ -38,9 +38,9 @@ function sprintIndex() {
 }
 // Dernier sprint d'un ticket (celui où il est terminé, comme la vélocité de la prévision de release)
 const sprLast = i => { const l = i.sprints || []; return l.length ? l[l.length - 1].name : ''; };
-// Temps d'un sprint : { len (jours), left (jours restants, null sans date de fin), elapsed (jours écoulés, null sans date de début), near (fin proche) }
+// Temps d'un sprint : { len (jours ouvrés, premier et dernier jours compris), left (jours restants, null sans date de fin), elapsed (jours écoulés, null sans date de début), near (fin proche) }
 function sprTime(s, today) {
-  const len = s.start && s.end ? workDays(s.start, s.end) : fcDays(fcHistory()).n, left = s.end ? workDays(today, s.end) : null;
+  const len = s.start && s.end ? workDays(s.start, s.end) + (isWorkDay(s.start) ? 1 : 0) : fcDays(fcHistory()).n, left = s.end ? workDays(today, s.end) : null;
   return { len, left, elapsed: s.start ? workDays(s.start, today) : null, near: left !== null && left <= Math.max(1, Math.ceil(len / 3)) };
 }
 // Chiffres d'un sprint partagés par la Sprint review et le Suivi du sprint : tickets du sprint, terminés (dernier sprint du ticket),
