@@ -11,11 +11,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  let mode = 'normal', late = null, early = null;   // late : clé d'un ticket dont on repousse la résolution après la clôture
+  let mode = 'normal', late = null, early = null, nores = null;   // late : clé d'un ticket dont on repousse la résolution après la clôture
   await p.route('**/jira/rest/agile/1.0/sprint/*/issue*', async route => {
     if (mode === 'down') return route.fulfill({ status: 403, contentType: 'application/json', body: '{"errorMessages":["interdit"]}' });
     const r = await route.fetch(), d = await r.json();
-    (d.issues || []).forEach(x => { if (x.key === late) x.fields.resolutiondate = '2099-01-01T10:00:00.000+0100'; if (x.key === early) x.fields.resolutiondate = '2000-01-01T10:00:00.000+0100'; });
+    (d.issues || []).forEach(x => { if (x.key === late) x.fields.resolutiondate = '2099-01-01T10:00:00.000+0100'; if (x.key === nores) x.fields.resolutiondate = null; if (x.key === early) x.fields.resolutiondate = '2000-01-01T10:00:00.000+0100'; });
     route.fulfill({ response: r, json: d });
   });
   const sync = async () => { await p.evaluate(() => jiraSync()); await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 }); };
@@ -52,6 +52,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Ticket résolu avant le début du sprint : exclu', vel2b[target.name] === vel[target.name] - sp && !tix[target.name].some(([k]) => k === target.key), `${vel[target.name]} → ${vel2b[target.name]}`);
   early = null; await sync();
   ok('Tickets comptés gardés par sprint (clé, points)', Object.values(await p.evaluate(() => S.sprintTix)).every(l => l.every(([k, n]) => /^PAY-\d+$/.test(k) && n > 0)));
+
+  // 2 ter. Terminé sans date de résolution et reporté sur un sprint suivant : compté dans son dernier sprint seulement (PAY-129 : sprints 9 et 10)
+  nores = 'PAY-129'; await sync();
+  const velN = await p.evaluate(() => S.sprintVel), tixN = await p.evaluate(() => S.sprintTix);
+  ok('Sans date de résolution : pas compté dans le sprint qu’il a quitté', velN['Sprint 9'] === vel['Sprint 9'] && !tixN['Sprint 9'].some(([k]) => k === nores), JSON.stringify(tixN['Sprint 9']));
+  ok('Sans date de résolution : compté dans son dernier sprint', tixN['Sprint 10'].some(([k, , r]) => k === nores && r === ''), JSON.stringify(tixN['Sprint 10']));
+  nores = null; await sync();
 
   // 3. Lecture refusée : le calcul d'après l'historique des tickets reste, sans erreur
   mode = 'down'; late = null; await p.evaluate(() => { S.sprintVel = {}; }); await sync();

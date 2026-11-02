@@ -90,13 +90,14 @@ function parseIssue(x) {
 // Vélocité comme Jira : pour les derniers sprints clos (identifiant connu), points des tickets terminés lus dans le sprint
 // (GET /rest/agile/1.0/sprint/{id}/issue, lecture seule), hors sous-tâches et niveaux au-dessus de la Story, résolus au plus tard le
 // jour de la clôture du sprint et pas avant son début (un ticket terminé après, sur un sprint suivant, ou avant, « terminé en dehors du sprint »
-// du rapport de Jira, ne compte pas dans celui-ci).
+// du rapport de Jira, ne compte pas dans celui-ci). Sans date de résolution (statut terminé sans résolution), un ticket reporté sur un sprint
+// suivant (Jira ne reporte que ce qui n'est pas terminé à la clôture) ne compte que dans son dernier sprint.
 // Retourne { pts: { 'nom du sprint': points }, tix: { 'nom du sprint': [[clé, points]] } } (tix : de quoi vérifier face au rapport Jira) ; un sprint illisible (droits, erreur) est simplement absent : fcHistory garde alors son calcul.
 async function sprintVelocities(list, F) {
   const n = Math.max(1, Math.round(+S.settings.forecast.sprints) || 3), byId = new Map();
   list.forEach(i => (i.sprints || []).forEach(s => { if (s.state === 'closed' && s.id && !byId.has(s.id)) byId.set(s.id, s); }));
   const last = [...byId.values()].sort((a, b) => (a.end || '').localeCompare(b.end || '') || a.name.localeCompare(b.name, 'fr', { numeric: true })).slice(-n);
-  const out = {}, tix = {}, fields = ['status', 'issuetype', 'resolutiondate', F.sp].filter(Boolean).join(',');
+  const out = {}, tix = {}, fields = ['status', 'issuetype', 'resolutiondate', F.sp, F.sprint].filter(Boolean).join(',');
   if (!F.sp) return { pts: out, tix };
   for (const sp of last) {
     try {
@@ -107,8 +108,9 @@ async function sprintVelocities(list, F) {
         page.forEach(x => {
           const f = x.fields || {}, it = f.issuetype || {}, done = f.status && f.status.statusCategory && f.status.statusCategory.key === 'done';
           const level = typeof it.hierarchyLevel === 'number' ? it.hierarchyLevel : (it.subtask ? -1 : /epic|épopée/i.test(it.name || '') ? 1 : 0);
-          const res = String(f.resolutiondate || '').slice(0, 10), p = num(f[F.sp]);
-          if (done && !it.subtask && level <= 0 && p !== null && (!isDate(res) || ((!sp.end || res <= sp.end) && (!sp.start || res >= sp.start)))) { pts += p; kept.push([x.key, p]); }
+          const res = String(f.resolutiondate || '').slice(0, 10), p = num(f[F.sp]), sl = F.sprint ? sprintList(f[F.sprint]) : [], later = sl.length && sl[sl.length - 1].id !== sp.id;
+          const inside = isDate(res) ? (!sp.end || res <= sp.end) && (!sp.start || res >= sp.start) : !later;
+          if (done && !it.subtask && level <= 0 && p !== null && inside) { pts += p; kept.push([x.key, p, isDate(res) ? res : '']); }
         });
         total = (d && d.total) || 0; at += page.length || total;
       }
