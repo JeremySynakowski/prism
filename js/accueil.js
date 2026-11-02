@@ -39,16 +39,16 @@ function homeKpiBacklog() {
 }
 // Le sprint planning du premier sprint à venir (sinon l'onglet, sans sprint choisi)
 const homePlanAct = r => r.future && r.future[0] ? `data-act="pl-open" data-name="${esc(r.future[0].name)}"` : 'data-act="goto" data-tab="planning"';
-// Charge du prochain sprint face à la fourchette de vélocité (zone hachurée sur la jauge)
+// Charge du prochain sprint face à la vélocité moyenne (zone hachurée sur la jauge)
 function homeKpiSprint(r) {
   const act = homePlanAct(r);
   if (r.need) return homeKpi('sprint', act, 'Prochain sprint', '–', 'Champ « Sprint » à associer ou backlog à relire');
   const x = r.future[0], v = r.vel;
   if (!x) return homeKpi('sprint', act, 'Prochain sprint', '–', 'Aucun sprint à venir');
   if (!x.verdict) return homeKpi('sprint', act, esc(x.name), `${fcPts(x.pts)}<small> pts</small>`, 'Vélocité inconnue : pas de comparaison');
-  const max = Math.max(x.pts, v.high) * 1.1, at = n => (n / max * 100).toFixed(1);
+  const max = Math.max(x.pts, v.avg) * 1.1, at = n => (n / max * 100).toFixed(1);
   const gauge = `<span class="home-gauge ${x.verdict}" role="img" aria-label="${esc(`${fcPts(x.pts)} points pour une capacité de ${sprVel(v)}`)}">
-    <b style="left:${at(v.low)}%;width:${(at(v.high) - at(v.low)).toFixed(1)}%" title="${esc('Capacité estimée : ' + sprVel(v) + ' pts')}"></b><i style="width:${at(x.pts)}%"></i></span>`;
+    <b style="left:${at(v.avg * SPR_MARGIN)}%;width:${(at(v.avg) - at(v.avg * SPR_MARGIN)).toFixed(1)}%" title="${esc('Capacité estimée : ' + sprVel(v) + ' pts')}"></b><i style="width:${at(x.pts)}%"></i></span>`;
   return homeKpi('sprint', act, esc(x.name), `${fcPts(x.pts)}<small> / ${sprVel(v)} pts</small>`,
     `<span class="spr-v ${x.verdict}">${SPR_VERDICT[x.verdict]}</span>${x.notReady.length ? ` <span class="home-warn">${plural(x.notReady.length, 'ticket')} pas prêt${x.notReady.length > 1 ? 's' : ''}</span>` : ''}`, gauge);
 }

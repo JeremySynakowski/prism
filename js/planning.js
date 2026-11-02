@@ -41,13 +41,12 @@ function plEnsure(name) {
   if (!p) { p = { sprint: name, goal: '', avail: 100, keys: plJiraKeys(name), committed: null }; plPlans().push(p); }
   return p;
 }
-// Capacité : fourchette de vélocité × disponibilité de l'équipe (absences, congés), ou null si la vélocité est inconnue
+// Capacité : vélocité moyenne × disponibilité de l'équipe (absences, congés), ou null si la vélocité est inconnue
 function plCap(p) {
   const v = fcVelocity(), a = p ? p.avail : 100;
-  return v.src ? { v, avail: a, low: v.low * a / 100, high: v.high * a / 100 } : { v, avail: a, low: null, high: null };
+  return v.src ? { v, avail: a, low: v.avg * a / 100 * SPR_MARGIN, high: v.avg * a / 100 } : { v, avail: a, low: null, high: null };
 }
-const plVerdict = (pts, cap) => cap.high === null ? null : pts > cap.high ? 'over' : pts < cap.low ? 'under' : 'ok';
-const plRange = (lo, hi) => fcPts(lo) === fcPts(hi) ? fcPts(lo) : `${fcPts(lo)} à ${fcPts(hi)}`;
+const plVerdict = (pts, cap) => cap.high === null ? null : sprVerdict(pts, cap.high);
 // Modèle de l'écran : { s, p, keys, cand, sel, pts, unest, notReady, cap, verdict, toAdd, notProposed, missing }
 function plModel(s) {
   const name = s.name, p = plOf(name), keys = new Set(plKeys(name)), c = healthCtx(), rules = sprintRules();
@@ -202,7 +201,7 @@ function plInput(el) {
 // Plan à partager (courriel, Teams, Confluence) : objectif, capacité, tickets proposés, points d'attention
 function plExport(m) {
   const p = m.p || {}, s = m.s, goal = String(p.goal || '').trim(), dates = s.start || s.end ? ` (${s.start ? frDate(s.start) : '?'} → ${s.end ? frDate(s.end) : '?'})` : '';
-  const cap = m.cap.high === null ? 'Capacité inconnue (pas de vélocité)' : `Capacité estimée : ${plRange(m.cap.low, m.cap.high)} points (vélocité ${sprVel(m.cap.v)}, disponibilité ${m.cap.avail} %)`;
+  const cap = m.cap.high === null ? 'Capacité inconnue (pas de vélocité)' : `Capacité estimée : ${fcPts(m.cap.high)} points (vélocité moyenne ${sprVel(m.cap.v)}, disponibilité ${m.cap.avail} %)`;
   const line = x => `${x.i.key} ${x.i.summary} (${num(x.i.sp) === null ? 'non estimé' : sprPt(num(x.i.sp))})`;
   const warn = [...m.notReady.map(x => `${x.i.key} pas prêt : ${x.why.map(w => w.d).join(', ')}`), m.toAdd.length ? `À placer dans le sprint Jira : ${m.toAdd.join(', ')}` : ''].filter(Boolean);
   const text = [`Sprint planning · ${s.name}${dates}`, `Objectif : ${goal || 'à définir'}`, cap, `Proposition : ${plural(m.sel.length, 'ticket')}, ${sprPt(m.pts)}`,
@@ -224,10 +223,10 @@ const PL_HELP_BTN = '<button class="btn small disc-help-btn" data-act="pl-help" 
 const PL_HELP = () => [
   ['role', 'Le rôle du PO', `<p>Au sprint planning, le PO arrive avec <b>un objectif de sprint</b> (pourquoi ce sprint a de la valeur) et <b>une proposition de tickets</b>, pris en haut du backlog ordonné. L’équipe choisit ce qu’elle peut faire : c’est elle qui s’engage.</p>
     <p>Cet onglet prépare cette proposition avant la réunion et la projette pendant : objectif, capacité, tickets, points d’attention.</p>`],
-  ['capacite', 'La capacité', `<p>La capacité part de la <b>vélocité</b> de la prévision de release (historique des sprints Jira, ou vélocité saisie dans Réglages), en fourchette basse / haute.</p>
+  ['capacite', 'La capacité', `<p>La capacité part de la <b>vélocité</b> de la prévision de release (historique des sprints Jira, ou vélocité saisie dans Réglages), prise en <b>moyenne</b> sur les derniers sprints terminés. Le verdict compare les points proposés à cette capacité : « Trop chargé » au-delà, « De la marge » sous 80 %.</p>
     <p>La <b>disponibilité</b> la corrige pour ce sprint : 80 % si un cinquième de l’équipe est absent, 50 % pendant les congés. C’est un repère, pas un engagement : ajustez-le avec l’équipe.</p>`],
   ['proposition', 'La proposition', `<ul class="disc-help-ul"><li>Les tickets candidats sont les stories, bugs et tâches ouverts, dans l’ordre du backlog Jira, qui ne sont pas déjà dans un autre sprint en cours ou à venir.</li>
-    <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster (ou « Retirer ») ; le cumul des points montre où la capacité haute est dépassée.</li>
+    <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster (ou « Retirer ») ; le cumul des points montre où la capacité est dépassée.</li>
     <li>Un ticket hors de la liste (déjà dans un autre sprint, d’un autre type…) s’ajoute par sa clé (ex. PAY-123) ou en le cherchant par son titre parmi les tickets lus, dans « Ajouter un ticket ». Les sous-tâches suivent leur ticket parent.</li>
     <li>Un ticket « pas prêt » ne respecte pas la Definition of Ready (règles du panneau « Prochain sprint » : estimé, rattaché à un parent, non bloqué…) : à régler avant de s’engager.</li></ul>`],
   ['engagement', 'L’engagement', `<p>À la fin de la réunion, <b>« Figer l’engagement »</b> garde la proposition retenue (tickets, points, objectif) à la date du jour. Elle servira à comparer ce qui était prévu à ce qui a été livré.</p>
@@ -253,7 +252,7 @@ function plRowsHTML(m) {
       <td><input type="checkbox" data-plkey="${esc(i.key)}" ${x.on ? 'checked' : ''} aria-label="${esc('Proposer ' + i.key)}"></td>
       <td>${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 70))}</td>
       <td class="num">${sp === null ? '<span class="muted">?</span>' : fcPts(sp)}</td>
-      <td class="num">${c !== null ? `${over ? `<span class="home-warn" title="Capacité haute atteinte (${fcPts(hi)} pts) : ce ticket risque de ne pas tenir dans le sprint">${ico('warn')}</span> ` : ''}${fcPts(c)}` : ''}</td>
+      <td class="num">${c !== null ? `${over ? `<span class="home-warn" title="Capacité atteinte (${fcPts(hi)} pts) : ce ticket risque de ne pas tenir dans le sprint">${ico('warn')}</span> ` : ''}${fcPts(c)}` : ''}</td>
       <td class="num">${scoreHTML(i.key)}</td>
       <td>${ready}</td>
       <td>${x.jira ? '<span class="chip" title="Déjà placé dans ce sprint dans Jira">Sprint Jira</span>' : ''}${other.length ? `<span class="chip" title="Dans un autre sprint dans Jira : il le quittera si le sprint Jira est mis à jour">${esc(other.join(', '))}</span>` : ''}</td>
@@ -265,7 +264,7 @@ function plRowsHTML(m) {
 }
 function plSumHTML(m) {
   const n = m.sel.length, cap = m.cap;
-  const verdict = m.verdict ? `pour une capacité de ${plRange(cap.low, cap.high)} : <span class="spr-v ${m.verdict}">${SPR_VERDICT[m.verdict]}</span>` : '<span class="muted">· capacité inconnue : pas de comparaison</span>';
+  const verdict = m.verdict ? `pour une capacité de ${fcPts(cap.high)} : <span class="spr-v ${m.verdict}">${SPR_VERDICT[m.verdict]}</span>` : '<span class="muted">· capacité inconnue : pas de comparaison</span>';
   const keys = l => l.map(k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`).join(', ');
   return `<div class="pl-sum" id="pl-sum"><p><b>${plural(n, 'ticket')} proposé${n > 1 ? 's' : ''} · ${sprPt(m.pts)}</b> ${verdict}</p>
     ${m.unest ? `<p class="muted">${plural(m.unest, 'ticket')} non estimé${m.unest > 1 ? 's' : ''} : la charge réelle est plus élevée.</p>` : ''}
@@ -294,7 +293,7 @@ function viewPlanning() {
   const m = plModel(s), p = m.p, cap = m.cap, st = { future: 'à venir', active: 'en cours' };
   const opts = plChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)}${x.state ? ` (${st[x.state]})` : ' (préparé dans Prism)'}</option>`).join('');
   const capTxt = cap.high === null ? `<b>Capacité inconnue</b> : sans vélocité, la proposition ne peut pas être comparée. Saisissez-la dans <button class="link" data-act="fc-settings">Réglages</button>.`
-    : `<b>Capacité estimée : ${plRange(cap.low, cap.high)} points</b> <span class="muted">(vélocité ${sprVel(cap.v)}, ${sprVelSrc(cap.v)} × disponibilité ${cap.avail} %)</span>`;
+    : `<b>Capacité estimée : ${fcPts(cap.high)} points</b> <span class="muted">(vélocité moyenne ${sprVel(cap.v)}, ${sprVelSrc(cap.v)} × disponibilité ${cap.avail} %)</span>`;
   const jiraGoal = s.goal && s.goal !== (p ? p.goal : '') ? `<p class="muted" id="pl-jira-goal">Objectif saisi dans Jira : « ${esc(s.goal)} » <button class="btn small" data-act="pl-goal-jira">Reprendre</button></p>` : '';
   return `${head}
   <section class="panel" id="planning">

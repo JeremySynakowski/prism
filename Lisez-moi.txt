@@ -211,7 +211,7 @@ ACCUEIL
 - « Prochain sprint » : le premier sprint à venir (champ « Sprint »
   associé dans l'onglet Jira), son nombre de tickets et ses points
   comparés à la vélocité de l'équipe : « Trop chargé », « Dans la
-  fourchette » ou « De la marge ». Cette capacité est une estimation
+  capacité » ou « De la marge ». Cette capacité est une estimation
   tirée de la vélocité (celle de la prévision de release : historique
   des sprints Jira, ou vélocité saisie dans Réglages) : confirmez-la
   avec l'équipe. « Préparer le sprint planning » (comme un clic sur l'indicateur en haut
@@ -266,7 +266,7 @@ SPRINT PLANNING (menu Sprint)
   parmi les tickets lus (cliquez sur « + » dans la liste). Une clé
   inconnue est signalée ; une sous-tâche suit son ticket parent.
 - Résumé : nombre de tickets et points proposés, verdict (« Trop
-  chargé », « Dans la fourchette », « De la marge »), tickets non
+  chargé », « Dans la capacité », « De la marge »), tickets non
   estimés et pas prêts, et écarts avec Jira (« À placer dans le sprint
   Jira », « Dans le sprint Jira mais pas proposés »).
 - « Figer l'engagement » : à la fin de la réunion, garde la proposition
@@ -644,8 +644,11 @@ RELEASES
   nom, un dépliant liste les features d'où viennent les tickets.
 - Vélocité de la prévision : par défaut, tirée de l'historique des
   sprints lu dans Jira (champ « Sprint » associé) : points des tickets
-  terminés sur les 3 derniers sprints terminés (nombre réglable) ; la
-  fourchette va du sprint le plus faible au plus fort. Comme le rapport
+  terminés sur les 3 derniers sprints terminés (nombre réglable) ;
+  l'écran affiche leur moyenne (« Vélocité moyenne 44 points par
+  sprint »), qui sert de capacité au sprint planning (« De la marge »
+  sous 80 % de cette capacité) ; la fourchette du plus faible au plus
+  fort ne sert qu'aux dates probables. Comme le rapport
   de vélocité de Jira, Prism relit chaque sprint (lecture seule) et
   compte les stories, bugs et tâches terminés au plus tard à la
   clôture du sprint : un ticket terminé plus tard n'y compte pas. Si

@@ -48,7 +48,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 3. Sans engagement figé : tickets du sprint Jira
   const fig = await txt('#rv-fig');
-  ok('Chiffres : 2 terminés sur 4, 3 pts, vélocité habituelle', fig.includes('2 tickets terminés sur 4 · 3 pts') && fig.includes('vélocité habituelle 10 à 16'), fig);
+  ok('Chiffres : 2 terminés sur 4, 3 pts, vélocité habituelle', fig.includes('2 tickets terminés sur 4 · 3 pts') && fig.includes('vélocité habituelle 12,7'), fig);
   ok('Sans engagement figé : dit et lien vers le sprint planning', (await txt('#rv-nocom')).includes('Aucun engagement figé') && await p.locator('#rv-nocom [data-act="pl-open"]').count() === 1);
   ok('Terminés regroupés par Feature (PAY-10)', JSON.stringify(await items('#rv-demo')) === '["PAY-100","PAY-101"]' && (await txt('#rv-demo [data-group="PAY-10"] h5')).includes('Paiement QR code')
     && (await txt('#rv-demo [data-group="PAY-10"] h5')).includes('3 pts'), await txt('#rv-demo'));
