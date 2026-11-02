@@ -332,6 +332,19 @@ SPRINT REVIEW (menu Sprint)
   et leurs points, face à la vélocité habituelle. Si l'engagement a été
   figé au sprint planning : tickets engagés terminés, points engagés,
   tickets ajoutés en cours de sprint et tickets retirés du sprint.
+- Burndown (sous les chiffres) : le reste à faire jour ouvré par jour
+  ouvré. Ligne pointillée : l'idéal, de l'engagement à zéro. Ligne
+  pleine : le reste réel, qui baisse quand un ticket est clôturé dans
+  Jira. Ligne orange : le reste avec les tickets ajoutés après
+  l'engagement (elle remonte quand on ajoute du travail). « Points » /
+  « Tickets » change l'unité (utile si les stories ne sont pas
+  estimées). « Valeurs jour par jour » donne les mêmes valeurs en
+  tableau. Limites : un ticket rouvert après sa clôture n'est pas
+  compté terminé ; Jira ne dit pas quand un ticket est entré dans le
+  sprint, les ajouts sont donc comptés dès le jour ouvré qui suit
+  l'engagement ; sans engagement figé au sprint planning, le graphique
+  part de tous les tickets du sprint dans Jira (sans distinguer les
+  ajouts) et le dit ; sans dates de sprint, un message l'explique.
 - « À montrer » : les tickets terminés, regroupés par Feature (ou
   Epic). « Non terminés » : ceux qui retournent au backlog ou passent
   au sprint suivant (ou terminés plus tard, pour un sprint ancien).

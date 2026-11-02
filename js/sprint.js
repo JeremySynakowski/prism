@@ -57,6 +57,51 @@ function sprFigures(s) {
     added: com ? items.filter(i => !comKeys.has(i.key)) : [], removed: com ? com.items.filter(x => !keys.has(x.key)) : [],
     goal, goalFrom: !goal ? '' : com && com.goal ? 'engagement' : plan && plan.goal ? 'planning' : 'Jira' };
 }
+/* ---- Burndown d'un sprint (Sprint review, réutilisable par le Suivi du sprint) ----
+   Calculé sur les tickets déjà lus : engagement figé (plan.committed), date de clôture Jira (i.resolved, la dernière : un ticket
+   rouvert n'est pas compté terminé), dates du sprint et jours ouvrés. Aucun appel ni écriture Jira. Jira ne donne pas la date
+   d'ajout d'un ticket au sprint : les ajouts après l'engagement sont comptés dès le premier jour ouvré qui suit la date de
+   l'engagement. Les tickets retirés du sprint restent comptés « restants ». Sans engagement figé (fallback), la base est
+   l'ensemble des tickets du sprint dans Jira, sans distinguer les ajouts. */
+// Cœur pur : inp = { start, end, today, closed, unit ('pts' | 'tickets'), committed: [{ key, w }], added: [{ key, w }], fallback,
+//   done: { clé: 'AAAA-MM-JJ' | '' } (tickets terminés dans ce sprint ; '' : date de clôture inconnue), at (date de l'engagement) }
+// → { empty (texte, '' si le graphique est possible), days: [dates], n, base, top, ideal: [n+1], real: [k+1], adds: [k+1] | null, todayK, undated, fallback }
+// Le point k est l'état à la fin du k-ième jour ouvré (point 0 : avant le premier jour) ; real et adds s'arrêtent à aujourd'hui.
+function sprBurnCalc(inp) {
+  const start = String(inp.start || '').slice(0, 10), end = String(inp.end || '').slice(0, 10), unit = inp.unit;
+  if (!isDate(start) || !isDate(end) || end < start) return { empty: 'Les dates de début et de fin du sprint ne sont pas connues dans Jira : le burndown a besoin des deux.' };
+  const days = []; for (let d = start; d <= end && days.length < 400; d = addDays(d, 1)) if (isWorkDay(d)) days.push(d);
+  const n = days.length, com = inp.committed || [], add = inp.fallback ? [] : inp.added || [];
+  if (!n) return { empty: 'Le sprint ne compte aucun jour ouvré entre ses dates de début et de fin.' };
+  if (!com.length && !add.length) return { empty: 'Aucun ticket dans ce sprint : rien à représenter.' };
+  const base = com.reduce((a, x) => a + x.w, 0);
+  if (!base && !add.some(x => x.w)) return { empty: unit === 'pts' ? 'Aucun ticket du sprint n’a de story points : passez au nombre de tickets.' : 'Aucun ticket dans ce sprint : rien à représenter.' };
+  const today = inp.today || todayS(), todayK = inp.closed ? n : Math.max(0, Math.min(n, days.filter(d => d <= today).length));
+  let undated = 0;
+  const doneK = x => {
+    const d = (inp.done || {})[x.key];
+    if (d === undefined) return Infinity;
+    if (!d) { undated++; return Math.max(1, todayK); }
+    return Math.max(1, Math.min(n, days.filter(v => v <= d).length));   // clos avant le début : fait le premier jour ; clos le week-end : le vendredi
+  };
+  const c = com.map(x => ({ w: x.w, k: doneK(x) })), a = add.map(x => ({ w: x.w, k: doneK(x) }));
+  const addIn = inp.at ? days.filter(d => d <= inp.at).length : 0;   // jours ouvrés écoulés à l'engagement : les ajouts comptent après
+  const rem = (l, k) => l.reduce((s, x) => s + (x.k <= k ? 0 : x.w), 0);
+  const real = [], adds = [];
+  for (let k = 0; k <= todayK; k++) { real.push(rem(c, k)); adds.push(real[k] + (k > addIn ? rem(a, k) : 0)); }
+  const withAdds = a.length > 0;
+  return { empty: '', days, n, base, top: Math.max(base, ...(withAdds ? adds : real)), ideal: Array.from({ length: n + 1 }, (_, k) => base * (1 - k / n)),
+    real, adds: withAdds ? adds : null, todayK, undated, fallback: !!inp.fallback, addedN: a.length };
+}
+// Modèle d'un sprint de sprintIndex() : unit 'pts' ou 'tickets' ; { ...sprBurnCalc, unit, total }
+function sprBurndown(s, unit, today) {
+  const f = sprFigures(s), w = i => unit === 'pts' ? num(i.sp) || 0 : 1, done = {};
+  f.done.forEach(i => { done[i.key] = String(i.resolved || '').slice(0, 10); });
+  const committed = f.com ? f.com.items.map(x => ({ key: x.key, w: unit === 'pts' ? x.sp || 0 : 1 })) : f.items.map(i => ({ key: i.key, w: w(i) }));
+  const added = f.com ? f.added.map(i => ({ key: i.key, w: w(i) })) : [];
+  const r = sprBurnCalc({ start: s.start, end: s.end, today, closed: s.state === 'closed', unit, committed, added, fallback: !f.com, done, at: f.com ? String(f.com.at || '').slice(0, 10) : '' });
+  return Object.assign(r, { unit, total: committed.concat(added).reduce((x, y) => x + y.w, 0) });
+}
 function sprintRules() {
   return HEALTH_RULES.filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
 }
