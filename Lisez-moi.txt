@@ -304,7 +304,15 @@ Sprint review)
   rythme » ou « en avance » (plus de 20 points d'écart), avec une
   estimation des points qui ne seraient pas terminés. C'est une
   extrapolation, pas une prévision : Prism ne connaît pas l'historique
-  des statuts, donc pas de burndown.
+  des statuts.
+- Burndown : sous l'engagement, le même graphique que dans la Sprint
+  review (reste à faire jour ouvré par jour ouvré, idéal jusqu'à la fin
+  du sprint, reste réel arrêté au repère « Aujourd'hui », tickets
+  ajoutés après l'engagement, tableau « Valeurs jour par jour »). La
+  bascule Points / Tickets est propre à cet onglet. Mêmes limites : un
+  ticket rouvert n'est pas compté terminé, Jira ne donne pas la date
+  d'ajout au sprint, les tickets retirés restent comptés restants. Sans
+  dates de sprint, un message l'explique. Rien n'est écrit dans Jira.
 - Engagement figé : tickets engagés terminés, en cours ou à faire,
   tickets ajoutés après l'engagement, tickets retirés du sprint. Sans
   engagement figé, Prism le dit et propose d'ouvrir le Sprint planning.

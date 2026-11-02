@@ -1,4 +1,4 @@
-// Burndown de la Sprint review : calcul du modèle (sprBurnCalc, sprBurndown dans sprint.js), graphique SVG, bascule points / tickets,
+// Burndown (Sprint review et Suivi du sprint) : calcul du modèle (sprBurnCalc, sprBurndown dans sprint.js), graphique SVG, bascule points / tickets,
 // tableau de valeurs, engagement figé et ajouts, repli sans engagement, états vides. Variante « sprint » du faux serveur.
 // Lecture seule : aucune requête Jira de plus.
 const { chromium } = require('playwright');
@@ -79,6 +79,30 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.screenshot({ path: SHOT + '/clair.png', fullPage: true }).catch(() => {});
   await p.emulateMedia({ colorScheme: 'dark' }); await p.screenshot({ path: SHOT + '/sombre.png', fullPage: true }).catch(() => {});
   await p.emulateMedia({ colorScheme: 'light' });
+
+  // 3 bis. Suivi du sprint : même graphique, repère « Aujourd'hui », bascule propre à l'onglet
+  await tab('suivi'); await p.waitForSelector('#suivi');
+  ok('Suivi : burndown dans le panneau, SVG en ligne avec la trace des ajouts', await p.locator('#suivi #su-burn svg.bd-svg .bd-adds').count() === 1 && await p.locator('#su-bd-table tbody tr').count() >= 2);
+  ok('Suivi : repère « Aujourd’hui » visible, réel arrêté à aujourd’hui, idéal jusqu’à la fin', await p.locator('#su-burn .bd-today').count() === 1 && (await txt('#su-burn svg')).includes('Aujourd’hui')
+    && await ev(() => { const x = sprBurndown(suCur(), 'pts', todayS()); return x.real.length === x.todayK + 1 && x.ideal.length === x.n + 1 && x.todayK < x.n; }));
+  ok('Suivi : limites dites à l’écran', (await txt('#su-burn .bd-note')).includes('rouvert') && (await txt('#su-burn .bd-note')).includes('date d’ajout'));
+  await p.click('#su-burn [data-act="su-unit"][data-u="tickets"]');
+  ok('Suivi : bascule en tickets, propre à l’onglet', (await txt('#su-burn h3')).includes('nombre de tickets') && await ev(() => SU.unit === 'tickets' && RV.unit !== 'tickets'));
+  await tab('review'); await p.waitForSelector('#review');
+  ok('Review : unité inchangée (points) après le choix du Suivi', (await txt('#rv-burn h3')).includes('en points') && await p.locator('#rv-burn svg.bd-svg').count() === 1 && await p.locator('#rv-burn #su-burn').count() === 0);
+  await p.click('#rv-burn [data-act="rv-unit"][data-u="tickets"]'); await p.click('#rv-burn [data-act="rv-unit"][data-u="pts"]');
+  await tab('suivi');
+  ok('Suivi : unité inchangée après le choix de la review', (await txt('#su-burn h3')).includes('nombre de tickets'));
+  await p.click('#su-burn [data-act="su-unit"][data-u="pts"]');
+  await p.screenshot({ path: SHOT + '/suivi-clair.png', fullPage: true }).catch(() => {});
+  await p.emulateMedia({ colorScheme: 'dark' }); await p.screenshot({ path: SHOT + '/suivi-sombre.png', fullPage: true }).catch(() => {});
+  await p.emulateMedia({ colorScheme: 'light' });
+  await ev(() => { S.scrum.plans = []; save(); render(); });
+  ok('Suivi sans engagement figé : repli dit, graphique présent', (await txt('#su-bd-fb')).includes('Aucun engagement figé') && await p.locator('#su-burn svg.bd-svg').count() === 1);
+  await ev(() => { Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => { if (s.state === 'active') { s.start = ''; s.end = ''; } })); render(); });
+  ok('Suivi sans dates de sprint : message clair, pas de graphique', (await txt('#su-bd-empty')).includes('dates de début et de fin') && await p.locator('#su-burn svg.bd-svg').count() === 0);
+  await ev(() => { S.scrum.plans.push({ sprint: 'Sprint 12', goal: '', avail: 100, keys: [], committed: { at: addDays(todayS(), -13), goal: '', items: [{ key: 'PAY-100', sp: 1 }] } }); save(); });
+  await tab('review');
 
   // 4. Sprint terminé, et sprint sans dates : état vide clair, pas d'erreur
   await p.selectOption('#rv-sprint', 'Sprint 11');
