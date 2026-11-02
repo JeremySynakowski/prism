@@ -85,6 +85,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Suivi : burndown dans le panneau, SVG en ligne avec la trace des ajouts', await p.locator('#suivi #su-burn svg.bd-svg .bd-adds').count() === 1 && await p.locator('#su-bd-table tbody tr').count() >= 2);
   ok('Suivi : repère « Aujourd’hui » visible, réel arrêté à aujourd’hui, idéal jusqu’à la fin', await p.locator('#su-burn .bd-today').count() === 1 && (await txt('#su-burn svg')).includes('Aujourd’hui')
     && await ev(() => { const x = sprBurndown(suCur(), 'pts', todayS()); return x.real.length === x.todayK + 1 && x.ideal.length === x.n + 1 && x.todayK < x.n; }));
+  ok('Suivi : axe gradué en matins, le premier jour ouvré au début, « fin » au bout, repère d’aujourd’hui à son matin', await ev(() => {
+    const x = sprBurndown(suCur(), 'pts', todayS()), t = [...document.querySelectorAll('#su-burn svg text.bd-t')].map(e => e.textContent);
+    return t.includes(sprDay(x.days[0])) && !t.includes('début') && t.some(v => v.startsWith('fin ')) && !!document.querySelector('#su-burn .bd-today');
+  }));
   ok('Suivi : limites dites à l’écran', (await txt('#su-burn .bd-note')).includes('rouvert') && (await txt('#su-burn .bd-note')).includes('date d’ajout'));
   await p.click('#su-burn [data-act="su-unit"][data-u="tickets"]');
   ok('Suivi : bascule en tickets, propre à l’onglet', (await txt('#su-burn h3')).includes('nombre de tickets') && await ev(() => SU.unit === 'tickets' && RV.unit !== 'tickets'));

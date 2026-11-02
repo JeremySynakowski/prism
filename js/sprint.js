@@ -115,14 +115,19 @@ function sprBurnSVG(b, uLabel, marker) {
   const every = Math.ceil(b.n / 10);
   const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="bd-grid"/><text x="${L - 6}" y="${(+y(v) + 4).toFixed(1)}" text-anchor="end" class="bd-t">${sprNum(v)}</text>`).join('');
   const xl = [0, ...b.days.map((_, k) => k + 1)].filter(k => k === 0 || k === b.n || (k % every === 0 && b.n - k >= every)).map(k =>
-    `<text x="${x(k)}" y="${T + ph + 16}" text-anchor="middle" class="bd-t">${k === 0 ? 'début' : esc(sprDay(b.days[k - 1]))}</text>`).join('');
-  const mk = marker ? `<line x1="${x(b.todayK)}" x2="${x(b.todayK)}" y1="${T}" y2="${T + ph}" class="bd-today"/><text x="${x(b.todayK)}" y="${T - 3}" text-anchor="${b.todayK > b.n / 2 ? 'end' : 'start'}" class="bd-t bd-today-t">Aujourd’hui</text>` : '';
-  const dots = b.real.map((v, k) => `<circle cx="${x(k)}" cy="${y(v)}" r="3" class="bd-dot"/>`).join('');
+    `<text x="${x(k)}" y="${T + ph + 16}" text-anchor="middle" class="bd-t">${k === b.n ? `fin ${esc(sprDay(b.days[k - 1]))}` : esc(sprDay(b.days[k]))}</text>`).join('');
+  // Le point k est l'état à la fin du k-ième jour, soit au matin du jour suivant : l'axe est gradué en matins (le premier jour ouvré au début, « fin » à la fin du dernier).
+  // Aujourd'hui, jour ouvré en cours, se place à son matin et porte l'état du moment (celui de la fin de journée affichée).
+  const live = marker && b.todayK > 0 && b.days[b.todayK - 1] === todayS(), m = live ? b.todayK - 1 : b.todayK;
+  const cut = a => a.slice(0, m).concat(a[b.todayK]);
+  const real = cut(b.real), adds = b.adds && cut(b.adds);
+  const mk = marker ? `<line x1="${x(m)}" x2="${x(m)}" y1="${T}" y2="${T + ph}" class="bd-today"/><text x="${x(m)}" y="${T - 3}" text-anchor="${m > b.n / 2 ? 'end' : 'start'}" class="bd-t bd-today-t">Aujourd’hui</text>` : '';
+  const dots = real.map((v, k) => `<circle cx="${x(k)}" cy="${y(v)}" r="3" class="bd-dot"/>`).join('');
   return `<svg class="bd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="bd-title bd-desc" focusable="false">
     <title id="bd-title">Burndown du sprint, ${esc(uLabel)}</title>
     <desc id="bd-desc">Reste à faire de ${sprNum(b.base)} à zéro sur ${b.n} jours ouvrés ; valeurs jour par jour dans le tableau sous le graphique.</desc>
     ${grid}${mk}<line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" class="bd-axis"/>${xl}
-    <path d="${line(b.ideal)}" class="bd-ideal"/>${b.adds ? `<path d="${line(b.adds)}" class="bd-adds"/>` : ''}<path d="${line(b.real)}" class="bd-real"/>${dots}</svg>`;
+    <path d="${line(b.ideal)}" class="bd-ideal"/>${adds ? `<path d="${line(adds)}" class="bd-adds"/>` : ''}<path d="${line(real)}" class="bd-real"/>${dots}</svg>`;
 }
 // o = { p: préfixe des identifiants ('rv' | 'su'), act: action de la bascule d'unité, unit: choix de l'onglet ('pts' | 'tickets' | '') }
 function sprBurnHTML(s, o) {
