@@ -137,6 +137,7 @@ const ACT = {
   'iv-finish': () => ivFinish(),
   'iv-reopen': a => ivReopen(a.dataset.id),
   'ivc-view': a => ivcView(a.dataset.id),
+  'ivc-copy': a => ivcCopy(a.dataset.id, +a.dataset.index, a.dataset.op),
   'iv-del': async a => { if (ivcOpenFor(a.dataset.k)) return toast('Découpage terminé : rouvrez-le avant de supprimer l’analyse', 'err'); if (!await confirmBox('Supprimer cette analyse enregistrée ?')) return; delete S.analyses[a.dataset.k]; if (IV.cur && IV.cur.featureKey === a.dataset.k) IV.cur = null; save(); render(); },
   'iv-adddoc': () => $('#file-ivdocs').click(),
   'qrej-open': () => openQrej(),

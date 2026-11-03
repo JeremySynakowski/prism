@@ -460,14 +460,17 @@ WSJF (PRIORISATION)
   « Terminer le découpage » : quand vous estimez le découpage fini, ce
   bouton (avec confirmation) le fige. Un instantané daté (US acceptées, à
   valider, rejetées avec leur motif, couverture) est rangé dans la liste
-  « Découpages terminés » en bas de l'onglet, où « Consulter » l'affiche en
-  lecture seule. Ensuite, on ne peut plus générer, rejeter, rétablir,
+  « Découpages terminés » en bas de l'onglet (l'analyse quitte alors la
+  liste « Analyses enregistrées » ; « Rouvrir » l'y remet), où « Consulter »
+  l'affiche en lecture seule, avec « Copier le titre » et « Copier la
+  description » pour chaque US (même format que dans le moteur) afin de
+  créer vos tickets Jira à la main. Ensuite, on ne peut plus générer, rejeter, rétablir,
   remplacer ni modifier d'US pour cette Feature, ni supprimer l'analyse ;
   on peut encore lire, copier et exporter en CSV. Pour reprendre la main :
   « Rouvrir le découpage… » (confirmation) ; la version terminée reste dans
   la liste, marquée « rouvert le … ». Si une fiche Discovery est liée, c'est
   ce bouton qui valide son étape « Découper en User Stories » ; un découpage
-  seulement lancé laisse « à compléter : découpage à terminer ». Rien n'est
+  seulement lancé laisse « à compléter : découpage à terminer ». La fiche est reconnue par son analyse, ou à défaut par sa clé Jira (découpage lancé directement depuis l'onglet). Rien n'est
   envoyé à Jira ni à l'IA.
 - « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
   l'écart avec le rang Jira (▲ à remonter, ▼ à descendre), dans la
