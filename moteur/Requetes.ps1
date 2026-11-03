@@ -496,6 +496,8 @@ function Invoke-AnalyzeRequest {
         Write-ProgressEvent $Context 45 2 ("Analyse documentaire terminée : {0} source(s) textuelle(s), {1} image(s), {2} fichier(s) candidat(s) IA." -f $attachmentTexts.Count, $imageParts.Count, $fileParts.Count)
 
         $poRejections = @(ConvertTo-PoRejections $body.rejectedStories)
+        # Exigences de la Feature (même extraction que le moteur local) : l'IA y rattache chaque US par le champ covers.
+        $requirements = @(Get-FeatureRequirements $title $description $attachmentTexts)
         $stories = @()
         $aiUsed = $false
         $contextWarning = ''
@@ -509,7 +511,7 @@ function Invoke-AnalyzeRequest {
                 $aiContext = Build-AiContext $title $key $description $attachmentTexts (Get-AiContextLimit $aiProvider)
                 $contextWarning = $aiContext.Warning
                 if ($contextWarning) { Write-ProgressEvent $Context 54 3 $contextWarning }
-                $aiObject = Invoke-Llm $body.ai ($aiContext.Text + (Get-PoRejectionPrompt $poRejections)) $imageParts $fileParts
+                $aiObject = Invoke-Llm $body.ai ($aiContext.Text + (Get-RequirementsPrompt $requirements) + (Get-PoRejectionPrompt $poRejections)) $imageParts $fileParts
                 Write-ProgressEvent $Context 76 4 'Réponse IA reçue ; structuration des User Stories et critères...'
                 $normalizedAi = Normalize-AiStories $aiObject $title 'IA - Feature + documents + pièces jointes'
                 Write-ProgressEvent $Context 84 5 'Contrôle qualité des User Stories et critères d''acceptation...'
@@ -589,6 +591,7 @@ function Invoke-AnalyzeRequest {
             key = $key
             title = $title
             description = $description
+            requirements = @($requirements)
             attachments = $attachments
             documentsAnalyzed = $attachmentTexts.Count
             stories = $stories
@@ -649,11 +652,17 @@ function Invoke-RegenerateRequest {
         $body = Read-Body $Context.Request | ConvertFrom-Json
         # « Proposer une remplaçante » (US rejetée par le PO) : l'IA si elle est activée, sinon le moteur local.
         $replacement = ($body.replacement -eq $true)
+        # « Proposer une US pour cette exigence » : remplaçante sans US rejetée, ciblée sur l'exigence Ek de la Feature.
+        $coverReq = 0
+        if ($null -ne $body.coverRequirement -and [string]$body.coverRequirement -ne '') {
+            if (-not [int]::TryParse([string]$body.coverRequirement, [ref]$coverReq) -or $coverReq -lt 1) { throw 'Numéro d''exigence invalide.' }
+            $replacement = $true
+        }
         $useAi = [bool]($body.ai -and $body.ai.enabled -and $body.ai.apiKey)
         if (-not $useAi -and -not $replacement) {
             throw 'Activez l''analyse IA et renseignez une clé API pour régénérer une story.'
         }
-        if (-not $body.story -or ([string]::IsNullOrWhiteSpace([string]$body.story.want) -and [string]::IsNullOrWhiteSpace([string]$body.story.story))) {
+        if (-not $coverReq -and (-not $body.story -or ([string]::IsNullOrWhiteSpace([string]$body.story.want) -and [string]::IsNullOrWhiteSpace([string]$body.story.story)))) {
             throw 'Story à régénérer absente.'
         }
 
@@ -678,7 +687,10 @@ function Invoke-RegenerateRequest {
         $provider = ([string]$body.ai.provider).Trim().ToLowerInvariant()
         $aiContext = Build-AiContext $source.Title $source.Key $source.Description $source.AttachmentTexts (Get-AiContextLimit $provider)
 
-        $current = Format-StoryTemplateText $body.story
+        $reqList = @(ConvertTo-FeatureRequirements $body.requirements)
+        if ($reqList.Count -eq 0) { $reqList = @(Get-FeatureRequirements $source.Title $source.Description $source.AttachmentTexts) }
+        if ($coverReq -gt $reqList.Count) { throw 'Cette exigence n''existe pas dans la liste de la Feature.' }
+        $current = if ($body.story) { Format-StoryTemplateText $body.story } else { '' }
         $instruction = ([string]$body.instruction).Trim()
         $poRejections = @(ConvertTo-PoRejections $body.rejectedStories)
         $reasonLabel = ''
@@ -691,7 +703,10 @@ function Invoke-RegenerateRequest {
         }
         $others = @($body.otherStories | ForEach-Object { [string]$_ } | Where-Object { $_ })
 
-        if ($replacement) {
+        if ($coverReq) {
+            $request = "`n`n=== DEMANDE D'UNE USER STORY POUR UNE EXIGENCE NON COUVERTE ===`n"
+            $request += "Aucune User Story retenue du découpage ne couvre l'exigence E$coverReq de la Feature : $($reqList[$coverReq - 1]). Propose UNE User Story qui couvre cette exigence, sans reprendre le périmètre des autres stories ni celui des stories déjà rejetées. Renseigne covers avec [$coverReq]. Retourne exactement une story dans le tableau stories.`n`n"
+        } elseif ($replacement) {
             $request = "`n`n=== DEMANDE D'UNE USER STORY DE REMPLACEMENT ===`n"
             $request += "Le Product Owner a rejeté la User Story ci-dessous" + $(if ($reasonLabel) { " (motif : $reasonLabel)" } else { " (sans motif précisé)" }) + ". Propose UNE User Story différente qui répond à ce rejet tout en servant la Feature, sans reprendre le périmètre de la story rejetée ni celui des autres stories. Retourne exactement une story dans le tableau stories.`n`n"
             $request += "STORY REJETÉE (template US) :`n$current`n`n"
@@ -710,6 +725,7 @@ function Invoke-RegenerateRequest {
             $request += "AUTRES STORIES DU DÉCOUPAGE (ne reprends pas leur périmètre) :`n- " + ($others -join "`n- ") + "`n"
         }
 
+        $request += (Get-RequirementsPrompt $reqList)
         $request += (Get-PoRejectionPrompt $poRejections)
 
         if ($useAi) {
@@ -723,7 +739,12 @@ function Invoke-RegenerateRequest {
             # Jamais une US déjà présente dans le découpage, ni la rejetée, ni une rejetée avant elle.
             $known = @($poRejections) + @([pscustomobject]@{ title = ''; story = [string]$body.story.story }) + @([pscustomobject]@{ title = [string]$body.story.title; story = '' }) + @($others | ForEach-Object { [pscustomobject]@{ title = ''; story = $_ } })
             $fresh = Remove-PoRejectedStories @($gate.accepted) $known
-            $gate = [pscustomobject]@{ accepted = $fresh.kept; rejected = $gate.rejected }
+            $freshKept = @($fresh.kept)
+            if ($coverReq -and -not $useAi) {
+                # Moteur local : seule l'US tirée de cette exigence convient.
+                $freshKept = @($freshKept | Where-Object { @($_.covers) -contains $coverReq })
+            }
+            $gate = [pscustomobject]@{ accepted = $freshKept; rejected = $gate.rejected }
             if (@($gate.accepted).Count -eq 0 -and -not $useAi) { throw 'Le moteur local n''a pas d''autre US à proposer pour cette Feature : activez l''analyse IA pour obtenir une remplaçante.' }
         }
 
@@ -747,6 +768,8 @@ function Invoke-RegenerateRequest {
             throw "La story régénérée n'a pas passé le contrôle qualité. $reasons"
         }
         $story.id = if ($replacement) { '' } else { [string]$body.story.id }
+        # Remplaçante ciblée : l'US couvre au moins l'exigence demandée.
+        if ($coverReq -and @($story.covers) -notcontains $coverReq) { $story | Add-Member -NotePropertyName covers -NotePropertyValue @(@($story.covers) + @($coverReq)) -Force }
 
         Send-Json $Context ([ordered]@{ ok = $true; story = $story; warning = $warning })
     } catch {

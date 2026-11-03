@@ -123,6 +123,7 @@ const ACT = {
   'iv-go': () => ivAnalyze(),
   'iv-reset': async () => { if (IV.cur && !await confirmBox(`Réinitialiser l’écran ? Le ticket ${lvl1Label()}, la sélection de documents et le résultat affiché seront effacés.\nLes analyses enregistrées restent disponibles.`)) return; ivReset(); },
   'iv-aitest': () => ivAiTest(),
+  'iv-cover': a => ivCover(Number(a.dataset.n)),
   'iv-story': a => ivStoryOp(a.dataset.op, Number(a.dataset.index), a),
   'iv-goto': a => ivSelect(Number(a.dataset.index), 'item'),
   'iv-step': a => ivStep(Number(a.dataset.dir), `[data-act="iv-step"][data-dir="${a.dataset.dir}"]`),

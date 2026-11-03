@@ -345,6 +345,35 @@ function parseCsv(t) {
   }));
   ok('Rejets : aucune écriture vers Jira', (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
 
+  // 10. Couverture de la Feature : exigences couvertes ou non par les US retenues, US pour une exigence non couverte
+  const cov = async () => (await p.locator('.iv-cover').textContent()).replace(/\s+/g, ' ');
+  const covBtn = () => p.locator('.iv-cover [data-act="iv-cover"]');
+  s = await st(); const an10 = s.analyses['PAY-10'];
+  ok('Couverture : exigences de la Feature rangées dans le résultat, covers sur les US', Array.isArray(an10.result.requirements) && an10.result.requirements.length === 4 && an10.stories[0].covers[0] === 1 && an10.stories[1].covers[0] === 2);
+  ok('Couverture : bilan « 2 exigences sur 4 couvertes », quatre lignes', (await cov()).includes('2 exigences sur 4 couvertes par') && await p.locator('.iv-cover li').count() === 4);
+  ok('Couverture : exigence couverte → US citée ; non couverte → bouton', (await p.locator('.iv-cover li').nth(0).textContent()).includes('US-01') && await p.locator('.iv-cover li').nth(0).locator('[data-act="iv-cover"]').count() === 0 && await covBtn().count() === 2 && (await p.locator('.iv-cover li').nth(2).textContent()).includes('Non couverte'));
+  await show(0); ok('Couverture : l’US porte l’étiquette de l’exigence couverte', (await card().textContent()).includes('COUVRE E1'));
+  await p.screenshot({ path: SHOT + '/10-couverture.png', fullPage: true });
+  await show(1); await card().locator('[data-op="reject"]').click();
+  ok('Couverture : une US rejetée ne couvre plus rien', (await cov()).includes('1 exigence sur 4 couverte par') && await covBtn().count() === 3 && (await p.locator('.iv-cover li').nth(1).textContent()).includes('Non couverte'));
+  await show(1); await card().locator('[data-op="restore"]').click();
+  ok('Couverture : rétablie, l’exigence est de nouveau couverte', (await cov()).includes('2 exigences sur 4 couvertes par') && await covBtn().count() === 2);
+  const nCov = (await st()).analyses['PAY-10'].stories.length;
+  await p.locator('.iv-cover li').nth(2).locator('[data-act="iv-cover"]').click();
+  await p.waitForFunction(n => ivStories().length === n + 1, nCov);
+  const rc = (await log()).filter(l => l.p === '/api/invest/regenerate').pop().body;
+  ok('Proposer une US : demande ciblée sur l’exigence 3, avec la liste des exigences, sans US rejetée', rc.replacement === true && rc.coverRequirement === 3 && rc.requirements.length === 4 && rc.requirements[2].includes('rappel') && !rc.story && Array.isArray(rc.otherStories) && rc.otherStories.length === nCov && Array.isArray(rc.rejectedStories));
+  s = await st(); const an10b = s.analyses['PAY-10'], neu = an10b.stories[nCov];
+  ok('Proposer une US : ajoutée à la fin, à valider, rattachée à l’exigence 3, rien d’autre modifié', neu.reviewStatus === 'pending' && neu.covers.join() === '3' && neu.id === 'US-0' + (nCov + 1) && an10b.stories[0].covers.join() === '1' && an10b.stories.slice(0, nCov).every(x => x.reviewStatus === 'pending'));
+  ok('Proposer une US : l’exigence passe à couverte, citant la nouvelle US', (await cov()).includes('3 exigences sur 4 couvertes par') && (await p.locator('.iv-cover li').nth(2).textContent()).includes(neu.id) && await covBtn().count() === 1);
+  await p.screenshot({ path: SHOT + '/10b-couverture-proposee.png', fullPage: true });
+  await p.evaluate(() => { IV.cur.stories.forEach(x => { delete x.covers; }); render(); });
+  ok('Sans covers (analyse ancienne ou IA muette) : rattachement par recoupement de mots', await p.evaluate(() => { const r = ivReqs(), st = ivStories(); return ivCoverOf(st[0], r).includes(0) && ivCoverOf(st[1], r).includes(1) && !ivCoverOf(st[0], r).includes(2) && !ivCoverOf(st[1], r).includes(2); }));
+  ok('Covers abîmé (hors bornes, texte) : ignoré sans erreur, repli par recoupement', await p.evaluate(() => { const r = ivReqs(); return ivCoverOf({ covers: [99, 0, 'a', null], title: 'Sans rapport', want: 'rien' }, r).length === 0 && ivCoverOf({ covers: 'x', title: 'Choisir le paiement en trois fois', want: 'choisir le paiement en trois fois lors de la validation de la commande' }, r).includes(0) && ivCoverOf({ covers: [2, 2, 1, 7] }, r).join() === '1,0'; }));
+  await p.evaluate(() => { delete IV.cur.result.requirements; render(); });
+  ok('Analyse ancienne sans exigences : pas de bloc de couverture, aucune erreur', await p.locator('.iv-cover').count() === 0 && await p.locator('.iv-story').count() === 1);
+  ok('Couverture : aucune écriture vers Jira', (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

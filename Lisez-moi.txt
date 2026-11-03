@@ -442,6 +442,14 @@ WSJF (PRIORISATION)
   Feature, vos rejets (avec leur motif) sont mémorisés : l'IA est
   prévenue et une US qui reprend le titre ou le texte d'une US rejetée
   n'est pas reproposée (30 rejets au plus). Rien n'est envoyé à Jira.
+  Le bloc « Couverture de la Feature » liste les exigences de la Feature
+  (celles que le moteur lit dans la description et les documents, E1, E2…)
+  et dit lesquelles sont couvertes par les US retenues : l'IA rattache
+  chaque US à ses exigences, le moteur local à celle dont elle est tirée, et
+  à défaut un recoupement de mots les rapproche. Une US rejetée ne couvre plus
+  rien. Pour une exigence « Non couverte », « Proposer une US pour cette
+  exigence » ajoute au découpage une US à valider (IA si activée, sinon
+  moteur local). Une analyse ancienne, sans exigences, n'affiche pas ce bloc.
 - « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
   l'écart avec le rang Jira (▲ à remonter, ▼ à descendre), dans la
   famille (ou dans le groupe du parent pour les stories).
