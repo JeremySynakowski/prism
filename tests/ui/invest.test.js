@@ -367,6 +367,24 @@ function parseCsv(t) {
   ok('Proposer une US : ajoutée à la fin, à valider, rattachée à l’exigence 3, rien d’autre modifié', neu.reviewStatus === 'pending' && neu.covers.join() === '3' && neu.id === 'US-0' + (nCov + 1) && an10b.stories[0].covers.join() === '1' && an10b.stories.slice(0, nCov).every(x => x.reviewStatus === 'pending'));
   ok('Proposer une US : l’exigence passe à couverte, citant la nouvelle US', (await cov()).includes('3 exigences sur 4 couvertes par') && (await p.locator('.iv-cover li').nth(2).textContent()).includes(neu.id) && await covBtn().count() === 1);
   await p.screenshot({ path: SHOT + '/10b-couverture-proposee.png', fullPage: true });
+  // Proposition rejetée par le contrôle qualité : l'US reste visible, avec ses motifs, et le PO décide de la garder
+  await p.evaluate(() => { IV.cur.result.requirements[3] += ' [rejet-qualité]'; render(); });
+  const nRej = (await st()).analyses['PAY-10'].stories.length;
+  await p.locator('.iv-cover li').nth(3).locator('[data-act="iv-cover"]').click();
+  await p.waitForSelector('.iv-cover-rej');
+  const rejTxt = (await p.locator('.iv-cover').textContent()).replace(/\s+/g, ' ');
+  ok('Proposition rejetée : message d’erreur et accès à l’US rejetée (titre, texte, motifs)', rejTxt.includes('Proposition pour l’exigence E4 impossible') && rejTxt.includes('Voir l’US rejetée') && rejTxt.includes('Relancer le client') && rejTxt.includes('je veux relancer le paiement') && rejTxt.includes('Motifs du rejet') && rejTxt.includes('action ne décrit pas un comportement fonctionnel identifiable'));
+  ok('Proposition rejetée : exigence toujours non couverte, découpage inchangé, boutons Garder / Ignorer', (await cov()).includes('3 exigences sur 4 couvertes par') && (await st()).analyses['PAY-10'].stories.length === nRej && await p.locator('[data-act="iv-cover-keep"]').count() === 1 && await p.locator('[data-act="iv-cover-drop"]').count() === 1);
+  await p.screenshot({ path: SHOT + '/10c-couverture-rejetee.png', fullPage: true });
+  await p.locator('[data-act="iv-cover-drop"]').click();
+  ok('Ignorer : la note disparaît, rien n’est ajouté', await p.locator('.iv-cover-rej').count() === 0 && await p.locator('.iv-cover .errbox').count() === 0 && (await st()).analyses['PAY-10'].stories.length === nRej);
+  await p.locator('.iv-cover li').nth(3).locator('[data-act="iv-cover"]').click();
+  await p.waitForSelector('[data-act="iv-cover-keep"]');
+  await p.locator('[data-act="iv-cover-keep"]').click();
+  await p.waitForFunction(n => ivStories().length === n + 1, nRej);
+  const kept4 = (await st()).analyses['PAY-10'].stories[nRej];
+  ok('Garder : US ajoutée à valider, rétablie malgré le contrôle qualité, rattachée à l’exigence 4', kept4.reviewStatus === 'pending' && kept4.restoredDespiteQuality === true && kept4.covers.join() === '4' && kept4.title === 'Relancer le client' && kept4.id === 'US-0' + (nRej + 1));
+  ok('Garder : l’exigence 4 est couverte, la note disparaît, plus de bouton', (await cov()).includes('4 exigences sur 4 couvertes par') && (await p.locator('.iv-cover li').nth(3).textContent()).includes(kept4.id) && await p.locator('.iv-cover-rej').count() === 0 && await covBtn().count() === 0);
   await p.evaluate(() => { IV.cur.stories.forEach(x => { delete x.covers; }); render(); });
   ok('Sans covers (analyse ancienne ou IA muette) : rattachement par recoupement de mots', await p.evaluate(() => { const r = ivReqs(), st = ivStories(); return ivCoverOf(st[0], r).includes(0) && ivCoverOf(st[1], r).includes(1) && !ivCoverOf(st[0], r).includes(2) && !ivCoverOf(st[1], r).includes(2); }));
   ok('Covers abîmé (hors bornes, texte) : ignoré sans erreur, repli par recoupement', await p.evaluate(() => { const r = ivReqs(); return ivCoverOf({ covers: [99, 0, 'a', null], title: 'Sans rapport', want: 'rien' }, r).length === 0 && ivCoverOf({ covers: 'x', title: 'Choisir le paiement en trois fois', want: 'choisir le paiement en trois fois lors de la validation de la commande' }, r).includes(0) && ivCoverOf({ covers: [2, 2, 1, 7] }, r).join() === '1,0'; }));

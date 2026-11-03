@@ -260,6 +260,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 n = b['coverRequirement']
                 reqs = b.get('requirements') or []
                 if not isinstance(n, int) or isinstance(n, bool) or n < 1 or n > len(reqs): return self.send(400, {"ok": False, "error": "Cette exigence n'existe pas dans la liste de la Feature."})
+                if 'rejet-qualité' in str(reqs[n - 1]):   # US rejetée par le contrôle qualité : renvoyée avec l'erreur
+                    return self.send(400, {"ok": False, "error": "La story régénérée n'a pas passé le contrôle qualité. US-01 : action ne décrit pas un comportement fonctionnel identifiable", "rejectedStories": [{"id": "US-01", "title": "Relancer le client", "story": "En tant que client, je veux relancer le paiement, afin de payer sans ressaisir.", "scenarios": [{"title": "Relance", "given": ["un paiement échoué"], "when": ["je relance"], "then": ["le paiement est retenté"]}], "qualityIssues": ["action ne décrit pas un comportement fonctionnel identifiable"]}]})
                 d['story']['covers'] = [n]
             return self.send(200, d)
         if p == '/api/invest/analyze':
