@@ -765,6 +765,11 @@ function Invoke-RegenerateRequest {
         $story = @($gate.accepted) | Select-Object -First 1
         if (-not $story) {
             $reasons = Get-QualityRejectionSummary $gate.rejected
+            if ($coverReq -and @($gate.rejected).Count -gt 0) {
+                # Exigence ciblée : l'US rejetée est renvoyée avec l'erreur, pour que le PO la voie et décide de la garder.
+                Send-Json $Context ([ordered]@{ ok = $false; error = "La story régénérée n'a pas passé le contrôle qualité. $reasons"; rejectedStories = @(Get-QualityRejectedStories @($gate.rejected | Select-Object -First 1)) }) 400
+                return
+            }
             throw "La story régénérée n'a pas passé le contrôle qualité. $reasons"
         }
         $story.id = if ($replacement) { '' } else { [string]$body.story.id }

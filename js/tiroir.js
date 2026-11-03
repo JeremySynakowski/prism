@@ -109,20 +109,21 @@ const QREJ_INVEST = [
 const qrejLetters = issues => { const out = []; (issues || []).forEach(m => QREJ_INVEST.forEach(([re, l]) => { if (re.test(m) && !out.includes(l)) out.push(l); })); return out; };
 const qrejList = () => (IV.cur && Array.isArray(IV.cur.rejectedByQuality)) ? IV.cur.rejectedByQuality : null;
 function openQrej() { if (!IV.cur || IV.running) return; drawerKey = QREJ; drawerFrom = null; renderDrawer(); }
-function qrejStoryHTML(r, i) {
+// `actions` : boutons de l'article (par défaut « Rétablir dans le découpage » du panneau)
+function qrejStoryHTML(r, i, actions) {
   const sc = Array.isArray(r.scenarios) ? r.scenarios : [], iss = Array.isArray(r.qualityIssues) ? r.qualityIssues : [], letters = qrejLetters(iss);
   return `<article class="qrej-item"><h4><span class="key">${esc(r.id || 'US')}</span> · ${esc(r.title || '')}</h4>
     <p>${esc(r.story || '')}</p>
     <details><summary>${sc.length ? plural(sc.length, 'scénario') : 'Aucun scénario'}</summary>${sc.map(s => `<div class="qrej-sc"><b>${esc(s.title || '(sans titre)')}</b><ul>${(s.given || []).map(t => `<li>Étant donné que ${esc(t)}</li>`).join('')}${(s.when || []).map(t => `<li>Lorsque ${esc(t)}</li>`).join('')}${(s.then || []).map(t => `<li>Alors ${esc(t)}</li>`).join('')}</ul></div>`).join('')}</details>
     <div class="qrej-why"><b>Motifs du rejet</b><ul>${iss.map(m => `<li>${esc(m)}</li>`).join('') || '<li>Cause non précisée</li>'}</ul>
       ${letters.length ? `<p class="muted" title="Correspondance approximative, donnée à titre indicatif">Lettres INVEST peut-être concernées (indicatif) : ${letters.map(esc).join(', ')}</p>` : ''}</div>
-    <div class="toolbar" style="margin:8px 0 0"><button class="btn small" data-act="qrej-restore" data-index="${i}" title="Ajoute cette US au découpage, à valider, avec la mention « rétablie malgré le contrôle qualité »">Rétablir dans le découpage</button></div></article>`;
+    <div class="toolbar" style="margin:8px 0 0">${actions || `<button class="btn small" data-act="qrej-restore" data-index="${i}" title="Ajoute cette US au découpage, à valider, avec la mention « rétablie malgré le contrôle qualité »">Rétablir dans le découpage</button>`}</div></article>`;
 }
 function qrejHTML() {
   const list = qrejList(), total = (IV.cur && IV.cur.result && IV.cur.result.qualityRejected) || 0;
   if (!list) return `<p class="muted">Non conservé pour cette analyse (relancez-la).</p>`;
   if (!list.length) return `<p class="muted">Aucune US rejetée à examiner pour cette analyse.</p>`;
-  return `<p class="muted">Le contrôle qualité a écarté ${plural(total, 'US', 'US')}${total > list.length ? ` (${list.length} conservée${list.length > 1 ? 's' : ''} ici)` : ''}. Rien n’est envoyé à Jira.</p>${list.map(qrejStoryHTML).join('')}`;
+  return `<p class="muted">Le contrôle qualité a écarté ${plural(total, 'US', 'US')}${total > list.length ? ` (${list.length} conservée${list.length > 1 ? 's' : ''} ici)` : ''}. Rien n’est envoyé à Jira.</p>${list.map((r, i) => qrejStoryHTML(r, i)).join('')}`;
 }
 function renderQrej() {
   $('#drawer-root').innerHTML = `
@@ -132,13 +133,18 @@ function renderQrej() {
     <div class="body">${qrejHTML()}</div>
   </aside>`;
 }
-function qrejRestore(i) {
-  const list = qrejList(), r = list && list[i]; if (!r || !IV.cur) return;
-  const m = String(r.story || '').match(/^En tant qu(?:e\s+|['’]\s*)([^,]+),\s*je veux\s+(.+?),\s*afin (?:de\s+|d['’]\s*)(.+?)\.?$/i);
+// US du découpage tirée d'une US rejetée par le contrôle qualité (à valider, marquée « rétablie malgré le contrôle qualité »)
+function qrejToStory(r) {
+  const m =String(r.story || '').match(/^En tant qu(?:e\s+|['’]\s*)([^,]+),\s*je veux\s+(.+?),\s*afin (?:de\s+|d['’]\s*)(.+?)\.?$/i);
   const x = { id: '', title: r.title || '', story: r.story || '', role: m ? m[1].trim() : 'utilisateur', want: m ? m[2].trim() : String(r.story || ''), benefit: m ? m[3].trim() : '',
     context: '', businessValue: '', notes: '', sourceEvidence: [], scenarios: (r.scenarios || []).map(s => ({ title: s.title || '', given: s.given || [], when: s.when || [], then: s.then || [] })),
     quality: IV.cur.result && IV.cur.result.aiUsed ? 'Générée par IA' : '', reviewStatus: 'pending', restoredDespiteQuality: true };
   LIST_FIELDS.forEach(k => { x[k] = []; });
+  return x;
+}
+function qrejRestore(i) {
+  const list = qrejList(), r = list && list[i]; if (!r || !IV.cur) return;
+  const x = qrejToStory(r);
   IV.cur.stories.push(x); list.splice(i, 1); renumberStories(); IV.filter = 'all'; IV.sel = IV.cur.stories.length - 1;
   saveAnalysis(); toast('US rétablie dans le découpage (à valider)', 'ok');
   if (list.length) { render(); renderDrawer(); } else closeDrawer();

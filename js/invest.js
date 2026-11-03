@@ -75,8 +75,16 @@ function ivCoverHTML(st) {
     <ul class="iv-cover-list">${rows.map(r => `<li class="${r.by.length ? 'on' : 'off'}"><span class="iv-cover-n">E${r.n}</span><span class="iv-cover-t">${esc(r.text)}</span>${r.by.length
       ? `<span class="iv-cover-by">${ico('check')} ${r.by.map(x => esc(x.id || 'US')).join(', ')}</span>`
       : `<span class="iv-cover-by none">Non couverte</span><button class="btn small" data-act="iv-cover" data-n="${r.n}" ${busy || IV.running ? 'disabled' : ''} title="Ajoute au découpage une US qui couvre cette exigence (IA si activée, sinon moteur local)">${busy === r.n ? 'Recherche…' : 'Proposer une US pour cette exigence'}</button>`}</li>`).join('')}</ul>
-    ${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin:6px 0 0">${esc(note.text)}</div>` : ''}</details>`;
+    ${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin:6px 0 0">${esc(note.text)}</div>${note.rej ? `<details class="iv-cover-rej" style="margin:6px 0 0" open><summary>Voir l’US rejetée</summary>${qrejStoryHTML(note.rej.story, 0, `<button class="btn small primary" data-act="iv-cover-keep" title="Ajoute cette US au découpage, à valider, rattachée à l’exigence E${note.rej.n}, avec la mention « rétablie malgré le contrôle qualité »">Garder cette US</button><button class="btn small" data-act="iv-cover-drop">Ignorer</button>`)}</details>` : ''}` : ''}</details>`;
 }
+// « Garder cette US » : l'US rejetée par le contrôle qualité entre dans le découpage (à valider) et couvre l'exigence demandée
+function ivCoverKeep() {
+  const rej = IV.ui.coverNote && IV.ui.coverNote.rej; if (!IV.cur || !rej) return;
+  const x = Object.assign(qrejToStory(rej.story), { covers: [rej.n] }), st = ivStories();
+  st.push(x); renumberStories(); IV.filter = 'all'; IV.sel = st.length - 1; IV.ui.coverNote = null;
+  saveAnalysis(); toast(`US gardée pour l’exigence E${rej.n} (à valider)`, 'ok'); render();
+}
+function ivCoverDrop() { IV.ui.coverNote = null; render(); }
 async function ivCover(n) {
   const reqs = ivReqs(), c = aiCfg(), r0 = (IV.cur && IV.cur.result) || {};
   if (!IV.cur || !reqs[n - 1] || IV.ui.coverBusy) return;
@@ -85,12 +93,12 @@ async function ivCover(n) {
     const others = ivStories().filter(s => (s.reviewStatus || 'pending') !== 'rejected').map(s => s.story);
     const body = { analysisId: r0.analysisId, title: r0.title, key: r0.key, description: r0.description, replacement: true, coverRequirement: n, requirements: reqs, otherStories: others, rejectedStories: ivRejMemory(IV.cur), ai: c };
     const r = await api('/api/invest/regenerate', body), d = r.data || {};
-    if (!d.ok) throw Error(d.error || 'Proposition impossible');
+    if (!d.ok) { const e = Error(d.error || 'Proposition impossible'); const q = Array.isArray(d.rejectedStories) && d.rejectedStories[0]; if (q && typeof q === 'object') e.rejected = q; throw e; }
     const st = ivStories(); if (!IV.cur || IV.cur.result !== r0) return;
     st.push(Object.assign({}, upgradeStory(d.story), { reviewStatus: 'pending' }));
     renumberStories(); IV.filter = 'all'; IV.sel = st.length - 1;
     toast(`US ajoutée pour l’exigence E${n} (à valider)`, 'ok');
-  } catch (e) { IV.ui.coverNote = { kind: 'err', text: `Proposition pour l’exigence E${n} impossible : ${e.message}` }; }
+  } catch (e) { IV.ui.coverNote = { kind: 'err', text: `Proposition pour l’exigence E${n} impossible : ${e.message}`, rej: e.rejected ? { n, story: e.rejected } : null }; }
   finally { IV.ui.coverBusy = 0; saveAnalysis(); render(); }
 }
 const IV = {
