@@ -23,6 +23,7 @@ const log = readLog;
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const fiche = async () => (await st()).discovery[0];
+  const closeCut = () => p.evaluate(() => { const k = discCur().analysisKey; if (!ivcOpenFor(k)) S.invClosed.unshift({ id: uid(), featureKey: k, title: '', at: new Date().toISOString(), reopenedAt: '', stories: [], rejectedByQuality: [], requirements: [], coverage: [] }); save(); render(); });
   const pathOn = async () => (await p.locator('.disc-path li.on').count()) === 1 ? (await p.textContent('.disc-path li.on')).trim() : '';
   // État de chaque étape du parcours : done (faite), todo (sautée, à compléter), on (prochaine à faire), '' (à venir)
   const pathStates = () => p.$$eval('.disc-path li', l => l.map(x => x.classList.contains('done') ? 'done' : x.classList.contains('todo') ? 'todo' : x.classList.contains('on') ? 'on' : '').join(','));
@@ -193,10 +194,9 @@ const log = readLog;
   ok('Requête d’analyse : texte de la fiche', (await log()).filter(l => l.p === '/api/invest/analyze').pop().body.input === input);
   await tab('discovery');
   ok('La fiche indique son découpage', (await p.textContent('#view')).includes('2 US'));
-  ok('Découpé sans clé Jira : ④ faite, ③ à compléter (orange), aucune étape en cours', (await pathStates()) === 'done,done,todo,done' && await p.locator('.disc-path li.on').count() === 0, await pathStates());
+  ok('Découpage lancé mais pas terminé : ④ pas faite (le figement la valide), ③ en cours', (await pathStates()) === 'done,done,on,', await pathStates());
   ok('Découpé sans clé Jira : pas de pastille, la ligne dit ce qui manque', await pill('Paiement fractionné').count() === 0
-    && (await pathEnd()).includes('Découpage fait ; reste à compléter : clé Jira du ticket Feature'), await pathEnd());
-  ok('Étape sautée : libellé « à compléter »', /À compléter : copier-coller/.test(await p.textContent('.disc-path li.todo')));
+    && (await pathEnd()).includes('Découpage lancé ; reste à compléter : clé Jira du ticket Feature, découpage à terminer'), await pathEnd());
   await p.screenshot({ path: SHOT + '/05-a-completer.png', fullPage: true });
   // Fiche modifiée : le découpage précédent est retrouvé
   await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 250 €.');
@@ -210,17 +210,20 @@ const log = readLog;
   await p.fill('[data-disc="jiraKey"]', ' pay-10 '); await p.locator('[data-disc="jiraKey"]').blur();
   s = await st();
   ok('Clé Jira saisie, normalisée', s.discovery[0].jiraKey === 'PAY-10' && (await p.inputValue('[data-disc="jiraKey"]')) === 'PAY-10');
-  ok('Validée + clé + découpage : frise entièrement validée, sans recharger', (await pathStates()) === 'done,done,done,done', await pathStates());
+  await closeCut();
+  ok('Validée + clé + découpage terminé : frise entièrement validée, sans recharger', (await pathStates()) === 'done,done,done,done', await pathStates());
   ok('Discovery terminée : pastille dans la liste et ligne de fin', await pill('Paiement fractionné').count() === 1 && (await pill('Paiement fractionné').textContent()) === 'Discovery terminée'
     && (await pathEnd()).startsWith('Discovery terminée') && (await pathEnd()).includes('2 US'), await pathEnd());
   await p.screenshot({ path: SHOT + '/06-terminee.png', fullPage: true });
-  // Fiche complète : le découpage relancé l'annonce dans l'onglet INVEST
+  // Fiche complète : pour relancer le découpage, il faut d'abord le rouvrir ; l'analyse relancée n'est pas terminée
+  await p.evaluate(() => { ivcOpenFor(discCur().analysisKey).reopenedAt = new Date().toISOString(); save(); render(); });
   await p.click('[data-act="disc-cut"]');
   await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
   await p.click('[data-act="iv-go"]');
   await p.waitForFunction(() => !IV.running && IV.msg && IV.msg.kind === 'ok', null, { timeout: 20000 });
   const ivMsg2 = await p.evaluate(() => IV.msg.kind + ' ' + IV.msg.text);
-  ok('Découpage INVEST d’une fiche complète : « Discovery terminée »', ivMsg2.includes('Fiche « Paiement fractionné » : Discovery terminée') && !ivMsg2.includes('reste à compléter'), ivMsg2);
+  ok('Découpage INVEST relancé d’une fiche complète : il reste à le terminer', ivMsg2.includes('reste à compléter : découpage à terminer') && !ivMsg2.includes('clé Jira'), ivMsg2);
+  await closeCut();
   await tab('discovery');
   ok('Feature reconnue dans le backlog', (await p.textContent('#disc-jira')).includes('Paiement QR code'));
   await p.click('#disc-jira [data-act="open"]');

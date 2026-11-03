@@ -1,0 +1,85 @@
+// Découpage INVEST terminé : figement, historique consultable, lecture seule, réouverture confirmée et tracée, étape Discovery « Découper »,
+// forme contrôlée (ivcClean), aucune écriture vers Jira.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const S = __dirname, SHOT = S + '/captures/decoupage-termine', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
+fs.mkdirSync(SHOT, { recursive: true });
+const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1500, height: 1100 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
+  const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
+  const st = () => p.evaluate(() => S);
+  await p.goto(URL0); await p.waitForSelector('nav.tabs button.on');
+  // Analyse de démonstration (une acceptée, une rejetée avec motif, une à valider) et fiche Discovery liée
+  await p.evaluate(() => {
+    const us = (n, t, rs) => ({ id: 'US-0' + n, title: t, story: `En tant que client, je veux ${t}, afin de gagner du temps.`, role: 'client', want: t, benefit: 'gagner du temps', scenarios: [], reviewStatus: rs, covers: [n] });
+    S.analyses['PAY-10'] = { featureKey: 'PAY-10', input: 'PAY-10', savedAt: new Date().toISOString(), result: { title: 'Paiement en trois fois', requirements: ['Choisir le paiement', 'Recevoir un rappel', 'Payer'], aiUsed: false },
+      stories: [us(1, 'choisir le paiement', 'accepted'), Object.assign(us(2, 'recevoir un rappel', 'rejected'), { rejectReason: 'big' }), us(3, 'payer', 'pending')], rejectedByQuality: [{ id: 'US-09', title: 'Écartée', story: 'x' }] };
+    S.discovery.push({ id: 'f1', title: 'Fiche paiement', status: 'valid', jiraKey: 'PAY-10', analysisKey: 'PAY-10', hypotheses: [], decisions: [], created: Date.now(), updated: Date.now() });
+    save(); ivOpen('PAY-10');
+  });
+  await p.waitForSelector('#iv-results .iv-story');
+  ok('Avant : bouton « Terminer le découpage » présent, pas de bandeau', await p.locator('[data-act="iv-finish"]').count() === 1 && await p.locator('#iv-closed').count() === 0);
+  ok('Discovery : découpage lancé mais pas terminé → étape non faite, « à terminer » manquant', await p.evaluate(() => !discCutDone(S.discovery[0]) && !discDone(S.discovery[0]) && discMissing(S.discovery[0]).includes('découpage à terminer')));
+  await p.click('[data-act="iv-finish"]');
+  ok('Confirmation claire : figé, historisé, fiche Discovery', await p.locator('.modal-back').textContent().then(t => t.includes('figé') && t.includes('1 US acceptée') && t.includes('Fiche paiement')));
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
+  ok('Annuler : rien n’est figé', (await st()).invClosed.length === 0);
+  await p.click('[data-act="iv-finish"]'); await confirm();
+  await p.waitForSelector('#iv-closed');
+  let s = await st(), c = s.invClosed[0];
+  ok('Terminer : une entrée historisée (date, Feature, instantané, couverture)', s.invClosed.length === 1 && c.featureKey === 'PAY-10' && !!c.at && c.reopenedAt === '' && c.stories.length === 3 && c.coverage.length === 3 && c.coverage[0].by.join() === 'US-01' && c.coverage[1].by.length === 0 && c.rejectedByQuality.length === 1);
+  ok('Terminer : bandeau, plus de bouton Terminer', await p.locator('#iv-closed').count() === 1 && await p.locator('[data-act="iv-finish"]').count() === 0);
+  ok('Discovery : l’étape « Découper » est validée par le figement', await p.evaluate(() => discCutDone(S.discovery[0]) && discDone(S.discovery[0]) && discStepStates(S.discovery[0])[3] === 'done'));
+  ok('Lecture seule : ni Accepter / Rejeter / Modifier / Régénérer / Découper, ni bouton de couverture', await p.locator('[data-op="accept"], [data-op="reject"], [data-op="edit"], [data-op="regen-open"], [data-op="split-open"], [data-act="iv-accnext"], [data-act="iv-cover"]').count() === 0);
+  await p.locator('.iv-toc-i[data-index="1"]').click();
+  ok('Lecture seule : US rejetée sans Rétablir ni remplaçante, motif désactivé', await p.locator('[data-op="restore"], [data-op="replace"]').count() === 0 && await p.locator('[data-ivrej]').isDisabled());
+  ok('Lecture encore possible : export CSV', await p.locator('[data-act="iv-csv"]').isEnabled());
+  const before = JSON.stringify((await st()).analyses['PAY-10'].stories);
+  await p.evaluate(() => { ivStoryOp('accept', 2); ivStoryOp('reject', 0); ivStoryOp('restore', 1); ivStoryOp('edit', 0); ivSetReason(1, 'dup'); ivAccNext(); IV.ui.coverNote = { kind: 'info', text: 'x', rej: { n: 2, story: { id: 'US-09', title: 'T', story: 'En tant que a, je veux b, afin de c.' } } }; ivCoverKeep(); });
+  await p.keyboard.press('a'); await p.keyboard.press('r');
+  ok('Garde-fous : aucune modification possible', JSON.stringify((await st()).analyses['PAY-10'].stories) === before && await p.evaluate(() => IV.ui.editing === -1));
+  await p.evaluate(() => { IV.input = 'PAY-10'; return ivAnalyze(); });
+  ok('Relance refusée tant que le découpage est figé, travail conservé', (await p.locator('.errbox').first().textContent()).includes('terminé') && JSON.stringify((await st()).analyses['PAY-10'].stories) === before);
+  ok('Aucun appel d’analyse envoyé', (await readLog()).filter(l => l.p === '/api/invest/analyze').length === 0);
+  ok('Suppression de l’analyse terminée impossible', await p.locator('[data-act="iv-del"][data-k="PAY-10"]').count() === 0);
+  await p.screenshot({ path: SHOT + '/01-fige.png', fullPage: true });
+  ok('Liste « Découpages terminés » : date, Feature, comptes', await p.locator('#iv-closed-list').textContent().then(t => t.includes('PAY-10') && t.includes('Paiement en trois fois') && t.includes('1 acceptée') && t.includes('Terminé le')));
+  await p.click('#iv-closed-list [data-act="ivc-view"]');
+  ok('Consulter : instantané en lecture seule (US, couverture, motif)', await p.locator('.modal-back').textContent().then(t => t.includes('US-02') && t.includes('Non couverte') && t.includes('Trop gros') && t.includes('Lecture seule')));
+  await p.screenshot({ path: SHOT + '/02-consulter.png' });
+  await p.locator('.modal-back button', { hasText: 'Fermer' }).click();
+  await p.click('#iv-closed [data-act="iv-reopen"]');
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
+  ok('Rouvrir annulé : toujours figé', await p.locator('#iv-closed').count() === 1 && !(await st()).invClosed[0].reopenedAt);
+  await p.click('#iv-closed [data-act="iv-reopen"]'); await confirm();
+  await p.waitForSelector('[data-act="iv-finish"]');
+  s = await st();
+  await p.locator('.iv-toc-i[data-index="0"]').click();
+  ok('Rouvrir : trace conservée (date), travail redevenu modifiable', s.invClosed.length === 1 && !!s.invClosed[0].reopenedAt && await p.locator('#iv-closed').count() === 0 && await p.locator('[data-op="reject"], [data-act="iv-accnext"]').count() > 0);
+  ok('Rouvrir : liste marquée « rouvert le », plus de bouton Rouvrir', await p.locator('#iv-closed-list').textContent().then(t => t.includes('rouvert le')) && await p.locator('#iv-closed-list [data-act="iv-reopen"]').count() === 0);
+  ok('Discovery : étape « Découper » redevient à faire', await p.evaluate(() => !discCutDone(S.discovery[0])));
+  await p.evaluate(() => ivStoryOp('accept', 2));
+  await p.click('[data-act="iv-finish"]'); await confirm();
+  await p.waitForSelector('#iv-closed');
+  ok('Second figement : nouvelle entrée, la première reste', (await st()).invClosed.length === 2 && (await st()).invClosed[0].stories[2].reviewStatus === 'accepted');
+  ok('Fiche Discovery : seule l’étape dérivée change, rien n’est écrit sur la fiche', await p.evaluate(() => S.discovery.length === 1 && S.discovery[0].decisions.length === 0 && S.discovery[0].status === 'valid'));
+  await p.evaluate(() => flushSave()); await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  ok('Rechargement : historique conservé', (await st()).invClosed.length === 2);
+  ok('Forme contrôlée : entrées abîmées ignorées ou nettoyées', await p.evaluate(() => {
+    const r = ivcClean([null, 3, { id: 'a' }, { id: 'b', featureKey: 'X-1', stories: [1, { id: 'US-01' }], coverage: [{ text: 'e', by: [1, 'US-01'] }, 5], at: 4 }, { id: 'b', featureKey: 'X-2' }]);
+    return r.length === 1 && r[0].stories.length === 1 && r[0].coverage.length === 1 && r[0].coverage[0].by.join() === 'US-01' && r[0].at === '' && ivcClean('x').length === 0 && ivcClean(undefined).length === 0;
+  }));
+  ok('État vide : invClosed présent', await p.evaluate(() => Array.isArray(emptyState().invClosed)));
+  ok('Aucune écriture vers Jira', (await readLog()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+  ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });

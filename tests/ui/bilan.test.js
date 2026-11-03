@@ -78,7 +78,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   ok('Clic sur ⑤ Mesurer : défile jusqu’au bilan', bilGap >= 0 && (bilGap <= 16 || bilEnd) && (await p.textContent('.disc-nav .on')).trim() === 'Bilan', bilGap + ' px');
   ok('Pas encore de pastille « Bilan fait »', await pill('Tableau de bord des ventes').count() === 0);
   // Découpage et validation faits : ⑤ devient la prochaine étape
-  await p.evaluate(() => { const f = discCur(); f.status = 'valid'; f.analysisKey = 'factice'; save(); render(); });
+  await p.evaluate(() => { const f = discCur(); f.status = 'valid'; f.analysisKey = 'factice'; S.invClosed.push({ id: 'c1', featureKey: 'factice', title: '', at: new Date().toISOString(), reopenedAt: '', stories: [], rejectedByQuality: [], requirements: [], coverage: [] }); save(); render(); });
   ok('Discovery terminée : ⑤ « Mesurer » en évidence, Discovery toujours terminée', (await pathStates()) === 'done,done,done,done,on'
     && (await p.textContent('#disc-end')).startsWith('Discovery terminée') && await item('Tableau de bord des ventes').locator('.disc-st.done').count() === 1, await pathStates());
   await tab('home');

@@ -40,7 +40,7 @@ function ivRejMemory(a) {
   return out.slice(0, IV_REJMEM_MAX);
 }
 function ivSetReason(i, code) {
-  const x = ivStories()[i]; if (!x || x.reviewStatus !== 'rejected') return;
+  const x = ivStories()[i]; if (!x || x.reviewStatus !== 'rejected' || ivLocked()) return;
   if (ivRejCode(code)) x.rejectReason = code; else delete x.rejectReason;
   saveAnalysis(); render();
 }
@@ -74,12 +74,12 @@ function ivCoverHTML(st) {
   return `<details class="iv-cover" open><summary><b>Couverture de la Feature</b> : ${plural(ok, 'exigence')} sur ${rows.length} couverte${sx(ok)} par les US retenues</summary>
     <ul class="iv-cover-list">${rows.map(r => `<li class="${r.by.length ? 'on' : 'off'}"><span class="iv-cover-n">E${r.n}</span><span class="iv-cover-t">${esc(r.text)}</span>${r.by.length
       ? `<span class="iv-cover-by">${ico('check')} ${r.by.map(x => esc(x.id || 'US')).join(', ')}</span>`
-      : `<span class="iv-cover-by none">Non couverte</span><button class="btn small" data-act="iv-cover" data-n="${r.n}" ${busy || IV.running ? 'disabled' : ''} title="Ajoute au découpage une US qui couvre cette exigence (IA si activée, sinon moteur local)">${busy === r.n ? 'Recherche…' : 'Proposer une US pour cette exigence'}</button>`}</li>`).join('')}</ul>
-    ${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin:6px 0 0">${esc(note.text)}</div>${note.rej ? `<details class="iv-cover-rej" style="margin:6px 0 0" open><summary>Voir l’US rejetée</summary>${qrejStoryHTML(note.rej.story, 0, `<button class="btn small primary" data-act="iv-cover-keep" title="Ajoute cette US au découpage, à valider, rattachée à l’exigence E${note.rej.n}, avec la mention « rétablie malgré le contrôle qualité »">Garder cette US</button><button class="btn small" data-act="iv-cover-drop">Ignorer</button>`)}</details>` : ''}` : ''}</details>`;
+      : `<span class="iv-cover-by none">Non couverte</span>${ivLocked() ? '' : `<button class="btn small" data-act="iv-cover" data-n="${r.n}" ${busy || IV.running ? 'disabled' : ''} title="Ajoute au découpage une US qui couvre cette exigence (IA si activée, sinon moteur local)">${busy === r.n ? 'Recherche…' : 'Proposer une US pour cette exigence'}</button>`}`}</li>`).join('')}</ul>
+    ${note ? `<div class="${note.kind === 'err' ? 'errbox' : 'hint'}" style="margin:6px 0 0">${esc(note.text)}</div>${note.rej ? `<details class="iv-cover-rej" style="margin:6px 0 0" open><summary>Voir l’US rejetée</summary>${qrejStoryHTML(note.rej.story, 0, ivLocked() ? '' : `<button class="btn small primary" data-act="iv-cover-keep" title="Ajoute cette US au découpage, à valider, rattachée à l’exigence E${note.rej.n}, avec la mention « rétablie malgré le contrôle qualité »">Garder cette US</button><button class="btn small" data-act="iv-cover-drop">Ignorer</button>`)}</details>` : ''}` : ''}</details>`;
 }
 // « Garder cette US » : l'US rejetée par le contrôle qualité entre dans le découpage (à valider) et couvre l'exigence demandée
 function ivCoverKeep() {
-  const rej = IV.ui.coverNote && IV.ui.coverNote.rej; if (!IV.cur || !rej) return;
+  const rej = IV.ui.coverNote && IV.ui.coverNote.rej; if (!IV.cur || !rej || ivLocked()) return;
   const x = Object.assign(qrejToStory(rej.story), { covers: [rej.n] }), st = ivStories();
   st.push(x); renumberStories(); IV.filter = 'all'; IV.sel = st.length - 1; IV.ui.coverNote = null;
   saveAnalysis(); toast(`US gardée pour l’exigence E${rej.n} (à valider)`, 'ok'); render();
@@ -87,7 +87,7 @@ function ivCoverKeep() {
 function ivCoverDrop() { IV.ui.coverNote = null; render(); }
 async function ivCover(n) {
   const reqs = ivReqs(), c = aiCfg(), r0 = (IV.cur && IV.cur.result) || {};
-  if (!IV.cur || !reqs[n - 1] || IV.ui.coverBusy) return;
+  if (!IV.cur || !reqs[n - 1] || IV.ui.coverBusy || ivLocked()) return;
   IV.ui.coverBusy = n; IV.ui.coverNote = null; render();
   try {
     const others = ivStories().filter(s => (s.reviewStatus || 'pending') !== 'rejected').map(s => s.story);
@@ -200,6 +200,8 @@ async function readNdjson(response, onEvent) {
 async function ivAnalyze() {
   const input = String(IV.input || '').trim(), docsSel = ivPickedDocs();
   if (!input && !docsSel.length) { IV.msg = { kind: 'err', text: 'Saisissez une clé Jira, une URL, une description ou ajoutez au moins un document.' }; return render(); }
+  const lockedBy = ivcOpenFor(featureKeyOf(input));
+  if (lockedBy) { IV.msg = { kind: 'err', text: `Le découpage de cette Feature est terminé (${ivcDate(lockedBy.at)}) : il est figé. Rouvrez-le d’abord (liste « Découpages terminés ») si vous voulez le relancer.` }; return render(); }
   const prev = S.analyses[featureKeyOf(input)], memory = ivRejMemory(prev);
   if (hasReviewWork(prev) && !await confirmBox(`Ce ticket ${lvl1Label()} a déjà des User Stories acceptées, rejetées ou modifiées.\nRelancer l’analyse remplacera ce travail. Continuer ?`)) return;
   const c = aiCfg(), mode = c.enabled && c.apiKey ? 'IA avancée' : 'moteur local';
@@ -299,6 +301,7 @@ function ivUnsplit(i) {
 function ivStoryOp(op, i, btn) {
   const st = ivStories(), x = st[i]; if (!x) return;
   const u = IV.ui;
+  if (ivLocked() && !['csv', 'copy-title', 'copy-desc'].includes(op)) return;
   switch (op) {
     case 'accept': x.reviewStatus = 'accepted'; break;
     case 'reject': x.reviewStatus = 'rejected'; if (u.editing === i) u.editing = -1; if (u.regen === i) u.regen = -1; if (u.split === i) u.split = -1; break;
@@ -408,9 +411,9 @@ function ivDetailBarHTML(st) {
   return `<div class="iv-dbar"><span class="iv-dpos" aria-hidden="true">${esc(x.id || 'US')} · ${pos + 1} / ${vis.length}</span>
     ${b('iv-step', `${ico('down')}`, `data-dir="-1" aria-label="US précédente" title="US précédente (K, ou flèche haut dans le sommaire)" ${pos > 0 ? '' : 'disabled'}`, 'iv-prev')}${b('iv-step', ico('down'), `data-dir="1" aria-label="US suivante" title="US suivante (J, ou flèche bas dans le sommaire)" ${pos < vis.length - 1 ? '' : 'disabled'}`, 'iv-nextb')}
     <span class="grow"></span>
-    ${r !== 'rejected' ? `<button class="btn small" data-act="iv-story" data-op="reject" data-index="${sel}" title="Rejeter (R)">${ico('x')} Rejeter</button>` : ''}
+    ${ivLocked() ? '' : `${r !== 'rejected' ? `<button class="btn small" data-act="iv-story" data-op="reject" data-index="${sel}" title="Rejeter (R)">${ico('x')} Rejeter</button>` : ''}
     ${r !== 'accepted' && r !== 'rejected' ? `<button class="btn small ok" data-act="iv-story" data-op="accept" data-index="${sel}" title="Accepter (A)">${ico('check')} Accepter</button>` : ''}
-    ${r !== 'rejected' ? `<button class="btn small primary" data-act="iv-accnext" ${hasPending || r === 'pending' ? '' : 'disabled'} title="${r === 'pending' ? 'Accepter cette US et aller à la prochaine à valider' : 'Aller à la prochaine à valider'}">${r === 'pending' ? 'Accepter et suivante' : 'Suivante à valider'} ${ico('down')}</button>` : ''}</div>`;
+    ${r !== 'rejected' ? `<button class="btn small primary" data-act="iv-accnext" ${hasPending || r === 'pending' ? '' : 'disabled'} title="${r === 'pending' ? 'Accepter cette US et aller à la prochaine à valider' : 'Aller à la prochaine à valider'}">${r === 'pending' ? 'Accepter et suivante' : 'Suivante à valider'} ${ico('down')}</button>` : ''}`}</div>`;
 }
 function ivLive(text) {
   let el = document.getElementById('iv-live');
@@ -432,7 +435,7 @@ function ivStep(dir, focus) { const vis = ivVisible(), p = vis.indexOf(ivSel()),
 // Prochaine US à valider après l'US affichée (en repartant du début s'il n'y en a plus après)
 function ivNextPending() { const st = ivStories(), sel = ivSel(), order = st.map((x, k) => k); return order.slice(sel + 1).concat(order.slice(0, sel)).find(k => ivStatus(st[k]) === 'pending'); }
 function ivAccNext() {
-  const st = ivStories(), sel = ivSel(); if (!st[sel]) return;
+  const st = ivStories(), sel = ivSel(); if (!st[sel] || ivLocked()) return;
   if (ivStatus(st[sel]) === 'pending') { st[sel].reviewStatus = 'accepted'; saveAnalysis(); }
   const k = ivNextPending();
   if (k === undefined) { render(); toast('Toutes les US sont traitées', 'ok'); return; }
@@ -444,11 +447,12 @@ document.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]') || $('#modal-root .modal-back')) return;
   const u = IV.ui, k = e.key.toLowerCase(), sel = ivSel(), x = ivStories()[sel];
   if (u.editing >= 0 || u.regen >= 0 || u.split >= 0 || u.busy >= 0) return;
-  const where = e.target.closest && e.target.closest('.iv-side') ? 'item' : 'card';
+  const locked = ivLocked(), where = e.target.closest && e.target.closest('.iv-side') ? 'item' : 'card';
   // Les flèches ne servent qu'au sommaire (ailleurs elles font défiler la page) ; J et K marchent partout
   const arrows = where === 'item';
   if (k === 'j' || (arrows && k === 'arrowdown')) { e.preventDefault(); ivStep(1, where); }
   else if (k === 'k' || (arrows && k === 'arrowup')) { e.preventDefault(); ivStep(-1, where); }
+  else if (locked) return;
   else if (k === 'a' && ivStatus(x) === 'pending') { e.preventDefault(); ivStoryOp('accept', sel); ivSelect(sel, where); }
   else if (k === 'r' && ivStatus(x) !== 'rejected') { e.preventDefault(); ivStoryOp('reject', sel); ivSelect(sel, where); }
 });
@@ -459,7 +463,7 @@ function ivCoverTag(x) {
   return `<span class="iv-tag" title="${esc(k.map(v => `E${v + 1} : ${reqs[v]}`).join(' / '))}">COUVRE ${k.map(v => 'E' + (v + 1)).join(', ')}</span>`;
 }
 function storyCardHTML(x, i) {
-  const u = IV.ui, st = x.reviewStatus || 'pending', isAi = Boolean(x.quality && String(x.quality).includes('IA')), ready = aiReady(), busy = u.busy === i;
+  const u = IV.ui, locked = ivLocked(), st = x.reviewStatus || 'pending', isAi = Boolean(x.quality && String(x.quality).includes('IA')), ready = aiReady(), busy = u.busy === i;
   const head = `<div class="iv-head"><span class="iv-id">${esc(x.id || 'US')}</span><span class="iv-title">${esc(x.title || '')}</span>
     <span class="iv-tag ${isAi ? 'ai' : ''}">${isAi ? `${ico('ai')} IA` : 'LOCAL'}</span><span class="iv-tag rv-${st}">${REVIEW_LABELS[st]}</span>
     ${x.restoredDespiteQuality ? '<span class="iv-tag ed" title="Cette US avait été rejetée par le contrôle qualité ; vous l’avez rétablie">RÉTABLIE MALGRÉ LE CONTRÔLE QUALITÉ</span>' : ''}${ivCoverTag(x)}${x.replacesTitle ? `<span class="iv-tag ai" title="Proposée pour remplacer : ${esc(x.replacesTitle)}">REMPLAÇANTE</span>` : ''}${x.edited ? '<span class="iv-tag ed">MODIFIÉE</span>' : ''}${x.regenerated ? '<span class="iv-tag ed">RÉGÉNÉRÉE</span>' : ''}
@@ -467,9 +471,9 @@ function storyCardHTML(x, i) {
   if (st === 'rejected') {
     const rc = ivRejCode(x.rejectReason), rnote = u.notes[i];
     return `<div class="iv-story rejected" id="iv-us-${i}" tabindex="-1">${head}<div class="toolbar" style="padding:8px 14px;margin:0"><span class="muted" style="flex:1">${esc(x.story || '')}</span>
-      <select class="f-input" style="width:auto" data-ivrej="${i + 1}" aria-label="Motif du rejet (facultatif)" ${busy ? 'disabled' : ''}><option value="">Motif du rejet (facultatif)</option>${IV_REJ_REASONS.map(([c, l]) => `<option value="${c}" ${c === rc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-      ${IV_REJ_NO_REPLACE.includes(rc) ? '' : `<button class="btn small" data-act="iv-story" data-op="replace" data-index="${i}" ${busy ? 'disabled' : ''} title="Ajoute une autre US au découpage (IA si activée, sinon moteur local), sans toucher à celle-ci">${busy ? 'Recherche…' : 'Proposer une remplaçante'}</button>`}
-      <button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}" ${busy ? 'disabled' : ''}>Rétablir</button></div>${rnote ? `<div class="${rnote.kind === 'err' ? 'errbox' : 'hint'}" style="margin:0 14px 8px">${esc(rnote.text)}</div>` : ''}</div>`;
+      <select class="f-input" style="width:auto" data-ivrej="${i + 1}" aria-label="Motif du rejet (facultatif)" ${busy || locked ? 'disabled' : ''}><option value="">Motif du rejet (facultatif)</option>${IV_REJ_REASONS.map(([c, l]) => `<option value="${c}" ${c === rc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      ${locked || IV_REJ_NO_REPLACE.includes(rc) ? '' : `<button class="btn small" data-act="iv-story" data-op="replace" data-index="${i}" ${busy ? 'disabled' : ''} title="Ajoute une autre US au découpage (IA si activée, sinon moteur local), sans toucher à celle-ci">${busy ? 'Recherche…' : 'Proposer une remplaçante'}</button>`}
+      ${locked ? '' : `<button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}" ${busy ? 'disabled' : ''}>Rétablir</button>`}</div>${rnote ? `<div class="${rnote.kind === 'err' ? 'errbox' : 'hint'}" style="margin:0 14px 8px">${esc(rnote.text)}</div>` : ''}</div>`;
   }
   if (u.editing === i) return `<div class="iv-story ${st}" id="iv-us-${i}" tabindex="-1">${head}${editFormHtml(x, i)}</div>`;
   const note = u.notes[i];
@@ -480,8 +484,8 @@ function storyCardHTML(x, i) {
     <div class="toolbar" style="margin:8px 0 0"><button class="btn primary small" data-act="iv-story" data-op="split-run" data-index="${i}" ${busy ? 'disabled' : ''}>${busy ? 'Découpage en cours…' : 'Lancer le découpage'}</button><button class="btn small" data-act="iv-story" data-op="split-cancel" data-index="${i}" ${busy ? 'disabled' : ''}>Annuler</button></div></div>` : '';
   const b = (op, label, extra = '', cls = '') => `<button class="btn small ${cls}" data-act="iv-story" data-op="${op}" data-index="${i}" ${extra}>${label}</button>`;
   const aiAttr = ready && !busy ? '' : `disabled title="Activez l’analyse IA et renseignez une clé API"`;
-  const actions = `<div class="toolbar" style="margin:12px 0 0">${st !== 'accepted' ? b('accept', `${ico('check')} Accepter`, '', 'ok') : ''}${b('reject', `${ico('x')} Rejeter`)}${b('edit', `${ico('edit')} Modifier`)}
-    ${b('regen-open', `${ico('sync')} Régénérer`, aiAttr)}${b('split-open', `${ico('cut')} Découper`, aiAttr)}${x.previous ? b('undo', `${ico('undo')} Version précédente`) : ''}${x.splitGroup ? b('unsplit', `${ico('undo')} Annuler le découpage`) : ''}
+  const actions = `<div class="toolbar" style="margin:12px 0 0">${locked ? '' : `${st !== 'accepted' ? b('accept', `${ico('check')} Accepter`, '', 'ok') : ''}${b('reject', `${ico('x')} Rejeter`)}${b('edit', `${ico('edit')} Modifier`)}
+    ${b('regen-open', `${ico('sync')} Régénérer`, aiAttr)}${b('split-open', `${ico('cut')} Découper`, aiAttr)}${x.previous ? b('undo', `${ico('undo')} Version précédente`) : ''}${x.splitGroup ? b('unsplit', `${ico('undo')} Annuler le découpage`) : ''}`}
     <span class="grow"></span>${b('csv', 'Exporter (CSV)', 'title="Exporter cette seule US pour l’importeur CSV de Jira"')}${b('copy-title', 'Copier le titre')}${b('copy-desc', 'Copier la description', '', 'primary')}</div>`;
   const src = (x.sourceEvidence || []).filter(Boolean).join(' | ') || x.requirement || x.source || '';
   const invest = `<details class="iv-invest"><summary>Analyse INVEST</summary><div class="chips" style="margin:8px 0">${Object.entries(x.invest || {}).map(([k, v]) => `<span class="iv-tag ${v ? 'rv-accepted' : 'rv-pending'}">${esc(k)} ${v ? ico('check', 'respecté') : '!'}</span>`).join('')}</div>${src ? `<div class="muted">Sources : ${esc(src)}</div>` : ''}${x.notes ? `<div class="iv-notes">${ico('idea')} ${esc(x.notes)}</div>` : ''}</details>`;
@@ -525,7 +529,8 @@ function ivResultsHTML() {
     </div>
     <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">User Stories générées</h2><div class="muted">${esc((view && view.title) || '')}${res && !IV.running ? ` · ${st.length} US · ${res.aiUsed ? 'IA' : 'moteur local'} · ${plural(c.accepted, 'acceptée')}, ${plural(c.rejected, 'rejetée')}, ${c.pending} à valider` : ''}</div></div>
       <div class="toolbar" style="margin:0"><button class="btn" data-act="iv-copyall" ${res && !IV.running && st.length ? '' : 'disabled'}>Copier tout</button>
-      <button class="btn" data-act="iv-csv" title="Fichier CSV à importer dans Jira (import CSV natif) : une Story par US gardée, rattachée au ticket ${esc(lvl1Label())} si possible" ${res && !IV.running && st.length ? '' : 'disabled'}>Exporter pour Jira (CSV)</button></div></div>
+      ${res && !IV.running && !ivLocked() ? `<button class="btn" data-act="iv-finish" ${st.length ? '' : 'disabled'} title="Fige ce découpage et le range dans les découpages terminés : plus aucune modification">${ico('check')} Terminer le découpage</button>` : ''}<button class="btn" data-act="iv-csv" title="Fichier CSV à importer dans Jira (import CSV natif) : une Story par US gardée, rattachée au ticket ${esc(lvl1Label())} si possible" ${res && !IV.running && st.length ? '' : 'disabled'}>Exporter pour Jira (CSV)</button></div></div>
+    ${res && !IV.running ? ivBannerHTML() : ''}
     ${res && !IV.running ? ivRejBilanHTML(st) : ''}
     ${res && !IV.running ? ivCoverHTML(st) : ''}
     ${contextHTML(view)}
@@ -588,6 +593,7 @@ function viewInvest() {
   <div id="iv-results">${ivResultsHTML()}</div>
   ${hist.length ? `<section class="panel"><h3>Analyses enregistrées <span class="muted">(${hist.length})</span></h3><div class="tablewrap"><table class="grid"><tbody>
     ${hist.map(h => { const cc = { accepted: 0, rejected: 0 }; h.stories.forEach(x => { if (cc[x.reviewStatus] !== undefined) cc[x.reviewStatus]++; }); return `<tr><td class="key">${esc(h.featureKey.startsWith('libre:') ? 'libre' : h.featureKey)}</td><td>${esc((h.result && h.result.title) || '')}</td><td class="muted">${h.stories.length} US · ${plural(cc.accepted, 'acceptée')} · ${plural(cc.rejected, 'rejetée')}</td><td class="muted">${new Date(h.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td>
-      <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="iv-open" data-k="${esc(h.featureKey)}">Ouvrir</button> <button class="btn small danger" data-act="iv-del" data-k="${esc(h.featureKey)}">Supprimer</button></td></tr>`; }).join('')}
-  </tbody></table></div></section>` : ''}`;
+      <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="iv-open" data-k="${esc(h.featureKey)}">Ouvrir</button> ${ivcOpenFor(h.featureKey) ? '<span class="muted" title="Un découpage terminé ne se supprime pas : rouvrez-le d’abord">Terminé</span>' : `<button class="btn small danger" data-act="iv-del" data-k="${esc(h.featureKey)}">Supprimer</button>`}</td></tr>`; }).join('')}
+  </tbody></table></div></section>` : ''}
+  ${ivcHistHTML()}`;
 }

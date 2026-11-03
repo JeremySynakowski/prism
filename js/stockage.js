@@ -43,6 +43,7 @@ const DB = {
     S.discovery : fiches de cadrage de l'onglet Discovery (avant Jira)
     S.refinement : séances de refinement (ordre du jour par clé Jira) et Example Mapping par clé de Story (refinement.js)
     S.interviews : synthèses d'entretien sous pseudonyme, rattachées aux fiches de cadrage (entretiens.js)
+    S.invClosed : découpages INVEST terminés et figés, historisés par Feature (invest-termine.js) ; forme contrôlée par ivcClean
     S.scrum : événements de sprint menés par le PO ; plans : préparation du sprint planning par nom de sprint (planning.js) ;
               reviews : sprint review par nom de sprint (review.js)
     S.todo : liste « À faire » de l'Accueil, personnelle (afaire.js) ; forme contrôlée par todoClean
@@ -51,7 +52,7 @@ const DB = {
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], scrum: { plans: [], reviews: [] }, todo: { items: [], auto: {} }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], invClosed: [], scrum: { plans: [], reviews: [] }, todo: { items: [], auto: {} }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -67,6 +68,7 @@ function loadState(st) {
     if (!Array.isArray(S.discovery)) S.discovery = [];
     S.refinement = refClean(S.refinement);
     S.interviews = itwClean(S.interviews);
+    S.invClosed = ivcClean(S.invClosed);
     S.scrum = scrumClean(S.scrum);
     S.todo = todoClean(S.todo);
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
@@ -92,6 +94,17 @@ function loadState(st) {
 function refClean(r) {
   const o = v => v && typeof v === 'object' && !Array.isArray(v);
   return { sessions: o(r) && Array.isArray(r.sessions) ? r.sessions.filter(o) : [], maps: o(r) && o(r.maps) ? r.maps : {} };
+}
+// Découpages INVEST terminés : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
+// [{ id, featureKey, title, at (ISO), stories (instantané), rejectedByQuality, requirements, coverage: [{ n, text, by: [ids d'US] }], reopenedAt (ISO ou '') }]
+function ivcClean(v) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), s = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', seen = new Set();
+  return (Array.isArray(v) ? v : []).filter(x => o(x) && typeof x.id === 'string' && x.id && typeof x.featureKey === 'string' && x.featureKey && !seen.has(x.id) && seen.add(x.id)).slice(0, 500).map(x => ({
+    id: x.id, featureKey: x.featureKey.slice(0, 80), title: s(x.title, 300), at: s(x.at, 40), reopenedAt: s(x.reopenedAt, 40),
+    stories: (Array.isArray(x.stories) ? x.stories : []).filter(o).slice(0, 200), rejectedByQuality: (Array.isArray(x.rejectedByQuality) ? x.rejectedByQuality : []).filter(o).slice(0, 30),
+    requirements: (Array.isArray(x.requirements) ? x.requirements : []).filter(t => typeof t === 'string').slice(0, 20),
+    coverage: (Array.isArray(x.coverage) ? x.coverage : []).filter(c => o(c) && typeof c.text === 'string').slice(0, 20).map(c => ({ n: Number.isInteger(c.n) ? c.n : 0, text: c.text.slice(0, 1000), by: (Array.isArray(c.by) ? c.by : []).filter(t => typeof t === 'string').slice(0, 200) })),
+  }));
 }
 // Entretiens : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés)
 function itwClean(v) {

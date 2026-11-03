@@ -531,9 +531,10 @@ const discLearned = f => { const d = discDecs(f).find(x => x.status === 'drop');
 
 /* ---- Parcours de la fiche : 1. Cadrer → 2. Valider → 3. Créer dans Jira → 4. Découper ---- */
 const DISC_STEPS = [['Cadrer', 'Problème, persona, résultat visé'], ['Valider', 'Statut « Validée »'],
-  ['Créer dans Jira', 'Copier-coller, puis saisir la clé'], ['Découper en User Stories', 'Découpage INVEST rattaché']];
-// Le découpage compte dès que sa clé est sur la fiche, même si l'analyse a été purgée depuis (30 au plus)
-const discFacts = f => [false, f.status === 'valid', !!f.jiraKey, !!f.analysisKey];
+  ['Créer dans Jira', 'Copier-coller, puis saisir la clé'], ['Découper en User Stories', 'Découpage INVEST terminé (figé)']];
+// Le découpage compte quand le PO l'a terminé (« Terminer le découpage », invest-termine.js) : l'historique des découpages terminés garde la trace même si l'analyse est purgée depuis (30 au plus). Lancé seulement ou rouvert : pas fait.
+const discCutDone = f => !!(f && f.analysisKey && ivcOpenFor(f.analysisKey));
+const discFacts = f => [false, f.status === 'valid', !!f.jiraKey, discCutDone(f)];
 // Étape la plus avancée réellement faite (1 à 4), 0 sans fiche
 function discStep(f) {
   if (!f) return 0;
@@ -541,7 +542,7 @@ function discStep(f) {
   return k < 0 ? 1 : k + 1;
 }
 // Ce qui manque à une fiche découpée pour terminer sa Discovery (critère strict : Validée, clé Jira, découpage)
-const discMissing = f => [f.status !== 'valid' && 'statut « Validée »', !f.jiraKey && 'clé Jira du ticket ' + lvl1Label()].filter(Boolean);
+const discMissing = f => [f.status !== 'valid' && 'statut « Validée »', !f.jiraKey && 'clé Jira du ticket ' + lvl1Label(), !discCutDone(f) && 'découpage à terminer'].filter(Boolean);
 const discDone = f => !!(f && f.analysisKey) && !discMissing(f).length;
 // État de chaque étape : done (faite), todo (sautée alors qu'une suivante est faite : à compléter, non bloquant),
 // on (prochaine étape à faire), '' (à venir). L'étape 1 (Cadrer) est faite dès qu'une étape suivante l'est.
@@ -554,7 +555,7 @@ function discPathHTML(f) {
   const st = discStepStates(f), an = f && f.analysisKey && analysesOf(f.analysisKey), miss = f ? discMissing(f) : [];
   const end = !f || !f.analysisKey ? ''
     : discDone(f) ? `<p class="disc-end ok" id="disc-end">Discovery terminée${an ? ` : découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')}, ${an.stories.length} US` : ''}.</p>`
-    : `<p class="disc-end" id="disc-end">Découpage fait ; reste à compléter : ${esc(miss.join(', '))}.</p>`;
+    : `<p class="disc-end" id="disc-end">Découpage ${discCutDone(f) ? 'terminé' : 'lancé'} ; reste à compléter : ${esc(miss.join(', '))}.</p>`;
   // 5. Mesurer : seulement quand le ticket lié est livré (ou le bilan commencé) ; prochaine étape si aucune autre n'est en cours
   const m = discMeasure(f), m5 = !m ? '' : discRevDone(f) ? 'done' : st.includes('on') ? '' : 'on';
   // Fiche affichée : chaque étape est un bouton qui mène à sa partie de la fiche (DISC_STEP_PART)
