@@ -449,12 +449,23 @@ WSJF (PRIORISATION)
   à défaut un recoupement de mots les rapproche. Une US rejetée ne couvre plus
   rien. Pour une exigence « Non couverte », « Proposer une US pour cette
   exigence » ajoute au découpage une US à valider (IA si activée, sinon
-  moteur local).
   moteur local). Si le contrôle qualité rejette cette US, un message le dit
   et « Voir l'US rejetée » la montre (titre, texte, scénarios, motifs) :
   « Garder cette US » l'ajoute au découpage, à valider, et l'exigence
   devient couverte ; « Ignorer » ferme le message. Rien n'est envoyé à Jira.
   Une analyse ancienne, sans exigences, n'affiche pas ce bloc.
+  « Terminer le découpage » : quand vous estimez le découpage fini, ce
+  bouton (avec confirmation) le fige. Un instantané daté (US acceptées, à
+  valider, rejetées avec leur motif, couverture) est rangé dans la liste
+  « Découpages terminés » en bas de l'onglet, où « Consulter » l'affiche en
+  lecture seule. Ensuite, on ne peut plus générer, rejeter, rétablir,
+  remplacer ni modifier d'US pour cette Feature, ni supprimer l'analyse ;
+  on peut encore lire, copier et exporter en CSV. Pour reprendre la main :
+  « Rouvrir le découpage… » (confirmation) ; la version terminée reste dans
+  la liste, marquée « rouvert le … ». Si une fiche Discovery est liée, c'est
+  ce bouton qui valide son étape « Découper en User Stories » ; un découpage
+  seulement lancé laisse « à compléter : découpage à terminer ». Rien n'est
+  envoyé à Jira ni à l'IA.
 - « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
   l'écart avec le rang Jira (▲ à remonter, ▼ à descendre), dans la
   famille (ou dans le groupe du parent pour les stories).
