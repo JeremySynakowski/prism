@@ -87,8 +87,11 @@ function ivcCopy(id, i, op) {
   if (op === 'title') navigator.clipboard.writeText(x.title || '').then(() => toast('Titre copié', 'ok')).catch(() => toast('Copie impossible', 'err'));
   else if (op === 'desc') { const u = upgradeStory(x); copyRich(descriptionHtml(u), descriptionText(u)).then(() => toast('Description copiée : collez-la dans Jira', 'ok')).catch(() => toast('Copie impossible', 'err')); }
 }
+// Une version rouverte dont l'analyse est en cours (« Analyses enregistrées ») n'est plus listée comme terminée : l'analyse la remplace, sa trace reste consultable depuis la ligne de l'analyse
+const ivcReopenedOf = k => (S.invClosed || []).filter(c => c.featureKey === k && c.reopenedAt);
+const ivcListed = () => (S.invClosed || []).filter(c => !(c.reopenedAt && S.analyses[c.featureKey] && Array.isArray(S.analyses[c.featureKey].stories)));
 function ivcHistHTML() {
-  const list = S.invClosed || []; if (!list.length) return '';
+  const list = ivcListed(); if (!list.length) return '';
   return `<section class="panel" id="iv-closed-list"><h3>Découpages terminés <span class="muted">(${list.length})</span></h3><div class="tablewrap"><table class="grid"><tbody>
     ${list.map(c => { const n = ivcCounts(c), l = ivLabel(c.featureKey, c.title, c.ficheId); return `<tr>${ivLabelCell(l, c.featureKey)}<td class="muted">${plural(c.stories.length, 'US', 'US')} · ${plural(n.accepted, 'acceptée')} · ${plural(n.rejected, 'rejetée')}</td>
       <td class="muted">Terminé le ${esc(ivcDate(c.at))}${c.reopenedAt ? ` · <b>rouvert le ${esc(ivcDate(c.reopenedAt))}</b>` : ''}</td>

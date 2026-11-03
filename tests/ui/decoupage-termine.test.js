@@ -71,7 +71,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.iv-toc-i[data-index="0"]').click();
   ok('Rouvrir : trace conservée (date), travail redevenu modifiable', s.invClosed.length === 1 && !!s.invClosed[0].reopenedAt && await p.locator('#iv-closed').count() === 0 && await p.locator('[data-op="reject"], [data-act="iv-accnext"]').count() > 0);
   ok('Rouvrir : l’analyse réapparaît dans « Analyses enregistrées » (Ouvrir, Supprimer)', await p.locator('section.panel:has(h3:text("Analyses enregistrées")) [data-act="iv-open"][data-k="PAY-10"]').count() === 1 && await p.locator('[data-act="iv-del"][data-k="PAY-10"]').count() === 1);
-  ok('Rouvrir : liste marquée « rouvert le », plus de bouton Rouvrir', await p.locator('#iv-closed-list').textContent().then(t => t.includes('rouvert le')) && await p.locator('#iv-closed-list [data-act="iv-reopen"]').count() === 0);
+  ok('Rouvrir : plus de doublon, la version rouverte quitte « Découpages terminés » et se consulte depuis l’analyse', await p.locator('#iv-closed-list').count() === 0 && await p.locator('section.panel:has(h3:text("Analyses enregistrées")) [data-act="ivc-view"]').count() === 1 && await p.locator('section.panel:has(h3:text("Analyses enregistrées"))').textContent().then(t => t.includes('Rouvert le')));
   ok('Discovery : étape « Découper » redevient à faire', await p.evaluate(() => !discCutDone(S.discovery[0])));
   await p.evaluate(() => ivStoryOp('accept', 2));
   await p.click('[data-act="iv-finish"]'); await confirm();
