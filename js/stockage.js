@@ -96,11 +96,11 @@ function refClean(r) {
   return { sessions: o(r) && Array.isArray(r.sessions) ? r.sessions.filter(o) : [], maps: o(r) && o(r.maps) ? r.maps : {} };
 }
 // Découpages INVEST terminés : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
-// [{ id, featureKey, title, at (ISO), stories (instantané), rejectedByQuality, requirements, coverage: [{ n, text, by: [ids d'US] }], reopenedAt (ISO ou '') }]
+// [{ id, featureKey, ficheId (fiche Discovery ou ''), title, at (ISO), stories (instantané), rejectedByQuality, requirements, coverage: [{ n, text, by: [ids d'US] }], reopenedAt (ISO ou '') }]
 function ivcClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), s = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', seen = new Set();
   return (Array.isArray(v) ? v : []).filter(x => o(x) && typeof x.id === 'string' && x.id && typeof x.featureKey === 'string' && x.featureKey && !seen.has(x.id) && seen.add(x.id)).slice(0, 500).map(x => ({
-    id: x.id, featureKey: x.featureKey.slice(0, 80), title: s(x.title, 300), at: s(x.at, 40), reopenedAt: s(x.reopenedAt, 40),
+    id: x.id, featureKey: x.featureKey.slice(0, 80), ficheId: s(x.ficheId, 80), title: s(x.title, 300), at: s(x.at, 40), reopenedAt: s(x.reopenedAt, 40),
     stories: (Array.isArray(x.stories) ? x.stories : []).filter(o).slice(0, 200), rejectedByQuality: (Array.isArray(x.rejectedByQuality) ? x.rejectedByQuality : []).filter(o).slice(0, 30),
     requirements: (Array.isArray(x.requirements) ? x.requirements : []).filter(t => typeof t === 'string').slice(0, 20),
     coverage: (Array.isArray(x.coverage) ? x.coverage : []).filter(c => o(c) && typeof c.text === 'string').slice(0, 20).map(c => ({ n: Number.isInteger(c.n) ? c.n : 0, text: c.text.slice(0, 1000), by: (Array.isArray(c.by) ? c.by : []).filter(t => typeof t === 'string').slice(0, 200) })),

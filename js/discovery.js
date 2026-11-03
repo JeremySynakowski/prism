@@ -87,27 +87,34 @@ function discCopy() {
   if (!discSections(f, true).length) return toast('La fiche est vide : rien à copier', 'err');
   copyRich(discCopyHtml(f), discCopyText(f)).then(() => toast(`Titre et description du ticket ${lvl1Label()} copiés : collez-les dans Jira`, 'ok')).catch(() => toast('Copie impossible', 'err'));
 }
-// Envoie le texte de la fiche au découpage INVEST (description libre) ; retrouve le découpage déjà fait
+// Envoie le texte de la fiche au découpage INVEST ; retrouve le découpage déjà fait.
+// Avec une clé Jira sur la fiche, la saisie commence par cette clé (le ticket est alors lu dans Jira, son titre s'affiche) ; sans clé, c'est le titre de la fiche qui sert de titre.
+const discKey = f => { const k = String(f.jiraKey || '').trim().toUpperCase(); return /^[A-Z][A-Z0-9_]*-\d+$/.test(k) ? k : ''; };
+const discHeads = f => [discKey(f) ? discKey(f) + ' · ' + discHead(f) : '', discHead(f)].filter(Boolean);   // débuts possibles du texte envoyé au découpage
 function discCut() {
   const f = discCur(); if (!f) return;
   if (!discSections(f).length) return toast('Complétez la fiche avant de la découper', 'err');
   if (IV.running) { toast('Une analyse est déjà en cours dans le Découpage INVEST', 'err'); return go('invest'); }
-  const text = discHead(f) + '\n\n' + discText(f), prev = f.analysisKey && analysesOf(f.analysisKey);
-  DISC.cut = { id: f.id, head: discHead(f) };
+  const head = discHeads(f)[0], text = head + '\n\n' + discText(f), pk = discCutKey(f), prev = pk && analysesOf(pk);
+  DISC.cut = { id: f.id, head };
   IV.input = text; IV.picked = {}; ivResetUi();
-  IV.cur = prev ? Object.assign({}, prev, { stories: prev.stories.map(upgradeStory) }) : null;
+  IV.cur = prev ? Object.assign({}, prev, { stories: prev.stories.map(upgradeStory), ficheId: f.id }) : null;
   const when = prev ? new Date(prev.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '';
-  IV.msg = { kind: 'info', text: !prev ? `Texte de la fiche « ${f.title || 'Sans titre'} » repris en description libre : complétez-le si besoin, puis lancez « Générer les User Stories ».`
+  IV.msg = { kind: 'info', text: !prev ? `Texte de la fiche « ${f.title || 'Sans titre'} » repris${discKey(f) ? ` avec sa clé Jira ${discKey(f)}` : ' en description libre'} : complétez-le si besoin, puis lancez « Générer les User Stories ».`
     : prev.input === text ? `Découpage de la fiche « ${f.title || 'Sans titre'} » du ${when}.`
     : `La fiche a changé depuis son découpage du ${when} : le texte ci-dessus est à jour, relancez « Générer les User Stories » pour refaire le découpage.` };
   go('invest');
 }
-// Appelée par le découpage INVEST à la fin d'une analyse : relie l'analyse à la fiche qui l'a lancée.
+// Appelée par le découpage INVEST à la fin d'une analyse : relie l'analyse à la fiche qui l'a lancée, par l'identifiant de la fiche
+// (jamais par une clé « libre »), et donne à une saisie libre le titre de la fiche. Enregistre l'analyse.
 // Renvoie la phrase à ajouter au message de fin d'analyse ('' si l'analyse ne vient pas d'une fiche).
 function discLinkAnalysis(input, key) {
-  const c = DISC.cut; if (!c || !String(input || '').startsWith(c.head)) return '';
+  const c = DISC.cut; if (!c || !String(input || '').startsWith(c.head) || !IV.cur) return '';
   const f = S.discovery.find(x => x.id === c.id); if (!f) return '';
-  f.analysisKey = key; save();
+  IV.cur.ficheId = f.id;
+  const r = IV.cur.result = IV.cur.result || {};
+  if (!r.title || r.title === 'Feature saisie libre') r.title = f.title || 'Sans titre';
+  f.analysisKey = key; saveAnalysis();
   const t = f.title || 'Sans titre', miss = discMissing(f);
   return miss.length ? `Découpage rattaché à la fiche « ${t} » ; reste à compléter : ${miss.join(', ')}.` : `Fiche « ${t} » : Discovery terminée.`;
 }
@@ -533,9 +540,17 @@ const discLearned = f => { const d = discDecs(f).find(x => x.status === 'drop');
 const DISC_STEPS = [['Cadrer', 'Problème, persona, résultat visé'], ['Valider', 'Statut « Validée »'],
   ['Créer dans Jira', 'Copier-coller, puis saisir la clé'], ['Découper en User Stories', 'Découpage INVEST terminé (figé)']];
 // Le découpage compte quand le PO l'a terminé (« Terminer le découpage », invest-termine.js) : l'historique des découpages terminés garde la trace même si l'analyse est purgée depuis (30 au plus). Lancé seulement ou rouvert : pas fait.
-// Clé du découpage d'une fiche : celle mémorisée au lancement depuis la fiche ; à défaut, la clé Jira de la fiche quand son découpage terminé porte cette clé (découpage lancé depuis l'onglet INVEST sans passer par la fiche).
-const discCutKey = f => !f ? '' : f.analysisKey || (f.jiraKey && ivcOpenFor(String(f.jiraKey).trim().toUpperCase()) ? String(f.jiraKey).trim().toUpperCase() : '');
-const discCutDone = f => { const k = discCutKey(f); return !!(k && ivcOpenFor(k)); };
+// Découpage d'une fiche : l'entrée terminée (et non rouverte) qui lui est rattachée (ivFicheOf, invest-termine.js : identifiant de la fiche d'abord, jamais une clé « libre » partagée).
+const discClosedFor = f => !f ? null : (S.invClosed || []).find(c => !c.reopenedAt && ivFicheOf(c.featureKey, c.ficheId) === f) || null;
+// Clé de l'analyse d'une fiche : celle de son découpage terminé, sinon l'analyse qui porte son identifiant, sinon la clé mémorisée sur la fiche (sauf si l'analyse est celle d'une autre fiche).
+function discCutKey(f) {
+  if (!f) return '';
+  const c = discClosedFor(f); if (c) return c.featureKey;
+  const mine = Object.values(S.analyses).find(x => x && x.ficheId === f.id); if (mine) return mine.featureKey;
+  const an = f.analysisKey && S.analyses[f.analysisKey];
+  return an && an.ficheId && an.ficheId !== f.id ? '' : f.analysisKey || '';
+}
+const discCutDone = f => !!discClosedFor(f);
 const discFacts = f => [false, f.status === 'valid', !!f.jiraKey, discCutDone(f)];
 // Étape la plus avancée réellement faite (1 à 4), 0 sans fiche
 function discStep(f) {
@@ -706,7 +721,7 @@ function viewDiscovery() {
   const head = pageHead({ title: 'Discovery', help: DISC_GUIDE_BTN, extra: discPathHTML(f),
     sub: `Cadrez une opportunité et prouvez-la avant d’en faire un ticket ${esc(lvl1Label())} dans Jira.` });
   if (!f) return `${head}<section class="panel"><div class="empty">Aucune fiche de cadrage pour l’instant.<br><br><button class="btn primary" data-act="disc-new">+ Nouvelle fiche</button> <button class="btn" data-act="disc-import" title="${DISC_IMPORT_TIP}">Importer une fiche</button></div></section>`;
-  const an = f.analysisKey && analysesOf(f.analysisKey), j = f.job || {}, list = DISC.learn ? S.discovery.filter(x => x.status === 'drop') : S.discovery;
+  const an = discCutKey(f) && analysesOf(discCutKey(f)), j = f.job || {}, list = DISC.learn ? S.discovery.filter(x => x.status === 'drop') : S.discovery;
   // Libellé d'un champ : infobulle (la question à se poser) et, pour une partie de la fiche, son « ? » vers le mode d'emploi
   const tt = k => DISC_FIELD_TIPS[k] ? ` title="${esc(DISC_FIELD_TIPS[k])}"` : '';
   const lab = (k, label) => `<div class="disc-lab"><label class="f" for="disc-${k}"${tt(k)}>${label}</label>${DISC_FIELD_HELP[k] ? discQm(...DISC_FIELD_HELP[k]) : ''}</div>`;

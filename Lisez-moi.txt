@@ -470,7 +470,12 @@ WSJF (PRIORISATION)
   « Rouvrir le découpage… » (confirmation) ; la version terminée reste dans
   la liste, marquée « rouvert le … ». Si une fiche Discovery est liée, c'est
   ce bouton qui valide son étape « Découper en User Stories » ; un découpage
-  seulement lancé laisse « à compléter : découpage à terminer ». La fiche est reconnue par son analyse, ou à défaut par sa clé Jira (découpage lancé directement depuis l'onglet). Rien n'est
+  seulement lancé laisse « à compléter : découpage à terminer ». La fiche est reconnue par son identifiant, ou à défaut par sa clé Jira ou
+  par le texte envoyé (seulement s'il n'y a qu'une fiche possible). Un
+  découpage ancien lancé sans clé Jira, que Prism ne peut pas rattacher
+  avec certitude, affiche « libre » et un bouton « Rattacher à une
+  fiche… » dans les listes « Analyses enregistrées » et « Découpages
+  terminés » : vous choisissez la fiche, rien n'est deviné. Rien n'est
   envoyé à Jira ni à l'IA.
 - « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
   l'écart avec le rang Jira (▲ à remonter, ▼ à descendre), dans la
@@ -899,8 +904,12 @@ DISCOVERY
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
 - « Découper » (barre en haut de la fiche) : ouvre le découpage INVEST avec le texte
-  de la fiche. Le découpage obtenu reste attaché à la fiche : si vous la
-  modifiez, le bouton le retrouve, avec le texte à jour pour le relancer.
+  de la fiche. Si la fiche a une clé Jira, la saisie commence par cette clé
+  (le ticket est lu dans Jira, son titre s'affiche dans les listes) ; sinon
+  c'est le titre de la fiche qui sert de titre. Le découpage obtenu reste
+  attaché à la fiche par son identifiant (deux fiches ne se confondent
+  jamais) : si vous la modifiez, le bouton le retrouve, avec le texte à
+  jour pour le relancer.
 - « Clé Jira de la Feature » (ex. PAY-12), une fois la Feature créée : le
   détail de ce ticket affiche un lien « Cadrage Discovery » vers la fiche.
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
