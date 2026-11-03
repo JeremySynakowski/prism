@@ -81,8 +81,23 @@ function ivCoverHTML(st) {
 function ivCoverKeep() {
   const rej = IV.ui.coverNote && IV.ui.coverNote.rej; if (!IV.cur || !rej || ivLocked()) return;
   const x = Object.assign(qrejToStory(rej.story), { covers: [rej.n] }), st = ivStories();
-  st.push(x); renumberStories(); IV.filter = 'all'; IV.sel = st.length - 1; IV.ui.coverNote = null;
+  ivCoverUnstash(rej.story); st.push(x); renumberStories(); IV.filter = 'all'; IV.sel = st.length - 1; IV.ui.coverNote = null;
   saveAnalysis(); toast(`US gardée pour l’exigence E${rej.n} (à valider)`, 'ok'); render();
+}
+// L'US rejetée par le contrôle qualité pour l'exigence n est conservée dans le panneau des rejets (QREJ_MAX au plus, sans doublon de titre).
+// Elle n'entre pas dans la mémoire des rejets du PO : le rejet vient de la machine, l'US peut être reproposée. Retourne false si la liste est pleine.
+function ivCoverStash(n, q) {
+  const a = IV.cur; if (!a || !q || typeof q !== 'object' || ivLocked()) return true;
+  if (!Array.isArray(a.rejectedByQuality)) a.rejectedByQuality = [];
+  const list = a.rejectedByQuality, k = ivNorm(q.title || q.story), same = list.find(x => x && ivNorm(x.title || x.story) === k);
+  if (same) { if (!Number.isInteger(same.coverFor)) same.coverFor = n; return true; }
+  if (list.length >= QREJ_MAX) return false;
+  list.push(Object.assign({}, q, { coverFor: n })); return true;
+}
+// Retire du panneau des rejets l'entrée de même titre (l'US vient d'entrer dans le découpage)
+function ivCoverUnstash(q) {
+  const list = IV.cur && IV.cur.rejectedByQuality; if (!Array.isArray(list) || !q) return;
+  const k = ivNorm(q.title || q.story), i = list.findIndex(x => x && ivNorm(x.title || x.story) === k); if (i >= 0) list.splice(i, 1);
 }
 function ivCoverDrop() { IV.ui.coverNote = null; render(); }
 async function ivCover(n) {
@@ -98,7 +113,10 @@ async function ivCover(n) {
     st.push(Object.assign({}, upgradeStory(d.story), { reviewStatus: 'pending' }));
     renumberStories(); IV.filter = 'all'; IV.sel = st.length - 1;
     toast(`US ajoutée pour l’exigence E${n} (à valider)`, 'ok');
-  } catch (e) { IV.ui.coverNote = { kind: 'err', text: `Proposition pour l’exigence E${n} impossible : ${e.message}`, rej: e.rejected ? { n, story: e.rejected } : null }; }
+  } catch (e) {
+    let full = false; if (e.rejected && IV.cur && IV.cur.result === r0 && !ivLocked()) full = !ivCoverStash(n, e.rejected);
+    IV.ui.coverNote = { kind: 'err', text: `Proposition pour l’exigence E${n} impossible : ${e.message}${full ? ` L’US rejetée n’est pas conservée dans le panneau des rejets (${QREJ_MAX} au plus).` : e.rejected ? ' L’US rejetée est conservée dans le panneau des US rejetées par le contrôle qualité.' : ''}`, rej: e.rejected ? { n, story: e.rejected } : null };
+  }
   finally { IV.ui.coverBusy = 0; saveAnalysis(); render(); }
 }
 const IV = {
@@ -512,7 +530,7 @@ function ivDocsHTML() {
     (others.length ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">Autres documents de la bibliothèque (${others.length})</summary>${others.map(docRow).join('')}</details>` : '');
 }
 function qrejTile(view) {
-  const n = (view && view.qualityRejected) || 0, inner = `<span class="tile-l">Rejetées par le contrôle qualité</span><span class="tile-v">${n ? ico('warn') + ' ' : ''}${n}</span>`;
+  const n = (!IV.running && IV.cur && view === IV.cur.result && Array.isArray(IV.cur.rejectedByQuality)) ? IV.cur.rejectedByQuality.length : ((view && view.qualityRejected) || 0), inner = `<span class="tile-l">Rejetées par le contrôle qualité</span><span class="tile-v">${n ? ico('warn') + ' ' : ''}${n}</span>`;
   // Avec des US rejetées, la tuile est un bouton qui ouvre le panneau de consultation (jamais sur cet écran)
   if (n && !IV.running) return `<button type="button" class="tile tile-btn bad" data-act="qrej-open" title="Consulter les US rejetées par le contrôle qualité">${inner}<span class="tile-s">Voir le détail</span></button>`;
   return `<div class="tile${n ? ' bad' : ''}">${inner}</div>`;
