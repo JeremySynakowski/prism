@@ -315,9 +315,10 @@ function Get-StorySchemaJson {
             "additionalProperties": false
           },
           "sourceEvidence": { "type": "array", "items": { "type": "string" } },
-          "notes": { "type": "string" }
+          "notes": { "type": "string" },
+          "covers": { "type": "array", "items": { "type": "integer" } }
         },
-        "required": ["title", "context", "role", "want", "benefit", "businessValue", "dependencies", "risks", "scenarios", "technicalInfo", "businessRules", "docLinks", "dashboardLinks", "invest", "sourceEvidence", "notes"],
+        "required": ["title", "context", "role", "want", "benefit", "businessValue", "dependencies", "risks", "scenarios", "technicalInfo", "businessRules", "docLinks", "dashboardLinks", "invest", "sourceEvidence", "notes", "covers"],
         "additionalProperties": false
       }
     }

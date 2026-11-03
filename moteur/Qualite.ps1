@@ -106,6 +106,35 @@ function Get-PoRejectionPrompt {
     return $text
 }
 
+# --- Couverture de la Feature : exigences numérotées, rattachement des US (champ covers) ---
+function ConvertTo-StoryCovers {
+    # Numéros d'exigences (entiers 1 à 50) lus dans la réponse de l'IA : « 2 », « E2 », sans doublon. Champ absent ou abîmé : liste vide.
+    param($Raw)
+    $out = New-Object System.Collections.Generic.List[int]
+    foreach ($v in @($Raw | Select-Object -First 50)) {
+        if ($null -eq $v -or $v -is [bool]) { continue }
+        $text = ([string]$v).Trim() -replace '^(?i)E\s*', ''
+        $n = 0
+        if ($text -notmatch '^\d{1,3}(?:[.,]0+)?$') { continue }
+        if (-not [int]::TryParse(($text -replace '[.,]0+$', ''), [ref]$n)) { continue }
+        if ($n -ge 1 -and $n -le 50 -and -not $out.Contains($n)) { $out.Add($n) }
+    }
+    return [int[]]$out.ToArray()
+}
+
+function Get-RequirementsPrompt {
+    # Bloc ajouté à la demande IA : exigences de la Feature numérotées, pour que chaque US dise lesquelles elle couvre.
+    param($Requirements)
+    $items = @($Requirements)
+    if ($items.Count -eq 0) { return '' }
+    $nl = "`n"
+    $text = $nl + $nl + '=== EXIGENCES DE LA FEATURE (numérotées) ===' + $nl
+    $k = 0
+    foreach ($r in $items) { $k++; $text += "E${k} : $r" + $nl }
+    $text += 'Pour chaque story, renseigne covers avec les numéros (entiers, sans le E) des exigences ci-dessus qu''elle couvre ; [] si aucune. Ne rattache pas une story à une exigence qu''elle ne traite pas réellement.' + $nl
+    return $text
+}
+
 function Remove-PoRejectedStories {
     # Écarte les US dont le titre ou le texte reprend celui d'une US déjà rejetée par le PO.
     param($Stories, $Rejections)
@@ -405,6 +434,7 @@ function Normalize-AiStories {
             docLinks = @(Get-CleanList $storyObject.docLinks)
             dashboardLinks = @(Get-CleanList $storyObject.dashboardLinks)
             invest = $invest
+            covers = @(ConvertTo-StoryCovers $storyObject.covers)
             notes = Get-CleanText $storyObject.notes
             sourceEvidence = @(Get-CleanList $storyObject.sourceEvidence)
             source = $Source

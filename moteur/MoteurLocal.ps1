@@ -425,7 +425,9 @@ function New-LocalStory {
     }
 }
 
-function Build-LocalStories {
+function Get-FeatureRequirements {
+    # Exigences de la Feature : celles que le moteur local transforme en US (description + documents).
+    # Leur rang (1, 2, ...) sert de numéro d'exigence dans le champ covers des US.
     param(
         [string] $Title,
         [string] $Description,
@@ -445,15 +447,42 @@ function Build-LocalStories {
         $context = $context.Substring(0, 35000)
     }
 
-    $requirements = Extract-Requirements $Title $context
+    return @(Extract-Requirements $Title $context)
+}
+
+function ConvertTo-FeatureRequirements {
+    # Liste d'exigences reçue de l'interface : 20 au plus, texte rogné à 600 caractères, positions conservées (le numéro d'exigence est le rang).
+    param($Raw)
+    $list = New-Object System.Collections.Generic.List[string]
+    $all = if ($null -eq $Raw) { @() } else { @($Raw) }
+    for ($i = 0; $i -lt [Math]::Min(20, $all.Count); $i++) {
+        $t = ([string]$all[$i]).Trim()
+        if ($t.Length -gt 600) { $t = $t.Substring(0, 600) }
+        $list.Add($t)
+    }
+    return [string[]]$list.ToArray()
+}
+
+function Build-LocalStories {
+    param(
+        [string] $Title,
+        [string] $Description,
+        $AttachmentTexts
+    )
+
+    $requirements = @(Get-FeatureRequirements $Title $Description $AttachmentTexts)
     $stories = @()
     $number = 0
+    $rank = 0
 
     foreach ($requirement in $requirements) {
+        $rank++
         $candidateStory = New-LocalStory $number $requirement $Title 'Moteur local · description et documents'
         if ($null -ne $candidateStory) {
             $number++
             $candidateStory.id = 'US-' + ('{0:D2}' -f $number)
+            # Rattachement à l'exigence d'où l'US est tirée (couverture de la Feature).
+            $candidateStory | Add-Member -NotePropertyName covers -NotePropertyValue @($rank) -Force
             $stories += $candidateStory
         }
     }

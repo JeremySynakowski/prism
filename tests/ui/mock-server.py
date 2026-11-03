@@ -255,7 +255,13 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.send(200, {"ok": True, "message": "Connexion IA réussie avec claude-opus-5-5"} if (b.get('ai') or {}).get('apiKey') else {"ok": False, "error": "Clé IA absente."})
         if p == '/api/invest/regenerate':
             f = 'replacement.json' if b.get('replacement') else 'split.json' if b.get('splitCount') else 'regenerate.json'
-            return self.send(200, open(os.path.join(INV, f), 'rb').read())
+            d = json.loads(open(os.path.join(INV, f), 'rb').read())
+            if b.get('coverRequirement') is not None:   # imite moteur/Requetes.ps1 : « Proposer une US pour cette exigence »
+                n = b['coverRequirement']
+                reqs = b.get('requirements') or []
+                if not isinstance(n, int) or isinstance(n, bool) or n < 1 or n > len(reqs): return self.send(400, {"ok": False, "error": "Cette exigence n'existe pas dans la liste de la Feature."})
+                d['story']['covers'] = [n]
+            return self.send(200, d)
         if p == '/api/invest/analyze':
             lines = open(os.path.join(INV, 'analyze.ndjson'), encoding='utf-8').read().strip().split('\n')
             self.send_response(200); self.send_header('Content-Type', 'application/x-ndjson; charset=utf-8'); self.end_headers()

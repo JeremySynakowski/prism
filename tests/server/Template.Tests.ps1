@@ -94,10 +94,27 @@ Assert-True 'moteur local : sections vides' ($u.context -eq '' -and @($u.risks).
 $gate = Invoke-StoryQualityGate $local 'Demande de congés'
 Assert-Equal 'moteur local : US acceptées par le contrôle qualité' @($gate.accepted).Count $local.Count
 
+# --- Couverture de la Feature : exigences numérotées et rattachement des US (champ covers)
+$descCov = "Le salarié doit pouvoir saisir une demande de congés en indiquant la date de début et la date de fin.`nLe manager reçoit une notification et peut valider ou refuser la demande."
+$reqs = @(Get-FeatureRequirements 'Demande de congés' $descCov @())
+Assert-True 'couverture : exigences extraites de la description (même extraction que le moteur local)' ($reqs.Count -ge 2) "-> $($reqs.Count)"
+Assert-Equal 'couverture : exigences identiques à Extract-Requirements' ($reqs -join '|') ((@(Extract-Requirements 'Demande de congés' $descCov)) -join '|')
+$localCov = @(Build-LocalStories 'Demande de congés' $descCov @())
+Assert-True 'couverture : chaque US du moteur local porte covers = numéro (1..n) de son exigence' ($localCov.Count -ge 2 -and @($localCov | Where-Object { @($_.covers).Count -eq 1 -and $_.covers[0] -ge 1 -and $_.covers[0] -le $reqs.Count }).Count -eq $localCov.Count -and $localCov[0].covers[0] -eq 1 -and $localCov[1].covers[0] -eq 2)
+$ctl = @(ConvertTo-FeatureRequirements @('  Exigence A  ', $null, ('x' * 900)) )
+Assert-True 'couverture : exigences reçues contrôlées (rognées, positions gardées)' ($ctl.Count -eq 3 -and $ctl[0] -eq 'Exigence A' -and $ctl[1] -eq '' -and $ctl[2].Length -eq 600) "-> $($ctl.Count) : $($ctl -join '|')"
+Assert-Equal 'couverture : 20 exigences au plus' @(ConvertTo-FeatureRequirements (1..40 | ForEach-Object { "R$_" })).Count 20
+Assert-Equal 'couverture : entrée absente = liste vide' @(ConvertTo-FeatureRequirements $null).Count 0
+Assert-Equal 'couverture : numéros lus (« E2 », texte, hors bornes, doublons)' ((@(ConvertTo-StoryCovers @(2, 'E3', 'x', 0, 99, 2, -1, 3.0))) -join ',') '2,3'
+Assert-Equal 'couverture : covers absent = vide' @(ConvertTo-StoryCovers $null).Count 0
+$pr = Get-RequirementsPrompt @('Saisir une demande', 'Valider une demande')
+Assert-True 'couverture : consigne IA numérote les exigences et demande covers' ($pr.Contains('E1 : Saisir une demande') -and $pr.Contains('E2 : Valider une demande') -and $pr.Contains('covers'))
+Assert-Equal 'couverture : sans exigence, pas de consigne' (Get-RequirementsPrompt @()) ''
+
 # --- Tâche 5 : schéma, consignes et normalisation
 $schema = Get-StorySchemaJson | ConvertFrom-Json
 $item = $schema.properties.stories.items
-$expected = 'title,context,role,want,benefit,businessValue,dependencies,risks,scenarios,technicalInfo,businessRules,docLinks,dashboardLinks,invest,sourceEvidence,notes'
+$expected = 'title,context,role,want,benefit,businessValue,dependencies,risks,scenarios,technicalInfo,businessRules,docLinks,dashboardLinks,invest,sourceEvidence,notes,covers'
 Assert-Equal 'schéma : champs du template' (@($item.properties.PSObject.Properties.Name) -join ',') $expected
 function Test-StrictSchema($Node) {
     if ($Node.type -eq 'object') {
@@ -110,6 +127,7 @@ function Test-StrictSchema($Node) {
     return $true
 }
 Assert-True 'schéma strict (required complets, additionalProperties false)' (Test-StrictSchema $schema)
+Assert-True 'schéma : covers = entiers (exigences de la Feature)' ($item.properties.covers.type -eq 'array' -and $item.properties.covers.items.type -eq 'integer')
 $instructions = Get-StoryInstructions
 Assert-True 'consignes : template et mots-clés' ($instructions.Contains('TEMPLATE US') -and $instructions.Contains('Lorsque') -and $instructions.Contains('laisse-le vide'))
 Assert-True 'consignes : plus de format Quand' (-not $instructions.Contains('« Quand ... »'))
@@ -129,6 +147,10 @@ Assert-Equal 'normalisation : story' $n[0].story "En tant que client, je veux ch
 Assert-Equal 'normalisation : étapes sans mot-clé' $n[0].scenarios[0].when[0] 'il choisit le paiement en trois fois'
 Assert-Equal 'normalisation : liste nettoyée' (@($n[0].risks) -join '|') 'Refus bancaire'
 Assert-Equal 'normalisation : sources' (@($n[0].sourceEvidence) -join '|') 'regles.pdf'
+Assert-Equal 'normalisation : covers absent = vide (ancienne réponse)' @($n[0].covers).Count 0
+$ai.stories[0] | Add-Member -NotePropertyName covers -NotePropertyValue @(2, 'E1', 2, 0) -Force
+$nc = @(Normalize-AiStories $ai 'Paiement' 'IA')
+Assert-Equal 'normalisation : covers gardé (entiers positifs, sans doublon)' (@($nc[0].covers) -join ',') '2,1'
 
 $ai.stories[0].scenarios = @()
 $n = @(Normalize-AiStories $ai 'Paiement' 'IA')

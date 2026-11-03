@@ -524,6 +524,13 @@ td.cell { background: var(--panel2); border-radius: 10px; padding: 6px; min-heig
 .tpl-sec p { margin: 3px 0; font-size: var(--t-sm); } .tpl-sec ul { margin: 3px 0 3px 18px; padding: 0; font-size: var(--t-sm); }
 .iv-invest { margin-top: 10px; font-size: var(--t-xs); } .iv-invest summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 .iv-notes { margin-top: 8px; padding: 8px 10px; background: var(--note-soft); color: var(--note); border-radius: 8px; }
+.iv-cover { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+.iv-cover > summary { cursor: pointer; }
+.iv-cover-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.iv-cover-list li { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 4px 0; border-top: 1px solid var(--line); }
+.iv-cover-n { font-weight: 600; color: var(--muted); min-width: 2.2em; }
+.iv-cover-t { flex: 1 1 280px; }
+.iv-cover-by { color: var(--ok); white-space: nowrap; } .iv-cover-by.none { color: var(--warn); font-weight: 600; }
 .iv-panel { margin-top: 12px; padding: 12px; border: 1px dashed var(--note-line); border-radius: 9px; background: var(--panel2); }
 .iv-context { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
 .iv-context summary { cursor: pointer; }
