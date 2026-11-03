@@ -254,11 +254,13 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/invest/ai-test':
             return self.send(200, {"ok": True, "message": "Connexion IA réussie avec claude-opus-5-5"} if (b.get('ai') or {}).get('apiKey') else {"ok": False, "error": "Clé IA absente."})
         if p == '/api/invest/regenerate':
-            f = 'split.json' if b.get('splitCount') else 'regenerate.json'
+            f = 'replacement.json' if b.get('replacement') else 'split.json' if b.get('splitCount') else 'regenerate.json'
             return self.send(200, open(os.path.join(INV, f), 'rb').read())
         if p == '/api/invest/analyze':
             lines = open(os.path.join(INV, 'analyze.ndjson'), encoding='utf-8').read().strip().split('\n')
             self.send_response(200); self.send_header('Content-Type', 'application/x-ndjson; charset=utf-8'); self.end_headers()
+            if (b or {}).get('rejectedStories'):   # imite moteur/Requetes.ps1 : nombre d'US écartées car déjà rejetées par le PO
+                ev = json.loads(lines[-1]); ev['data']['previouslyRejected'] = len(b['rejectedStories']); lines[-1] = json.dumps(ev, ensure_ascii=False)
             for ln in lines:
                 self.wfile.write((ln + '\n').encode()); self.wfile.flush(); time.sleep(0.25)
             self.close_connection = True

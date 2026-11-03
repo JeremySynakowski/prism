@@ -51,6 +51,78 @@ function Get-QualityRejectedStories {
     return [object[]]$list.ToArray()
 }
 
+# --- US rejetées par le PO (motif facultatif) : mémoire d'une analyse à la suivante ---
+# Fonction (et non variable) : les runspaces des requêtes ne partagent pas les variables du script.
+function Get-PoRejectReasons {
+  return [ordered]@{
+    scope   = 'hors périmètre'
+    dup     = 'doublon'
+    big     = 'trop gros'
+    value   = 'pas de valeur'
+    covered = 'déjà couvert ailleurs'
+    other   = 'autre'
+  }
+}
+
+function Get-StoryMatchKey {
+    # Texte comparable : minuscules, sans accents ni ponctuation.
+    param([string] $Text)
+    $d = ([string]$Text).Normalize([Text.NormalizationForm]::FormD)
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($c in $d.ToCharArray()) {
+        if ([Globalization.CharUnicodeInfo]::GetUnicodeCategory($c) -ne [Globalization.UnicodeCategory]::NonSpacingMark) { [void]$sb.Append($c) }
+    }
+    return ((($sb.ToString().ToLowerInvariant()) -replace '[^a-z0-9]+', ' ').Trim())
+}
+
+function ConvertTo-PoRejections {
+    # Contrôle strict de la liste reçue de l'interface : 30 au plus, titre et texte bornés, motif connu ou vide.
+    param($Raw)
+    $list = New-Object System.Collections.Generic.List[object]
+    foreach ($r in @($Raw | Select-Object -First 30)) {
+        if ($null -eq $r) { continue }
+        $title = ([string]$r.title).Trim(); $story = ([string]$r.story).Trim()
+        if (-not $title -and -not $story) { continue }
+        if ($title.Length -gt 300) { $title = $title.Substring(0, 300) }
+        if ($story.Length -gt 1000) { $story = $story.Substring(0, 1000) }
+        $reason = ([string]$r.reason).Trim()
+        if (-not (Get-PoRejectReasons).Contains($reason)) { $reason = '' }
+        $list.Add([pscustomobject]@{ title = $title; story = $story; reason = $reason })
+    }
+    return [object[]]$list.ToArray()
+}
+
+function Get-PoRejectionPrompt {
+    # Bloc ajouté à la demande IA : ce que le PO a déjà écarté, avec son motif.
+    param($Rejections)
+    $items = @($Rejections)
+    if ($items.Count -eq 0) { return '' }
+    $text = "`n`n=== US DÉJÀ REJETÉES PAR LE PRODUCT OWNER (ne les repropose pas, ni une variante qui en reprend le périmètre) ===`n"
+    foreach ($r in $items) {
+        $label = if ($r.reason) { (Get-PoRejectReasons)[[string]$r.reason] } else { 'sans motif précisé' }
+        $what = if ($r.story) { [string]$r.story } else { [string]$r.title }
+        $text += "- $what (motif : $label)`n"
+    }
+    return $text
+}
+
+function Remove-PoRejectedStories {
+    # Écarte les US dont le titre ou le texte reprend celui d'une US déjà rejetée par le PO.
+    param($Stories, $Rejections)
+    $keys = @{}
+    foreach ($r in @($Rejections)) {
+        foreach ($t in @([string]$r.title, [string]$r.story)) { $k = Get-StoryMatchKey $t; if ($k) { $keys[$k] = $true } }
+    }
+    $kept = New-Object System.Collections.Generic.List[object]; $dropped = 0
+    foreach ($s in @($Stories)) {
+        if ($null -eq $s) { continue }
+        $hit = $false
+        foreach ($t in @([string]$s.title, [string]$s.story)) { $k = Get-StoryMatchKey $t; if ($k -and $keys.ContainsKey($k)) { $hit = $true } }
+        if ($hit) { $dropped += 1 } else { $kept.Add($s) }
+    }
+    return [pscustomobject]@{ kept = [object[]]$kept.ToArray(); dropped = $dropped }
+}
+
 function Get-ScenarioIssues {
     param($Scenario, [string] $NormalizedAction)
 

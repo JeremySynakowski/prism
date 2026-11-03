@@ -305,6 +305,46 @@ function parseCsv(t) {
   ok('Ancienne analyse : message « Non conservé pour cette analyse »', (await p.textContent('#qrej')).includes('Non conservé pour cette analyse (relancez-la)'));
   await p.click('#qrej [data-act="close-drawer"]');
 
+  // 9. Rejet par le PO : motif facultatif, bilan, remplaçante, mémoire à la relance
+  await show(1); await card().locator('[data-op="reject"]').click(); await show(1);
+  ok('Rejet : motif facultatif proposé, aucun motif par défaut', await card().locator('select[data-ivrej]').count() === 1 && await card().locator('select[data-ivrej]').inputValue() === '' && (await st()).analyses['PAY-10'].stories[1].reviewStatus === 'rejected');
+  ok('Rejet : six motifs au choix', (await card().locator('select[data-ivrej] option').allTextContents()).slice(1).join('|') === 'Hors périmètre|Doublon|Trop gros|Pas de valeur|Déjà couvert ailleurs|Autre');
+  ok('Sans motif : bilan « Sans motif », remplaçante proposée', (await p.textContent('.iv-rejbilan')).includes('Sans motif 1') && await card().locator('[data-op="replace"]').count() === 1);
+  await card().locator('select[data-ivrej]').selectOption('big'); await show(1);
+  ok('Motif « Trop gros » : rangé dans l’US, bilan par motif', (await st()).analyses['PAY-10'].stories[1].rejectReason === 'big' && (await p.textContent('.iv-rejbilan')).includes('Trop gros 1'));
+  await card().locator('select[data-ivrej]').selectOption('scope'); await show(1);
+  ok('Motif « Hors périmètre » : pas de remplaçante', await card().locator('[data-op="replace"]').count() === 0);
+  await card().locator('select[data-ivrej]').selectOption('dup'); await show(1);
+  ok('Motif « Doublon » : pas de remplaçante', await card().locator('[data-op="replace"]').count() === 0);
+  await card().locator('select[data-ivrej]').selectOption('covered'); await show(1);
+  const nBefore = (await st()).analyses['PAY-10'].stories.length;
+  await card().locator('[data-op="replace"]').click();
+  await p.waitForFunction(n => ivStories().length === n + 1, nBefore);
+  const rr = (await log()).filter(l => l.p === '/api/invest/regenerate').pop().body;
+  ok('Remplaçante : demande de remplacement avec le motif, sans écraser l’US rejetée', rr.replacement === true && rr.rejectReason === 'covered' && rr.story.want && !('rejectReason' in rr.story) && Array.isArray(rr.rejectedStories));
+  s = await st(); const an9 = s.analyses['PAY-10'];
+  ok('Remplaçante : ajoutée à la fin, à valider, marquée ; l’US rejetée reste', an9.stories.length === nBefore + 1 && an9.stories[nBefore].reviewStatus === 'pending' && an9.stories[nBefore].title === 'Consulter l’échéancier' && an9.stories[nBefore].id === 'US-0' + (nBefore + 1) && an9.stories[1].reviewStatus === 'rejected' && an9.stories[1].rejectReason === 'covered');
+  ok('Remplaçante : étiquette visible', (await card().textContent()).includes('REMPLAÇANTE'));
+  await p.screenshot({ path: SHOT + '/09-remplacante.png', fullPage: true });
+  await show(2); await card().locator('[data-op="reject"]').click(); await show(2);
+  ok('Rétablir une US rejetée : motif retiré', await (async () => { await show(1); await card().locator('[data-op="restore"]').click(); return (await st()).analyses['PAY-10'].stories[1].rejectReason === undefined; })());
+  await show(1); await card().locator('[data-op="reject"]').click(); await card().locator('select[data-ivrej]').selectOption('value');
+  const nAn = (await log()).filter(l => l.p === '/api/invest/analyze').length;
+  await p.locator('[data-act="iv-go"]').dispatchEvent('click'); await confirm();
+  await p.waitForFunction(() => !IV.running && IV.cur && IV.cur.rejectMemory && IV.cur.stories.every(x => x.reviewStatus === 'pending') && IV.msg && IV.msg.text.includes('Analyse terminée'), null, { timeout: 20000 });
+  ok('Relance : une seule requête d’analyse de plus', (await log()).filter(l => l.p === '/api/invest/analyze').length === nAn + 1);
+  const ra = (await log()).filter(l => l.p === '/api/invest/analyze').pop().body;
+  ok('Relance : rejets (avec motif, y compris ceux d’avant) envoyés au serveur', Array.isArray(ra.rejectedStories) && ra.rejectedStories.length === 3 && ra.rejectedStories.some(m => m.reason === 'value' && m.title) && ra.rejectedStories.every(m => Object.keys(m).sort().join() === 'reason,story,title'));
+  s = await st();
+  ok('Relance : rejets mémorisés dans l’analyse, US neuves à valider', s.analyses['PAY-10'].rejectMemory.length === 3 && s.analyses['PAY-10'].stories.every(x => x.reviewStatus === 'pending'));
+  const msg9 = (await p.textContent('body')).replace(/\s+/g, ' ');
+  ok('Relance : message et bilan sur les rejets mémorisés', msg9.includes('déjà rejetées par vous non reproposées') && msg9.includes('3 rejets mémorisés'));
+  ok('Mémoire : forme contrôlée (analyses anciennes, données abîmées)', await p.evaluate(() => {
+    const m = ivRejMemory({ stories: [{ title: 'A', story: 'sa', reviewStatus: 'rejected', rejectReason: 'zzz' }, { title: 'B', reviewStatus: 'pending' }], rejectMemory: [null, 3, { title: 'B' }, { title: 'C', reason: 'dup' }, { title: 'A' }] });
+    return m.length === 2 && m[0].title === 'A' && m[0].reason === '' && m[1].title === 'C' && m[1].reason === 'dup' && ivRejMemory({}).length === 0 && ivRejMemory({ stories: [], rejectMemory: 'x' }).length === 0 && ivRejMemory(null).length === 0;
+  }));
+  ok('Rejets : aucune écriture vers Jira', (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

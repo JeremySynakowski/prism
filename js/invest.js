@@ -19,6 +19,39 @@ const RUN_STEPS = [['Lecture du ticket', 'Récupération et préparation du beso
 const REVIEW_LABELS = { pending: 'À VALIDER', accepted: ico('check') + ' ACCEPTÉE', rejected: ico('x') + ' REJETÉE' };
 const MAX_ANALYSES = 30;
 const QREJ_MAX = 30;
+/* ---- Rejet par le PO : motif facultatif, mémoire d'une analyse à la suivante ---- */
+// Codes rangés dans `rejectReason` des US et dans `rejectMemory` de l'analyse (jamais envoyés à Jira). « hors périmètre » et « doublon » : pas de remplaçante proposée.
+const IV_REJ_REASONS = [['scope', 'Hors périmètre'], ['dup', 'Doublon'], ['big', 'Trop gros'], ['value', 'Pas de valeur'], ['covered', 'Déjà couvert ailleurs'], ['other', 'Autre']];
+const IV_REJ_NO_REPLACE = ['scope', 'dup'];
+const IV_REJMEM_MAX = 30;
+const ivRejCode = c => IV_REJ_REASONS.some(r => r[0] === c) ? c : '';
+const ivRejLabel = c => (IV_REJ_REASONS.find(r => r[0] === c) || [0, 'Sans motif'])[1];
+const ivNorm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const ivRejItem = m => ({ title: String(m.title || '').slice(0, 300), story: String(m.story || '').slice(0, 1000), reason: ivRejCode(m.reason) });
+// Rejets à retenir d'une analyse : ses US rejetées, plus la mémoire déjà là (sauf une US qui y a été rétablie), 30 au plus, sans doublon. Forme contrôlée : analyses anciennes sans mémoire.
+function ivRejMemory(a) {
+  if (!a || !Array.isArray(a.stories)) return [];
+  const stories = a.stories.filter(x => x && typeof x === 'object');
+  const back = new Set(stories.filter(x => x.reviewStatus !== 'rejected').map(x => ivNorm(x.title || x.story)));
+  const now = stories.filter(x => x.reviewStatus === 'rejected').map(x => ivRejItem({ title: x.title, story: x.story, reason: x.rejectReason }));
+  const old = (Array.isArray(a.rejectMemory) ? a.rejectMemory : []).filter(m => m && typeof m === 'object' && !back.has(ivNorm(m.title || m.story))).map(ivRejItem);
+  const seen = new Set(), out = [];
+  now.concat(old).forEach(m => { const k = ivNorm(m.title || m.story); if (k && !seen.has(k)) { seen.add(k); out.push(m); } });
+  return out.slice(0, IV_REJMEM_MAX);
+}
+function ivSetReason(i, code) {
+  const x = ivStories()[i]; if (!x || x.reviewStatus !== 'rejected') return;
+  if (ivRejCode(code)) x.rejectReason = code; else delete x.rejectReason;
+  saveAnalysis(); render();
+}
+// Bilan sobre : rejets de l'analyse affichée par motif, et rejets mémorisés d'analyses précédentes
+function ivRejBilanHTML(st) {
+  const rej = st.filter(x => x.reviewStatus === 'rejected'), mem = IV.cur && Array.isArray(IV.cur.rejectMemory) ? IV.cur.rejectMemory.length : 0;
+  if (!rej.length && !mem) return '';
+  const n = {}; rej.forEach(x => { const c = ivRejCode(x.rejectReason); n[c] = (n[c] || 0) + 1; });
+  const parts = IV_REJ_REASONS.map(r => r[0]).concat(['']).filter(c => n[c]).map(c => `${esc(ivRejLabel(c))} ${n[c]}`);
+  return `<p class="muted iv-rejbilan" style="margin:4px 0 8px">${rej.length ? `Rejets par motif : ${parts.join(' · ')}.` : ''}${mem ? ` ${plural(mem, 'rejet mémorisé', 'rejets mémorisés')} d’une analyse précédente (non reproposé${sx(mem)}).` : ''}</p>`;
+}
 const IV = {
   input: '', picked: {}, running: false, controller: null, runId: 0, msg: null, aiMsg: null, run: null, timer: null, early: null,
   cur: null, sel: 0, filter: 'all', ui: { editing: -1, regen: -1, busy: -1, regenText: '', split: -1, splitCount: 2, splitText: '', notes: {} },
@@ -118,7 +151,7 @@ async function readNdjson(response, onEvent) {
 async function ivAnalyze() {
   const input = String(IV.input || '').trim(), docsSel = ivPickedDocs();
   if (!input && !docsSel.length) { IV.msg = { kind: 'err', text: 'Saisissez une clé Jira, une URL, une description ou ajoutez au moins un document.' }; return render(); }
-  const prev = S.analyses[featureKeyOf(input)];
+  const prev = S.analyses[featureKeyOf(input)], memory = ivRejMemory(prev);
   if (hasReviewWork(prev) && !await confirmBox(`Ce ticket ${lvl1Label()} a déjà des User Stories acceptées, rejetées ou modifiées.\nRelancer l’analyse remplacera ce travail. Continuer ?`)) return;
   const c = aiCfg(), mode = c.enabled && c.apiKey ? 'IA avancée' : 'moteur local';
   if (ivKey() && !jiraSess.authenticated) toast(`Non connecté à Jira : le ticket ${lvl1Label()} ne sera pas lu (onglet Jira)`, 'err');
@@ -132,7 +165,7 @@ async function ivAnalyze() {
   runStart(mode); render();
   let ok = false;
   try {
-    const r = await fetch('/api/invest/analyze', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'X-Outil-Key': KEY }, body: JSON.stringify({ input, ai: c, documents }) });
+    const r = await fetch('/api/invest/analyze', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', 'X-Outil-Key': KEY }, body: JSON.stringify({ input, ai: c, documents, rejectedStories: memory }) });
     const d = await readNdjson(r, ev => {
       if (runId !== IV.runId) return;
       if (ev.type === 'progress') runServer(ev);
@@ -145,10 +178,11 @@ async function ivAnalyze() {
     const result = Object.assign({}, d); delete result.stories; delete result.qualityRejectedStories;
     // US rejetées par le contrôle qualité : conservées pour consultation (30 au plus), remplacées à chaque relance
     const rejectedByQuality = (Array.isArray(d.qualityRejectedStories) ? d.qualityRejectedStories : []).slice(0, QREJ_MAX);
-    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories, rejectedByQuality }; IV.sel = 0; IV.filter = 'all'; ivResetUi(); saveAnalysis();
+    IV.cur = { featureKey: featureKeyOf(input, d.key), input, result, stories, rejectedByQuality };
+    if (memory.length) IV.cur.rejectMemory = memory; IV.sel = 0; IV.filter = 'all'; ivResetUi(); saveAnalysis();
     const disc = discLinkAnalysis(input, IV.cur.featureKey);
     let extra = d.aiError ? ` IA indisponible ou contrôle qualité : ${d.aiError}` : ''; if (d.contextWarning) extra += ` Attention : ${d.contextWarning}`; if (disc) extra += ' ' + disc;
-    IV.msg = { kind: 'ok', text: `Analyse terminée : ${plural(stories.length, 'US', 'US')} validée${sx(stories.length)}, ${plural(d.qualityRejected || 0, 'rejetée')} par le contrôle qualité, ${plural(d.documentsAnalyzed || 0, 'document')} analysé(s), ${plural(d.imageDocuments || 0, 'image')}, ${plural(d.fileDocuments || 0, 'fichier')} transmis à l’IA.${extra}` };
+    IV.msg = { kind: 'ok', text: `Analyse terminée : ${plural(stories.length, 'US', 'US')} validée${sx(stories.length)}, ${plural(d.qualityRejected || 0, 'rejetée')} par le contrôle qualité, ${plural(d.documentsAnalyzed || 0, 'document')} analysé(s), ${plural(d.imageDocuments || 0, 'image')}, ${plural(d.fileDocuments || 0, 'fichier')} transmis à l’IA.${d.previouslyRejected ? ` ${plural(d.previouslyRejected, 'US')} déjà rejetée${sx(d.previouslyRejected)} par vous non reproposée${sx(d.previouslyRejected)}.` : ''}${extra}` };
     ok = true;
   } catch (e) {
     if (runId === IV.runId && e.name !== 'AbortError') IV.msg = { kind: 'err', text: 'Erreur : ' + e.message };
@@ -172,7 +206,7 @@ async function ivRegen(i, split) {
   IV.ui.busy = i; delete IV.ui.notes[i]; render();
   try {
     const others = st.filter((s, k) => k !== i && (s.reviewStatus || 'pending') !== 'rejected').map(s => s.story);
-    const body = { analysisId: r0.analysisId, title: r0.title, key: r0.key, description: r0.description, story: storyPayload(x), otherStories: split ? others : others, instruction: split ? IV.ui.splitText : IV.ui.regenText, ai: c };
+    const body = { analysisId: r0.analysisId, title: r0.title, key: r0.key, description: r0.description, story: storyPayload(x), otherStories: split ? others : others, instruction: split ? IV.ui.splitText : IV.ui.regenText, rejectedStories: ivRejMemory(IV.cur), ai: c };
     if (split) body.splitCount = IV.ui.splitCount;
     const r = await api('/api/invest/regenerate', body), d = r.data || {};
     if (!d.ok) throw Error(d.error || (split ? 'Découpage impossible' : 'Régénération impossible'));
@@ -190,6 +224,23 @@ async function ivRegen(i, split) {
   } catch (e) { IV.ui.notes[i] = { kind: 'err', text: (split ? 'Découpage impossible : ' : 'Régénération impossible : ') + e.message }; }
   finally { IV.ui.busy = -1; saveAnalysis(); render(); }
 }
+// « Proposer une remplaçante » : une US rejetée par le PO, jamais écrasée ; la nouvelle s'ajoute à la fin, à valider (IA si activée, sinon moteur local)
+async function ivReplace(i) {
+  const st = ivStories(), x = st[i], c = aiCfg(), r0 = (IV.cur && IV.cur.result) || {};
+  if (!x || x.reviewStatus !== 'rejected' || IV_REJ_NO_REPLACE.includes(ivRejCode(x.rejectReason))) return;
+  IV.ui.busy = i; delete IV.ui.notes[i]; render();
+  try {
+    const others = st.filter((s, k) => k !== i && (s.reviewStatus || 'pending') !== 'rejected').map(s => s.story);
+    const body = { analysisId: r0.analysisId, title: r0.title, key: r0.key, description: r0.description, story: storyPayload(x), otherStories: others, replacement: true, rejectReason: ivRejCode(x.rejectReason), rejectedStories: ivRejMemory(IV.cur), ai: c };
+    const r = await api('/api/invest/regenerate', body), d = r.data || {};
+    if (!d.ok) throw Error(d.error || 'Proposition impossible');
+    if (ivStories()[i] !== x) return;
+    st.push(Object.assign({}, upgradeStory(d.story), { reviewStatus: 'pending', replacesTitle: x.title || x.story || '' }));
+    renumberStories(); IV.filter = 'all'; IV.sel = st.length - 1;
+    toast('Remplaçante ajoutée au découpage (à valider)', 'ok');
+  } catch (e) { IV.ui.notes[i] = { kind: 'err', text: 'Remplaçante impossible : ' + e.message }; }
+  finally { IV.ui.busy = -1; saveAnalysis(); render(); }
+}
 function ivUnsplit(i) {
   const st = ivStories(), group = st[i].splitGroup, original = st[i].splitFrom; if (!group || !original) return;
   const first = st.findIndex(s => s.splitGroup === group);
@@ -202,7 +253,8 @@ function ivStoryOp(op, i, btn) {
   switch (op) {
     case 'accept': x.reviewStatus = 'accepted'; break;
     case 'reject': x.reviewStatus = 'rejected'; if (u.editing === i) u.editing = -1; if (u.regen === i) u.regen = -1; if (u.split === i) u.split = -1; break;
-    case 'restore': x.reviewStatus = 'pending'; break;
+    case 'restore': x.reviewStatus = 'pending'; delete x.rejectReason; break;
+    case 'replace': return ivReplace(i);
     case 'edit': u.editing = i; u.regen = u.split = -1; break;
     case 'cancel': u.editing = -1; break;
     case 'save': {
@@ -356,9 +408,15 @@ function storyCardHTML(x, i) {
   const u = IV.ui, st = x.reviewStatus || 'pending', isAi = Boolean(x.quality && String(x.quality).includes('IA')), ready = aiReady(), busy = u.busy === i;
   const head = `<div class="iv-head"><span class="iv-id">${esc(x.id || 'US')}</span><span class="iv-title">${esc(x.title || '')}</span>
     <span class="iv-tag ${isAi ? 'ai' : ''}">${isAi ? `${ico('ai')} IA` : 'LOCAL'}</span><span class="iv-tag rv-${st}">${REVIEW_LABELS[st]}</span>
-    ${x.restoredDespiteQuality ? '<span class="iv-tag ed" title="Cette US avait été rejetée par le contrôle qualité ; vous l’avez rétablie">RÉTABLIE MALGRÉ LE CONTRÔLE QUALITÉ</span>' : ''}${x.edited ? '<span class="iv-tag ed">MODIFIÉE</span>' : ''}${x.regenerated ? '<span class="iv-tag ed">RÉGÉNÉRÉE</span>' : ''}
+    ${x.restoredDespiteQuality ? '<span class="iv-tag ed" title="Cette US avait été rejetée par le contrôle qualité ; vous l’avez rétablie">RÉTABLIE MALGRÉ LE CONTRÔLE QUALITÉ</span>' : ''}${x.replacesTitle ? `<span class="iv-tag ai" title="Proposée pour remplacer : ${esc(x.replacesTitle)}">REMPLAÇANTE</span>` : ''}${x.edited ? '<span class="iv-tag ed">MODIFIÉE</span>' : ''}${x.regenerated ? '<span class="iv-tag ed">RÉGÉNÉRÉE</span>' : ''}
     ${x.splitGroup ? `<span class="iv-tag ai" title="Issue du découpage de : ${esc(x.splitFrom && (x.splitFrom.title || x.splitFrom.story) || '')}">${ico('cut')} DÉCOUPAGE ${x.splitPart}/${x.splitTotal}</span>` : ''}</div>`;
-  if (st === 'rejected') return `<div class="iv-story rejected" id="iv-us-${i}" tabindex="-1">${head}<div class="toolbar" style="padding:8px 14px;margin:0"><span class="muted" style="flex:1">${esc(x.story || '')}</span><button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}">Rétablir</button></div></div>`;
+  if (st === 'rejected') {
+    const rc = ivRejCode(x.rejectReason), rnote = u.notes[i];
+    return `<div class="iv-story rejected" id="iv-us-${i}" tabindex="-1">${head}<div class="toolbar" style="padding:8px 14px;margin:0"><span class="muted" style="flex:1">${esc(x.story || '')}</span>
+      <select class="f-input" style="width:auto" data-ivrej="${i + 1}" aria-label="Motif du rejet (facultatif)" ${busy ? 'disabled' : ''}><option value="">Motif du rejet (facultatif)</option>${IV_REJ_REASONS.map(([c, l]) => `<option value="${c}" ${c === rc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      ${IV_REJ_NO_REPLACE.includes(rc) ? '' : `<button class="btn small" data-act="iv-story" data-op="replace" data-index="${i}" ${busy ? 'disabled' : ''} title="Ajoute une autre US au découpage (IA si activée, sinon moteur local), sans toucher à celle-ci">${busy ? 'Recherche…' : 'Proposer une remplaçante'}</button>`}
+      <button class="btn small" data-act="iv-story" data-op="restore" data-index="${i}" ${busy ? 'disabled' : ''}>Rétablir</button></div>${rnote ? `<div class="${rnote.kind === 'err' ? 'errbox' : 'hint'}" style="margin:0 14px 8px">${esc(rnote.text)}</div>` : ''}</div>`;
+  }
   if (u.editing === i) return `<div class="iv-story ${st}" id="iv-us-${i}" tabindex="-1">${head}${editFormHtml(x, i)}</div>`;
   const note = u.notes[i];
   const regen = u.regen === i ? `<div class="iv-panel"><label class="f" for="regen-${i}">Consigne pour l’IA (facultatif)</label><input type="text" class="f-input" id="regen-${i}" value="${esc(u.regenText)}" placeholder="Ex. : découper plus finement, ajouter les cas d’erreur, rôle = gestionnaire…" ${busy ? 'disabled' : ''}>
@@ -414,6 +472,7 @@ function ivResultsHTML() {
     <div class="toolbar" style="justify-content:space-between"><div><h2 style="margin:0">User Stories générées</h2><div class="muted">${esc((view && view.title) || '')}${res && !IV.running ? ` · ${st.length} US · ${res.aiUsed ? 'IA' : 'moteur local'} · ${plural(c.accepted, 'acceptée')}, ${plural(c.rejected, 'rejetée')}, ${c.pending} à valider` : ''}</div></div>
       <div class="toolbar" style="margin:0"><button class="btn" data-act="iv-copyall" ${res && !IV.running && st.length ? '' : 'disabled'}>Copier tout</button>
       <button class="btn" data-act="iv-csv" title="Fichier CSV à importer dans Jira (import CSV natif) : une Story par US gardée, rattachée au ticket ${esc(lvl1Label())} si possible" ${res && !IV.running && st.length ? '' : 'disabled'}>Exporter pour Jira (CSV)</button></div></div>
+    ${res && !IV.running ? ivRejBilanHTML(st) : ''}
     ${contextHTML(view)}
     ${IV.running ? `<div class="empty">Ticket ${esc(lvl1Label())} récupéré. Analyse des documents et génération des User Stories en cours…</div>` : st.length ? `<div class="iv-md">${ivSideHTML(st)}<div class="iv-detail">${ivDetailBarHTML(st)}${storyCardHTML(st[ivSel()], ivSel())}</div></div>` : '<div class="empty">Aucune User Story validée n’a été générée.</div>'}
   </section>`;
