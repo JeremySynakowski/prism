@@ -89,7 +89,7 @@ function homeWeek(d) {
 function homeSprintDay(r) {
   const x = r && !r.need && r.active.find(s => isDate(s.start) && isDate(s.end));
   if (!x) return '';
-  const t = todayS(), len = Math.max(1, workDays(x.start, x.end)), k = Math.min(len, workDays(x.start, t) + 1);
+  const t = todayS(), m = sprTime(x, t), len = Math.max(1, m.len), k = Math.min(len, m.elapsed + 1);   // mêmes chiffres que la carte « Sprint en cours »
   return t >= x.start && t <= x.end ? `jour ${k} sur ${len} du ${esc(x.name)}` : '';
 }
 function homeHello(r) {
