@@ -225,4 +225,27 @@ try {
     Assert-Equal 'synchro : sans configuration, désactivée' (Read-SyncConfig (Join-Path $tmp 'absent.json')) ''
 } finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 
+# --- US rejetées par le PO : forme, texte envoyé à l'IA, filtre à la relance
+$rej = @(ConvertTo-PoRejections @(
+    [pscustomobject]@{ title = 'Payer par virement'; story = 'En tant que client, je veux payer par virement, afin de régler.'; reason = 'big' },
+    [pscustomobject]@{ title = 'Exporter'; story = ''; reason = 'inconnu' },
+    [pscustomobject]@{ title = ''; story = ''; reason = 'dup' },
+    $null))
+Assert-Equal 'rejets PO : entrées vides ignorées' $rej.Count 2
+Assert-Equal 'rejets PO : motif connu gardé' $rej[0].reason 'big'
+Assert-Equal 'rejets PO : motif inconnu vidé' $rej[1].reason ''
+Assert-Equal 'rejets PO : liste absente' @(ConvertTo-PoRejections $null).Count 0
+Assert-Equal 'rejets PO : 30 au plus' @(ConvertTo-PoRejections @(1..40 | ForEach-Object { [pscustomobject]@{ title = "US $_"; story = ''; reason = '' } })).Count 30
+$prompt = Get-PoRejectionPrompt $rej
+Assert-True 'rejets PO : texte IA avec le motif' ($prompt -like '*Payer par virement*motif : trop gros*' -and $prompt -like '*sans motif précisé*')
+Assert-Equal 'rejets PO : rien à dire sans rejet' (Get-PoRejectionPrompt @()) ''
+$cand = @(
+    [pscustomobject]@{ title = 'Payer par Virement !'; story = 'autre texte' },
+    [pscustomobject]@{ title = 'Suivre mes échéances'; story = 'En tant que client, je veux suivre mes échéances' }
+)
+$res = Remove-PoRejectedStories $cand $rej
+Assert-Equal 'rejets PO : US déjà rejetée écartée (casse et ponctuation ignorées)' $res.dropped 1
+Assert-Equal 'rejets PO : les autres US restent' (@($res.kept) | ForEach-Object { $_.title }) 'Suivre mes échéances'
+Assert-Equal 'rejets PO : accents ignorés' (Get-StoryMatchKey 'Régler à l''échéance') 'regler a l echeance'
+
 Complete-Tests

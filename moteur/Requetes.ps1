@@ -495,6 +495,7 @@ function Invoke-AnalyzeRequest {
 
         Write-ProgressEvent $Context 45 2 ("Analyse documentaire terminée : {0} source(s) textuelle(s), {1} image(s), {2} fichier(s) candidat(s) IA." -f $attachmentTexts.Count, $imageParts.Count, $fileParts.Count)
 
+        $poRejections = @(ConvertTo-PoRejections $body.rejectedStories)
         $stories = @()
         $aiUsed = $false
         $contextWarning = ''
@@ -508,7 +509,7 @@ function Invoke-AnalyzeRequest {
                 $aiContext = Build-AiContext $title $key $description $attachmentTexts (Get-AiContextLimit $aiProvider)
                 $contextWarning = $aiContext.Warning
                 if ($contextWarning) { Write-ProgressEvent $Context 54 3 $contextWarning }
-                $aiObject = Invoke-Llm $body.ai $aiContext.Text $imageParts $fileParts
+                $aiObject = Invoke-Llm $body.ai ($aiContext.Text + (Get-PoRejectionPrompt $poRejections)) $imageParts $fileParts
                 Write-ProgressEvent $Context 76 4 'Réponse IA reçue ; structuration des User Stories et critères...'
                 $normalizedAi = Normalize-AiStories $aiObject $title 'IA - Feature + documents + pièces jointes'
                 Write-ProgressEvent $Context 84 5 'Contrôle qualité des User Stories et critères d''acceptation...'
@@ -563,6 +564,13 @@ function Invoke-AnalyzeRequest {
             }
         }
 
+        # US déjà rejetées par le PO lors d'une analyse précédente de la même Feature : jamais reproposées.
+        $previouslyRejected = 0
+        if ($poRejections.Count -gt 0) {
+            $filtered = Remove-PoRejectedStories $stories $poRejections
+            $stories = @($filtered.kept); $previouslyRejected = $filtered.dropped
+        }
+
         if ($tempFolder -and (Test-Path $tempFolder)) {
             Remove-Item $tempFolder -Recurse -Force -ErrorAction SilentlyContinue
         }
@@ -589,6 +597,7 @@ function Invoke-AnalyzeRequest {
             contextWarning = $contextWarning
             qualityRejected = if ($qualityGate) { $qualityGate.rejected.Count } else { 0 }
             qualityRejectedStories = $rejectedView
+            previouslyRejected = $previouslyRejected
             jiraError = $jiraError
             imageDocuments = $imageParts.Count
             fileDocuments = $fileParts.Count
@@ -638,7 +647,10 @@ function Invoke-RegenerateRequest {
 
     try {
         $body = Read-Body $Context.Request | ConvertFrom-Json
-        if (-not ($body.ai -and $body.ai.enabled -and $body.ai.apiKey)) {
+        # « Proposer une remplaçante » (US rejetée par le PO) : l'IA si elle est activée, sinon le moteur local.
+        $replacement = ($body.replacement -eq $true)
+        $useAi = [bool]($body.ai -and $body.ai.enabled -and $body.ai.apiKey)
+        if (-not $useAi -and -not $replacement) {
             throw 'Activez l''analyse IA et renseignez une clé API pour régénérer une story.'
         }
         if (-not $body.story -or ([string]::IsNullOrWhiteSpace([string]$body.story.want) -and [string]::IsNullOrWhiteSpace([string]$body.story.story))) {
@@ -646,7 +658,8 @@ function Invoke-RegenerateRequest {
         }
 
         $splitCount = 0
-        if ($null -ne $body.splitCount -and [string]$body.splitCount -ne '') {
+        if ($replacement) { $splitCount = 0 }
+        elseif ($null -ne $body.splitCount -and [string]$body.splitCount -ne '') {
             $splitCount = [int]$body.splitCount
             if ($splitCount -lt 2 -or $splitCount -gt 6) { throw 'Le nombre d''US du découpage doit être compris entre 2 et 6.' }
         }
@@ -667,27 +680,52 @@ function Invoke-RegenerateRequest {
 
         $current = Format-StoryTemplateText $body.story
         $instruction = ([string]$body.instruction).Trim()
+        $poRejections = @(ConvertTo-PoRejections $body.rejectedStories)
+        $reasonLabel = ''
+        if ($replacement) {
+            $code = ([string]$body.rejectReason).Trim()
+            if ((Get-PoRejectReasons).Contains($code)) { $reasonLabel = [string](Get-PoRejectReasons)[$code] }
+        }
         if (-not $instruction) {
             $instruction = if ($splitCount) { 'aucune consigne particulière : choisis l''axe de découpage le plus pertinent.' } else { 'aucune consigne particulière : propose une meilleure version de cette story.' }
         }
         $others = @($body.otherStories | ForEach-Object { [string]$_ } | Where-Object { $_ })
 
-        if ($splitCount) {
+        if ($replacement) {
+            $request = "`n`n=== DEMANDE D'UNE USER STORY DE REMPLACEMENT ===`n"
+            $request += "Le Product Owner a rejeté la User Story ci-dessous" + $(if ($reasonLabel) { " (motif : $reasonLabel)" } else { " (sans motif précisé)" }) + ". Propose UNE User Story différente qui répond à ce rejet tout en servant la Feature, sans reprendre le périmètre de la story rejetée ni celui des autres stories. Retourne exactement une story dans le tableau stories.`n`n"
+            $request += "STORY REJETÉE (template US) :`n$current`n`n"
+        } elseif ($splitCount) {
             $request = "`n`n=== DEMANDE DE DÉCOUPAGE D'UNE USER STORY TROP GROSSE ===`n"
             $request += "L'utilisateur juge la User Story ci-dessous trop grosse. Découpe-la en exactement $splitCount User Stories plus petites, en appliquant sa consigne et toutes les règles précédentes. Chacune doit être une tranche de valeur livrable et testable seule, sans recouvrement entre elles ni avec les autres stories du découpage. Répartis entre elles les critères d'acceptation de la story d'origine et complète-les si nécessaire, sans rien inventer d'absent des sources. Retourne exactement $splitCount stories dans le tableau stories.`n`n"
         } else {
             $request = "`n`n=== DEMANDE DE RÉGÉNÉRATION D'UNE SEULE USER STORY ===`n"
             $request += "Réécris uniquement la User Story ci-dessous en appliquant la consigne de l'utilisateur et toutes les règles précédentes. Retourne exactement une story dans le tableau stories.`n`n"
         }
-        $request += "STORY ACTUELLE (template US) :`n$current`n`n"
-        $request += "CONSIGNE DE L'UTILISATEUR : $instruction`n`n"
+        if (-not $replacement) {
+            $request += "STORY ACTUELLE (template US) :`n$current`n`n"
+            $request += "CONSIGNE DE L'UTILISATEUR : $instruction`n`n"
+        }
         if ($others.Count -gt 0) {
             $request += "AUTRES STORIES DU DÉCOUPAGE (ne reprends pas leur périmètre) :`n- " + ($others -join "`n- ") + "`n"
         }
 
-        $aiObject = Invoke-Llm $body.ai ($aiContext.Text + $request) $source.ImageParts $source.FileParts
-        $normalized = Normalize-AiStories $aiObject $source.Title $(if ($splitCount) { 'IA - découpage' } else { 'IA - régénération' })
+        $request += (Get-PoRejectionPrompt $poRejections)
+
+        if ($useAi) {
+            $aiObject = Invoke-Llm $body.ai ($aiContext.Text + $request) $source.ImageParts $source.FileParts
+            $normalized = Normalize-AiStories $aiObject $source.Title $(if ($replacement) { 'IA - remplaçante' } elseif ($splitCount) { 'IA - découpage' } else { 'IA - régénération' })
+        } else {
+            $normalized = Build-LocalStories $source.Title $source.Description $source.AttachmentTexts
+        }
         $gate = Invoke-StoryQualityGate $normalized $source.Title
+        if ($replacement) {
+            # Jamais une US déjà présente dans le découpage, ni la rejetée, ni une rejetée avant elle.
+            $known = @($poRejections) + @([pscustomobject]@{ title = ''; story = [string]$body.story.story }) + @([pscustomobject]@{ title = [string]$body.story.title; story = '' }) + @($others | ForEach-Object { [pscustomobject]@{ title = ''; story = $_ } })
+            $fresh = Remove-PoRejectedStories @($gate.accepted) $known
+            $gate = [pscustomobject]@{ accepted = $fresh.kept; rejected = $gate.rejected }
+            if (@($gate.accepted).Count -eq 0 -and -not $useAi) { throw 'Le moteur local n''a pas d''autre US à proposer pour cette Feature : activez l''analyse IA pour obtenir une remplaçante.' }
+        }
 
         if ($splitCount) {
             $parts = @($gate.accepted)
@@ -708,7 +746,7 @@ function Invoke-RegenerateRequest {
             $reasons = Get-QualityRejectionSummary $gate.rejected
             throw "La story régénérée n'a pas passé le contrôle qualité. $reasons"
         }
-        $story.id = [string]$body.story.id
+        $story.id = if ($replacement) { '' } else { [string]$body.story.id }
 
         Send-Json $Context ([ordered]@{ ok = $true; story = $story; warning = $warning })
     } catch {

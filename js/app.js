@@ -274,6 +274,7 @@ document.addEventListener('change', async e => {
   if (d.map) { mapChange(el); return; }
   if (d.ivpick) { if (el.value) { IV.input = el.value; IV.picked = {}; } render(); return; }
   if (d.ivdoc) { IV.picked[d.ivdoc] = el.checked; return; }
+  if (d.ivrej) { ivSetReason(Number(d.ivrej) - 1, el.value); return; }
   if (el.id === 'file-ivdocs') {
     const before = new Set(S.docs.map(x => x.id));
     await addFiles([...el.files].filter(f => { if (f.size > 20 * 1024 * 1024) { toast(`${f.name} dépasse 20 Mo`, 'err'); return false; } return true; }), ivKey() || null);

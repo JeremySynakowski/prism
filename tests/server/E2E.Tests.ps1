@@ -151,6 +151,12 @@ try {
     Assert-True 'contexte IA : Feature + pièce jointe + document' ($r1.Text -match 'Règle R7' -and $r1.Text -match 'Règle R12' -and $r1.Text -match 'trois fois sans frais')
     $u1 = $a.stories[0]; $u2 = $a.stories[1]
     if ($env:OPO_DUMP) { [IO.File]::WriteAllText((Join-Path $env:OPO_DUMP 'analyze.ndjson'), $raw.Text, (New-Object Text.UTF8Encoding($false))) }
+    $desc = "Le salarié doit pouvoir saisir une demande de congés en indiquant la date de début et la date de fin."
+    $l1 = (Call POST '/api/invest/analyze' @{ input = $desc; ai = @{ enabled = $false }; documents = @() }).Data.data
+    $l2 = (Call POST '/api/invest/analyze' @{ input = $desc; ai = @{ enabled = $false }; documents = @(); rejectedStories = @(@{ title = [string]$l1.stories[0].title; story = [string]$l1.stories[0].story; reason = 'big' }) }).Data.data
+    Assert-True 'relance : US déjà rejetée par le PO non reproposée' ($l2.previouslyRejected -eq 1 -and @($l2.stories).Count -eq (@($l1.stories).Count - 1)) "dropped=$($l2.previouslyRejected)"
+    $r = (Call POST '/api/invest/regenerate' @{ analysisId = $a.analysisId; story = $u1; otherStories = @($u2.story); replacement = $true; rejectReason = 'covered'; rejectedStories = @(); ai = @{ enabled = $false } }).Data
+    Assert-True 'remplaçante sans IA : moteur local, jamais une US déjà présente' (($r.ok -and $r.story.title -ne $u1.title -and $r.story.title -ne $u2.title) -or (-not $r.ok -and $r.error -match 'pas d.autre US')) "error=$($r.error)"
     $r = (Call POST '/api/invest/regenerate' @{ analysisId = $a.analysisId; story = $u1; otherStories = @($u2.story); instruction = 'Ajoute le cas du refus bancaire'; ai = $ai }).Data
     if ($env:OPO_DUMP) { [IO.File]::WriteAllText((Join-Path $env:OPO_DUMP 'regenerate.json'), ($r | ConvertTo-Json -Depth 30 -Compress), (New-Object Text.UTF8Encoding($false))) }
     Assert-True 'régénération' ($r.ok -and $r.story.title -and @($r.story.scenarios).Count -ge 1) "error=$($r.error)"

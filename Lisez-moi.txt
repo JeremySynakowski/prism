@@ -432,6 +432,16 @@ WSJF (PRIORISATION)
   conservée avec l'analyse (30 US au plus) ; une analyse plus ancienne
   affiche « Non conservé pour cette analyse (relancez-la) ». Rien n'est
   envoyé à Jira.
+  Quand vous rejetez vous-même une US, vous pouvez indiquer un motif
+  (facultatif) dans la liste de sa carte : hors périmètre, doublon, trop
+  gros, pas de valeur, déjà couvert ailleurs, autre. Un bilan par motif
+  s'affiche au-dessus des US. « Proposer une remplaçante » ajoute une
+  autre US à valider (IA si activée, sinon moteur local) sans toucher à
+  celle que vous avez rejetée ; le bouton n'existe pas pour « hors
+  périmètre » et « doublon ». Si vous relancez le découpage de la même
+  Feature, vos rejets (avec leur motif) sont mémorisés : l'IA est
+  prévenue et une US qui reprend le titre ou le texte d'une US rejetée
+  n'est pas reproposée (30 rejets au plus). Rien n'est envoyé à Jira.
 - « Ordre WSJF » reclasse la liste ; la colonne « Rang WSJF » montre
   l'écart avec le rang Jira (▲ à remonter, ▼ à descendre), dans la
   famille (ou dans le groupe du parent pour les stories).
