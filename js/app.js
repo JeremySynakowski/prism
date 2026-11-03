@@ -135,6 +135,7 @@ const ACT = {
   'iv-csv': () => ivCsv(),
   'iv-open': a => ivOpen(a.dataset.k),
   'iv-finish': () => ivFinish(),
+  'iv-link': a => ivLink(a.dataset.k),
   'iv-reopen': a => ivReopen(a.dataset.id),
   'ivc-view': a => ivcView(a.dataset.id),
   'ivc-copy': a => ivcCopy(a.dataset.id, +a.dataset.index, a.dataset.op),
