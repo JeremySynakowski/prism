@@ -573,7 +573,7 @@ function viewInvest() {
   const a = S.settings.ai, prov = AI_PROVIDERS[a.provider] || AI_PROVIDERS.custom, key = ivKey();
   const feats = ordered().filter(i => i.level >= 1 && !i.subtask);
   const view = IV.early && IV.running ? IV.early : IV.cur && IV.cur.result;
-  const hist = Object.values(S.analyses).filter(x => x && Array.isArray(x.stories)).sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt)));
+  const hist = Object.values(S.analyses).filter(x => x && Array.isArray(x.stories) && !ivcOpenFor(x.featureKey)).sort((x, y) => String(y.savedAt).localeCompare(String(x.savedAt)));
   return `${pageHead({ title: `Découpage INVEST d’un ticket ${lvl1Label()}`, help: IV_HELP_BTN,
     actions: `<label class="chk iv-switch"><input type="checkbox" data-ivai="enabled" ${a.enabled ? 'checked' : ''} ${IV.running ? 'disabled' : ''}> Activer l’analyse IA avancée</label>`,
     sub: `Transforme un ticket ${esc(lvl1Label())} de Jira (ou une description) en User Stories au format du template de l’équipe, à copier-coller dans Jira ou à importer en CSV. Sans IA, un moteur local fait un premier découpage.` })}
@@ -611,7 +611,7 @@ function viewInvest() {
   <div id="iv-results">${ivResultsHTML()}</div>
   ${hist.length ? `<section class="panel"><h3>Analyses enregistrées <span class="muted">(${hist.length})</span></h3><div class="tablewrap"><table class="grid"><tbody>
     ${hist.map(h => { const cc = { accepted: 0, rejected: 0 }; h.stories.forEach(x => { if (cc[x.reviewStatus] !== undefined) cc[x.reviewStatus]++; }); return `<tr><td class="key">${esc(h.featureKey.startsWith('libre:') ? 'libre' : h.featureKey)}</td><td>${esc((h.result && h.result.title) || '')}</td><td class="muted">${h.stories.length} US · ${plural(cc.accepted, 'acceptée')} · ${plural(cc.rejected, 'rejetée')}</td><td class="muted">${new Date(h.savedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td>
-      <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="iv-open" data-k="${esc(h.featureKey)}">Ouvrir</button> ${ivcOpenFor(h.featureKey) ? '<span class="muted" title="Un découpage terminé ne se supprime pas : rouvrez-le d’abord">Terminé</span>' : `<button class="btn small danger" data-act="iv-del" data-k="${esc(h.featureKey)}">Supprimer</button>`}</td></tr>`; }).join('')}
+      <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="iv-open" data-k="${esc(h.featureKey)}">Ouvrir</button> <button class="btn small danger" data-act="iv-del" data-k="${esc(h.featureKey)}">Supprimer</button></td></tr>`; }).join('')}
   </tbody></table></div></section>` : ''}
   ${ivcHistHTML()}`;
 }
