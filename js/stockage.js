@@ -123,7 +123,9 @@ function itwClean(v) {
 /* Événements de sprint : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
    plans : [{ sprint, goal, avail, keys, committed }], un par nom de sprint (le premier gardé en cas de doublon) ;
    avail : disponibilité de l'équipe en % (0 à 200, 100 par défaut) ; keys : clés Jira proposées ;
-   committed : engagement figé à la fin du planning, { at, goal, items: [{ key, sp }] }, ou null.
+   committed : engagement figé à la fin du planning, { at, goal, items: [{ key, sp }] }, ou null ;
+   validatedAt / reopenedAt : « Valider la séance » (ISO) et « Rouvrir la séance… » (ISO), '' si absents (données anciennes) ;
+   séance verrouillée quand validatedAt est posé et reopenedAt vide (plLocked, planning.js).
    reviews : [{ sprint, verdict, note, feedback }], un par nom de sprint ; verdict : objectif atteint (met), en partie
    (partial), non atteint (missed) ou '' ; feedback : retours des parties prenantes [{ id, text, kind, key }],
    kind : idea (idée pour le backlog), prio (priorité à revoir) ou note (remarque) ; key : ticket concerné ou '' */
@@ -135,7 +137,7 @@ function scrumClean(v) {
       const a = num(p.avail), c = o(p.committed) ? p.committed : null;
       return { sprint: p.sprint.slice(0, 120), goal: str(p.goal, 2000), avail: a === null ? 100 : Math.min(200, Math.max(0, Math.round(a))), keys: keys(p.keys),
         committed: c ? { at: isDate(c.at) ? c.at : '', goal: str(c.goal, 2000), items: (Array.isArray(c.items) ? c.items : []).filter(x => o(x) && typeof x.key === 'string' && x.key)
-          .map(x => ({ key: x.key, sp: num(x.sp) })) } : null };
+          .map(x => ({ key: x.key, sp: num(x.sp) })) } : null, validatedAt: str(p.validatedAt, 40), reopenedAt: str(p.reopenedAt, 40) };
     });
   const seenR = new Set(), reviews = (o(v) && Array.isArray(v.reviews) ? v.reviews : []).filter(r => o(r) && typeof r.sprint === 'string' && r.sprint.trim())
     .filter(r => !seenR.has(r.sprint) && seenR.add(r.sprint)).map(r => ({ sprint: r.sprint.slice(0, 120), verdict: ['met', 'partial', 'missed'].includes(r.verdict) ? r.verdict : '',

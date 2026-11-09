@@ -246,7 +246,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Réglages : releases de la story map, plus de « tranche »', !/tranche/i.test(await p.textContent('#view')) && (await p.textContent('#view')).includes('Releases de la story map'));
   await tab('jira');
   const jt = await p.textContent('.panel:has(h2:text-is("Connexion à Jira Cloud")) .sub');
-  ok('Jira : la connexion annonce aussi la mise à jour du sprint (Figer l’engagement)', jt.includes('Envoyer vers Jira') && jt.includes('Figer l’engagement') && jt.includes('sprint'), jt);
+  ok('Jira : la connexion annonce aussi la mise à jour du sprint (Valider la séance)', jt.includes('Envoyer vers Jira') && jt.includes('Valider la séance') && jt.includes('sprint'), jt);
   await tab('discovery');
   await p.locator('[data-act="disc-new"]').first().click();
   const jb = (await p.textContent('#disc-job')).trim();

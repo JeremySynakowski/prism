@@ -62,10 +62,10 @@ const TD_RULES = [
     if (k === null || k > TD_PLAN_BEFORE || k < -TD_PLAN_AFTER) return null;
     if (!f) return tdRem('planning', `après ${c.r.active[0].name}`, { text: 'Créer le prochain sprint dans Jira, puis préparer le sprint planning', due: c.J,
       sub: 'Aucun sprint à venir dans les tickets lus.', go: tdGo('goto', 'Préparer', { tab: 'planning' }) });
-    const p = plOf(f.name), com = p && p.committed, goal = (p && p.goal) || (sprintIndex().get(f.name) || {}).goal;
+    const p = plOf(f.name), goal = (p && p.goal) || (sprintIndex().get(f.name) || {}).goal;
     const sub = [f.notReady.length ? tdNotReady(f.notReady.length) : '', goal ? '' : 'objectif non saisi'].filter(Boolean).join(' · ');
-    return tdRem('planning', f.name, { text: `Préparer le sprint planning du ${f.name}`, due: c.J, sub: com ? '' : sub,
-      done: com ? `Engagement figé le ${tdShort(com.at)}` : '', go: tdGo('pl-open', 'Préparer', { name: f.name }) }); } },
+    return tdRem('planning', f.name, { text: `Préparer le sprint planning du ${f.name}`, due: c.J, sub: plLocked(p) ? '' : sub,
+      done: plLocked(p) ? `Séance validée le ${scrDate(p.validatedAt)}` : '', go: tdGo('pl-open', 'Préparer', { name: f.name }) }); } },
   // R2 : engagement figé mais sprint Jira différent : le planning propose la mise à jour (aperçu et confirmation, écriture existante)
   { id: 'jira-sprint', test: c => {
     const idx = sprintIndex();

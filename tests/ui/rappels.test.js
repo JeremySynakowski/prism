@@ -75,11 +75,17 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Rappel marqué d’une icône, hors de la liste des tâches saisies', await p.locator(`#home-todo [data-td-auto="${PL}"] svg`).count() >= 1
     && await p.locator('#home-todo input[type="checkbox"]').count() === 0);
   await p.screenshot({ path: SHOT + '/rappels.png' });
-  // Coche automatique : engagement figé
+  // Coche automatique : séance validée (un engagement sans validation de séance ne coche pas)
   await p.evaluate(() => { plEnsure('Sprint 13').committed = { at: todayS(), goal: '', items: [{ key: 'PAY-113', sp: 5 }] }; render(); });
+  ok('Engagement sans validation de séance : rappel toujours à faire', !(await one(PL)).done);
+  await p.evaluate(() => { plEnsure('Sprint 13').validatedAt = new Date().toISOString(); render(); });
   x = await one(PL);
-  ok('Engagement figé : rappel coché tout seul, barré, avec sa preuve, sans boutons', x.done && x.sub === `Engagement figé le ${short(t)}` && x.btns.length === 0
+  ok('Séance validée : rappel coché tout seul, barré, avec sa preuve, sans boutons', x.done && /^Séance validée le \d{1,2} [^ ]+ \d{4}$/.test(x.sub) && x.btns.length === 0
     && await p.locator(`#home-todo [data-td-auto="${PL}"] s`).count() === 1, JSON.stringify(x));
+  await p.evaluate(() => { plEnsure('Sprint 13').reopenedAt = new Date().toISOString(); render(); });
+  ok('Séance rouverte : le rappel revient', !(await one(PL)).done);
+  await p.evaluate(() => { const q = plEnsure('Sprint 13'); q.validatedAt = new Date().toISOString(); q.reopenedAt = ''; render(); });
+  ok('Séance validée de nouveau : rappel coché', (await one(PL)).done);
   await setup(sp(9, -2)); await p.evaluate(() => { plEnsure('Sprint 13').committed = { at: todayS(), goal: '', items: [] }; render(); });
   ok('Après la fenêtre (J+2), même coché : disparu', !(await has(PL)));
   // Repli sur la fin du sprint en cours quand le sprint à venir n'a pas de date de début

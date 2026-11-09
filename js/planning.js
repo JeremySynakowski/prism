@@ -7,14 +7,20 @@
    story points, liens) et la vélocité de la prévision de release ; la préparation reste dans Prism (S.scrum.plans,
    voir scrumClean dans stockage.js). Un ticket hors candidats (autre sprint, autre type) s'ajoute par sa clé ou par
    recherche parmi les tickets lus.
-   « Figer l'engagement » garde la proposition retenue (clés, points, objectif) pour la comparer à ce qui sera livré,
-   puis, si le sprint Jira diffère, propose de le mettre à jour après aperçu et confirmation : tickets placés dans le
+   « Valider la séance » garde la proposition retenue (clés, points, objectif) pour la comparer à ce qui sera livré et la
+   fige (objectif, disponibilité, tickets : plLocked, jusqu'à « Rouvrir la séance… »), puis, si le sprint Jira diffère, propose de le mettre à jour après aperçu et confirmation : tickets placés dans le
    sprint, ou renvoyés dans le backlog Jira (POST /api/jira/sprint, deuxième et dernière écriture vers Jira avec le WSJF).
    ===================================================================== */
 const PL = { sel: null, more: 0 };   // sprint affiché ; pages de tickets candidats en plus
 const PL_PAGE = 30;
 const plPlans = () => S.scrum.plans;
 const plOf = name => plPlans().find(p => p.sprint === name) || null;
+// Séance validée : p.validatedAt posé (ISO), pas rouverte depuis (p.reopenedAt vide). Un engagement sans validatedAt (version
+// précédente) n'est pas verrouillé. Une réouverture garde committed et validatedAt jusqu'à la nouvelle validation.
+const plLocked = p => !!(p && p.validatedAt && !p.reopenedAt);
+// Après la fenêtre de mise à jour du sprint Jira, le focus revient sur le bandeau de la séance (sinon il se perd sur la page)
+function plFocusBanner() { const b = $('#planning-banner'); if (b) b.focus(); }
+function plFrozen() { toast('Séance validée : rouvrez-la pour modifier', 'err'); }
 const plIn = (i, name) => (i.sprints || []).some(s => s.name === name);
 // Ticket déjà prévu dans un autre sprint en cours ou à venir : pas candidat (sauf s'il est déjà proposé)
 const plOthers = (i, name) => (i.sprints || []).filter(s => s.name !== name && (s.state === 'active' || s.state === 'future')).map(s => s.name);
@@ -66,10 +72,11 @@ function plOpen(name) { PL.sel = name; PL.more = 0; drawerKey = null; $('#drawer
 function plNew() {
   const el = $('#pl-new'), name = el ? el.value.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
   if (!name) return toast('Indiquez le nom du sprint, tel qu’il sera dans Jira (ex. Sprint 15)', 'err');
-  plEnsure(name); PL.sel = name; PL.more = 0; save(); render();
+  if (!plOf(name)) plEnsure(name); PL.sel = name; PL.more = 0; save(); render();
 }
 function plToggle(k, on) {
   const s = plCur(); if (!s) return;
+  if (plLocked(plOf(s.name))) return plFrozen();
   const p = plEnsure(s.name), set = new Set(p.keys);
   if (on) set.add(k); else set.delete(k);
   const pos = new Map(S.order.map((x, n) => [x, n]));
@@ -78,19 +85,48 @@ function plToggle(k, on) {
 }
 function plFromJira() {
   const s = plCur(); if (!s) return;
+  if (plLocked(plOf(s.name))) return plFrozen();
   plEnsure(s.name).keys = plJiraKeys(s.name); save(); render(); toast('Proposition reprise du sprint Jira', 'ok');
 }
 function plGoalJira() {
   const s = plCur(); if (!s || !s.goal) return;
+  if (plLocked(plOf(s.name))) return plFrozen();
   plEnsure(s.name).goal = s.goal; save(); render();
 }
+// « Valider la séance » : instantané de l'engagement (committed), puis objectif, disponibilité et tickets figés ; enchaîne la
+// proposition de mise à jour du sprint Jira (plSync, mêmes contrôles, aucune nouvelle écriture). Rouvrable (plReopen).
 async function plCommit() {
   const s = plCur(); if (!s) return;
   const m = plModel(s), p = plEnsure(s.name);
+  if (plLocked(p)) return plFrozen();
   if (!m.sel.length) return toast('Cochez d’abord les tickets proposés pour ce sprint', 'err');
-  if (p.committed && !await confirmBox(`Remplacer l’engagement figé le ${frDate(p.committed.at)} par la proposition actuelle (${plural(m.sel.length, 'ticket')}, ${sprPt(m.pts)}) ?`)) return;
-  p.committed = { at: todayS(), goal: p.goal, items: m.sel.map(x => ({ key: x.i.key, sp: num(x.i.sp) })) };
-  save(); render(); toast(`Engagement figé : ${plural(m.sel.length, 'ticket')}, ${sprPt(m.pts)}`, 'ok');
+  save();   // une frappe en attente (saveSoon) est écrite avant de poser le verrou
+  const goal = String(p.goal || '').trim(), jiraDiff = m.toAdd.length || m.notProposed.length;
+  const warn = [m.notReady.length ? `${plural(m.notReady.length, 'ticket')} pas prêt${m.notReady.length > 1 ? 's' : ''} (DoR)` : '', m.verdict === 'over' ? 'capacité dépassée' : '', goal ? '' : 'objectif non saisi',
+    jiraDiff ? `le sprint Jira diffère (${[m.toAdd.length ? `${m.toAdd.length} à ajouter` : '', m.notProposed.length ? `${m.notProposed.length} à retirer` : ''].filter(Boolean).join(', ')})` : ''].filter(Boolean);
+  if (!await confirmBox(`Valider la séance du ${s.name} ?\n\n${plural(m.sel.length, 'ticket')}, ${sprPt(m.pts)} · objectif ${goal ? `« ${goal} »` : 'non saisi'} · disponibilité ${m.cap.avail} %.\n${warn.length ? `\n${warn.map(w => 'Attention : ' + w).join('\n')}\n` : ''}\nObjectif, disponibilité et tickets seront figés. Vous pourrez rouvrir la séance.`)) return;
+  const cur = plCur(); if (!cur || cur.name !== s.name || plLocked(plOf(s.name))) return;
+  const m2 = plModel(cur); if (!m2.sel.length) return;
+  p.committed = { at: todayS(), goal: p.goal, items: m2.sel.map(x => ({ key: x.i.key, sp: num(x.i.sp) })) };
+  p.validatedAt = new Date().toISOString(); p.reopenedAt = '';
+  save(); render();
+  const b = $('#planning-banner'); if (b) b.focus();
+  toast(`Séance validée : ${plural(m2.sel.length, 'ticket')}, ${sprPt(m2.pts)}`, 'ok');
+  plSync(cur, m2);
+}
+async function plReopen() {
+  const s = plCur(), p = s && plOf(s.name); if (!p || !plLocked(p)) return;
+  if (!await confirmBox(`Rouvrir la séance du ${s.name}, validée le ${scrDate(p.validatedAt)} ?\n\nObjectif, disponibilité et tickets redeviendront modifiables. L’engagement actuel reste la référence du suivi et de la review jusqu’à la prochaine validation ; la réouverture est tracée.`)) return;
+  const q = plOf(s.name); if (!plLocked(q)) return;
+  q.reopenedAt = new Date().toISOString(); save(); render();
+  const g = $('#pl-goal'); if (g) g.focus();
+  toast('Séance rouverte : elle est de nouveau modifiable', 'ok');
+}
+// Relance de la mise à jour du sprint Jira d'une séance validée (id du sprint absent, Jira injoignable, annulation : plus besoin de valider à nouveau)
+function plSyncNow() {
+  const s = plCur(); if (!s || !plLocked(plOf(s.name))) return;
+  const m = plModel(s);
+  if (!m.toAdd.length && !m.notProposed.length) return toast('Le sprint Jira est déjà à jour', 'ok');
   plSync(s, m);
 }
 
@@ -108,6 +144,7 @@ function plFindHTML(q) {
 }
 function plAdd(raw) {
   const s = plCur(); if (!s) return;
+  if (plLocked(plOf(s.name))) return plFrozen();
   const q = String(raw || '').trim(), k = q.toUpperCase();
   if (!q) return toast('Saisissez la clé d’un ticket (ex. PAY-123) ou cherchez-le par son titre', 'err');
   if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(k)) {
@@ -128,22 +165,22 @@ function plSync(s, m) {
   const add = m.toAdd, rem = m.notProposed;
   if (!add.length && !rem.length) return;
   const x = sprintIndex().get(s.name);
-  if (!x || !x.id) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>L’engagement est figé dans Prism.</p>
-    ${x ? `<p>Prism ne connaît pas encore l’identifiant du sprint « ${esc(s.name)} » dans Jira : <b>relisez le backlog (« Synchroniser »), puis figez à nouveau</b> pour mettre le sprint à jour.</p>`
-      : `<p>Le sprint « ${esc(s.name)} » n’existe pas dans les tickets lus, et Prism ne crée pas de sprint. <b>Créez le sprint dans Jira, relisez le backlog, puis figez à nouveau.</b></p>
-        <p class="muted">Prism reconnaît un sprint par les tickets qui y sont : placez-y au moins un ticket dans Jira avant de relire.</p>`}</div>`);
+  if (!x || !x.id) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>La séance est validée dans Prism.</p>
+    ${x ? `<p>Prism ne connaît pas encore l’identifiant du sprint « ${esc(s.name)} » dans Jira : <b>relisez le backlog (« Synchroniser »), puis cliquez sur « Mettre à jour Jira… »</b> pour mettre le sprint à jour.</p>`
+      : `<p>Le sprint « ${esc(s.name)} » n’existe pas dans les tickets lus, et Prism ne crée pas de sprint. <b>Créez le sprint dans Jira, relisez le backlog, puis cliquez sur « Mettre à jour Jira… ».</b></p>
+        <p class="muted">Prism reconnaît un sprint par les tickets qui y sont : placez-y au moins un ticket dans Jira avant de relire.</p>`}</div>`, [{ label: 'Fermer' }], plFocusBanner);
   const li = k => { const i = iss(k), o = i ? plOthers(i, s.name) : []; return `<li><b>${esc(k)}</b> ${esc(short(i ? i.summary : '', 70))}${o.length ? ` <span class="muted">(actuellement dans ${esc(o.join(', '))})</span>` : ''}</li>`; };
   const lists = `${add.length ? `<h4>À ajouter au sprint ${esc(s.name)} dans Jira (${add.length})</h4><ul>${add.map(li).join('')}</ul>` : ''}
     ${rem.length ? `<h4>À retirer du sprint ${esc(s.name)} (retour au backlog Jira) (${rem.length})</h4><ul>${rem.map(li).join('')}</ul>` : ''}`;
-  if (!jiraSess.authenticated) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>L’engagement est figé dans Prism, mais le sprint Jira diffère.
-    <b>Connectez-vous à Jira (onglet Jira), puis figez à nouveau</b> pour le mettre à jour.</p>${lists}</div>`);
-  const md = modal('Mettre à jour le sprint dans Jira', `<div id="pl-sync"><p>L’engagement est figé dans Prism. Le sprint « ${esc(s.name)} » diffère dans Jira : le mettre à jour ?</p>
+  if (!jiraSess.authenticated) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>La séance est validée dans Prism, mais le sprint Jira diffère.
+    <b>Connectez-vous à Jira (onglet Jira), puis cliquez sur « Mettre à jour Jira… »</b> pour le mettre à jour.</p>${lists}</div>`, [{ label: 'Fermer' }], plFocusBanner);
+  const md = modal('Mettre à jour le sprint dans Jira', `<div id="pl-sync"><p>La séance est validée dans Prism. Le sprint « ${esc(s.name)} » diffère dans Jira : le mettre à jour ?</p>
     ${x.state === 'active' ? '<div class="hint">Ce sprint est en cours : le modifier change son périmètre, visible dans les rapports de sprint de Jira.</div>' : ''}
     <div style="max-height:50vh;overflow:auto">${lists}</div>
-    <p class="muted">Seul le sprint de ces tickets change dans Jira : ni l’ordre du backlog, ni aucun autre champ. Annuler n’envoie rien : l’engagement reste figé dans Prism.</p></div>`, [
+    <p class="muted">Seul le sprint de ces tickets change dans Jira : ni l’ordre du backlog, ni aucun autre champ. Annuler n’envoie rien : la séance reste validée dans Prism, « Mettre à jour Jira… » relance l’aperçu.</p></div>`, [
     { label: 'Annuler' },
     { label: 'Mettre à jour Jira', cls: 'primary', act: () => plSend(s, x, add, rem, md) },
-  ]);
+  ], plFocusBanner);
 }
 async function plSend(s, x, add, rem, md) {
   const body = $('.body', md), done = [], failed = [];
@@ -162,7 +199,7 @@ async function plSend(s, x, add, rem, md) {
     }
     if (!r.data || !r.data.ok) {
       [...a, ...b].forEach(k => failed.push({ key: k, error: (r.data && r.data.error) || `Erreur ${r.status}` }));
-      if (r.status === 401) { jiraSess.authenticated = false; stop = 'Session Jira absente ou expirée : connectez-vous dans l’onglet Jira, puis figez à nouveau.'; break; }
+      if (r.status === 401) { jiraSess.authenticated = false; stop = 'Session Jira absente ou expirée : connectez-vous dans l’onglet Jira, puis relancez « Mettre à jour Jira… ».'; break; }
       continue;
     }
     r.data.results.forEach(y => (y.ok ? done : failed).push(y));
@@ -179,23 +216,27 @@ async function plSend(s, x, add, rem, md) {
   save(); render();
   modal('Sprint mis à jour dans Jira', `<div id="pl-sync-res">${stop ? `<div class="errbox">${esc(stop)}</div>` : ''}<p>${plural(done.length, 'ticket')} mis à jour dans Jira.</p>
     ${failed.length ? `<p>${plural(failed.length, 'ticket')} non mis à jour :</p><ul>${failed.map(y => `<li><b>${esc(y.key)}</b> : ${esc(y.error)}</li>`).join('')}</ul>` : ''}
-    <p class="muted">Relisez le backlog (« Synchroniser ») pour vérifier le sprint dans Jira.</p></div>`);
+    <p class="muted">Relisez le backlog (« Synchroniser ») pour vérifier le sprint dans Jira.</p></div>`, [{ label: 'Fermer' }], plFocusBanner);
 }
 async function plDelete() {
   const s = plCur(), p = s && plOf(s.name); if (!p) return;
+  if (plLocked(p)) return plFrozen();
   if (!await confirmBox(`Effacer la préparation du sprint « ${s.name} » (objectif, disponibilité, proposition${p.committed ? ', engagement figé' : ''}) ?\nJira n’est pas concerné.`)) return;
+  if (plLocked(plOf(s.name))) return;
   S.scrum.plans = plPlans().filter(x => x !== p); save(); render();
 }
 function plChange(el) {
   const k = el.dataset.pl;
   if (k === 'sprint') { PL.sel = el.value; PL.more = 0; render(); return; }
   const s = plCur(); if (!s) return;
+  if (plLocked(plOf(s.name)) && (k === 'avail' || k === 'goal')) { plFrozen(); render(); return; }
   if (k === 'avail') { const v = num(el.value); plEnsure(s.name).avail = v === null ? 100 : Math.min(200, Math.max(0, Math.round(v))); save(); render(); return; }
   if (k === 'goal') save();
 }
 function plInput(el) {
   if (el.dataset.pl === 'add') { const r = $('#pl-add-res'); if (r) r.innerHTML = plFindHTML(el.value); return; }
   const s = plCur(); if (!s || el.dataset.pl !== 'goal') return;
+  if (plLocked(plOf(s.name))) return;
   plEnsure(s.name).goal = el.value.slice(0, 2000); saveSoon();
 }
 // Plan à partager (courriel, Teams, Confluence) : objectif, capacité, tickets proposés, points d'attention
@@ -219,7 +260,7 @@ function plCopy() {
 }
 
 /* ---- Aide « Comment ça marche ? » (fenêtre à sommaire helpModal, discovery.js) ---- */
-const PL_HELP_BTN = '<button class="btn small disc-help-btn" data-act="pl-help" title="Le rôle du PO, la capacité, la proposition, l’engagement">Comment ça marche ?</button>';
+const PL_HELP_BTN = '<button class="btn small disc-help-btn" data-act="pl-help" title="Le rôle du PO, la capacité, la proposition, la validation de la séance">Comment ça marche ?</button>';
 const PL_HELP = () => [
   ['role', 'Le rôle du PO', `<p>Au sprint planning, le PO arrive avec <b>un objectif de sprint</b> (pourquoi ce sprint a de la valeur) et <b>une proposition de tickets</b>, pris en haut du backlog ordonné. L’équipe choisit ce qu’elle peut faire : c’est elle qui s’engage.</p>
     <p>Cet onglet prépare cette proposition avant la réunion et la projette pendant : objectif, capacité, tickets, points d’attention.</p>`],
@@ -229,18 +270,19 @@ const PL_HELP = () => [
     <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster (ou « Retirer ») ; les tickets sont rangés sous leur Epic, du WSJF le plus haut au plus bas ; le cumul des points suit l’ordre affiché, de la première à la dernière ligne, et montre où la capacité est dépassée.</li>
     <li>Un ticket hors de la liste (déjà dans un autre sprint, d’un autre type…) s’ajoute par sa clé (ex. PAY-123) ou en le cherchant par son titre parmi les tickets lus, dans « Ajouter un ticket ». Les sous-tâches suivent leur ticket parent.</li>
     <li>Un ticket « pas prêt » ne respecte pas la Definition of Ready (règles du panneau « Prochain sprint » : estimé, rattaché à un parent, non bloqué…) : à régler avant de s’engager.</li></ul>`],
-  ['engagement', 'L’engagement', `<p>À la fin de la réunion, <b>« Figer l’engagement »</b> garde la proposition retenue (tickets, points, objectif) à la date du jour. Elle servira à comparer ce qui était prévu à ce qui a été livré.</p>
-    <p>« Copier le plan » donne un texte à envoyer aux parties prenantes.</p>`],
+  ['engagement', 'Valider la séance', `<p>À la fin de la réunion, <b>« Valider la séance »</b> (après confirmation, avec les points d’attention : tickets pas prêts, capacité dépassée, objectif absent, sprint Jira différent) garde la proposition retenue (tickets, points, objectif) à la date du jour : elle servira à comparer ce qui était prévu à ce qui a été livré. Objectif, disponibilité et tickets sont alors <b>figés</b> : champs en lecture seule, cases et ajout retirés.</p>
+    <p><b>« Rouvrir la séance… »</b> (après confirmation) les rend de nouveau modifiables ; l’engagement précédent reste la référence du suivi et de la review jusqu’à la nouvelle validation, et la réouverture est tracée. Seul ce poste fige : un poste qui n’a pas cette version ignore le verrou.</p>
+    <p>« Copier le plan » reste possible séance validée : il donne un texte à envoyer aux parties prenantes.</p>`],
   ['jira', 'Et Jira ?', `<p>Prism indique les écarts avec le sprint Jira (« à placer dans le sprint Jira », « dans le sprint Jira mais pas proposés »).</p>
-    <p>Quand vous figez l’engagement et que le sprint Jira diffère, Prism affiche un <b>aperçu</b> : les tickets à ajouter au sprint dans Jira, et ceux à en retirer (renvoyés dans le backlog Jira). <b>« Mettre à jour Jira »</b> les déplace, puis donne le résultat ticket par ticket ; <b>« Annuler »</b> n’envoie rien, l’engagement reste figé dans Prism.</p>
+    <p>Quand vous validez la séance et que le sprint Jira diffère, Prism affiche un <b>aperçu</b> : les tickets à ajouter au sprint dans Jira, et ceux à en retirer (renvoyés dans le backlog Jira). <b>« Mettre à jour Jira »</b> les déplace, puis donne le résultat ticket par ticket ; <b>« Annuler »</b> n’envoie rien, la séance reste validée dans Prism ; <b>« Mettre à jour Jira… »</b>, dans le bandeau de la séance, relance l’aperçu (sans valider à nouveau).</p>
     <p>Seul le sprint des tickets change : ni l’ordre du backlog, ni aucun autre champ. Avec l’envoi des notes WSJF, c’est la seule écriture de Prism dans Jira. Relisez ensuite le backlog (« Synchroniser ») pour vérifier.</p>
-    <p>Prism ne crée pas de sprint. Un sprint pas encore créé dans Jira (ou encore vide) peut être préparé sous son nom : il sera reconnu dès que des tickets y seront placés ; créez-le dans Jira, relisez le backlog, puis figez à nouveau.</p>`],
+    <p>Prism ne crée pas de sprint. Un sprint pas encore créé dans Jira (ou encore vide) peut être préparé sous son nom : il sera reconnu dès que des tickets y seront placés ; créez-le dans Jira, relisez le backlog, puis « Mettre à jour Jira… ».</p>`],
 ];
 const plHelp = sec => helpModal('pl-help-root', 'Sprint planning : comment ça marche ?', PL_HELP(), sec, [{ label: 'Fermer' }]);
 
 /* ---- Rendu de l'onglet ---- */
 function plRowsHTML(m) {
-  const hi = m.cap.high, cums = new Map(), by = new Map(m.cand.map(x => [x.i.key, x]));
+  const hi = m.cap.high, lock = plLocked(m.p), cums = new Map(), by = new Map(m.cand.map(x => [x.i.key, x]));
   // Tickets rangés sous leur Epic (et leur release), du WSJF le plus haut au plus bas dans une même Epic (sans note à la fin, ordre du backlog à égalité)
   const cas = sprCascade(m.cand.map(x => x.i));
   cas.forEach(g => g.epics.forEach(e => {
@@ -255,14 +297,14 @@ function plRowsHTML(m) {
     const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">${ico('warn')} Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : `<span class="home-ok">${ico('check')} Prêt</span>`;
     const other = plOthers(i, m.s.name);
     return `<tr data-pl-row="${esc(i.key)}" class="pl-ticket ${x.on ? 'on' : ''}${over ? ' pl-over' : ''}">
-      <td><input type="checkbox" data-plkey="${esc(i.key)}" ${x.on ? 'checked' : ''} aria-label="${esc('Proposer ' + i.key)}"></td>
+      <td><input type="checkbox" data-plkey="${esc(i.key)}" ${x.on ? 'checked' : ''}${lock ? ' disabled' : ''} aria-label="${esc('Proposer ' + i.key)}"></td>
       <td>${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 70))}</td>
       <td class="num">${sp === null ? '<span class="muted">?</span>' : fcPts(sp)}</td>
       <td class="num">${c !== null ? `${over ? `<span class="home-warn" title="Capacité atteinte (${fcPts(hi)} pts) : ce ticket risque de ne pas tenir dans le sprint">${ico('warn')}</span> ` : ''}${fcPts(c)}` : ''}</td>
       <td class="num">${scoreHTML(i.key)}</td>
       <td>${ready}</td>
       <td>${x.jira ? '<span class="chip" title="Déjà placé dans ce sprint dans Jira">Sprint Jira</span>' : ''}${other.length ? `<span class="chip" title="Dans un autre sprint dans Jira : il le quittera si le sprint Jira est mis à jour">${esc(other.join(', '))}</span>` : ''}</td>
-      <td>${x.on ? `<button class="btn small" data-act="pl-remove" data-key="${esc(i.key)}" title="Retirer ce ticket de la proposition">Retirer</button>` : ''}</td></tr>`;
+      <td>${x.on && !lock ? `<button class="btn small" data-act="pl-remove" data-key="${esc(i.key)}" title="Retirer ce ticket de la proposition">Retirer</button>` : ''}</td></tr>`;
   };
   const withRel = cas.some(g => g.rel);
   return cas.map(g => `${withRel ? `<tr class="pl-relrow" data-pl-rel="${esc(g.rel ? g.rel.id : '')}"><td colspan="8">${sprRelLabel(g)}</td></tr>` : ''}${g.epics.map(e =>
@@ -279,15 +321,24 @@ function plSumHTML(m) {
     ${m.notProposed.length ? `<p id="pl-notprop">Dans le sprint Jira mais pas proposés : ${keys(m.notProposed)}</p>` : ''}
     ${m.missing.length ? `<p class="muted">${plural(m.missing.length, 'ticket')} proposé${m.missing.length > 1 ? 's' : ''} absent${m.missing.length > 1 ? 's' : ''} du backlog lu : ${esc(m.missing.join(', '))}</p>` : ''}</div>`;
 }
+// Séance non validée : où en est l'engagement (aucun, ou enregistré avant la validation de séance, ou séance rouverte)
 function plCommitHTML(m) {
   const c = m.p && m.p.committed;
-  if (!c) return '<p class="muted" id="pl-commit">Engagement pas encore figé : à la fin du planning, figez la proposition retenue pour la comparer ensuite à ce qui sera livré.</p>';
+  if (!c) return '<p class="muted" id="pl-commit">Séance pas encore validée : à la fin du planning, validez-la pour figer la proposition retenue et la comparer ensuite à ce qui sera livré.</p>';
   const pts = c.items.reduce((a, x) => a + (x.sp || 0), 0);
-  return `<p class="okbox" id="pl-commit">Engagement figé le ${frDate(c.at)} : ${plural(c.items.length, 'ticket')}, ${sprPt(pts)}${String(c.goal || '').trim() ? ` · objectif « ${esc(c.goal.trim())} »` : ''}.</p>`;
+  return `<p class="muted" id="pl-commit">${m.p.validatedAt ? '' : 'Engagement enregistré avant la validation de séance : '}${m.p.validatedAt ? 'L’engagement précédent' : 'il'} (${frDate(c.at)} : ${plural(c.items.length, 'ticket')}, ${sprPt(pts)}${String(c.goal || '').trim() ? ` · objectif « ${esc(c.goal.trim())} »` : ''}) reste la référence du suivi et de la review jusqu’à la validation de la séance.</p>`;
+}
+// Bandeau de la séance validée (ou rouverte) : détail, état du sprint Jira et sa mise à jour
+function plBannerHTML(m) {
+  const p = m.p, c = p.committed, pts = c ? c.items.reduce((a, x) => a + (x.sp || 0), 0) : 0, goal = c && String(c.goal || '').trim();
+  const known = sprintIndex().get(m.s.name), diff = m.toAdd.length + m.notProposed.length;
+  const jira = !known ? 'sprint absent des tickets lus' : diff ? `à mettre à jour (${[m.toAdd.length ? `${m.toAdd.length} à ajouter` : '', m.notProposed.length ? `${m.notProposed.length} à retirer` : ''].filter(Boolean).join(', ')})` : 'à jour';
+  const extra = plLocked(p) ? `<span id="pl-jira-state">Sprint Jira : ${esc(jira)}.</span> ${diff ? '<button class="btn small" data-act="pl-sync" title="Aperçu des tickets à placer dans le sprint ou à renvoyer au backlog Jira, puis mise à jour après confirmation">Mettre à jour Jira…</button>' : ''}` : '';
+  return scrBannerHTML('planning', p, 'pl-reopen', c ? `${plural(c.items.length, 'ticket')}, ${sprPt(pts)}${goal ? ` · objectif « ${esc(goal)} »` : ''}` : '', extra);
 }
 function viewPlanning() {
   const head = pageHead({ title: 'Sprint planning', help: PL_HELP_BTN,
-    sub: 'Préparez votre proposition pour le sprint : un objectif, la capacité de l’équipe et les tickets pris dans l’ordre du backlog. En figeant l’engagement, vous pouvez mettre à jour le sprint dans Jira, après aperçu et confirmation.' });
+    sub: 'Préparez votre proposition pour le sprint : un objectif, la capacité de l’équipe et les tickets pris dans l’ordre du backlog. En validant la séance, vous figez la proposition et pouvez mettre à jour le sprint dans Jira, après aperçu et confirmation.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
   const need = sprintNeed();
   if (need) return head + `<section class="panel"><div class="hint">${esc(need)}</div></section>`;
@@ -300,28 +351,30 @@ function viewPlanning() {
   const opts = plChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)}${x.state ? ` (${st[x.state]})` : ' (préparé dans Prism)'}</option>`).join('');
   const capTxt = cap.high === null ? `<b>Capacité inconnue</b> : sans vélocité, la proposition ne peut pas être comparée. Saisissez-la dans <button class="link" data-act="fc-settings">Réglages</button>.`
     : `<b>Capacité estimée : ${fcPts(cap.high)} points</b> <span class="muted">(vélocité moyenne ${sprVel(cap.v)}, ${sprVelSrc(cap.v)} × disponibilité ${cap.avail} %)</span>`;
-  const jiraGoal = s.goal && s.goal !== (p ? p.goal : '') ? `<p class="muted" id="pl-jira-goal">Objectif saisi dans Jira : « ${esc(s.goal)} » <button class="btn small" data-act="pl-goal-jira">Reprendre</button></p>` : '';
+  const lock = plLocked(p), ro = lock ? ' readonly aria-readonly="true"' : '';
+  const jiraGoal = !lock && s.goal && s.goal !== (p ? p.goal : '') ? `<p class="muted" id="pl-jira-goal">Objectif saisi dans Jira : « ${esc(s.goal)} » <button class="btn small" data-act="pl-goal-jira">Reprendre</button></p>` : '';
   return `${head}
   <section class="panel" id="planning">
+    ${p && p.validatedAt ? plBannerHTML(m) : ''}
     <div class="grid2"><div><label class="f" for="pl-sprint">Sprint</label><select class="f-input" id="pl-sprint" data-pl="sprint">${opts}</select>
         ${s.start || s.end ? `<p class="muted" style="margin:4px 0 0">Du ${s.start ? frDate(s.start) : '?'} au ${s.end ? frDate(s.end) : '?'}</p>` : ''}</div>
-      <div><label class="f" for="pl-avail">Disponibilité de l’équipe (%)</label><input type="number" min="0" max="200" step="5" class="f-input" id="pl-avail" data-pl="avail" value="${cap.avail}" title="Absences, congés, formation : 80 % si un cinquième de l’équipe est absent"></div></div>
+      <div><label class="f" for="pl-avail">Disponibilité de l’équipe (%)</label><input type="number" min="0" max="200" step="5" class="f-input" id="pl-avail" data-pl="avail" value="${cap.avail}"${ro} title="Absences, congés, formation : 80 % si un cinquième de l’équipe est absent"></div></div>
     ${newBox}
     <label class="f" for="pl-goal">Objectif du sprint</label>
-    <textarea class="f-input" id="pl-goal" data-pl="goal" rows="2" placeholder="Pourquoi ce sprint a de la valeur, en une phrase, ex. Un client peut payer sans contact en magasin">${esc(p ? p.goal : '')}</textarea>
+    <textarea class="f-input" id="pl-goal" data-pl="goal" rows="2"${ro} placeholder="Pourquoi ce sprint a de la valeur, en une phrase, ex. Un client peut payer sans contact en magasin">${esc(p ? p.goal : '')}</textarea>
     ${jiraGoal}
     <div class="hint pl-capbox">${capTxt}</div>
     ${plSumHTML(m)}
-    <div class="toolbar"><button class="btn primary" data-act="pl-commit" title="Garder la proposition retenue (tickets, points, objectif) pour la comparer à ce qui sera livré ; si le sprint Jira diffère, aperçu puis mise à jour de Jira sur confirmation">Figer l’engagement</button>
+    <div class="toolbar">${lock ? '' : '<button class="btn primary" data-act="pl-commit" title="Garder la proposition retenue (tickets, points, objectif) pour la comparer à ce qui sera livré, puis la figer ; si le sprint Jira diffère, aperçu puis mise à jour de Jira sur confirmation">Valider la séance</button>'}
       <button class="btn" data-act="pl-copy">Copier le plan</button>
-      <button class="btn" data-act="pl-jira" title="Remettre la proposition sur les tickets placés dans ce sprint dans Jira">Repartir du sprint Jira</button>
-      <span class="grow"></span>${p ? '<button class="btn danger" data-act="pl-del">Effacer la préparation</button>' : ''}</div>
-    ${plCommitHTML(m)}
+      ${lock ? '' : '<button class="btn" data-act="pl-jira" title="Remettre la proposition sur les tickets placés dans ce sprint dans Jira">Repartir du sprint Jira</button>'}
+      <span class="grow"></span>${p && !lock ? '<button class="btn danger" data-act="pl-del">Effacer la préparation</button>' : ''}</div>
+    ${lock ? '' : plCommitHTML(m)}
     <h3>Tickets candidats <span class="muted">(ordre du backlog)</span></h3>
-    <div class="toolbar pl-addbox"><label class="f" for="pl-add" style="margin:0">Ajouter un ticket :</label>
+    ${lock ? '' : `<div class="toolbar pl-addbox"><label class="f" for="pl-add" style="margin:0">Ajouter un ticket :</label>
       <input type="search" class="f-input" id="pl-add" data-pl="add" autocomplete="off" placeholder="Clé ou titre, ex. PAY-123 ou paiement" style="max-width:360px" title="Même déjà dans un autre sprint ou d’un autre type : par sa clé, ou cherché par son titre parmi les tickets lus">
       <button class="btn" data-act="pl-add">Ajouter</button></div>
-    <div id="pl-add-res"></div>
+    <div id="pl-add-res"></div>`}
     <div class="tablewrap"><table class="grid pl-table"><thead><tr><th>Proposé</th><th>Ticket</th><th class="num">Points</th><th class="num" title="Points cumulés des tickets proposés">Cumul</th><th class="num">WSJF</th><th>Prêt ?</th><th>Jira</th><th></th></tr></thead>
       <tbody>${plRowsHTML(m) || '<tr><td colspan="8" class="empty">Aucun ticket ouvert disponible : tous sont terminés ou déjà dans un autre sprint.</td></tr>'}</tbody></table></div>
     ${m.hidden > 0 ? `<p><button class="btn small" data-act="pl-more">Afficher ${Math.min(PL_PAGE, m.hidden)} ticket${Math.min(PL_PAGE, m.hidden) > 1 ? 's' : ''} de plus</button> <span class="muted">(${m.hidden} autre${m.hidden > 1 ? 's' : ''} plus bas dans le backlog)</span></p>` : ''}

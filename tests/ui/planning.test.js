@@ -1,7 +1,8 @@
 // Onglet Sprint planning (menu Sprint) : objectif du sprint (repris de Jira), capacité (vélocité × disponibilité),
 // proposition de tickets dans l'ordre du backlog avec cumul et ligne de capacité, Definition of Ready, écarts avec le sprint Jira,
 // engagement figé, copie du plan, sprint pas encore dans Jira, forme contrôlée au chargement. Variante « sprint » du faux serveur.
-// Ajout d'un ticket par sa clé ou par recherche, retrait ; « Figer l'engagement » met à jour le sprint Jira après aperçu et
+// Ajout d'un ticket par sa clé ou par recherche, retrait ; « Valider la séance » (confirmation, puis figement de l'objectif, de la disponibilité et des
+// tickets, bandeau, « Rouvrir la séance… », « Mettre à jour Jira… ») met à jour le sprint Jira après aperçu et
 // confirmation (seule écriture : /api/jira/sprint), Annuler n'envoie rien, sprint absent de Jira : avertissement sans appel.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -97,8 +98,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Plus de ligne de capacité (12,8 non dépassée)', await p.locator('#planning tr.pl-cap').count() === 0);
 
   // 6. Engagement figé, copie du plan
-  ok('Engagement pas encore figé', (await txt('#pl-commit')).includes('pas encore figé'));
-  await p.click('[data-act="pl-commit"]'); await p.waitForSelector('#pl-sync');
+  ok('Séance pas encore validée', (await txt('#pl-commit')).includes('pas encore validée') && await p.locator('#planning-banner').count() === 0);
+  await p.click('[data-act="pl-commit"]'); await p.waitForSelector('.modal-back');
+  const vc = await txt('.modal-back');
+  ok('Valider : confirmation avec résumé, avertissements et ce qui sera figé', vc.includes('Valider la séance du Sprint 13 ?') && vc.includes('6 tickets, 10 pts · objectif « Payer sans contact en magasin » · disponibilité 80 %')
+    && /Attention : \d tickets pas prêts \(DoR\)/.test(vc) && vc.includes('Attention : le sprint Jira diffère (1 à ajouter, 1 à retirer)') && !vc.includes('capacité dépassée') && !vc.includes('objectif non saisi')
+    && vc.includes('Objectif, disponibilité et tickets seront figés. Vous pourrez rouvrir la séance.'), vc);
+  await modalBtn('Annuler'); await p.waitForTimeout(200);
+  ok('Annuler la confirmation : rien n’est figé', !(await plans())[0].committed && !(await plans())[0].validatedAt && (await sprintCalls()).length === 0);
+  await p.click('[data-act="pl-commit"]'); await confirm(); await p.waitForSelector('#pl-sync');
   const prev = await txt('#pl-sync');
   ok('Figer : aperçu des écarts avec le sprint Jira (à ajouter, à retirer)', prev.includes('À ajouter au sprint Sprint 13 dans Jira') && prev.includes('PAY-110')
     && prev.includes('À retirer du sprint Sprint 13 (retour au backlog Jira)') && prev.includes('PAY-109') && prev.includes('Annuler n’envoie rien'), prev);
@@ -107,14 +115,48 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const c = (await plans())[0].committed;
   ok('Engagement figé : tickets, points, objectif, date du jour', c && c.items.map(x => x.key).join(',') === 'PAY-105,PAY-106,PAY-107,PAY-108,PAY-110,PAY-200' && c.items[0].sp === 1 && c.items[1].sp === null
     && c.goal === 'Payer sans contact en magasin' && /^\d{4}-\d{2}-\d{2}$/.test(c.at), JSON.stringify(c));
-  ok('Engagement affiché', (await txt('#pl-commit')).includes('Engagement figé le') && (await txt('#pl-commit')).includes('6 tickets, 10 pts'), await txt('#pl-commit'));
+  const pv = (await plans())[0];
+  ok('Séance validée : horodatage ISO, jamais rouverte', /^\d{4}-\d{2}-\d{2}T/.test(pv.validatedAt) && pv.reopenedAt === '', pv.validatedAt);
+  const bn = await txt('#planning-banner');
+  ok('Bandeau : « Séance validée le … », détail, figé, état du sprint Jira, boutons', /^Séance validée le \d{1,2} [^ ]+ \d{4} · 6 tickets, 10 pts · objectif « Payer sans contact en magasin »/.test(bn.replace(/^\S* ?/, ''))
+    && bn.includes('Figé : rouvrez la séance pour modifier') && bn.includes('Sprint Jira : à mettre à jour (1 à ajouter, 1 à retirer)') && bn.includes('Mettre à jour Jira…') && bn.includes('Rouvrir la séance…'), bn);
+  ok('Bandeau accessible : role="status", tabindex="-1", focus après la validation', await p.getAttribute('#planning-banner', 'role') === 'status' && await p.getAttribute('#planning-banner', 'tabindex') === '-1'
+    && await p.locator('#planning-banner.okbox svg').count() === 1 && await p.evaluate(() => document.activeElement && document.activeElement.id === 'planning-banner'), JSON.stringify(await p.evaluate(() => [document.activeElement.id, document.activeElement.tagName, !!document.querySelector('#planning-banner')])));
+  ok('Champs figés : lecture seule avec aria-readonly, cases désactivées', await p.getAttribute('#pl-goal', 'aria-readonly') === 'true' && await p.$eval('#pl-goal', e => e.readOnly)
+    && await p.getAttribute('#pl-avail', 'aria-readonly') === 'true' && await p.$eval('#pl-avail', e => e.readOnly) && await p.locator('#planning [data-plkey]:not([disabled])').count() === 0 && await p.locator('#planning [data-plkey]').count() > 5);
+  ok('Boutons retirés (pas grisés) : valider, repartir de Jira, effacer, ajouter, retirer, reprendre l’objectif ; Copier le plan reste', await p.locator('[data-act="pl-commit"], [data-act="pl-jira"], [data-act="pl-del"], [data-act="pl-add"], [data-act="pl-remove"], [data-act="pl-goal-jira"], #pl-add').count() === 0
+    && await p.locator('[data-act="pl-copy"]').count() === 1);
+  // Gardes : appelées directement (ACT, fonctions), rien ne change
+  const snap0 = JSON.stringify(await plans());
+  await p.evaluate(async () => {
+    plToggle('PAY-105', false); plToggle('PAY-111', true); plAdd('PAY-111'); plFromJira(); plGoalJira(); await plDelete(); await plCommit();
+    plChange({ dataset: { pl: 'avail' }, value: '50' }); plChange({ dataset: { pl: 'goal' }, value: 'x' }); plInput({ dataset: { pl: 'goal' }, value: 'autre objectif' });
+    ACT['pl-remove']({ dataset: { key: 'PAY-105' } }); ACT['pl-add']({ dataset: { key: 'PAY-111' } }); ACT['pl-jira'](); ACT['pl-goal-jira'](); await ACT['pl-del'](); await ACT['pl-commit'](); plNew();
+  });
+  await p.evaluate(() => { const g = $('#pl-goal'); g.value = 'frappe'; g.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.waitForTimeout(600);
+  ok('Gardes : plan inchangé (tickets, objectif, disponibilité, engagement, validation) malgré les appels directs', JSON.stringify(await plans()) === snap0 && (await plans()).length === 1, JSON.stringify(await plans()));
+  await p.screenshot({ path: SHOT + '/04-validee.png', fullPage: true });
+  // Réouverture : confirmation, engagement gardé, validation précédente affichée
+  await p.click('[data-act="pl-reopen"]'); await p.waitForSelector('.modal-back');
+  ok('Rouvrir : confirmation explicite', (await txt('.modal-back')).includes('Rouvrir la séance du Sprint 13, validée le') && (await txt('.modal-back')).includes('reste la référence'));
+  await modalBtn('Annuler'); await p.waitForTimeout(200);
+  ok('Annuler : la séance reste validée', JSON.stringify(await plans()) === snap0);
+  await p.click('[data-act="pl-reopen"]'); await confirm(); await p.waitForTimeout(300);
+  const po = (await plans())[0];
+  ok('Rouverte : reopenedAt posé, validatedAt et engagement gardés', /^\d{4}-\d{2}-\d{2}T/.test(po.reopenedAt) && po.validatedAt === pv.validatedAt && po.committed.items.length === 6, JSON.stringify(po));
+  const rb = await txt('#planning-banner');
+  ok('Bandeau de réouverture : « rouverte le … », validation précédente gardée', rb.includes('Séance validée le') && rb.includes('rouverte le') && await p.locator('#planning-banner.okbox').count() === 0 && await p.getAttribute('#planning-banner', 'role') === 'status', rb);
+  ok('Rouverte : le focus va sur le premier champ, champs modifiables, boutons de retour', await p.evaluate(() => document.activeElement.id) === 'pl-goal' && !(await p.$eval('#pl-goal', e => e.readOnly)) && !(await p.$eval('#pl-avail', e => e.readOnly))
+    && await p.locator('[data-act="pl-commit"]').count() === 1 && await p.locator('[data-act="pl-del"]').count() === 1 && await p.locator('#pl-add').count() === 1 && (await txt('#pl-commit')).includes('reste la référence'));
   await p.click('[data-plkey="PAY-108"]'); await p.waitForTimeout(200);
   await p.click('[data-act="pl-commit"]'); await p.waitForSelector('.modal-back');
-  ok('Figer à nouveau : confirmation demandée', (await txt('.modal-back')).includes('Remplacer l’engagement'));
+  ok('Valider à nouveau : même confirmation, 5 tickets', (await txt('.modal-back')).includes('Valider la séance du Sprint 13 ?') && (await txt('.modal-back')).includes('5 tickets,'));
   await confirm(); await p.waitForSelector('#pl-sync');
   ok('Nouvel aperçu : PAY-108 aussi à retirer', (await txt('#pl-sync')).includes('PAY-108'), await txt('#pl-sync'));
   await modalBtn('Annuler'); await p.waitForTimeout(200);
-  ok('Nouvel engagement : 5 tickets (figé dans Prism malgré Annuler)', (await plans())[0].committed.items.length === 5 && (await sprintCalls()).length === 0);
+  ok('Nouvel engagement : 5 tickets (figé dans Prism malgré Annuler), de nouveau verrouillé', (await plans())[0].committed.items.length === 5 && (await sprintCalls()).length === 0 && !(await plans())[0].reopenedAt
+    && (await plans())[0].validatedAt > pv.validatedAt && await p.locator('#planning-banner.okbox').count() === 1);
   await p.click('[data-act="pl-copy"]');
   const copied = await clip();
   ok('Plan copié : sprint, objectif, capacité, tickets, points d’attention', copied.includes('Sprint planning · Sprint 13') && copied.includes('Objectif : Payer sans contact en magasin')
@@ -143,15 +185,21 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Figer sans ticket : refusé', await p.waitForSelector('#toast div:has-text("Cochez d’abord")', { timeout: 3000 }).then(() => true, () => false) && !(await plans())[1].committed);
   await addKey('PAY-110');
   ok('Ajout par clé dans un sprint préparé dans Prism', JSON.stringify((await plans())[1].keys) === '["PAY-110"]', JSON.stringify((await plans())[1].keys));
-  await p.click('[data-act="pl-commit"]'); await p.waitForSelector('#pl-sync-none');
-  ok('Sprint absent de Jira : engagement figé, avertissement, aucun appel', (await txt('#pl-sync-none')).includes('Créez le sprint dans Jira, relisez le backlog, puis figez à nouveau')
+  await p.click('[data-act="pl-commit"]'); await p.waitForSelector('.modal-back');
+  ok('Objectif vide : simple avertissement', (await txt('.modal-back')).includes('objectif non saisi') && (await txt('.modal-back')).includes('Attention : objectif non saisi'));
+  await confirm(); await p.waitForSelector('#pl-sync-none');
+  ok('Sprint absent de Jira : séance validée, avertissement, aucun appel', (await txt('#pl-sync-none')).includes('Créez le sprint dans Jira, relisez le backlog, puis cliquez sur « Mettre à jour Jira… »')
     && (await plans())[1].committed && (await sprintCalls()).length === 0, await txt('#pl-sync-none'));
   await modalBtn('Fermer');
+  ok('Bandeau : sprint absent des tickets lus signalé, pas de bouton de mise à jour', (await txt('#pl-jira-state')).includes('sprint absent des tickets lus'));
+  await p.click('[data-act="pl-reopen"]'); await confirm(); await p.waitForTimeout(200);
   await p.click('[data-act="pl-del"]'); await confirm(); await p.waitForTimeout(200);
   ok('« Effacer la préparation » : le sprint disparaît du choix', (await plans()).length === 1 && !(await p.$$eval('#pl-sprint option', l => l.map(o => o.value))).includes('Sprint <i>15</i>'));
 
   // 9 bis. Retour au Sprint 13 : ajout d'un ticket hors candidats (par clé, par recherche), retrait, mise à jour du sprint Jira
   await p.selectOption('#pl-sprint', 'Sprint 13'); await p.waitForTimeout(200);
+  ok('Sprint 13 toujours validé après le changement de sprint', await p.locator('#planning-banner.okbox').count() === 1 && await p.locator('#pl-add').count() === 0);
+  await p.click('[data-act="pl-reopen"]'); await confirm(); await p.waitForTimeout(300);
   await addKey('pay-113');
   ok('Ajout par clé (en minuscules) d’un ticket d’un autre sprint', (await plans())[0].keys.includes('PAY-113') && (await checked()).includes('PAY-113')
     && (await txt('#planning [data-pl-row="PAY-113"]')).includes('Sprint 14'), await txt('#planning [data-pl-row="PAY-113"]'));
@@ -182,6 +230,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const sp = await p.evaluate(() => ['PAY-108', 'PAY-109', 'PAY-110', 'PAY-113'].map(k => S.issues[k].sprints.filter(s => s.state !== 'closed').map(s => s.name).join('+')));
   ok('Sprints des tickets mis à jour dans Prism', JSON.stringify(sp) === '["","","Sprint 13","Sprint 13"]', JSON.stringify(sp));
   ok('Plus d’écart avec le sprint Jira', await p.locator('#pl-toadd').count() === 0 && await p.locator('#pl-notprop').count() === 0);
+  await p.click('[data-act="pl-reopen"]'); await confirm(); await p.waitForTimeout(300);
   await addKey('PAY-201');
   await p.click('[data-act="pl-commit"]'); await confirm(); await p.waitForSelector('#pl-sync');
   await modalBtn('Mettre à jour Jira'); await p.waitForSelector('#pl-sync-res');
@@ -189,30 +238,47 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Refus de Jira : ticket non mis à jour, avec la raison', res2.includes('0 ticket mis à jour') && res2.includes('PAY-201') && res2.includes('permission')
     && !(await p.evaluate(() => S.issues['PAY-201'].sprints.some(s => s.name === 'Sprint 13'))) && (await txt('#pl-toadd')).includes('PAY-201'), res2);
   await modalBtn('Fermer');
+  ok('Bandeau : le sprint Jira reste à mettre à jour (PAY-201 refusé), bouton de relance', (await txt('#pl-jira-state')).includes('à mettre à jour (1 à ajouter)') && await p.locator('[data-act="pl-sync"]').count() === 1);
+  // Relance de la mise à jour Jira sans valider à nouveau : Annuler n'envoie rien, Mettre à jour envoie
+  const nSc = (await sprintCalls()).length;
+  await p.click('[data-act="pl-sync"]'); await p.waitForSelector('#pl-sync');
+  ok('« Mettre à jour Jira… » : aperçu des écarts', (await txt('#pl-sync')).includes('PAY-201') && (await txt('#pl-sync')).includes('Annuler n’envoie rien'));
+  await modalBtn('Annuler'); await p.waitForTimeout(200);
+  ok('Annuler la relance : aucun envoi, séance toujours validée', (await sprintCalls()).length === nSc && await p.locator('#planning-banner.okbox').count() === 1);
+  await p.click('[data-act="pl-sync"]'); await p.waitForSelector('#pl-sync'); await modalBtn('Mettre à jour Jira'); await p.waitForSelector('#pl-sync-res');
+  const sc2 = await sprintCalls();
+  ok('Relance confirmée : un seul envoi, la seule route /api/jira/sprint', sc2.length === nSc + 1 && JSON.stringify(sc2[sc2.length - 1].body) === JSON.stringify({ sprintId: 13, add: ['PAY-201'] }), JSON.stringify(sc2[sc2.length - 1].body));
+  await modalBtn('Fermer');
+  // Données anciennes : engagement sans validation = pas verrouillé, « Valider la séance » à la place de « Remplacer »
+  await p.evaluate(() => { plEnsure('Sprint 14').committed = { at: todayS(), goal: '', items: [{ key: 'PAY-113', sp: 5 }] }; PL.sel = 'Sprint 14'; render(); });
+  ok('Engagement sans validation (données anciennes) : pas verrouillé, bouton « Valider la séance », pas de bandeau', await p.locator('[data-act="pl-commit"]:has-text("Valider la séance")').count() === 1 && await p.locator('#planning-banner').count() === 0
+    && await p.locator('#pl-add').count() === 1 && (await txt('#pl-commit')).includes('Engagement enregistré avant la validation de séance'), await txt('#pl-commit'));
+  await p.evaluate(() => { S.scrum.plans = S.scrum.plans.filter(x => x.sprint !== 'Sprint 14'); PL.sel = 'Sprint 13'; render(); });
+  await p.screenshot({ path: SHOT + '/05-sprint-jira-a-mettre-a-jour.png', fullPage: true });
 
   // 10. Aide « Comment ça marche ? »
   await p.click('[data-act="pl-help"]'); await p.waitForSelector('#pl-help-root');
   const help = await txt('#pl-help-root');
-  ok('Aide : rôle du PO, capacité, proposition, engagement, Jira', ['Le rôle du PO', 'La capacité', 'La proposition', 'L’engagement', 'Et Jira ?'].every(t => help.includes(t)), help.slice(0, 200));
+  ok('Aide : rôle du PO, capacité, proposition, engagement, Jira', ['Le rôle du PO', 'La capacité', 'La proposition', 'Valider la séance', 'Rouvrir la séance', 'Et Jira ?'].every(t => help.includes(t)), help.slice(0, 200));
   await p.keyboard.press('Escape');
 
   // 11. Forme contrôlée au chargement (état ancien, sauvegarde abîmée)
   const clean = await p.evaluate(() => {
     const a = scrumClean(undefined), b = scrumClean({ plans: [{ sprint: 'A', avail: 900, goal: 3, keys: ['X', 'X', 3, ''], committed: { at: 'mauvaise', items: [{ key: 'K', sp: '3' }, 5, { sp: 2 }] } },
-      { sprint: 'A', goal: 'doublon' }, 'x', { sprint: '  ' }, { sprint: 'B', avail: 'abc', committed: [] }] });
+      { sprint: 'A', goal: 'doublon' }, 'x', { sprint: '  ' }, { sprint: 'B', avail: 'abc', committed: [], validatedAt: '2026-11-09T10:00:00.000Z', reopenedAt: 'x'.repeat(90) }] });
     return { a, b };
   });
   ok('scrumClean : état sans événements de sprint', JSON.stringify(clean.a) === '{"plans":[],"reviews":[]}', JSON.stringify(clean.a));
   ok('scrumClean : préparations abîmées corrigées', JSON.stringify(clean.b) === JSON.stringify({ plans: [
-    { sprint: 'A', goal: '', avail: 200, keys: ['X'], committed: { at: '', goal: '', items: [{ key: 'K', sp: 3 }] } },
-    { sprint: 'B', goal: '', avail: 100, keys: [], committed: null }], reviews: [] }), JSON.stringify(clean.b));
+    { sprint: 'A', goal: '', avail: 200, keys: ['X'], committed: { at: '', goal: '', items: [{ key: 'K', sp: 3 }] }, validatedAt: '', reopenedAt: '' },
+    { sprint: 'B', goal: '', avail: 100, keys: [], committed: null, validatedAt: '2026-11-09T10:00:00.000Z', reopenedAt: 'x'.repeat(40) }], reviews: [] }), JSON.stringify(clean.b));
 
   // 12. Sans champ Sprint : message utile ; lecture seule
   await p.evaluate(() => { S.settings.jira.fields.sprint = ''; render(); });
   ok('Champ Sprint non associé : comment l’associer', (await txt('#view')).includes('Associez le champ « Sprint »'));
   await p.evaluate(() => { S.settings.jira.fields.sprint = 'customfield_10020'; render(); });
   const log = await jiraCalls();
-  ok('Aucune requête Jira de plus que les deux envois confirmés', log.length === calls0 + 2, `${calls0} → ${log.length}`);
+  ok('Aucune requête Jira de plus que les trois envois confirmés', log.length === calls0 + 3, `${calls0} → ${log.length}`);
   ok('Seule écriture : le sprint, par /api/jira/sprint', log.every(l => (l.m === 'GET' && l.p.startsWith('/jira/')) || (l.m === 'POST' && l.p === '/api/jira/sprint')), JSON.stringify(log.filter(l => l.m !== 'GET')));
   ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
   await b.close();

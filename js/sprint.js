@@ -17,6 +17,18 @@ const DOR_OK = { estimate: 'estimé', orphan: 'rattaché à un parent', wsjf: 'n
 const SPR_VERDICT = { over: 'Trop chargé', ok: 'Dans la capacité', under: 'De la marge' };
 const sprWork = i => !i.subtask && i.level <= 0;
 const sprPts = l => l.reduce((a, i) => a + (num(i.sp) || 0), 0);
+// Date d'une séance validée ou rouverte (ISO) : « 9 nov. 2026 »
+const scrDate = iso => iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+/* Bandeau commun des séances de sprint (Sprint planning, Sprint review) : « Séance validée le … » avec « Rouvrir la séance… »,
+   ou, séance rouverte, une note disant que la validation précédente reste la référence. o = { validatedAt, reopenedAt } ;
+   actReopen : action du bouton (data-act) ; detail et extra : HTML déjà échappé. role="status" et tabindex="-1" : le focus
+   y va après la validation. */
+function scrBannerHTML(kind, o, actReopen, detail, extra) {
+  if (o.reopenedAt) return `<div class="hint scr-banner" id="${kind}-banner" role="status" tabindex="-1">Séance validée le ${esc(scrDate(o.validatedAt))}, <b>rouverte le ${esc(scrDate(o.reopenedAt))}</b> : modifiable jusqu’à la nouvelle validation, la validation précédente reste la référence d’ici là.</div>`;
+  return `<div class="okbox scr-banner" id="${kind}-banner" role="status" tabindex="-1"><b>${ico('check')} Séance validée le ${esc(scrDate(o.validatedAt))}</b>${detail ? ` · ${detail}` : ''}.
+    <span class="muted">Figé : rouvrez la séance pour modifier.</span> ${extra || ''}
+    <button class="btn small" data-act="${esc(actReopen)}" title="Redonne la main sur la séance, après confirmation ; la réouverture est tracée">Rouvrir la séance…</button></div>`;
+}
 const sprPt = n => `${fcPts(n)} pt${n >= 2 ? 's' : ''}`;
 // Affichage en cascade des onglets de sprint : release → Epic / Feature → tickets. Groupes dans l'ordre du premier ticket,
 // « Sans release » et « Sans parent » en dernier ; pas de niveau release tant qu'aucune release n'existe.
