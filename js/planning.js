@@ -226,7 +226,7 @@ const PL_HELP = () => [
   ['capacite', 'La capacité', `<p>La capacité part de la <b>vélocité</b> de la prévision de release (historique des sprints Jira, ou vélocité saisie dans Réglages), prise en <b>moyenne</b> sur les derniers sprints terminés. Le verdict compare les points proposés à cette capacité : « Trop chargé » au-delà, « De la marge » sous 80 %.</p>
     <p>La <b>disponibilité</b> la corrige pour ce sprint : 80 % si un cinquième de l’équipe est absent, 50 % pendant les congés. C’est un repère, pas un engagement : ajustez-le avec l’équipe.</p>`],
   ['proposition', 'La proposition', `<ul class="disc-help-ul"><li>Les tickets candidats sont les stories, bugs et tâches ouverts, dans l’ordre du backlog Jira, qui ne sont pas déjà dans un autre sprint en cours ou à venir.</li>
-    <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster (ou « Retirer ») ; le cumul des points montre où la capacité est dépassée.</li>
+    <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster (ou « Retirer ») ; les tickets sont rangés sous leur Epic, du WSJF le plus haut au plus bas ; le cumul des points suit l’ordre affiché, de la première à la dernière ligne, et montre où la capacité est dépassée.</li>
     <li>Un ticket hors de la liste (déjà dans un autre sprint, d’un autre type…) s’ajoute par sa clé (ex. PAY-123) ou en le cherchant par son titre parmi les tickets lus, dans « Ajouter un ticket ». Les sous-tâches suivent leur ticket parent.</li>
     <li>Un ticket « pas prêt » ne respecte pas la Definition of Ready (règles du panneau « Prochain sprint » : estimé, rattaché à un parent, non bloqué…) : à régler avant de s’engager.</li></ul>`],
   ['engagement', 'L’engagement', `<p>À la fin de la réunion, <b>« Figer l’engagement »</b> garde la proposition retenue (tickets, points, objectif) à la date du jour. Elle servira à comparer ce qui était prévu à ce qui a été livré.</p>
@@ -240,10 +240,16 @@ const plHelp = sec => helpModal('pl-help-root', 'Sprint planning : comment ça m
 
 /* ---- Rendu de l'onglet ---- */
 function plRowsHTML(m) {
-  let cum = 0;
   const hi = m.cap.high, cums = new Map(), by = new Map(m.cand.map(x => [x.i.key, x]));
-  // Cumul dans l'ordre du backlog (l'affichage, lui, range les tickets sous leur Epic)
-  m.cand.forEach(x => { if (x.on) cum += num(x.i.sp) || 0; cums.set(x.i.key, x.on ? cum : null); });
+  // Tickets rangés sous leur Epic (et leur release), du WSJF le plus haut au plus bas dans une même Epic (sans note à la fin, ordre du backlog à égalité)
+  const cas = sprCascade(m.cand.map(x => x.i));
+  cas.forEach(g => g.epics.forEach(e => {
+    const pos = new Map(e.l.map((i, n) => [i.key, n]));
+    e.l.sort((a, b) => (wsjf(a.key) === null) - (wsjf(b.key) === null) || (wsjf(b.key) || 0) - (wsjf(a.key) || 0) || pos.get(a.key) - pos.get(b.key));
+  }));
+  // Cumul des points dans l'ordre affiché, de la première à la dernière ligne, quel que soit le WSJF d'une Epic à l'autre
+  let cum = 0;
+  cas.forEach(g => g.epics.forEach(e => e.l.forEach(i => { const x = by.get(i.key); if (x.on) cum += num(i.sp) || 0; cums.set(i.key, x.on ? cum : null); })));
   const row = x => {
     const i = x.i, sp = num(i.sp), c = cums.get(i.key), over = x.on && hi !== null && c > hi;
     const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">${ico('warn')} Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : `<span class="home-ok">${ico('check')} Prêt</span>`;
@@ -258,7 +264,7 @@ function plRowsHTML(m) {
       <td>${x.jira ? '<span class="chip" title="Déjà placé dans ce sprint dans Jira">Sprint Jira</span>' : ''}${other.length ? `<span class="chip" title="Dans un autre sprint dans Jira : il le quittera si le sprint Jira est mis à jour">${esc(other.join(', '))}</span>` : ''}</td>
       <td>${x.on ? `<button class="btn small" data-act="pl-remove" data-key="${esc(i.key)}" title="Retirer ce ticket de la proposition">Retirer</button>` : ''}</td></tr>`;
   };
-  const cas = sprCascade(m.cand.map(x => x.i)), withRel = cas.some(g => g.rel);
+  const withRel = cas.some(g => g.rel);
   return cas.map(g => `${withRel ? `<tr class="pl-relrow" data-pl-rel="${esc(g.rel ? g.rel.id : '')}"><td colspan="8">${sprRelLabel(g)}</td></tr>` : ''}${g.epics.map(e =>
     `<tr class="pl-epicrow" data-pl-epic="${esc(e.f ? e.f.key : '')}"><td colspan="8">${sprEpicLabel(e)} <span class="muted">· ${plural(e.l.length, 'ticket')}</span></td></tr>${e.l.map(i => row(by.get(i.key))).join('')}`).join('')}`).join('');
 }

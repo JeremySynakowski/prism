@@ -62,9 +62,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const r0 = await rows();
   ok('Candidats dans l’ordre du backlog, sans les tickets d’un autre sprint (12, 14) ni terminés', r0.indexOf('PAY-105') < r0.indexOf('PAY-109') && r0.indexOf('PAY-109') < r0.indexOf('PAY-110') && r0.indexOf('PAY-110') < r0.indexOf('PAY-200')
     && !r0.includes('PAY-113') && !r0.includes('PAY-103') && !r0.includes('PAY-100') && !r0.includes('PAY-125'), r0.join(','));
-  ok('Cochés : les tickets du sprint Jira', JSON.stringify(await checked()) === '["PAY-105","PAY-106","PAY-107","PAY-108","PAY-109","PAY-200"]', JSON.stringify(await checked()));
+  ok('Cochés : les tickets du sprint Jira', JSON.stringify((await checked()).slice().sort()) === '["PAY-105","PAY-106","PAY-107","PAY-108","PAY-109","PAY-200"]', JSON.stringify(await checked()));
+  // Dans une Epic : du WSJF le plus haut au plus bas (sans note à la fin) ; le cumul suit l'ordre affiché, d'une Epic à l'autre
+  const disp = await p.$$eval('#planning tr.pl-ticket.on', l => l.map(x => [x.dataset.plRow, x.children[3].innerText.trim()]));
+  ok('Dans l’Epic : tickets du WSJF le plus haut au plus bas (PAY-105 8, PAY-109 1,6, PAY-108 0,6, puis sans note)', JSON.stringify(disp.map(x => x[0])) === '["PAY-105","PAY-109","PAY-108","PAY-106","PAY-107","PAY-200"]', JSON.stringify(disp));
+  ok('Cumul des points de la première à la dernière ligne affichée, d’une Epic à l’autre', JSON.stringify(disp.map(x => x[1])) === '["1","9","14","14","17","17"]', JSON.stringify(disp));
   const over = await p.$$eval('#planning tr.pl-over', l => l.map(x => x.dataset.plRow));
-  ok('Ticket qui dépasse la capacité signalé sur sa ligne (PAY-109, cumul 17)', over[0] === 'PAY-109' && await p.locator('#planning tr.pl-over [title*="Capacité atteinte"]').count() >= 1, over.join(','));
+  ok('Ticket qui dépasse la capacité signalé sur sa ligne (PAY-108, cumul 14 > 12,7)', over[0] === 'PAY-108' && await p.locator('#planning tr.pl-over [title*="Capacité atteinte"]').count() >= 1, over.join(','));
   const casc = await p.$$eval('#planning .pl-table tbody tr', l => l.map(x => x.dataset.plEpic !== undefined ? 'E:' + x.dataset.plEpic : x.dataset.plRel !== undefined ? 'R:' + x.dataset.plRel : x.dataset.plRow));
   ok('Cascade : chaque ticket est rangé sous une ligne Epic, qui précède ses tickets', casc[0].startsWith('E:') || casc[0].startsWith('R:') && casc[1].startsWith('E:'), casc.join(','));
   ok('Raison « pas prêt » sur la ligne', (await txt('#planning [data-pl-row="PAY-107"]')).includes('bloqué par PAY-103'), await txt('#planning [data-pl-row="PAY-107"]'));
