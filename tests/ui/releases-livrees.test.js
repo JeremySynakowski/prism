@@ -80,9 +80,6 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     al.includes(`Livrée le ${await day(-30)}`) && /\d+ jours? ouvrés? (de retard|d’avance), d’après la date saisie/.test(al) && al.includes('1 Epic / Feature'), al);
   ok('Sans date prévue : écart non calculé, dit', ch.includes('sans date prévue'), ch);
   ok('Livrée : aucun ticket ni point, pas d’avancement chiffré', !/ticket|\bpts?\b|\d+ ?%/.test(al + ch), al);
-  const hi = await p.$$eval('#fc-hist tr.fc-histitem', l => l.map(x => [x.dataset.fchist, x.previousElementSibling && x.previousElementSibling.dataset.fc || '']));
-  ok('Livrée : ses Epics / Features visibles dès la section dépliée (type, clé, titre), sous leur release, sans le caret', hi.length >= 1 && hi.every(x => x[0]) && await p.locator('#fc-hist tr.fc-histitem').first().isVisible()
-    && (await p.textContent('#fc-hist tr[data-fc="s:alpha"] + tr.fc-histitem')).includes('PAY-10'), JSON.stringify(hi));
   ok('Livrée : sous-lignes masquées tant que le caret est replié', await p.locator('#fc-hist tr[data-fcitem]').count() === 0);
   await p.locator('#forecast').screenshot({ path: SHOT + '/02-depliee.png' });
   await p.keyboard.press('Space');
@@ -97,9 +94,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Repliée puis rechargement : repliée', await exp() === 'false' && !(await p.locator('#fc-hist').isVisible()));
   await btn.click();
 
-  // 4. Caret : sous-lignes et burnup
+  // 4. Caret : Epics / Features (une livrée n'a plus de burnup)
   await p.click('#fc-hist [data-act="rel-burn"][data-id="alpha"]');
-  ok('Caret d’une livrée : burnup et Epic / Feature rattachée', await p.locator('#fc-hist tr.fc-burn[data-burn="alpha"]').count() === 1 && await p.locator('#fc-hist tr[data-fcitem="PAY-10"]').isVisible());
+  ok('Caret d’une livrée : ses Epics / Features rattachées, jamais de burnup', await p.locator('#fc-hist tr.fc-burn').count() === 0 && await p.locator('#fc-hist tr[data-fcitem="PAY-10"]').isVisible());
   await p.click('#fc-hist [data-act="rel-burn"][data-id="alpha"]');
 
   // 5. Listes de rattachement

@@ -708,9 +708,9 @@ RELEASES
   la plus récente à la plus ancienne ; chacune tient sur une ligne : sa
   date de livraison, l'écart avec la date prévue en jours ouvrés
   (« d'après la date saisie » : c'est la date de livraison que vous
-  avez saisie) et le nombre d'Epics / Features, listées juste dessous
-  (type, clé, titre, clôture Jira) ; sa flèche ouvre le détail complet
-  (burnup, avancement, rattachement). « Rouvrir… » (après confirmation)
+  avez saisie) et le nombre d'Epics / Features ; ses Epics / Features ne
+  s'affichent que lorsqu'on la déplie (sa flèche ou sa barre) : une
+  livrée n'a plus de burnup. « Rouvrir… » (après confirmation)
   efface sa date de livraison : elle revient dans les releases en
   cours. Une release clôturée dont une Epic / Feature a été rouverte
   dans Jira reste dans la liste principale, pour que le signal ne passe
