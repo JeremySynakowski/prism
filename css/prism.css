@@ -1028,5 +1028,6 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .fc-histn { font-size: var(--t-xs); white-space: nowrap; }
 .fc-table .fc-gap { font-size: var(--t-xs); }
 .fc-table tr.fc-relhist td { white-space: nowrap; }
+.fc-table tr.fc-histitem td { padding: 4px 12px 4px 40px; background: var(--panel); border-top: 0; }
 .sm-hist { margin-bottom: 6px; } .sm-hist > summary { cursor: pointer; font-size: var(--t-sm); color: var(--muted); width: max-content; margin-bottom: 6px; }
 .sm-hist:not([open]) > summary { margin-bottom: 0; }

@@ -80,6 +80,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     al.includes(`Livrée le ${await day(-30)}`) && /\d+ jours? ouvrés? (de retard|d’avance), d’après la date saisie/.test(al) && al.includes('1 Epic / Feature'), al);
   ok('Sans date prévue : écart non calculé, dit', ch.includes('sans date prévue'), ch);
   ok('Livrée : aucun ticket ni point, pas d’avancement chiffré', !/ticket|\bpts?\b|\d+ ?%/.test(al + ch), al);
+  const hi = await p.$$eval('#fc-hist tr.fc-histitem', l => l.map(x => [x.dataset.fchist, x.previousElementSibling && x.previousElementSibling.dataset.fc || '']));
+  ok('Livrée : ses Epics / Features visibles dès la section dépliée (type, clé, titre), sous leur release, sans le caret', hi.length >= 1 && hi.every(x => x[0]) && await p.locator('#fc-hist tr.fc-histitem').first().isVisible()
+    && (await p.textContent('#fc-hist tr[data-fc="s:alpha"] + tr.fc-histitem')).includes('PAY-10'), JSON.stringify(hi));
   ok('Livrée : sous-lignes masquées tant que le caret est replié', await p.locator('#fc-hist tr[data-fcitem]').count() === 0);
   await p.locator('#forecast').screenshot({ path: SHOT + '/02-depliee.png' });
   await p.keyboard.press('Space');
