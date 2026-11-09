@@ -39,6 +39,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const rel = async id => { await view('releases'); return cells(`#forecast tr[data-fc="s:${id}"]`); };
   const item = async k => { await view('releases'); return cells(`#forecast tr[data-fcitem="${k}"]`); };
   const day = k => p.evaluate(k => frDate(addDays(todayS(), k)), k);
+  const wd = k => p.evaluate(k => frDate(addWorkDays(todayS(), k)), k);   // date probable : jours ouvrés réels (vélocité 10 à 16 points, sprints de 10 jours)
   const iso = k => p.evaluate(k => addDays(todayS(), k), k);
   const pick = async (sel, v) => { await p.locator(sel).selectOption(v); };
   const st = () => p.evaluate(() => S);
@@ -73,20 +74,20 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   let it = await item('PAY-1');
   // Ligne de release : pas d'avancement chiffré, une barre (moyenne de ses Epics / Features : ici une seule, même pourcentage de tickets terminés)
   const sameFigures = (r, it) => { const m = /^(\d+) \/ (\d+) ticket/.exec(it.prog); return r.prog === '' && r.rest === '' && !!m && r.bar === String(Math.round(m[1] / m[2] * 100)); };
-  ok('Ligne de release : barre d’avancement sans chiffre ; date probable (fin de ses Epics / Features) et voyant', sameFigures(r, it) && r.date.includes(await day(56)) && r.date.includes(await day(70))
+  ok('Ligne de release : barre d’avancement sans chiffre ; date probable (fin de ses Epics / Features) et voyant', sameFigures(r, it) && r.date.includes(await wd(31)) && r.date.includes(await wd(49))
     && r.date.endsWith('dans 4 à 5 sprints') && r.light === 'nodate' && r.state.includes('Sans date prévue'), JSON.stringify(r));
   ok('Sous-ligne de l’Epic : clé, titre, tickets terminés / total, points, non estimés', it && it.text.includes('PAY-1') && it.text.includes('Payer avec son mobile')
     && it.prog === '3 / 15 tickets terminés 6 pts terminés' && it.rest === '49 pts 12 tickets ouverts dont 1 sans estimation', JSON.stringify(it));
-  ok('Sous-ligne de l’Epic démarrée : sprints, date probable et voyant propres', it.date.endsWith('dans 4 à 5 sprints') && it.date.includes(await day(56)) && it.date.includes(await day(70))
+  ok('Sous-ligne de l’Epic démarrée : sprints, date probable et voyant propres', it.date.endsWith('dans 4 à 5 sprints') && it.date.includes(await wd(31)) && it.date.includes(await wd(49))
     && it.light === 'nodate', JSON.stringify(it));
   // Feature rattachée à une autre release : le rattachement le plus précis l'emporte ; les Epics / Features s'enchaînent
   await pick(`#forecast select[data-fcadd="${r2}"]`, 'PAY-12');
   r = await rel(mvp); it = await item('PAY-1');
   ok('Feature rattachée ailleurs : retirée de la release de son Epic', sameFigures(r, it) && it.prog.startsWith('3 / 10 tickets terminés') && it.rest.startsWith('30 pts 7 tickets ouverts') && it.date.endsWith('dans 2 à 3 sprints')
-    && r.date.includes(await day(28)) && r.date.includes(await day(42)), JSON.stringify([r, it]));
+    && r.date.includes(await wd(19)) && r.date.includes(await wd(30)), JSON.stringify([r, it]));
   it = await item('PAY-12'); r = await rel(r2);
-  ok('Release 2 après MVP : date probable de la Feature et de la release cumulées (49 points depuis aujourd’hui)', sameFigures(r, it) && r.date.includes(await day(56)) && it.rest === '19 pts 5 tickets ouverts'
-    && it.date.endsWith('dans 4 à 5 sprints') && it.date.includes(await day(56)) && it.prog.startsWith('0 / 5 tickets terminés'), JSON.stringify([r, it]));
+  ok('Release 2 après MVP : date probable de la Feature et de la release cumulées (49 points depuis aujourd’hui)', sameFigures(r, it) && r.date.includes(await wd(31)) && it.rest === '19 pts 5 tickets ouverts'
+    && it.date.endsWith('dans 4 à 5 sprints') && it.date.includes(await wd(31)) && it.prog.startsWith('0 / 5 tickets terminés'), JSON.stringify([r, it]));
   // Changer de release, retirer
   await pick('#forecast select[data-fcrel="PAY-12"]', r3);
   ok('Changer de release depuis le tableau', (await st()).local['PAY-12'].release === r3 && (await item('PAY-12')).rest.startsWith('19 pts ') && (await rel(r3)).light === 'nodate' && (await rel(r2)).light === 'empty');
@@ -144,7 +145,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && it.light === 'notstarted' && it.state === 'Non démarrée' && it.rest === '19 pts 5 tickets ouverts' && it.prog.startsWith('0 / 5 tickets terminés'), JSON.stringify(it));
   it = await item('PAY-14');
   ok('Indépendance : une Feature de la même release, même non démarrée, ne retarde pas les autres (49 points : 4 à 5 sprints)', it.date.endsWith('dans 4 à 5 sprints')
-    && it.date.includes(await day(56)) && it.date.includes(await day(70)) && it.light === 'nodate', JSON.stringify(it));
+    && it.date.includes(await wd(31)) && it.date.includes(await wd(49)) && it.light === 'nodate', JSON.stringify(it));
   const est2 = await p.evaluate(() => itemDates(iss('PAY-14')));
   ok('Frise : barre estimée de la Feature suivante inchangée (même calcul que le tableau)', est2.est === true && est2.s === await iso(33) && est2.e === await iso(54), JSON.stringify(est2));
   await view('roadmap');
@@ -173,10 +174,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('#forecast').screenshot({ path: SHOT + '/05-non-demarrees-prevision.png' });
   await setCat(['PAY-110', 'PAY-115', 'PAY-120'], 'indeterminate');
   r = await rel(r2);
-  const d56 = await day(56), indep = await Promise.all(['PAY-12', 'PAY-13', 'PAY-14'].map(item));
+  const d56 = await wd(31), indep = await Promise.all(['PAY-12', 'PAY-13', 'PAY-14'].map(item));
   ok('Epics / Features d’une même release indépendantes : chacune part du début de la release (30 + 19 points : 4 à 5 sprints)',
     indep.every(x => x.date.endsWith('dans 4 à 5 sprints') && x.date.includes(d56)), JSON.stringify(indep));
-  ok('Toutes ses Epics / Features démarrées : date probable de la release à la fin de tout son travail (30 + 3 × 19 = 87 points)', r.date.includes(await day(84)) && r.date.includes(await day(126)) && r.light === 'nodate', JSON.stringify(r));
+  ok('Toutes ses Epics / Features démarrées : date probable de la release à la fin de tout son travail (30 + 3 × 19 = 87 points)', r.date.includes(await wd(55)) && r.date.includes(await wd(87)) && r.light === 'nodate', JSON.stringify(r));
 
   // Epic dont seule une Feature rattachée à part (même release) a démarré : ses propres stories sont à faire, elle n'a
   // donc pas démarré, et sa release non plus
@@ -200,7 +201,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   r = await rel(mvp); it = await item('PAY-1');
   ok('Date prévue saisie : enregistrée sur la release, voyant', (await st()).slices[0].date === await iso(35) && r.light === 'risk', JSON.stringify(r));
   ok('Epic démarrée : date probable comparée à la date prévue de sa release (2 à 3 sprints → à risque)', it.light === 'risk' && it.state.includes('À risque')
-    && it.date.includes(await day(28)) && it.date.includes(await day(42)) && it.target.includes('release') && it.target.includes(await day(35))
+    && it.date.includes(await wd(19)) && it.date.includes(await wd(30)) && it.target.includes('release') && it.target.includes(await day(35))
     && it.target.includes('Échéance à renseigner dans Jira') && await p.locator('#forecast [data-fcitemdate]').count() === 0, JSON.stringify(it));
   await view('roadmap');
   ok('Release datée : jalon sur la frise et date dans son bandeau', await p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' }).count() === 1
@@ -217,7 +218,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const setDue = (k, d) => p.evaluate(([k, d]) => { S.issues[k].due = d; jiraDirty = true; save(); render(); }, [k, d]);
   await setDue('PAY-13', '');
   it = await item('PAY-12');
-  ok('Feature sans « Date d’échéance » Jira : alerte, date de sa release reprise et comparée', it.light === 'late' && it.target.includes(await day(50)) && it.target.includes('release')
+  ok('Feature sans « Date d’échéance » Jira : alerte, date de sa release reprise et comparée', it.light === 'risk' && it.target.includes(await day(50)) && it.target.includes('release')
     && it.target.includes('Échéance à renseigner dans Jira'), JSON.stringify(it));
   let box = (await p.textContent('#forecast .fc-nodue-box')).replace(/\s+/g, ' ');
   ok('Encadré d’alerte : Epics / Features ouvertes sans échéance Jira, à renseigner dans Jira', box.includes('sans « Date d’échéance » dans Jira') && box.includes('renseignez-la dans Jira')
@@ -235,9 +236,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Date prévue en lecture seule (pas de saisie dans Prism)', await p.locator('#forecast [data-fcitemdate]').count() === 0 && !('relTarget' in ((await st()).local['PAY-12'] || {})));
   const order = () => p.$$eval(`#forecast tr.fc-sub`, l => l.map(x => x.dataset.fcitem).join(' '));
   ok('Epics / Features rangées par date prévue dans leur release (la plus tardive, échéance Jira, en dernier)', (await order()).endsWith('PAY-13 PAY-14 PAY-12'), await order());
-  ok('Date prévue d’une Feature sans effet sur la release', (await rel(r2)).light === 'late' && (await item('PAY-14')).light === 'late');
+  ok('Date prévue d’une Feature sans effet sur la release', (await rel(r2)).light === 'late' && (await item('PAY-14')).light === 'risk');
   await setDue('PAY-12', '');
-  ok('Échéance Jira vidée : celle de la release reprise, alerte de retour', (await item('PAY-12')).light === 'late' && (await item('PAY-12')).target.includes('renseigner'));
+  ok('Échéance Jira vidée : celle de la release reprise, alerte de retour', (await item('PAY-12')).light === 'risk' && (await item('PAY-12')).target.includes('renseigner'));
   ok('Même date prévue : ordre du backlog', (await order()).endsWith('PAY-12 PAY-13 PAY-14'), await order());
   const doneAlert = await p.evaluate(() => { const was = S.issues['PAY-14'].cat; S.issues['PAY-14'].cat = 'done'; S.issues['PAY-14'].due = ''; invalidateModel(); const h = forecastHTML(); S.issues['PAY-14'].cat = was; invalidateModel(); return h; });
   ok('Feature terminée sans échéance : pas d’alerte', !/fc-nodue-box[^]*PAY-14/.test(doneAlert.split('<table')[0]));

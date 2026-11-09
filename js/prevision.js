@@ -448,9 +448,12 @@ function fcCount(work) {
 function fcDates(r, left, v, today) {
   if (!v.src) return Object.assign(r, { light: 'unknown' });
   if (!left) return Object.assign(r, { light: 'noest' });
-  r.optN = Math.ceil(left / v.high); r.opt = addWorkDays(today, r.optN * v.days.n);
+  // Date en jours ouvrés réels (reste ÷ rythme × durée d'un sprint, arrondi au jour, un jour au moins), pas au sprint entier : elle peut tomber au milieu d'un sprint.
+  // optN / pesN : nombre de sprints, arrondi à l'entier, pour l'affichage (« dans 1 sprint »).
+  const wd = pts => Math.max(1, Math.ceil(pts / v.high * v.days.n - 1e-9));
+  r.optN = Math.ceil(left / v.high); r.opt = addWorkDays(today, wd(left));
   // Un sprint sans aucun point terminé dans l'historique : pas de date pessimiste
-  if (v.low > 0) { r.pesN = Math.ceil(left / v.low); r.pes = addWorkDays(today, r.pesN * v.days.n); }
+  if (v.low > 0) { r.pesN = Math.ceil(left / v.low); r.pes = addWorkDays(today, Math.max(1, Math.ceil(left / v.low * v.days.n - 1e-9))); }
   // En avance : finie avant la date prévue, même au rythme le plus lent ; dans les temps : pile à la date prévue
   r.light = !r.target ? 'nodate' : r.pes && r.pes < r.target ? 'ahead' : r.pes && r.pes === r.target ? 'ok' : r.opt <= r.target ? 'risk' : 'late';
   return r;

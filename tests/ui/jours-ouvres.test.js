@@ -38,6 +38,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   });
   ok('fcDates : 2 sprints de 10 jours depuis un mercredi → +20 jours ouvrés, 4 sprints → +40 ; depuis un week-end, comme le vendredi',
     JSON.stringify(fc) === JSON.stringify(['2026-12-02', '2026-12-30', '2026-12-04', '2027-01-01', '2026-12-04', '2027-01-01', '2026-12-07', '2027-01-04']), JSON.stringify(fc));
+  // Date probable en jours ouvrés réels : le reste ne se pousse pas à la fin d'un sprint entier (5 points au rythme de 10 par sprint de 10 jours = 5 jours ouvrés)
+  const fr = await ev(() => {
+    const v = { src: 'manual', low: 5, high: 10, days: { n: 10, jira: false } }, a = fcDates({ target: '' }, 5, v, '2026-11-04'), b = fcDates({ target: '' }, 1, v, '2026-11-04'), c = fcDates({ target: '2026-11-11' }, 5, v, '2026-11-04');
+    return [a.opt, a.pes, a.optN, a.pesN, b.opt, c.light];
+  });
+  ok('fcDates : 5 points sur 10 par sprint → +5 jours ouvrés (pas +10), au plus lent +10 ; 1 point → le lendemain au moins ; « dans 1 sprint » inchangé',
+    JSON.stringify(fr) === JSON.stringify(['2026-11-11', '2026-11-18', 1, 1, '2026-11-05', 'risk']), JSON.stringify(fr));
   ok('Dates probables toujours un jour ouvré', await ev(() => { const v = { src: 'manual', low: 3, high: 7, days: { n: 10, jira: false } }; for (let k = 0; k < 60; k++) for (const l of [1, 9, 40]) { const r = fcDates({ target: '' }, l, v, addDays('2026-11-02', k)); if (!isWorkDay(r.opt) || !isWorkDay(r.pes)) return false; } return true; }));
   // Temps du sprint : jours restants / écoulés en jours ouvrés
   const st = await ev(() => ['2026-11-05', '2026-11-06', '2026-11-07', '2026-11-09', '2026-11-10'].map(t => { const x = sprTime({ start: '2026-10-26', end: '2026-11-09' }, t); return [x.len, x.left, x.elapsed]; }));
