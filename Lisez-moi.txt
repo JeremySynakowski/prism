@@ -260,8 +260,9 @@ SPRINT PLANNING (menu Sprint)
   backlog Jira, sauf ceux déjà dans un autre sprint en cours ou à venir
   (30 d'abord, puis « Afficher … de plus »). Au départ, la proposition
   reprend les tickets du sprint Jira ; cochez ou décochez, ou
-  « Retirer » sur un ticket proposé. Le cumul des
-  points et une ligne orange montrent où la capacité haute est
+  « Retirer » sur un ticket proposé. Les tickets sont rangés sous
+  leur Epic, du WSJF le plus haut au plus bas dans une même Epic. Le cumul des
+  points suit l'ordre affiché, de la première à la dernière ligne, et une ligne orange montrent où la capacité haute est
   dépassée ; chaque ticket indique s'il est prêt (mêmes règles que
   « Le sprint est-il prêt ? ») et s'il est déjà dans le sprint Jira
   (ou dans un autre sprint).
