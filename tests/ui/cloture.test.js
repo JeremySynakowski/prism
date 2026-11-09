@@ -159,9 +159,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.modal footer button', { hasText: 'Clôturer' }).click();
   r = await rel(mvp);
   ok('Clôturée : date de livraison enregistrée', (await st()).slices[0].delivered === await iso(-2));
-  ok('Clôturée : « Livrée le … » à la place de la date probable, voyant « Terminée »', r.date === `Livrée le ${await day(-2)}` && r.light === 'done' && r.state.includes('Terminée'), JSON.stringify(r));
+  ok('Clôturée : « Livrée le … » à la place de la date probable, voyant « Terminée »', r.date.startsWith(`Livrée le ${await day(-2)}`) && r.light === 'done' && r.state.includes('Terminée'), JSON.stringify(r));
   ok('Clôturée : plus de « Clôturer »', await p.locator(`#forecast [data-act="rel-close"][data-id="${mvp}"]`).count() === 0);
   // Rattachement après livraison (fausse manipulation à corriger) : Epics / Features terminées seulement, après confirmation
+  // Livrée : rangée dans « Livrées (n) » (repliée), sous-lignes et « + Ajouter » derrière son caret
+  await p.click('#forecast [data-act="rel-hist"]'); await p.click(`#forecast [data-act="rel-burn"][data-id="${mvp}"]`);
   const addSel = `#forecast select[data-fcadd="${mvp}"]`;
   const addOpts = await opts(addSel);
   ok('Release clôturée : « + Ajouter » ne propose que des Epics / Features terminées', addOpts.includes('PAY-15') && !addOpts.includes('PAY-14') && !addOpts.includes('PAY-13'), JSON.stringify(addOpts));
@@ -174,14 +176,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Confirmation acceptée : Epic / Feature terminée rattachée à la release livrée, puis figée', (await st()).local['PAY-15'].release === mvp
     && await p.locator('#forecast select[data-fcrel="PAY-15"]').isDisabled());
   await p.evaluate(() => { delete L('PAY-15').release; save(); render(); });
-  const fc12 = (await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp) && (await p.locator(`#forecast select[data-fcrel="PAY-12"] option[value="${mvp}"]`).textContent()).includes('(livrée)');
+  const fc12 = !(await opts('#forecast select[data-fcrel="PAY-12"]')).includes(mvp);
   await view('roadmap');
-  ok('Menus « Release » : la release clôturée reste proposée, marquée « (livrée) »', fc12 && (await opts('select[data-rmrel="PAY-14"]')).includes(mvp));
+  ok('Menus « Release » : une release livrée n’est plus proposée en rattachement', fc12 && !(await opts('select[data-rmrel="PAY-14"]')).includes(mvp));
   await p.evaluate(() => openDrawer('PAY-13'));
-  ok('Détail du ticket : la release clôturée est proposée aussi', (await opts('.drawer select[data-lrel]')).includes(mvp));
-  await p.locator('.drawer select[data-lrel]').selectOption(mvp);
-  ok('Epic / Feature pas terminée vers une release livrée : refusée, sans confirmation', await p.locator('.modal').count() === 0 && (!(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp)
-    && await p.inputValue('.drawer select[data-lrel]') !== mvp);
+  ok('Détail du ticket : la release livrée n’est plus proposée', !(await opts('.drawer select[data-lrel]')).includes(mvp));
+  // Sa release actuelle reste dans la liste (sinon le menu perdrait sa valeur) : « MVP (livrée) »
+  await p.evaluate(() => { L('PAY-15').release = relById(S.slices[0].id).id; save(); render(); });
+  const cur15 = await p.evaluate(() => { openDrawer('PAY-15'); const s = document.querySelector('.drawer select[data-lrel]'); return s ? [s.value, [...s.options].map(o => o.textContent.trim())] : null; });
+  ok('Détail du ticket : la release actuelle (livrée) du ticket reste dans la liste', cur15 && cur15[0] === mvp && cur15[1].some(t => t.includes('(livrée)')), JSON.stringify(cur15));
+  await p.evaluate(() => { delete L('PAY-15').release; save(); render(); openDrawer('PAY-13'); });
   await p.click('.drawer header [data-act="close-drawer"]');
   await p.evaluate(([k, id]) => relSet(k, id), ['PAY-13', mvp]);
   ok('Action refusée vers une release clôturée pour un ticket pas terminé', !(await st()).local['PAY-13'] || (await st()).local['PAY-13'].release !== mvp);
@@ -286,7 +290,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.screenshot({ path: SHOT + '/05-gerer-releases.png' });
   await p.click('.modal footer .btn');
   r = await rel(r3);
-  ok('Clôture depuis « Gérer les releases »', (await st()).slices[2].delivered === await iso(-1) && r.light === 'done' && r.date === `Livrée le ${await day(-1)}`, JSON.stringify(r));
+  ok('Clôture depuis « Gérer les releases »', (await st()).slices[2].delivered === await iso(-1) && r.light === 'done' && r.date.startsWith(`Livrée le ${await day(-1)}`), JSON.stringify(r));
   await p.click('#forecast [data-act="sm-slices"]');
   ok('Pas d’avertissement tant que la date reste', await p.locator(`.modal [data-sid="${r3}"] .sl-reopen`).isHidden());
   await p.fill(`.modal [data-slicedeliv="${r3}"]`, '');
@@ -350,7 +354,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('releases');
   ok('Reprise : la release sans date de livraison n’est pas terminée', (await rel(r2)).light !== 'done' && (await rel(mvp)).light === 'done');
   ok('Release vide déjà clôturée (données existantes) : reste clôturée', (await st()).slices[3].delivered === await iso(-30) && (await rel('vide-livree')).light === 'done'
-    && (await rel('vide-livree')).date === `Livrée le ${await day(-30)}` && await p.locator('#forecast [data-act="rel-close"][data-id="vide-livree"]').count() === 0, JSON.stringify(await rel('vide-livree')));
+    && (await rel('vide-livree')).date.startsWith(`Livrée le ${await day(-30)}`) && await p.locator('#forecast [data-act="rel-close"][data-id="vide-livree"]').count() === 0, JSON.stringify(await rel('vide-livree')));
   ok('Release vide déjà clôturée : sa date de livraison reste modifiable', await p.evaluate(d => relSetDelivered(relById('vide-livree'), d), await iso(-29)) === true
     && (await st()).slices[3].delivered === await iso(-29));
 

@@ -698,6 +698,26 @@ RELEASES
   version Jira du même nom) : pour la renommer, videz d'abord sa date
   de livraison, ce qui la rouvre. Effacer la date de livraison rouvre
   la release : un avertissement le signale avant l'enregistrement.
+- Releases livrées (historique) : une release clôturée sort de la liste
+  principale et passe dans la section « Livrées (n) », repliée par
+  défaut, sous les releases en cours ; un clic (ou Entrée) sur son
+  titre la déplie, et ce choix est gardé sur ce poste (aucune donnée
+  de plus, rien dans les sauvegardes ni dans Jira). Une ligne de
+  résumé au-dessus du tableau donne « 3 en cours · 7 livrées · dernière
+  livrée le … », sans avancement chiffré. Les livrées sont rangées de
+  la plus récente à la plus ancienne ; chacune tient sur une ligne : sa
+  date de livraison, l'écart avec la date prévue en jours ouvrés
+  (« d'après la date saisie » : c'est la date de livraison que vous
+  avez saisie) et le nombre d'Epics / Features ; ses Epics / Features ne
+  s'affichent que lorsqu'on la déplie (sa flèche ou sa barre) : une
+  livrée n'a plus de burnup. « Rouvrir… » (après confirmation)
+  efface sa date de livraison : elle revient dans les releases en
+  cours. Une release clôturée dont une Epic / Feature a été rouverte
+  dans Jira reste dans la liste principale, pour que le signal ne passe
+  pas inaperçu. Les menus « Release » (prévision, frise, détail du
+  ticket) ne proposent plus les releases livrées, sauf celle où le
+  ticket se trouve déjà. La roadmap, l'Accueil et la prévision ne
+  changent pas.
 - Epic / Feature terminée (statut Jira terminé, ou toutes ses stories
   terminées) rattachée à une release : sa ligne est sur
   fond vert et son rattachement est figé (« Terminée : rattachement
@@ -798,7 +818,9 @@ STORY MAP
   y figurent. Cliquez sur le bandeau pour voir leurs stories, et sur le
   nom d'une Feature pour ouvrir son détail.
 - Release livrée (date de livraison saisie) : elle sort de la grille.
-  Un bandeau vert replié la résume au-dessus (« ✓ MVP · livrée le … ·
+  Les releases livrées sont rangées sous « Livrées (n) », repliée par
+  défaut (même mémoire que l'onglet Releases). Dépliée, un bandeau vert
+  replié résume chacune (« ✓ MVP · livrée le … ·
   6 stories », avec les stories pas terminées signalées) ; cliquez
   dessus pour voir ses stories, en lecture seule. Ses stories (celles
   de sa release, et celles sans release dont l'Epic / Feature est
