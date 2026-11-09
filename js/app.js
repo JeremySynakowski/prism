@@ -447,8 +447,11 @@ async function quitPrism() {
   clearTimeout(saveTimer); saveTimer = null;
   try { if (DB.db) await persist(); } catch (e) { return toast('Erreur de sauvegarde, Prism reste ouvert : ' + e.message, 'err'); }
   try { await api('/api/quit', {}); } catch { /* le serveur se ferme : la réponse peut ne pas arriver */ }
+  const logo = ($('.brand .logo') || {}).outerHTML || '';
   document.title = 'Prism arrêté';
-  document.body.innerHTML = '<main style="max-width:560px;margin:15vh auto;padding:0 16px;text-align:center" role="status"><h1>Prism est arrêté</h1><p>Vos données sont enregistrées sur ce poste. Vous pouvez fermer cet onglet.</p><p>Pour reprendre, relancez « Lancer-Prism.cmd ».</p></main>';
+  document.body.innerHTML = `<main class="bye"><section class="bye-card" role="status"><h1>${logo} À bientôt !</h1>
+    <p>Prism est arrêté. Vous pouvez fermer cet onglet.</p>
+    <p class="muted">Vos données sont enregistrées sur ce poste. Pour reprendre, relancez « Lancer-Prism.cmd ».</p></section></main>`;
 }
 
 /* ------------------------------ Démarrage ------------------------------ */

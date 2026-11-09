@@ -115,8 +115,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   {
     const q = await ctx.newPage(); await q.goto(URL0); await q.waitForSelector('#quit-btn');
     await q.click('#quit-btn'); await q.click('.modal footer .btn.primary'); await q.waitForSelector('text=Prism est arrêté');
-    ok('Arrêt confirmé : POST /api/quit avec la clé de session, page remplacée par un message', await nQuit(q) === 1 && (await q.textContent('body')).includes('Lancer-Prism.cmd')
+    ok('Arrêt confirmé : POST /api/quit avec la clé de session, page remplacée par un message', await nQuit(q) === 1 && (await q.textContent('.bye-card h1')).includes('À bientôt') && (await q.textContent('.bye-card')).includes('Prism est arrêté. Vous pouvez fermer cet onglet.') && (await q.textContent('body')).includes('Lancer-Prism.cmd') && await q.locator('.bye-card .logo svg').count() === 1
       && (await q.title()) === 'Prism arrêté');
+    await q.screenshot({ path: SHOT + '/au-revoir.png' });
     await q.close();
   }
   ok('Bandeau : nombre de changements sur l’indicateur, libellé accessible', await p.locator('#sync-new').isVisible() && (await p.textContent('#sync-new')) === '+3' && (await p.getAttribute('#sync-new', 'aria-label')) === '3 changements depuis la lecture précédente');
