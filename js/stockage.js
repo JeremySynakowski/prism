@@ -142,7 +142,8 @@ function scrumClean(v) {
   const seenR = new Set(), reviews = (o(v) && Array.isArray(v.reviews) ? v.reviews : []).filter(r => o(r) && typeof r.sprint === 'string' && r.sprint.trim())
     .filter(r => !seenR.has(r.sprint) && seenR.add(r.sprint)).map(r => ({ sprint: r.sprint.slice(0, 120), verdict: ['met', 'partial', 'missed'].includes(r.verdict) ? r.verdict : '',
       note: str(r.note, 4000), feedback: (Array.isArray(r.feedback) ? r.feedback : []).filter(f => o(f) && typeof f.id === 'string' && typeof f.text === 'string' && f.text.trim())
-        .map(f => ({ id: f.id, text: f.text.slice(0, 1000), kind: ['idea', 'prio', 'note'].includes(f.kind) ? f.kind : 'note', key: str(f.key, 40) })) }));
+        .map(f => ({ id: f.id, text: f.text.slice(0, 1000), kind: ['idea', 'prio', 'note'].includes(f.kind) ? f.kind : 'note', key: str(f.key, 40) })),
+      validatedAt: str(r.validatedAt, 40), reopenedAt: str(r.reopenedAt, 40) }));
   return { plans, reviews };
 }
 /* Liste « À faire » de l'Accueil : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
