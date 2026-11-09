@@ -131,29 +131,27 @@ function sprBurndown(s, unit, today) {
 /* ---- Rendu du burndown, partagé par la Sprint review (p 'rv') et le Suivi du sprint (p 'su') : graphique SVG, légende, tableau ---- */
 const sprNum = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
 const sprDay = d => `${d.slice(8)}/${d.slice(5, 7)}`;
-// Graphique SVG : engagement idéal (pointillé), reste réel (trait plein, points), avec les ajouts (tirets mixtes) ; couleurs de la palette
+// Graphique SVG (à la manière d'un burndown de Halo) : un point par jour ouvré, à la fin de la journée, l'axe gradué de ces jours ; idéal (pointillé) du total
+// engagé, au premier jour, à zéro, au dernier ; reste réel (trait plein, points) avec les ajouts (tirets mixtes) ; trois graduations (0, moitié, total) ; couleurs de la palette
+const sprIdeal = (b, j) => b.n > 1 ? b.base * (1 - j / (b.n - 1)) : b.base;   // j : rang du jour ouvré, à partir de 0
 function sprBurnSVG(b, uLabel, marker) {
-  const W = 640, H = 276, L = 46, R = 16, T = 20, B = 40, pw = W - L - R, ph = H - T - B;
-  const step = Math.max(1, Math.ceil(b.top / 4)), ymax = Math.max(step, Math.ceil(b.top / step) * step);
-  const x = k => (L + k / b.n * pw).toFixed(1), y = v => (T + (1 - v / ymax) * ph).toFixed(1);
-  const line = a => a.map((v, k) => `${k ? 'L' : 'M'}${x(k)},${y(v)}`).join(' ');
-  const ticks = []; for (let v = 0; v <= ymax; v += step) ticks.push(v);
+  const W = 640, H = 276, L = 46, R = 22, T = 20, B = 40, pw = W - L - R, ph = H - T - B;
+  const ymax = Math.max(b.top, 1), mid = Number.isInteger(ymax) ? Math.round(ymax / 2) : ymax / 2;
+  const x = j => (L + (b.n > 1 ? j / (b.n - 1) : .5) * pw).toFixed(1), y = v => (T + (1 - v / ymax) * ph).toFixed(1);
+  const line = a => a.map((v, j) => `${j ? 'L' : 'M'}${x(j)},${y(v)}`).join(' ');
+  const grid = [0, mid, ymax].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="bd-grid"/><text x="${L - 6}" y="${(+y(v) + 4).toFixed(1)}" text-anchor="end" class="bd-t">${sprNum(v)}</text>`).join('');
   const every = Math.ceil(b.n / 10);
-  const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="bd-grid"/><text x="${L - 6}" y="${(+y(v) + 4).toFixed(1)}" text-anchor="end" class="bd-t">${sprNum(v)}</text>`).join('');
-  const xl = [0, ...b.days.map((_, k) => k + 1)].filter(k => k === 0 || k === b.n || (k % every === 0 && b.n - k >= every)).map(k =>
-    `<text x="${x(k)}" y="${T + ph + 16}" text-anchor="middle" class="bd-t">${k === b.n ? `fin ${esc(sprDay(b.days[k - 1]))}` : esc(sprDay(b.days[k]))}</text>`).join('');
-  // Le point k est l'état à la fin du k-ième jour, soit au matin du jour suivant : l'axe est gradué en matins (le premier jour ouvré au début, « fin » à la fin du dernier).
-  // Aujourd'hui, jour ouvré en cours, se place à son matin et porte l'état du moment (celui de la fin de journée affichée).
-  const live = marker && b.todayK > 0 && b.days[b.todayK - 1] === todayS(), m = live ? b.todayK - 1 : b.todayK;
-  const cut = a => a.slice(0, m).concat(a[b.todayK]);
-  const real = cut(b.real), adds = b.adds && cut(b.adds);
-  const mk = marker ? `<line x1="${x(m)}" x2="${x(m)}" y1="${T}" y2="${T + ph}" class="bd-today"/><text x="${x(m)}" y="${T - 3}" text-anchor="${m > b.n / 2 ? 'end' : 'start'}" class="bd-t bd-today-t">Aujourd’hui</text>` : '';
-  const dots = real.map((v, k) => `<circle cx="${x(k)}" cy="${y(v)}" r="3" class="bd-dot"/>`).join('');
+  const xl = b.days.map((d, j) => [d, j]).filter(([, j]) => j === b.n - 1 || (j % every === 0 && b.n - 1 - j >= every)).map(([d, j]) =>
+    `<text x="${x(j)}" y="${T + ph + 16}" text-anchor="middle" class="bd-t">${esc(sprDay(d))}</text>`).join('');
+  // Le point du jour j est l'état à la fin de ce jour ; le jour en cours porte l'état du moment. « Aujourd'hui » se place sur le dernier jour ouvré écoulé (un week-end compte comme le vendredi).
+  const real = b.real.slice(1), adds = b.adds && b.adds.slice(1);
+  const mk = marker && b.todayK > 0 ? `<line x1="${x(b.todayK - 1)}" x2="${x(b.todayK - 1)}" y1="${T}" y2="${T + ph}" class="bd-today"/><text x="${x(b.todayK - 1)}" y="${T - 3}" text-anchor="${b.todayK - 1 > (b.n - 1) / 2 ? 'end' : 'start'}" class="bd-t bd-today-t">Aujourd’hui</text>` : '';
+  const dots = real.map((v, j) => `<circle cx="${x(j)}" cy="${y(v)}" r="3" class="bd-dot"/>`).join('');
   return `<svg class="bd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="bd-title bd-desc" focusable="false">
     <title id="bd-title">Burndown du sprint, ${esc(uLabel)}</title>
     <desc id="bd-desc">Reste à faire de ${sprNum(b.base)} à zéro sur ${b.n} jours ouvrés ; valeurs jour par jour dans le tableau sous le graphique.</desc>
-    ${grid}${mk}<line x1="${L}" x2="${L}" y1="${T}" y2="${T + ph}" class="bd-axis"/>${xl}
-    <path d="${line(b.ideal)}" class="bd-ideal"/>${adds ? `<path d="${line(adds)}" class="bd-adds"/>` : ''}<path d="${line(real)}" class="bd-real"/>${dots}</svg>`;
+    ${grid}${mk}${xl}
+    <path d="${line(b.days.map((_, j) => sprIdeal(b, j)))}" class="bd-ideal"/>${adds ? `<path d="${line(adds)}" class="bd-adds"/>` : ''}${real.length ? `<path d="${line(real)}" class="bd-real"/>` : ''}${dots}</svg>`;
 }
 // o = { p: préfixe des identifiants ('rv' | 'su'), act: action de la bascule d'unité, unit: choix de l'onglet ('pts' | 'tickets' | '') }
 function sprBurnHTML(s, o) {
@@ -168,11 +166,11 @@ function sprBurnHTML(s, o) {
   const notes = [b.fallback ? `<p class="muted" id="${P}-bd-fb">Aucun engagement figé au sprint planning : le graphique part de tous les tickets du sprint dans Jira, sans distinguer ceux ajoutés en cours de sprint.</p>` : '',
     b.undated ? `<p class="muted" id="${P}-bd-undated">${plural(b.undated, 'ticket terminé n’a', 'tickets terminés n’ont')} pas de date de clôture dans Jira : ${b.undated > 1 ? 'ils sont comptés' : 'il est compté'} terminé${b.undated > 1 ? 's' : ''} au dernier jour affiché.</p>` : '',
     '<p class="muted bd-note">Un ticket compte comme terminé à sa dernière date de clôture dans Jira : un ticket rouvert ensuite n’est pas compté. Jira ne donne pas la date d’ajout d’un ticket au sprint : les ajouts sont comptés dès le jour ouvré qui suit l’engagement. Les tickets retirés du sprint restent comptés comme restants.</p>'].join('');
-  const legend = `<ul class="bd-legend"><li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-ideal"/></svg> Idéal (de l’engagement à zéro)</li>
+  const legend = `<ul class="bd-legend"><li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-ideal"/></svg> Idéal (du total engagé à zéro)</li>
     <li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-real"/></svg> ${b.adds ? 'Reste des tickets engagés' : 'Reste à faire'}</li>
     ${b.adds ? '<li><svg width="30" height="10" aria-hidden="true"><line x1="0" x2="30" y1="5" y2="5" class="bd-adds"/></svg> Avec les tickets ajoutés après l’engagement</li>' : ''}</ul>`;
-  const rows = [0, ...b.days.map((_, k) => k + 1)].map(k => `<tr><th scope="row">${k ? esc(frDate(b.days[k - 1])) : 'Début du sprint'}</th><td>${sprNum(b.ideal[k])}</td>
-    <td>${k <= b.todayK ? sprNum(b.real[k]) : '—'}</td>${b.adds ? `<td>${k <= b.todayK ? sprNum(b.adds[k]) : '—'}</td>` : ''}</tr>`).join('');
+  const rows = b.days.map((d, j) => `<tr><th scope="row">${esc(frDate(d))}</th><td>${sprNum(sprIdeal(b, j))}</td>
+    <td>${j < b.todayK ? sprNum(b.real[j + 1]) : '—'}</td>${b.adds ? `<td>${j < b.todayK ? sprNum(b.adds[j + 1]) : '—'}</td>` : ''}</tr>`).join('');
   const table = `<details class="bd-details"><summary>Valeurs jour par jour</summary><table class="bd-table" id="${P}-bd-table"><caption class="muted">Reste à faire ${esc(uLabel)} à la fin de chaque jour ouvré</caption>
     <thead><tr><th scope="col">Jour</th><th scope="col">Idéal</th><th scope="col">${b.adds ? 'Engagés restants' : 'Restant'}</th>${b.adds ? '<th scope="col">Avec les ajouts</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></details>`;
   return `<div id="${P}-burn">${head}${tog}${sum}${sprBurnSVG(b, uLabel, s.state !== 'closed')}${legend}${table}${notes}</div>`;
