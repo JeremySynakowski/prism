@@ -45,7 +45,7 @@ Le mode d'emploi complet est dans [`Lisez-moi.txt`](Lisez-moi.txt).
 | `moteur/` | Moteur de découpage issu de Jira INVEST Splitter, chargé par `Moteur.ps1` (voir ci-dessous) |
 | `moteur/PdfTextExtractor.cs` | Extraction locale du texte des PDF, compilée à la volée par le compilateur C# de Windows |
 | `prism.html` | Page de l'application (HTML / CSS / JavaScript, sans framework ni étape de build) |
-| `css/prism.css` | Styles (thèmes clair et sombre, contrôles natifs du navigateur compris ; transitions coupées si le système demande de réduire les animations), repris tels quels dans les exports HTML |
+| `css/prism.css` | Styles (thèmes clair et sombre, au choix par la petite icône du bandeau — mémorisé sur ce poste, sinon thème du système ; contrôles natifs du navigateur compris ; transitions coupées si le système demande de réduire les animations), repris tels quels dans les exports HTML |
 | `js/` | Code de l'application, en scripts classiques chargés dans l'ordre (voir ci-dessous) |
 | `lib/` | Bibliothèques open source pour l'aperçu des documents |
 

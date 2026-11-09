@@ -42,6 +42,23 @@
     color-scheme: dark;
   }
 }
+/* Thème choisi par le bouton du bandeau (localStorage « opo-theme ») : même jeu de jetons que la préférence du système */
+:root[data-theme="dark"] {
+  --bg: #0f1218; --panel: #161a22; --panel2: #1c212b; --text: #e7eaf0; --muted: #9aa3b2; --line: #262c38; --line-strong: #323a49;
+  --accent: #7c93ff; --accent-soft: #1e2647; --on-accent: #0f1218;
+  --ok: #69db7c; --ok-soft: #1d3324; --on-ok: #0f1218;
+  --warn: #ffa94d; --warn-soft: #3a2a17;
+  --danger: #ff8787; --danger-soft: #3b1f22; --on-danger: #0f1218;
+  --info: #74c0fc; --info-soft: #15304a; --info-line: #1c4a70;
+  --note: #b197fc; --note-soft: #2b2250; --note-line: #4c3b8a;
+  --st-new: #8a93a6; --st-ind: #5c7cfa; --st-done: #37b24d; --on-bar: #0f1218; --bar-part: rgba(255,255,255,.25); --bar-hatch: rgba(0,0,0,.25);
+  --ms: #ff922b; --today: #ff6b6b;
+  --toast-bg: #2a3140; --toast-text: #f3f5f8;
+  --shadow: none; --shadow-raise: 0 1px 2px rgba(0,0,0,.5); --shadow-lift: 0 6px 18px rgba(0,0,0,.45);
+  --shadow-pop: 0 10px 30px rgba(0,0,0,.45); --shadow-drawer: -8px 0 24px rgba(0,0,0,.5); --shadow-modal: 0 20px 50px rgba(0,0,0,.6);
+  --backdrop: rgba(0,0,0,.5); --backdrop-modal: rgba(0,0,0,.6);
+  color-scheme: dark;
+}
 /* Typographie : police système de Windows 11 (Segoe UI Variable, repli sur Segoe UI), une échelle de tailles, deux poids (400 et 600) */
 :root {
   --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -88,6 +105,9 @@ header.top > .btn { padding: 5px 12px; font-size: var(--t-sm); }
 .hdr-st-btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
   padding: 5px 11px; font-size: var(--t-sm); font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .hdr-st-btn:hover, .hdr-st-btn[aria-expanded="true"] { background: var(--panel2); color: var(--text); }
+.hdr-theme { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; background: transparent; border-radius: 999px; color: var(--muted); cursor: pointer; padding: 0; }
+.hdr-theme:hover { background: var(--panel2); color: var(--text); }
+.hdr-theme .ico { width: 16px; height: 16px; vertical-align: 0; }
 .hdr-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--st-new); flex: none; }
 .hdr-st-btn.on .hdr-dot { background: var(--ok); }
 .hdr-st-btn.off { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
@@ -520,6 +540,7 @@ td.cell { background: var(--panel2); border-radius: 10px; padding: 6px; min-heig
 .tpl-sec { border-radius: 8px; padding: 9px 12px; background: var(--panel2); }
 .tpl-sec.tone-info { background: var(--info-soft); } .tpl-sec.tone-success { background: var(--ok-soft); } .tpl-sec.tone-warning { background: var(--warn-soft); } .tpl-sec.tone-note { background: var(--note-soft); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .iv-switch { background: var(--panel2); border-color: var(--line); } }
+:root[data-theme="dark"] .iv-switch { background: var(--panel2); border-color: var(--line); }
 .tpl-label { font-weight: 600; font-size: var(--t-sm); margin-bottom: 3px; }
 .tpl-sec p { margin: 3px 0; font-size: var(--t-sm); } .tpl-sec ul { margin: 3px 0 3px 18px; padding: 0; font-size: var(--t-sm); }
 .iv-invest { margin-top: 10px; font-size: var(--t-xs); } .iv-invest summary { cursor: pointer; font-weight: 600; color: var(--muted); }

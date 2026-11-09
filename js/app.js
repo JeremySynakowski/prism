@@ -200,6 +200,7 @@ const ACT = {
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
   'status-pop': () => statusPop(),
+  'theme': () => toggleTheme(),
   'backup': () => exportBackup(),
   'restore': () => $('#file-backup').click(),
   'pc-status': () => { if (PC.conflict) pcConflictBox(); else go('settings'); },
@@ -404,8 +405,30 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
 const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
+/* ------------------------------ Thème clair / sombre ------------------------------ */
+// Choix du PO dans le bandeau (localStorage « opo-theme » : 'light' ou 'dark') ; sans choix, Prism suit le thème du système.
+function themeNow() {
+  const t = document.documentElement.getAttribute('data-theme');
+  return t === 'light' || t === 'dark' ? t : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+}
+function themeBtn() {
+  const b = $('#theme-btn'); if (!b) return;
+  const dark = themeNow() === 'dark', label = dark ? 'Passer en mode clair' : 'Passer en mode sombre';
+  b.title = label; b.setAttribute('aria-label', label);
+  b.innerHTML = dark
+    ? '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>'
+    : '<svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.5 9.6A5.7 5.7 0 0 1 6.4 2.5a5.7 5.7 0 1 0 7.1 7.1z"/></svg>';
+}
+function toggleTheme() {
+  const next = themeNow() === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('opo-theme', next); } catch (e) {}
+  themeBtn();
+}
+
 /* ------------------------------ Démarrage ------------------------------ */
 (async () => {
+  themeBtn();
   try { await DB.open(); loadState(await readState()); if (pendingRestored) save(); }
   catch (e) { loadState(null); toast('Stockage local indisponible : ' + e.message, 'err'); }
   if (!S.order.length) tab = 'jira';

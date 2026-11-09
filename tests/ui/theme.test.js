@@ -9,7 +9,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 const COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black)\b(?![-\w])/i;
 const css = fs.readFileSync(ROOT + '/css/prism.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 // Blocs de jetons : « :root { … } » et sa redéfinition sombre « :root:not([data-theme="light"]) { … } » (pas les règles « :root… .classe »)
-const tokens = css.replace(/:root(?::not\(\[data-theme="light"\]\))?\s*\{[^}]*\}/g, '');
+const tokens = css.replace(/:root(?::not\(\[data-theme="light"\]\)|\[data-theme="dark"\])?\s*\{[^}]*\}/g, '');
 const cssHits = tokens.split('\n').map((l, i) => [i + 1, l]).filter(([, l]) => COLOR.test(l.replace(/white-space/g, '')));
 ok('CSS : aucune couleur en dur hors des jetons de :root', !cssHits.length, cssHits.map(([n, l]) => `${n}: ${l.trim().slice(0, 90)}`).join(' | '));
 const jsFiles = ['prism.html', ...fs.readdirSync(ROOT + '/js').filter(f => f.endsWith('.js')).map(f => 'js/' + f)];
@@ -175,6 +175,25 @@ const PAIRS = [
       box.remove(); return out;
     });
     ok('Mouvement réduit : transitions coupées, le sablier tourne toujours', mv.bar.split(',').every(d => parseFloat(d) === 0) && mv.spin === 'infinite' && parseFloat(mv.spinDur) > 0, JSON.stringify(mv));
+    await ctx.close();
+  }
+  // Bouton de thème du bandeau : bascule clair / sombre, choix mémorisé (opo-theme) et repris au rechargement
+  {
+    const ctx = await b.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: 'dark' });
+    const p = await ctx.newPage();
+    await p.goto(URL0); await p.waitForSelector('nav.tabs');
+    const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const lab0 = await p.getAttribute('#theme-btn', 'aria-label'), bg0 = await bg();
+    await p.click('#theme-btn');
+    const lab1 = await p.getAttribute('#theme-btn', 'aria-label'), bg1 = await bg();
+    const saved = await p.evaluate(() => localStorage.getItem('opo-theme'));
+    await p.reload(); await p.waitForSelector('nav.tabs');
+    const bg2 = await bg();
+    await p.click('#theme-btn');
+    const bg3 = await bg();
+    ok('Bouton de thème : sombre → clair → sombre, choix mémorisé et repris au rechargement',
+      lab0 === 'Passer en mode clair' && lab1 === 'Passer en mode sombre' && bg0 === 'rgb(15, 18, 24)' && bg1 === 'rgb(246, 247, 249)' && saved === 'light' && bg2 === bg1 && bg3 === bg0,
+      JSON.stringify({ lab0, lab1, bg0, bg1, saved, bg2, bg3 }));
     await ctx.close();
   }
   await b.close();
