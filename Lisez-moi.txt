@@ -49,6 +49,9 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    « Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
    onglet. Vos notes (WSJF, dates, releases…) sont conservées d'une
    synchronisation à l'autre.
+   Thème : la petite icône (lune ou soleil) à droite du bandeau passe Prism en
+   mode clair ou en mode sombre ; le choix est gardé sur ce poste (sans choix,
+   Prism suit le thème de Windows).
    Synchronisation automatique : onglet Jira, section « Synchronisation
    avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
    15 ou 30 minutes, toutes les heures ou toutes les 2 heures) et cochez

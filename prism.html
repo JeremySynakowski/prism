@@ -6,6 +6,7 @@
 <title>Prism</title>
 <meta name="description" content="Prism, le compagnon du Product Owner pour Jira">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%233b5bdb'/%3E%3Cpath d='M12 4 4.5 18.5 12 16z' fill='%23fff'/%3E%3Cpath d='M12 4l7.5 14.5L12 16z' fill='%23fff' opacity='.55'/%3E%3C/svg%3E">
+<script>try { var t = localStorage.getItem('opo-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}</script>
 <link rel="stylesheet" href="css/prism.css">
 </head>
 <body>
@@ -59,6 +60,7 @@
   <div class="spacer"></div>
   <button class="health-pill" id="health-badge" data-act="health" hidden></button>
   <button class="pc-pill" id="pc-status" data-act="pc-status" hidden></button>
+  <button class="hdr-theme" id="theme-btn" data-act="theme" type="button"></button>
   <div class="hdr-status">
     <button class="hdr-st-btn" id="sync-info" data-act="status-pop" aria-expanded="false" aria-controls="status-pop"><i class="hdr-dot" aria-hidden="true"></i><span id="sync-short"></span><span class="hdr-new" id="sync-new" hidden></span><span class="hdr-caret" aria-hidden="true"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.5 6.5 8 10l3.5-3.5"/></svg></span></button>
     <div class="hdr-pop" id="status-pop" role="region" aria-label="État de Prism : Jira, dernière lecture, synchronisation entre postes, sauvegarde" hidden>
