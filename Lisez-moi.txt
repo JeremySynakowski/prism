@@ -46,12 +46,15 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    la remet selon son niveau.
 5. « Enregistrer et lire le backlog » vérifie le paramétrage. L'onglet
    Jira ne sert ensuite qu'au paramétrage : au quotidien, le bouton
-   « Synchroniser » en haut de l'écran relit Jira depuis n'importe quel
+   l'icône ↻ en haut à droite de l'écran relit Jira depuis n'importe quel
    onglet. Vos notes (WSJF, dates, releases…) sont conservées d'une
    synchronisation à l'autre.
    Thème : la petite icône (lune ou soleil) à droite du bandeau passe Prism en
    mode clair ou en mode sombre ; le choix est gardé sur ce poste (sans choix,
    Prism suit le thème de Windows).
+   Le bandeau regroupe, à droite, trois icônes discrètes : ↻ synchroniser (avec
+   l'heure de dernière lecture à côté), le thème, et ⏻ pour se déconnecter de
+   Jira (après confirmation ; visible quand Jira est connecté).
    Synchronisation automatique : onglet Jira, section « Synchronisation
    avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
    15 ou 30 minutes, toutes les heures ou toutes les 2 heures) et cochez
@@ -213,7 +216,7 @@ ACCUEIL
 - Cliquez sur une clé pour ouvrir le détail du ticket, sur une fiche
   pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
   l'onglet correspondant (« + Nouvelle fiche » est dans le bloc Discovery ;
-  pour relire Jira, « Synchroniser » est dans le bandeau).
+  pour relire Jira, l'icône ↻ est dans le bandeau).
 - « Prochain sprint » : le premier sprint à venir (champ « Sprint »
   associé dans l'onglet Jira), son nombre de tickets et ses points
   comparés à la vélocité de l'équipe : « Trop chargé », « Dans la

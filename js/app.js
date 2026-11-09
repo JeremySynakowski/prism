@@ -209,6 +209,10 @@ const ACT = {
   'map-q-del': a => mapQDel(a),
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
+  'jira-logout-hdr': async () => {
+    if (!await confirmBox(jiraSess.hasSavedToken ? 'Se déconnecter de Jira ? Le token mémorisé sur ce poste est conservé : Prism se reconnectera au prochain démarrage.' : 'Se déconnecter de Jira ? Il faudra ressaisir le token pour vous reconnecter.')) return;
+    await ACT['jira-logout']();
+  },
   'status-pop': () => statusPop(),
   'theme': () => toggleTheme(),
   'backup': () => exportBackup(),

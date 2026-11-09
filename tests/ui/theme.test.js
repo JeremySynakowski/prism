@@ -138,10 +138,10 @@ const PAIRS = [
         const d = document.createElement('div'); d.innerHTML = stepNo(3) + stepNo('<b>'); document.querySelector('main').appendChild(d);
         const n = d.querySelector('.step-no'), r = n.getBoundingClientRect();
         const out = { missing: names.filter(k => !ICONS[k]), step: n.textContent, round: getComputedStyle(n).borderTopLeftRadius !== '0px' && Math.abs(r.width - r.height) < 2,
-          esc: d.innerHTML.includes('&lt;b&gt;'), carets: document.querySelectorAll('.tab-group-btn svg.ico, .hdr-caret svg.ico').length };
+          esc: d.innerHTML.includes('&lt;b&gt;'), carets: document.querySelectorAll('.tab-group-btn svg.ico').length };
         d.remove(); return out;
       });
-      ok('Icônes : flèches, menus, lien externe, losange… dans ico() ; menus du bandeau avec leur flèche SVG', !ic2.missing.length && ic2.carets === 6, JSON.stringify(ic2));
+      ok('Icônes : flèches, menus, lien externe, losange… dans ico() ; menus du bandeau avec leur flèche SVG', !ic2.missing.length && ic2.carets === 5, JSON.stringify(ic2));
       ok('Numéro d’étape (stepNo) : chiffre dans un rond, échappé', ic2.step === '3' && ic2.round && ic2.esc, JSON.stringify(ic2));
     }
     // Composants : surfaces plates, ombre réservée à ce qui flotte, cibles de 32 px, segment choisi lisible sans la couleur

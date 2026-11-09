@@ -101,7 +101,16 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // Indicateur d'état (Jira, heure de lecture, changements) et son panneau
   const si = p.locator('#sync-info'), pop = p.locator('#status-pop');
   await p.evaluate(() => { S.changes = { at: Date.now(), since: S.lastSync, added: ['PAY-100', 'PAY-101', 'PAY-102'], done: [], changed: [], removed: [] }; paintSync(); });
-  ok('Bandeau : indicateur d’état visible, Jira connecté et heure de lecture', await si.isVisible() && /^Jira · \d\d:\d\d/.test(await p.textContent('#sync-short')) && (await si.getAttribute('class')).includes('on'), await p.textContent('#sync-short'));
+  ok('Bandeau : indicateur d’état visible, Jira connecté et heure de lecture', await si.isVisible() && /^\d\d:\d\d$/.test(await p.textContent('#sync-short')) && (await si.getAttribute('class')).includes('on'), await p.textContent('#sync-short'));
+  // Bandeau à icônes discrètes (synchroniser, heure de lecture, thème, déconnexion)
+  const ico = await p.evaluate(() => ['sync-btn', 'theme-btn', 'logout-btn'].map(id => { const b = document.getElementById(id), r = b.getBoundingClientRect(); return [id, !b.hidden && r.width > 0, b.getAttribute('aria-label'), b.textContent.trim()]; }));
+  ok('Bandeau : trois icônes sans texte (synchroniser, thème, déconnexion), libellés accessibles', ico.every(x => x[1] && x[2] && x[3] === '') && ico[2][2] === 'Se déconnecter de Jira', JSON.stringify(ico));
+  const order = await p.evaluate(() => ['sync-btn', 'sync-info', 'theme-btn', 'logout-btn'].map(id => document.getElementById(id).getBoundingClientRect().left));
+  ok('Bandeau : ordre synchroniser, heure de lecture, thème, déconnexion', order.every((x, i) => !i || x > order[i - 1]), order.join(','));
+  const nLogout = async () => ((await (await p.request.get(ORIGIN + '/__test/log')).text()).match(/\/api\/jira\/logout/g) || []).length;
+  const logs0 = await nLogout();
+  await p.click('#logout-btn'); await p.click('.modal footer .btn:not(.primary)');
+  ok('Déconnexion du bandeau : annulable, rien n’est envoyé', await nLogout() === logs0 && await p.evaluate(() => jiraSess.authenticated));
   ok('Bandeau : nombre de changements sur l’indicateur, libellé accessible', await p.locator('#sync-new').isVisible() && (await p.textContent('#sync-new')) === '+3' && (await p.getAttribute('#sync-new', 'aria-label')) === '3 changements depuis la lecture précédente');
   ok('Bandeau : panneau d’état fermé au départ', await pop.isHidden() && (await si.getAttribute('aria-expanded')) === 'false' && (await si.getAttribute('aria-controls')) === 'status-pop');
   ok('Bandeau : plus de bouton de sauvegarde ni d’heure de lecture affichés en permanence', await p.locator('header [data-act="backup"]').isHidden() && await p.locator('#sync-status').isHidden());
@@ -118,8 +127,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Panneau d’état : ouvert au clavier (Entrée)', await pop.isVisible());
   await p.keyboard.press('Tab');
   ok('Panneau d’état : Tab entre dans le panneau', await p.evaluate(() => !!document.activeElement.closest('#status-pop')), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
-  for (let i = 0; i < 3; i++) await p.keyboard.press('Tab');   // « 3 changements », réglages des postes, sauvegarde, puis « Synchroniser »
-  ok('Panneau d’état : refermé quand le focus le quitte', await pop.isHidden() && await p.evaluate(() => document.activeElement.dataset.act === 'jira-sync'), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
+  for (let i = 0; i < 3; i++) await p.keyboard.press('Tab');   // « 3 changements », réglages des postes, sauvegarde, puis le bouton du thème
+  ok('Panneau d’état : refermé quand le focus le quitte', await pop.isHidden() && await p.evaluate(() => document.activeElement.dataset.act === 'theme'), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
   await si.click(); await p.click('main');
   ok('Panneau d’état : refermé par un clic ailleurs', await pop.isHidden());
   await si.click(); await p.click('#status-pop [data-act="changes"]');
