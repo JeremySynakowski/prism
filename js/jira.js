@@ -373,7 +373,7 @@ const JIRA_HELP = () => [
     <dt>Champs WSJF</dt><dd>Leurs valeurs servent de point de départ à vos notes.</dd></dl>`],
   ['write', 'Ce que Prism écrit', `<p>Prism lit Jira. Il n’y écrit que deux choses, à votre demande, après aperçu et confirmation :</p>
     <ul class="disc-help-ul"><li>« Envoyer vers Jira » (onglet Priorisation WSJF) : vos notes et le score WSJF, dans les champs associés ici.</li>
-    <li>« Figer l’engagement » (Sprint planning) : le sprint des tickets retenus.</li></ul>
+    <li>« Valider la séance » (Sprint planning) : le sprint des tickets retenus.</li></ul>
     <p>Il ne crée jamais de ticket et ne change jamais l’ordre du backlog.</p>`],
 ];
 function jiraHelp() { helpModal('jira-help', 'Jira : comment ça marche', JIRA_HELP(), null, [{ label: 'Fermer' }]); }
@@ -391,7 +391,7 @@ function viewJira() {
   ${HAS_PROXY ? '' : `<div class="warnbox"><b>Connexion Jira indisponible.</b> Prism a été ouvert directement. Fermez cet onglet et lancez <b>Lancer-Prism.cmd</b>.</div>`}
   <section class="panel">
     <h2>Connexion à Jira Cloud</h2>
-    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande et après aperçu : « Envoyer vers Jira » (onglet Priorisation WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous, et « Figer l’engagement » (Sprint planning) peut mettre à jour le sprint des tickets. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
+    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande et après aperçu : « Envoyer vers Jira » (onglet Priorisation WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous, et « Valider la séance » (Sprint planning) peut mettre à jour le sprint des tickets. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
     ${jiraSess.authenticated ? `<div class="okbox">Connecté à <b>${esc(jiraSess.url)}</b> en tant que <b>${esc(jiraSess.name)}</b> (${esc(jiraSess.email)})${jiraSess.hasSavedToken ? ' · token mémorisé sur ce poste (chiffré par Windows)' : ''}.</div>
       <div class="toolbar"><button class="btn" data-act="jira-logout">Se déconnecter</button>${jiraSess.hasSavedToken ? '<button class="btn danger" data-act="jira-forget">Se déconnecter et oublier le token</button>' : ''}</div>` : `
     <div class="grid3">

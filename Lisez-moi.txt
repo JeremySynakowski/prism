@@ -163,8 +163,9 @@ ACCUEIL
   postes, mais n'est jamais envoyée à Jira ni à l'IA.
   Rappels automatiques : Prism ajoute lui-même des lignes à cette liste
   (icône de cloche) quand un moment du sprint approche : préparer le
-  sprint planning (de 2 jours avant le début du sprint à 1 jour après),
-  mettre à jour le sprint Jira après l'engagement (le bouton ouvre le
+  sprint planning (de 2 jours avant le début du sprint à 1 jour après ;
+  coché quand la séance est validée, il revient si elle est rouverte),
+  mettre à jour le sprint Jira après la validation de la séance (le bouton ouvre le
   Sprint planning, qui demande toujours votre confirmation), préparer
   puis saisir le verdict de la sprint review (de la veille de la fin du sprint à 5
   jours après), planifier une séance de refinement (tickets du prochain
@@ -182,8 +183,8 @@ ACCUEIL
   aucun). Ces rappels attendent que le backlog ait été lu. Si Jira ne donne aucune date de sprint,
   une ligne le dit. « Préparer » ouvre l'écran concerné ; « C'est
   fait » ne vaut que pour ce sprint ou cette release ; « Plus tard »
-  masque la ligne jusqu'à demain. Quand l'action est faite (engagement
-  figé, verdict saisi, séance planifiée), la ligne se coche toute seule
+  masque la ligne jusqu'à demain. Quand l'action est faite (séance de planning
+  validée, verdict saisi, séance planifiée), la ligne se coche toute seule
   et reste barrée, avec ce qui le prouve, jusqu'à la fin de sa période.
   Les délais sont fixes ; rien n'est écrit dans Jira.
 - Tableau de bord : en haut, cinq indicateurs ; cliquez sur l'un d'eux
@@ -275,25 +276,39 @@ SPRINT PLANNING (menu Sprint)
   chargé », « Dans la capacité », « De la marge »), tickets non
   estimés et pas prêts, et écarts avec Jira (« À placer dans le sprint
   Jira », « Dans le sprint Jira mais pas proposés »).
-- « Figer l'engagement » : à la fin de la réunion, garde la proposition
-  retenue (tickets, points, objectif) à la date du jour, pour la
-  comparer ensuite à ce qui a été livré. « Copier le plan » : texte à
-  coller dans un courriel, Teams ou Confluence. « Repartir du sprint
-  Jira » remet la proposition sur les tickets du sprint Jira ;
-  « Effacer la préparation » la supprime.
-- Mise à jour du sprint dans Jira : si, après « Figer l'engagement »,
+- « Valider la séance » : à la fin de la réunion, après une
+  confirmation qui résume la séance et signale les points d'attention
+  (tickets pas prêts, capacité dépassée, objectif absent, sprint Jira
+  différent), garde la proposition retenue (tickets, points, objectif)
+  à la date du jour, pour la comparer ensuite à ce qui a été livré, et
+  la FIGE : objectif, disponibilité et tickets ne se modifient plus
+  (champs en lecture seule, cases et boutons d'ajout, de retrait,
+  « Repartir du sprint Jira » et « Effacer la préparation » retirés).
+  Un bandeau « Séance validée le … » donne l'état du sprint Jira et le
+  bouton « Rouvrir la séance… » (avec confirmation : la réouverture est
+  tracée, l'engagement précédent reste la base du suivi et de la review
+  jusqu'à la nouvelle validation). Un engagement enregistré avec une
+  version précédente de Prism n'est pas verrouillé. Attention : un
+  poste qui n'a pas cette version de Prism ignore le verrou.
+  « Copier le plan » : texte à coller dans un courriel, Teams ou
+  Confluence, toujours possible. « Repartir du sprint Jira » remet la
+  proposition sur les tickets du sprint Jira ; « Effacer la
+  préparation » la supprime (séance non validée seulement).
+- Mise à jour du sprint dans Jira : si, après « Valider la séance »,
   le sprint Jira diffère, une fenêtre d'aperçu liste les tickets « À
   ajouter au sprint … dans Jira » et ceux « À retirer du sprint …
   (retour au backlog Jira) ». « Mettre à jour Jira » les déplace, puis
   affiche le résultat ticket par ticket (réussis, ou échoués avec la
   raison) ; relisez ensuite le backlog pour vérifier. « Annuler »
-  n'envoie rien : l'engagement reste figé dans Prism. Seul le sprint
+  n'envoie rien : la séance reste validée dans Prism, et « Mettre à jour
+  Jira… » (dans le bandeau) relance cet aperçu sans valider à nouveau.
+  Seul le sprint
   des tickets change, rien d'autre (ni l'ordre du backlog, ni les
   autres champs). Il faut être connecté à Jira.
 - Prism ne crée pas de sprint : pour un sprint préparé dans Prism mais
-  absent de Jira, l'engagement est figé dans Prism et Prism vous
+  absent de Jira, la séance est validée dans Prism et Prism vous
   prévient : créez le sprint dans Jira, placez-y au moins un ticket,
-  relisez le backlog, puis figez à nouveau.
+  relisez le backlog, puis cliquez sur « Mettre à jour Jira… ».
 - Les préparations sont dans les sauvegardes et la synchronisation
   entre postes.
 
