@@ -23,6 +23,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const clip = async () => { await p.waitForTimeout(300); return p.evaluate(() => navigator.clipboard.readText()); };
   const reviews = () => p.evaluate(() => S.scrum.reviews);
   const items = sel => p.$$eval(sel + ' [data-item]', l => l.map(x => x.dataset.item));
+  const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
+  const modalBtn = label => p.locator('.modal-back button', { hasText: label }).last().click();
   const jiraCalls = async () => (await readLog()).filter(l => l.p.startsWith('/jira/') || l.p === '/api/jira/wsjf');
 
   // 1. Connexion, champs (story points, sprint) et lecture du backlog
@@ -111,6 +113,54 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Sprint 11 : non terminés (reportés)', JSON.stringify(await items('#rv-open')) === '["PAY-104","PAY-105","PAY-106","PAY-107","PAY-108","PAY-109"]', JSON.stringify(await items('#rv-open')));
   ok('Sprint 11 : sa propre review, vide', await p.locator('#rv-feedback [data-fb]').count() === 0 && await p.locator('[data-act="rv-verdict"][aria-pressed="true"]').count() === 0);
 
+  // 8 bis. Valider la séance : verdict obligatoire
+  await p.click('[data-act="rv-validate"]');
+  ok('Valider sans verdict : refusé avec le message', await p.waitForSelector('#toast div:has-text("Choisissez d’abord si l’objectif est atteint")', { timeout: 3000 }).then(() => true, () => false)
+    && await p.locator('.modal-back').count() === 0 && !(await reviews()).some(r => r.sprint === 'Sprint 11' && r.validatedAt));
+  await p.selectOption('#rv-sprint', 'Sprint 12'); await p.waitForTimeout(200);
+  ok('Avant validation : pas de bandeau, bouton « Valider la séance »', await p.locator('#review-banner').count() === 0 && await p.locator('[data-act="rv-validate"]').count() === 1);
+  await p.click('[data-act="rv-validate"]'); await p.waitForSelector('.modal-back');
+  const vt = await txt('.modal-back');
+  ok('Confirmation : verdict, retours, notes, tout sera figé, chiffres en direct', vt.includes('Valider la séance de la review du Sprint 12 ?') && vt.includes('Verdict : Atteint · 1 retour · notes saisies : oui.') && vt.includes('Tout sera figé.')
+    && vt.includes('calculés en direct depuis Jira'), vt);
+  await modalBtn('Annuler'); await p.waitForTimeout(200);
+  ok('Annuler : rien n’est figé', !(await reviews()).some(r => r.validatedAt));
+  const snapRv = JSON.stringify(await reviews());
+  await p.click('[data-act="rv-validate"]'); await confirm(); await p.waitForTimeout(300);
+  const rv0 = (await reviews()).find(r => r.sprint === 'Sprint 12');
+  ok('Séance validée : horodatage ISO, jamais rouverte', /^\d{4}-\d{2}-\d{2}T/.test(rv0.validatedAt) && rv0.reopenedAt === '' && rv0.verdict === 'met', JSON.stringify(rv0));
+  const rb = await txt('#review-banner');
+  ok('Bandeau : validée le, verdict en toutes lettres, retours, figé, bouton de réouverture', /^ ?Séance validée le \d{1,2} [^ ]+ \d{4} · objectif : Atteint · 1 retour/.test(rb) && rb.includes('Figé : rouvrez la séance pour modifier') && rb.includes('Rouvrir la séance…'), rb);
+  ok('Bandeau accessible : role="status", tabindex="-1", focus après la validation', await p.getAttribute('#review-banner', 'role') === 'status' && await p.getAttribute('#review-banner', 'tabindex') === '-1'
+    && await p.locator('#review-banner.okbox svg').count() === 1 && await p.evaluate(() => document.activeElement.id) === 'review-banner', await p.evaluate(() => document.activeElement.id));
+  ok('Saisie figée : verdict désactivé mais lisible, notes en lecture seule, retours sans ajout ni suppression, plus de bouton « Valider »', await p.locator('[data-act="rv-verdict"]:not([disabled])').count() === 0
+    && await p.getAttribute('[data-act="rv-verdict"][data-v="met"]', 'aria-pressed') === 'true' && await p.getAttribute('#rv-note', 'aria-readonly') === 'true' && await p.$eval('#rv-note', e => e.readOnly)
+    && await p.locator('#rv-fb-text, [data-act="rv-fb-add"], [data-act="rv-fb-del"], [data-act="rv-validate"]').count() === 0 && await p.locator('#rv-feedback [data-fb]').count() === 1);
+  ok('Reste actif : « Copier le compte rendu », unité du burndown, chiffres en direct', await p.locator('[data-act="rv-copy"]').count() === 1 && await p.locator('#rv-fig').count() === 1);
+  if (await p.locator('[data-act="rv-unit"][data-u="tickets"]').count()) { await p.click('[data-act="rv-unit"][data-u="tickets"]'); ok('Unité du burndown modifiable séance validée', await p.evaluate(() => RV.unit) === 'tickets'); await p.click('[data-act="rv-unit"][data-u="pts"]'); }
+  else ok('Unité du burndown : bascule absente (sprint sans points ?)', true);
+  await p.evaluate(async () => {
+    const id = rvOf('Sprint 12').feedback[0].id;
+    rvVerdict('missed'); rvFbDel(id); rvInput({ dataset: { rv: 'note' }, value: 'autre' }); rvChange({ dataset: { rv: 'note' }, value: 'autre' }); await rvValidate();
+    ACT['rv-verdict']({ dataset: { v: 'missed' } }); ACT['rv-fb-del']({ dataset: { id } });
+  });
+  await p.evaluate(() => { const g = $('#rv-note'); g.value = 'frappe'; g.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.waitForTimeout(600);
+  ok('Gardes : saisie inchangée malgré les appels directs', JSON.stringify((await reviews()).find(r => r.sprint === 'Sprint 12')) === JSON.stringify(rv0), JSON.stringify(await reviews()));
+  await p.screenshot({ path: SHOT + '/02-validee.png', fullPage: true });
+  await p.click('[data-act="rv-reopen"]'); await p.waitForSelector('.modal-back');
+  ok('Rouvrir : confirmation explicite', (await txt('.modal-back')).includes('Rouvrir la séance de la review du Sprint 12, validée le'));
+  await modalBtn('Annuler'); await p.waitForTimeout(200);
+  ok('Annuler : la séance reste validée', await p.locator('#review-banner.okbox').count() === 1);
+  await p.click('[data-act="rv-reopen"]'); await confirm(); await p.waitForTimeout(300);
+  const rv1 = (await reviews()).find(r => r.sprint === 'Sprint 12');
+  ok('Rouverte : reopenedAt posé, validatedAt, verdict, notes et retours gardés', /^\d{4}-\d{2}-\d{2}T/.test(rv1.reopenedAt) && rv1.validatedAt === rv0.validatedAt && rv1.verdict === 'met' && rv1.note === 'Démo appréciée' && rv1.feedback.length === 1, JSON.stringify(rv1));
+  ok('Bandeau de réouverture, saisie de nouveau possible, focus sur le verdict', (await txt('#review-banner')).includes('rouverte le') && await p.locator('#review-banner.okbox').count() === 0
+    && await p.locator('[data-act="rv-verdict"][disabled]').count() === 0 && await p.locator('#rv-fb-text').count() === 1 && await p.evaluate(() => document.activeElement.dataset.act) === 'rv-verdict');
+  await p.fill('#rv-note', 'Démo appréciée, suite le 12'); await p.click('[data-act="rv-validate"]'); await confirm(); await p.waitForTimeout(300);
+  const rv2 = (await reviews()).find(r => r.sprint === 'Sprint 12');
+  ok('Validée de nouveau : nouvelle date, notes mises à jour, verrouillée', rv2.validatedAt >= rv0.validatedAt && rv2.reopenedAt === '' && rv2.note === 'Démo appréciée, suite le 12' && await p.locator('#review-banner.okbox').count() === 1);
+
   // 9. Depuis le panneau « Prochain sprint » : review du sprint en cours
   await tab('home'); await p.click('#home-sprint [data-act="sprint"]'); await p.waitForSelector('#sprint');
   await p.click('#spr-active [data-act="rv-open"]'); await p.waitForSelector('#review');
@@ -125,7 +175,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 11. Forme contrôlée au chargement
   const clean = await p.evaluate(() => scrumClean({ reviews: [{ sprint: 'A', verdict: 'bof', note: 5, feedback: [{ id: 'f1', text: 'ok', kind: 'zz', key: 3 }, { id: 'f2', text: '  ' }, { text: 'sans id' }, 'x'] },
     { sprint: 'A', note: 'doublon' }, { sprint: '' }, null] }));
-  ok('scrumClean : reviews abîmées corrigées', JSON.stringify(clean) === JSON.stringify({ plans: [], reviews: [{ sprint: 'A', verdict: '', note: '', feedback: [{ id: 'f1', text: 'ok', kind: 'note', key: '' }] }] }), JSON.stringify(clean));
+  ok('scrumClean : reviews abîmées corrigées', JSON.stringify(clean) === JSON.stringify({ plans: [], reviews: [{ sprint: 'A', verdict: '', note: '', feedback: [{ id: 'f1', text: 'ok', kind: 'note', key: '' }], validatedAt: '', reopenedAt: '' }] }), JSON.stringify(clean));
 
   // 12. Lecture seule
   const log = await jiraCalls();

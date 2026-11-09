@@ -167,7 +167,7 @@ ACCUEIL
   coché quand la séance est validée, il revient si elle est rouverte),
   mettre à jour le sprint Jira après la validation de la séance (le bouton ouvre le
   Sprint planning, qui demande toujours votre confirmation), préparer
-  puis saisir le verdict de la sprint review (de la veille de la fin du sprint à 5
+  puis valider la sprint review (verdict saisi, puis séance validée) (de la veille de la fin du sprint à 5
   jours après), planifier une séance de refinement (tickets du prochain
   sprint pas prêts, planning dans 7 jours ou moins), une séance d'aujourd'hui
   ou de demain sans aucune Story rattachée (le titre ne compte pas), une release échue non clôturée, en retard ou
@@ -184,7 +184,7 @@ ACCUEIL
   une ligne le dit. « Préparer » ouvre l'écran concerné ; « C'est
   fait » ne vaut que pour ce sprint ou cette release ; « Plus tard »
   masque la ligne jusqu'à demain. Quand l'action est faite (séance de planning
-  validée, verdict saisi, séance planifiée), la ligne se coche toute seule
+  validée, review validée, séance planifiée), la ligne se coche toute seule
   et reste barrée, avec ce qui le prouve, jusqu'à la fin de sa période.
   Les délais sont fixes ; rien n'est écrit dans Jira.
 - Tableau de bord : en haut, cinq indicateurs ; cliquez sur l'un d'eux
@@ -358,6 +358,16 @@ SPRINT REVIEW (menu Sprint)
   sinon celui du sprint planning, sinon celui saisi dans Jira.
   « Atteint ? » : Atteint, En partie ou Non atteint (un second clic
   retire le choix) ; « Notes de la review » pour ce qu'il faut retenir.
+- « Valider la séance » : à la fin de la réunion, fige votre saisie
+  (verdict, notes, retours) après une confirmation. Le verdict est
+  obligatoire (« Choisissez d'abord si l'objectif est atteint ») ; les
+  notes et les retours sont facultatifs. Les chiffres (terminés, non
+  terminés, releases) restent calculés en direct depuis Jira. Un
+  bandeau « Séance validée le … » donne le verdict en toutes lettres et
+  le bouton « Rouvrir la séance… » (avec confirmation, tracé).
+  « Copier le compte rendu » et le choix Points / Tickets du burndown
+  restent possibles. Un poste qui n'a pas cette version de Prism ignore
+  le verrou.
 - Chiffres : tickets terminés dans ce sprint (stories, bugs, tâches
   terminés dont c'est le dernier sprint dans Jira, comme la vélocité)
   et leurs points, face à la vélocité habituelle. Si l'engagement a été

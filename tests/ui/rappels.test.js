@@ -132,12 +132,18 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await setup(sp(1, 20)); x = await one(RV);
   ok('Review avant la fin : « Préparer », fin du sprint en sous-ligne', x.text === 'Préparer la sprint review du Sprint 12' && x.btns[0] === 'Préparer' && x.sub === `Fin du sprint le ${short(await day(1))}`, JSON.stringify(x));
   await setup(sp(-1, 20)); x = await one(RV);
-  ok('Review après la fin : verdict à saisir, en retard', x.text === 'Saisir le verdict de la sprint review du Sprint 12' && x.btns[0] === 'Saisir' && x.when.startsWith('En retard'), JSON.stringify(x));
+  ok('Review après la fin : verdict à saisir, en retard', x.text === 'Valider la sprint review du Sprint 12' && x.btns[0] === 'Valider' && x.when.startsWith('En retard'), JSON.stringify(x));
   await p.evaluate(() => { rvEnsure('Sprint 12').verdict = 'partial'; render(); });
   x = await one(RV);
-  ok('Verdict saisi : rappel coché tout seul avec sa preuve', x.done && x.sub === 'Verdict saisi : En partie' && x.btns.length === 0, JSON.stringify(x));
-  await setup(sp(-1, 20)); await p.click(`[data-td-auto="${RV}"] button:has-text("Saisir")`);
-  ok('« Saisir » ouvre la Sprint review de ce sprint', await p.evaluate(() => tab === 'review' && rvCur().name === 'Sprint 12'));
+  ok('Verdict saisi seul : le rappel reste, « Verdict saisi » en sous-texte', !x.done && x.sub === 'Verdict saisi' && x.btns[0] === 'Valider', JSON.stringify(x));
+  await p.evaluate(() => { rvEnsure('Sprint 12').validatedAt = new Date().toISOString(); render(); });
+  x = await one(RV);
+  ok('Séance validée : rappel coché tout seul avec sa preuve', x.done && /^Séance validée le \d{1,2} [^ ]+ \d{4}$/.test(x.sub) && x.btns.length === 0, JSON.stringify(x));
+  await p.evaluate(() => { rvEnsure('Sprint 12').reopenedAt = new Date().toISOString(); render(); });
+  ok('Séance rouverte : le rappel revient', !(await one(RV)).done);
+  await p.evaluate(() => { rvEnsure('Sprint 12').validatedAt = ''; rvEnsure('Sprint 12').reopenedAt = ''; render(); });
+  await setup(sp(-1, 20)); await p.click(`[data-td-auto="${RV}"] button:has-text("Valider")`);
+  ok('« Valider » ouvre la Sprint review de ce sprint', await p.evaluate(() => tab === 'review' && rvCur().name === 'Sprint 12'));
 
   // 4. « Plus tard » et « C'est fait »
   await setup(sp(1, 20));
