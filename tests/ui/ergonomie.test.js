@@ -102,15 +102,23 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const si = p.locator('#sync-info'), pop = p.locator('#status-pop');
   await p.evaluate(() => { S.changes = { at: Date.now(), since: S.lastSync, added: ['PAY-100', 'PAY-101', 'PAY-102'], done: [], changed: [], removed: [] }; paintSync(); });
   ok('Bandeau : indicateur d’état visible, Jira connecté et heure de lecture', await si.isVisible() && /^\d\d:\d\d$/.test(await p.textContent('#sync-short')) && (await si.getAttribute('class')).includes('on'), await p.textContent('#sync-short'));
-  // Bandeau à icônes discrètes (synchroniser, heure de lecture, thème, déconnexion)
-  const ico = await p.evaluate(() => ['sync-btn', 'theme-btn', 'logout-btn'].map(id => { const b = document.getElementById(id), r = b.getBoundingClientRect(); return [id, !b.hidden && r.width > 0, b.getAttribute('aria-label'), b.textContent.trim()]; }));
-  ok('Bandeau : trois icônes sans texte (synchroniser, thème, déconnexion), libellés accessibles', ico.every(x => x[1] && x[2] && x[3] === '') && ico[2][2] === 'Se déconnecter de Jira', JSON.stringify(ico));
-  const order = await p.evaluate(() => ['sync-btn', 'sync-info', 'theme-btn', 'logout-btn'].map(id => document.getElementById(id).getBoundingClientRect().left));
-  ok('Bandeau : ordre synchroniser, heure de lecture, thème, déconnexion', order.every((x, i) => !i || x > order[i - 1]), order.join(','));
-  const nLogout = async () => ((await (await p.request.get(ORIGIN + '/__test/log')).text()).match(/\/api\/jira\/logout/g) || []).length;
-  const logs0 = await nLogout();
-  await p.click('#logout-btn'); await p.click('.modal footer .btn:not(.primary)');
-  ok('Déconnexion du bandeau : annulable, rien n’est envoyé', await nLogout() === logs0 && await p.evaluate(() => jiraSess.authenticated));
+  // Bandeau à icônes discrètes (synchroniser, heure de lecture, thème, arrêt de l'outil)
+  const ico = await p.evaluate(() => ['sync-btn', 'theme-btn', 'quit-btn'].map(id => { const b = document.getElementById(id), r = b.getBoundingClientRect(); return [id, !b.hidden && r.width > 0, b.getAttribute('aria-label'), b.textContent.trim()]; }));
+  ok('Bandeau : trois icônes sans texte (synchroniser, thème, arrêter Prism), libellés accessibles', ico.every(x => x[1] && x[2] && x[3] === '') && ico[2][2] === 'Arrêter Prism', JSON.stringify(ico));
+  const order = await p.evaluate(() => ['sync-btn', 'sync-info', 'theme-btn', 'quit-btn'].map(id => document.getElementById(id).getBoundingClientRect().left));
+  ok('Bandeau : ordre synchroniser, heure de lecture, thème, arrêt', order.every((x, i) => !i || x > order[i - 1]), order.join(','));
+  const nQuit = async q => ((await (await q.request.get(ORIGIN + '/__test/log')).text()).match(/\/api\/quit/g) || []).length;
+  await p.click('#quit-btn');
+  ok('Arrêt : confirmation demandée, qui rassure sur les données', (await p.textContent('.modal')).includes('Arrêter Prism ?') && (await p.textContent('.modal')).includes('enregistrées sur ce poste'));
+  await p.click('.modal footer .btn:not(.primary)');
+  ok('Arrêt annulable : rien n’est envoyé au serveur, la page reste', await nQuit(p) === 0 && await p.locator('#quit-btn').isVisible());
+  {
+    const q = await ctx.newPage(); await q.goto(URL0); await q.waitForSelector('#quit-btn');
+    await q.click('#quit-btn'); await q.click('.modal footer .btn.primary'); await q.waitForSelector('text=Prism est arrêté');
+    ok('Arrêt confirmé : POST /api/quit avec la clé de session, page remplacée par un message', await nQuit(q) === 1 && (await q.textContent('body')).includes('Lancer-Prism.cmd')
+      && (await q.title()) === 'Prism arrêté');
+    await q.close();
+  }
   ok('Bandeau : nombre de changements sur l’indicateur, libellé accessible', await p.locator('#sync-new').isVisible() && (await p.textContent('#sync-new')) === '+3' && (await p.getAttribute('#sync-new', 'aria-label')) === '3 changements depuis la lecture précédente');
   ok('Bandeau : panneau d’état fermé au départ', await pop.isHidden() && (await si.getAttribute('aria-expanded')) === 'false' && (await si.getAttribute('aria-controls')) === 'status-pop');
   ok('Bandeau : plus de bouton de sauvegarde ni d’heure de lecture affichés en permanence', await p.locator('header [data-act="backup"]').isHidden() && await p.locator('#sync-status').isHidden());

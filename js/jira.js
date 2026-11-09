@@ -227,7 +227,6 @@ function paintStatus() {
   b.classList.toggle('on', on); b.classList.toggle('off', !on && HAS_PROXY);
   $('#sync-short').textContent = syncShort();
   const sb = $('#sync-btn'); if (sb) { sb.classList.toggle('busy', !!jiraBusy); sb.setAttribute('aria-busy', String(!!jiraBusy)); }
-  const lo = $('#logout-btn'); if (lo) lo.hidden = !on || !HAS_PROXY;
   const nw = $('#sync-new');
   nw.hidden = !n || !!jiraBusy || !on;   // Jira déconnecté : l'alerte passe d'abord (changements dans l'infobulle et le panneau)
   nw.textContent = '+' + (n > 99 ? '99' : n);

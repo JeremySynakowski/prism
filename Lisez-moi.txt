@@ -53,8 +53,9 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    mode clair ou en mode sombre ; le choix est gardé sur ce poste (sans choix,
    Prism suit le thème de Windows).
    Le bandeau regroupe, à droite, trois icônes discrètes : ↻ synchroniser (avec
-   l'heure de dernière lecture à côté), le thème, et ⏻ pour se déconnecter de
-   Jira (après confirmation ; visible quand Jira est connecté).
+   l'heure de dernière lecture à côté), le thème, et ⏻ pour arrêter Prism
+   (après confirmation : vos données sont enregistrées, la fenêtre noire se
+   ferme ; pour reprendre, relancez « Lancer-Prism.cmd »).
    Synchronisation automatique : onglet Jira, section « Synchronisation
    avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
    15 ou 30 minutes, toutes les heures ou toutes les 2 heures) et cochez

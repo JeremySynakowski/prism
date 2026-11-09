@@ -210,6 +210,8 @@ class H(http.server.BaseHTTPRequestHandler):
             SESSION['auth'] = {'url': b['url'], 'email': b['email'], 'name': 'Jérémy Test'}
             SESSION['saved'] = {'url': b['url'], 'email': b['email'], 'token': tok} if b.get('remember') else None
             return self.send(200, {"ok": True, "name": "Jérémy Test", "url": b['url'], "email": b['email']})
+        if p == '/api/quit':   # arrêt de l'outil : le faux serveur répond seulement (et reste lancé pour la suite des tests)
+            return self.send(200, {"ok": True})
         if p == '/api/jira/logout':
             SESSION['auth'] = None
             if b and b.get('forget'): SESSION['saved'] = None

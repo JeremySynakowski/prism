@@ -215,6 +215,10 @@ try {
     Assert-True 'connexion avec le token de l''ancien Splitter' ($r.Data.ok -and (Test-Path $creds)) "$($r.Text)"
     [void](Call POST '/api/jira/logout' @{ forget = $true })
     Assert-True 'oublier : fichier du Splitter intact mais ignoré' ((Test-Path $legacy) -and -not (Call GET '/api/jira/session').Data.hasSavedToken)
+    # Arrêt de l'outil (bouton du bandeau) : refusé sans clé de session, accepté avec ; dernier test, puisqu'il ferme le serveur
+    Assert-True 'arrêt refusé sans clé, le serveur reste lancé' ((Call POST '/api/quit' @{} -NoKey).Status -eq 403 -and -not $srv.HasExited)
+    $q = Call POST '/api/quit' @{}
+    Assert-True 'arrêt accepté avec la clé : le serveur se ferme' ($q.Data.ok -and $srv.WaitForExit(8000)) "$($q.Text)"
 } finally {
     foreach ($p in $srv, $mockAi, $mockJira) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
