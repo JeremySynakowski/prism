@@ -6,17 +6,23 @@
    atteint, recueille leurs retours et montre ce que cela change pour les releases. Calculé sur les tickets déjà lus
    (historique du champ « Sprint », statuts, story points), l'engagement figé au sprint planning (S.scrum.plans,
    planning.js) et la prévision de release (relRows, prevision.js, onglet Releases). Le verdict, les notes et les retours restent dans
-   Prism (S.scrum.reviews, voir scrumClean dans stockage.js) : rien n'est écrit dans Jira.
+   Prism (S.scrum.reviews, voir scrumClean dans stockage.js) : rien n'est écrit dans Jira. « Valider la séance » les fige
+   (rvLocked) jusqu'à « Rouvrir la séance… » ; les chiffres restent calculés en direct depuis Jira.
    ===================================================================== */
 const RV = { sel: null, unit: '' };   // sprint affiché ; unité du burndown ('pts', 'tickets', '' : points s'il y en a)
 const RV_VERDICT = [['met', 'Atteint'], ['partial', 'En partie'], ['missed', 'Non atteint']];
 const RV_KINDS = [['idea', 'Idée pour le backlog'], ['prio', 'Priorité à revoir'], ['note', 'Remarque']];
 const rvKind = k => (RV_KINDS.find(x => x[0] === k) || RV_KINDS[2])[1];
 const rvReviews = () => S.scrum.reviews;
+// Séance validée : r.validatedAt posé (ISO), pas rouverte depuis (r.reopenedAt vide) ; seule la saisie du PO est figée
+const rvLocked = r => !!(r && r.validatedAt && !r.reopenedAt);
+function rvFrozen() { toast('Séance validée : rouvrez-la pour modifier', 'err'); }
+// Après la fermeture d'une confirmation, le focus se perdrait : on le rend au bandeau de la séance
+const rvFocusBanner = () => { const b = $('#review-banner'); if (b) b.focus(); };
 const rvOf = name => rvReviews().find(r => r.sprint === name) || null;
 function rvEnsure(name) {
   let r = rvOf(name);
-  if (!r) { r = { sprint: name, verdict: '', note: '', feedback: [] }; rvReviews().push(r); }
+  if (!r) { r = { sprint: name, verdict: '', note: '', feedback: [], validatedAt: '', reopenedAt: '' }; rvReviews().push(r); }
   return r;
 }
 // Sprints que l'on peut passer en revue : celui en cours (la review a lieu le dernier jour), puis les terminés, du plus récent au plus ancien
@@ -35,10 +41,12 @@ const rvModel = s => Object.assign({ s, rev: rvOf(s.name) }, sprFigures(s));
 function rvOpen(name) { RV.sel = name; drawerKey = null; $('#drawer-root').innerHTML = ''; go('review'); }
 function rvVerdict(v) {
   const s = rvCur(); if (!s) return;
+  if (rvLocked(rvOf(s.name))) return rvFrozen();
   const r = rvEnsure(s.name); r.verdict = r.verdict === v ? '' : RV_VERDICT.some(x => x[0] === v) ? v : ''; save(); render();
 }
 function rvFbAdd() {
   const s = rvCur(); if (!s) return;
+  if (rvLocked(rvOf(s.name))) return rvFrozen();
   const text = $('#rv-fb-text').value.trim(), kind = $('#rv-fb-kind').value, key = $('#rv-fb-key').value.trim().toUpperCase().slice(0, 40);
   if (!text) { toast('Écrivez le retour avant de l’ajouter', 'err'); $('#rv-fb-text').focus(); return; }
   rvEnsure(s.name).feedback.push({ id: uid(), text: text.slice(0, 1000), kind: RV_KINDS.some(x => x[0] === kind) ? kind : 'note', key });
@@ -47,17 +55,42 @@ function rvFbAdd() {
 }
 function rvFbDel(id) {
   const s = rvCur(), r = s && rvOf(s.name); if (!r) return;
+  if (rvLocked(r)) return rvFrozen();
   r.feedback = r.feedback.filter(f => f.id !== id); save(); render();
 }
 function rvUnit(u) { RV.unit = u === 'tickets' ? 'tickets' : 'pts'; render(); }
 function rvInput(el) {
   const s = rvCur(); if (!s || el.dataset.rv !== 'note') return;
+  if (rvLocked(rvOf(s.name))) return;
   rvEnsure(s.name).note = el.value.slice(0, 4000); saveSoon();
 }
 function rvChange(el) {
   const k = el.dataset.rv;
   if (k === 'sprint') { RV.sel = el.value; render(); return; }
-  if (k === 'note') save();
+  if (k === 'note') { const s = rvCur(); if (s && rvLocked(rvOf(s.name))) { rvFrozen(); render(); return; } save(); }
+}
+// « Valider la séance » : verdict obligatoire, notes et retours facultatifs ; fige la saisie du PO (pas les chiffres, calculés en direct)
+async function rvValidate() {
+  const s = rvCur(); if (!s) return;
+  const r0 = rvOf(s.name);
+  if (rvLocked(r0)) return rvFrozen();
+  if (!r0 || !r0.verdict) return toast('Choisissez d’abord si l’objectif est atteint', 'err');
+  save();   // une frappe en attente (saveSoon) est écrite avant de poser le verrou
+  const lab = (RV_VERDICT.find(x => x[0] === r0.verdict) || [])[1], n = r0.feedback.length;
+  if (!await confirmBox(`Valider la séance de la review du ${s.name} ?\n\nVerdict : ${lab} · ${n ? plural(n, 'retour') : 'aucun retour'} · notes saisies : ${String(r0.note || '').trim() ? 'oui' : 'non'}.\nTout sera figé. Les chiffres (terminés, non terminés, releases) restent calculés en direct depuis Jira. Vous pourrez rouvrir la séance.`)) return;
+  const cur = rvCur(), r = cur && rvOf(cur.name);
+  if (!r || cur.name !== s.name || rvLocked(r) || !r.verdict) return;
+  r.validatedAt = new Date().toISOString(); r.reopenedAt = '';
+  save(); render(); rvFocusBanner();
+  toast('Séance validée : verdict, notes et retours figés', 'ok');
+}
+async function rvReopen() {
+  const s = rvCur(), r = s && rvOf(s.name); if (!r || !rvLocked(r)) return;
+  if (!await confirmBox(`Rouvrir la séance de la review du ${s.name}, validée le ${scrDate(r.validatedAt)} ?\n\nVerdict, notes et retours redeviendront modifiables ; la réouverture est tracée.`)) return;
+  const q = rvOf(s.name); if (!rvLocked(q)) return;
+  q.reopenedAt = new Date().toISOString(); save(); render();
+  const b = $('[data-act="rv-verdict"]'); if (b) b.focus();
+  toast('Séance rouverte : elle est de nouveau modifiable', 'ok');
 }
 // Compte rendu à partager : objectif et verdict, chiffres, tickets terminés, non terminés, retours, releases
 function rvExport(m) {
@@ -99,19 +132,22 @@ function rvRelHTML() {
 }
 
 /* ---- Aide « Comment ça marche ? » (fenêtre à sommaire helpModal, discovery.js) ---- */
-const RV_HELP_BTN = '<button class="btn small disc-help-btn" data-act="rv-help" title="Le rôle du PO, les chiffres, la démonstration, les retours, les releases">Comment ça marche ?</button>';
+const RV_HELP_BTN = '<button class="btn small disc-help-btn" data-act="rv-help" title="Le rôle du PO, les chiffres, la démonstration, les retours, les releases, la validation de la séance">Comment ça marche ?</button>';
 const RV_HELP = () => [
   ['role', 'Le rôle du PO', `<p>La sprint review n’est pas une simple démonstration : le PO y fait le point avec les parties prenantes sur <b>ce qui a été terminé</b>, sur <b>l’objectif du sprint</b>, et sur <b>la suite</b> (backlog, releases) à la lumière de leurs retours.</p>
     <p>Cet onglet prépare la réunion et la projette, puis garde ce qui s’y est dit.</p>`],
   ['chiffres', 'Les chiffres', `<ul class="disc-help-ul"><li><b>Terminé</b> : stories, bugs et tâches terminés dont ce sprint est le dernier dans Jira (même calcul que la vélocité de la prévision de release).</li>
     <li><b>Engagement</b> : si vous l’avez figé au sprint planning, Prism compare ce qui était prévu à ce qui est livré, et liste les tickets ajoutés en cours de sprint ou retirés du sprint.</li>
-    <li>Sans engagement figé, seuls les tickets du sprint dans Jira sont comptés.</li></ul>`],
+    <li>Sans engagement figé, seuls les tickets du sprint dans Jira sont comptés.</li></ul>
+    <p>Ces chiffres sont toujours recalculés en direct depuis Jira, même séance validée.</p>`],
   ['burndown', 'Le burndown', `<p>Le graphique montre le <b>reste à faire</b> jour ouvré par jour ouvré, en points ou en nombre de tickets (utile quand les stories ne sont pas estimées). La ligne idéale va de l’engagement à zéro ; la ligne réelle baisse quand un ticket est clôturé dans Jira, et une troisième remonte quand des tickets sont ajoutés après l’engagement.</p>
     <p>Limites : un ticket compte comme terminé à sa <b>dernière</b> date de clôture (un ticket rouvert ensuite n’est pas compté) ; Jira ne donne pas la date d’ajout au sprint, les ajouts sont donc comptés dès le jour qui suit l’engagement. Sans engagement figé, le graphique part des tickets du sprint dans Jira, sans distinguer les ajouts.</p>`],
   ['demo', 'La démonstration', `<p>Les tickets terminés sont regroupés par ${esc(lvl1Label())} (ou Epic) : présentez la valeur livrée par thème plutôt que ticket par ticket. Les tickets non terminés retournent au backlog : dites-le, sans les montrer.</p>`],
   ['retours', 'Les retours', `<p>Notez les retours au fil de la réunion : <b>idée pour le backlog</b>, <b>priorité à revoir</b>, ou simple <b>remarque</b>, avec le ticket concerné s’il y en a un. Ils restent dans Prism : créez ou réordonnez ensuite les tickets dans Jira.</p>`],
   ['releases', 'Les releases', `<p>La prévision de release (onglet Roadmap) est recalculée avec ce qui vient d’être terminé : voyant et date probable de chaque release, à partager pour décider de la suite.</p>
     <p>Rien n’est écrit dans Jira. « Copier le compte rendu » donne un texte à envoyer après la réunion.</p>`],
+  ['valider', 'Valider la séance', `<p>À la fin de la réunion, <b>« Valider la séance »</b> fige ce que vous avez saisi : le <b>verdict</b> (obligatoire : choisissez d’abord si l’objectif est atteint), les <b>notes</b> et les <b>retours</b> (facultatifs). Une confirmation résume ce qui sera figé. Les chiffres (terminés, non terminés, releases) restent calculés en direct depuis Jira.</p>
+    <p><b>« Rouvrir la séance… »</b> (après confirmation) permet de modifier de nouveau ; la réouverture est tracée. « Copier le compte rendu » et l’unité du burndown restent utilisables. Seul ce poste fige : un poste qui n’a pas cette version ignore le verrou.</p>`],
 ];
 const rvHelp = sec => helpModal('rv-help-root', 'Sprint review : comment ça marche ?', RV_HELP(), sec, [{ label: 'Fermer' }]);
 
@@ -135,37 +171,44 @@ function rvFigHTML(m) {
   return `<div class="pl-sum" id="rv-fig"><p><b>${plural(m.done.length, 'ticket')} terminé${m.done.length > 1 ? 's' : ''} sur ${m.items.length} · ${sprPt(m.pts)}</b> ${vel}</p>${com}</div>`;
 }
 function rvFbHTML(m) {
-  const fb = (m.rev && m.rev.feedback) || [];
+  const fb = (m.rev && m.rev.feedback) || [], lock = rvLocked(m.rev);
   const list = fb.length ? `<ul class="home-list rv-fb">${fb.map(f => `<li data-fb="${esc(f.id)}"><span class="chip rv-k-${esc(f.kind)}">${esc(rvKind(f.kind))}</span> ${esc(f.text)}${f.key ? ` <span class="muted">· ${iss(f.key) ? `<button class="link key" data-act="open" data-key="${esc(f.key)}">${esc(f.key)}</button>` : esc(f.key)}</span>` : ''}
-    <button class="btn small danger" data-act="rv-fb-del" data-id="${esc(f.id)}" aria-label="Supprimer ce retour">×</button></li>`).join('')}</ul>` : '<p class="muted">Aucun retour noté pour l’instant.</p>';
+    ${lock ? '' : `<button class="btn small danger" data-act="rv-fb-del" data-id="${esc(f.id)}" aria-label="Supprimer ce retour">×</button>`}</li>`).join('')}</ul>` : `<p class="muted">${lock ? 'Aucun retour noté.' : 'Aucun retour noté pour l’instant.'}</p>`;
+  if (lock) return list;
   return `${list}<div class="toolbar rv-fb-add"><input type="text" class="f-input" id="rv-fb-text" maxlength="1000" placeholder="Un retour, ex. Les clients veulent aussi payer en plusieurs fois" aria-label="Retour des parties prenantes">
     <select class="f-input" id="rv-fb-kind" aria-label="Type de retour">${RV_KINDS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>
     <input type="text" class="f-input" id="rv-fb-key" maxlength="40" placeholder="Ticket (facultatif)" aria-label="Ticket concerné" style="max-width:150px">
     <button class="btn" data-act="rv-fb-add">Ajouter</button></div>`;
 }
+// Bandeau de la séance validée (ou rouverte) ; le verdict figé est dit en toutes lettres
+function rvBannerHTML(m) {
+  const r = m.rev, lab = (RV_VERDICT.find(x => x[0] === r.verdict) || [])[1] || '', n = r.feedback.length;
+  return scrBannerHTML('review', r, 'rv-reopen', `objectif : ${esc(lab || 'verdict non saisi')} · ${n ? plural(n, 'retour') : 'aucun retour'}`, '');
+}
 function viewReview() {
   const head = pageHead({ title: 'Sprint review', help: RV_HELP_BTN,
-    sub: 'Préparez et menez la sprint review : ce qui a été terminé, l’objectif du sprint, les retours des parties prenantes et ce que cela change pour les releases. Rien n’est écrit dans Jira.' });
+    sub: 'Préparez et menez la sprint review : ce qui a été terminé, l’objectif du sprint, les retours des parties prenantes et ce que cela change pour les releases. En validant la séance, vous figez votre saisie. Rien n’est écrit dans Jira.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
   const need = sprintNeed();
   if (need) return head + `<section class="panel"><div class="hint">${esc(need)}</div></section>`;
   const s = rvCur();
   if (!s) return head + '<section class="panel"><p>Aucun sprint en cours ni terminé dans les tickets lus.</p></section>';
   RV.sel = s.name;
-  const m = rvModel(s), r = m.rev || {}, st = { active: 'en cours', closed: 'terminé' };
+  const m = rvModel(s), r = m.rev || {}, st = { active: 'en cours', closed: 'terminé' }, lock = rvLocked(m.rev);
   const opts = rvChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)} (${st[x.state]})</option>`).join('');
   const goalFrom = { engagement: 'engagement du sprint planning', planning: 'sprint planning', Jira: 'saisi dans Jira' }[m.goalFrom];
   return `${head}
   <section class="panel" id="review">
+    ${r.validatedAt ? rvBannerHTML(m) : ''}
     <div class="grid2"><div><label class="f" for="rv-sprint">Sprint</label><select class="f-input" id="rv-sprint" data-rv="sprint">${opts}</select>
       ${s.start || s.end ? `<p class="muted" style="margin:4px 0 0">Du ${s.start ? frDate(s.start) : '?'} au ${s.end ? frDate(s.end) : '?'}</p>` : ''}</div>
-      <div class="toolbar" style="align-self:end;justify-content:flex-end"><button class="btn" data-act="rv-copy">Copier le compte rendu</button></div></div>
+      <div class="toolbar" style="align-self:end;justify-content:flex-end">${lock ? '' : '<button class="btn primary" data-act="rv-validate" title="Fige le verdict, les notes et les retours (verdict obligatoire) ; les chiffres restent calculés en direct depuis Jira">Valider la séance</button>'}<button class="btn" data-act="rv-copy">Copier le compte rendu</button></div></div>
     <h3>Objectif du sprint</h3>
     <p id="rv-goal">${m.goal ? `« ${esc(m.goal)} » <span class="muted">(${goalFrom})</span>` : '<span class="muted">Aucun objectif : saisissez-le au sprint planning.</span>'}</p>
     <div class="ref-status" role="group" aria-label="Objectif du sprint atteint ?"><span class="muted">Atteint ?</span>
-      ${RV_VERDICT.map(([v, l]) => `<button class="btn small rv-v-${v}" data-act="rv-verdict" data-v="${v}" aria-pressed="${r.verdict === v}">${esc(l)}</button>`).join('')}</div>
+      ${RV_VERDICT.map(([v, l]) => `<button class="btn small rv-v-${v}" data-act="rv-verdict" data-v="${v}" aria-pressed="${r.verdict === v}"${lock ? ' disabled' : ''}>${esc(l)}</button>`).join('')}</div>
     <label class="f" for="rv-note">Notes de la review</label>
-    <textarea class="f-input" id="rv-note" data-rv="note" rows="2" placeholder="Ce qu’il faut retenir, ex. Démo appréciée ; le paiement QR code part en production lundi">${esc(r.note || '')}</textarea>
+    <textarea class="f-input" id="rv-note" data-rv="note" rows="2"${lock ? ' readonly aria-readonly="true"' : ''} placeholder="Ce qu’il faut retenir, ex. Démo appréciée ; le paiement QR code part en production lundi">${esc(r.note || '')}</textarea>
     ${rvFigHTML(m)}
     ${rvBurnHTML(s)}
   </section>

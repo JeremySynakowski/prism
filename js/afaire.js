@@ -78,13 +78,13 @@ const TD_RULES = [
       return tdRem('jira-sprint', s.name, { text: `Mettre à jour le sprint Jira du ${s.name} après l’engagement`, sub, go: tdGo('pl-open', 'Ouvrir', { name: s.name }) });
     }
     return null; } },
-  // R3 : sprint review, de la veille de la fin du sprint à 5 jours après ; cochée quand le verdict est saisi
+  // R3 : sprint review, de la veille de la fin du sprint à 5 jours après ; cochée quand la séance est validée (verdict saisi seul : elle reste)
   { id: 'review', test: c => {
     const s = rvChoices().find(x => isDate(x.end) && tdDays(x.end, c.t) <= TD_REVIEW_BEFORE && tdDays(x.end, c.t) >= -TD_REVIEW_AFTER);
     if (!s) return null;
-    const k = tdDays(s.end, c.t), v = rvOf(s.name) && rvOf(s.name).verdict, lab = (RV_VERDICT.find(x => x[0] === v) || [])[1];
-    return tdRem('review', s.name, { text: k >= 0 ? `Préparer la sprint review du ${s.name}` : `Saisir le verdict de la sprint review du ${s.name}`, due: s.end,
-      sub: v ? '' : `Fin du sprint le ${tdShort(s.end)}`, done: v ? `Verdict saisi : ${lab || v}` : '', go: tdGo('rv-open', k >= 0 ? 'Préparer' : 'Saisir', { name: s.name }) }); } },
+    const k = tdDays(s.end, c.t), rv = rvOf(s.name), v = rv && rv.verdict;
+    return tdRem('review', s.name, { text: k >= 0 ? `Préparer la sprint review du ${s.name}` : `Valider la sprint review du ${s.name}`, due: s.end,
+      sub: v ? 'Verdict saisi' : `Fin du sprint le ${tdShort(s.end)}`, done: rvLocked(rv) ? `Séance validée le ${scrDate(rv.validatedAt)}` : '', go: tdGo('rv-open', k >= 0 ? 'Préparer' : 'Valider', { name: s.name }) }); } },
   // R4 : des tickets du prochain sprint pas prêts, sprint planning dans 7 jours ou moins, et aucune séance de refinement datée d'ici là
   { id: 'refine', test: c => {
     const f = c.r.future[0], k = c.J ? tdDays(c.J, c.t) : -1;
