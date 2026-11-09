@@ -59,9 +59,11 @@ function relModel() {
 const relItems = id => ordered().filter(i => !i.subtask && i.level >= 1 && relOwn(i.key) === id);
 // Niveaux qu'on rattache : « Epic / Feature » en SAFe, « Epic » dans un Jira à deux niveaux (noms venus de Jira : esc())
 const relBigLabel = () => typesPresent().filter(t => t.level >= 1).map(t => t.name).join(' / ') || lvl1Label();
-// Choix d'un menu « Release » : toutes les releases, les clôturées marquées « (livrée) » (rattachement après livraison
-// possible pour corriger une fausse manipulation : Epic / Feature terminée seulement, après confirmation, relSet)
+// Choix d'un menu « Release » : les releases ouvertes, plus la release actuelle du ticket (sinon le menu perdrait sa valeur),
+// marquée « (livrée) » si elle est clôturée. Une release livrée n'est plus proposée en rattachement (relSet reste ouvert aux
+// Epics / Features terminées pour corriger une fausse manipulation, après confirmation : relFrozen, relModel inchangés)
 const relOptions = (cur, first) => `<option value="">${esc(first)}</option>${S.slices
+  .filter(s => !relClosed(s) || s.id === cur)
   .map(s => `<option value="${esc(s.id)}" ${s.id === cur ? 'selected' : ''}>${esc(s.name + (relClosed(s) ? ' (livrée)' : ''))}</option>`).join('')}`;
 // Menu « Release » d'une Epic / Feature : la release héritée, s'il y en a une, en premier choix (court : « ↳ MVP » sur la frise)
 function relSelectHTML(i, attrs, compact = false) {
@@ -354,6 +356,23 @@ function fcLegendIsOpen() {
   }
   return fcLegendOpen;
 }
+// Livrées (onglet Releases, story map) : section repliée par défaut ; le choix est mémorisé sur ce poste (clé opo-rel-hist),
+// jamais dans S, les sauvegardes ou Jira. Affichage dérivé : une release est « livrée » dès qu'elle est clôturée (relClosed),
+// sauf si une de ses Epics / Features a été rouverte (signal gardé dans la liste principale).
+const REL_HIST_KEY = 'opo-rel-hist';
+let relHistOpenV = null;
+function relHistIsOpen() {
+  if (relHistOpenV === null) { try { relHistOpenV = localStorage.getItem(REL_HIST_KEY) === 'ouvert'; } catch { relHistOpenV = false; } }
+  return relHistOpenV;
+}
+function relHistSet(open) { relHistOpenV = !!open; try { localStorage.setItem(REL_HIST_KEY, open ? 'ouvert' : 'ferme'); } catch {} }
+const relInHist = r => relClosed(r.sc.rel) && !r.items.some(x => x.light === 'reopened');
+// Écart de livraison en jours ouvrés (positif : en retard) entre la date prévue et la date saisie par le PO
+function relGapTxt(r) {
+  const p = relDate(r.sc.rel); if (!isDate(p)) return 'sans date prévue';
+  const k = workDays(p, r.delivered);
+  return `${k > 0 ? `${plural(k, 'jour ouvré', 'jours ouvrés')} de retard` : k < 0 ? `${plural(-k, 'jour ouvré', 'jours ouvrés')} d’avance` : 'à la date prévue'}, d’après la date saisie`;
+}
 const FC_LIGHTS = { ahead: 'En avance', ok: 'Dans les temps', risk: 'À risque', late: 'En retard', nodate: 'Sans date prévue', unknown: 'Vélocité inconnue', noest: 'Rien d’estimé',
   empty: 'Rien de rattaché', done: 'Terminée', notstarted: 'Non démarrée', ready: 'Prête à clôturer' };
 const fcNum = v => { const n = num(v); return n !== null && n > 0 ? n : null; };
@@ -603,7 +622,23 @@ function forecastHTML() {
   const relTr = r => `${relHead(r)}${relBurnOpen.has(r.sc.rel.id) ? `<tr class="fc-burn" data-burn="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${relBurnHTML(r.sc.rel.id)}</td></tr>` : ''}${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${r.delivered && r.items.length && !relAddHTML(r.sc.rel) ? ''
     : `<tr class="fc-add${r.items.length ? '' : ' fc-add-empty'}" data-rel="${esc(r.sc.rel.id)}"><td colspan="${COLS}">${r.items.length ? '' : `<span class="muted">Aucune ${esc(relBigLabel())} rattachée : ${relAddHTML(r.sc.rel) ? 'rattachez-en une pour obtenir sa date probable.' : 'toutes sont déjà dans une release.'}</span> `}${relAddHTML(r.sc.rel)}</td></tr>`}`;
   const grp = t => `<tr class="grp"><td colspan="${COLS}"><b>${t}</b></td></tr>`;
-  const rows = (rels.length ? grp('Releases') + rels.map(relTr).join('') : '') + (vers.length ? grp('Versions Jira') + vers.map(tr).join('') : '');
+  // Livrées : une ligne compacte (caret, nom, « Livrée le … », écart en jours ouvrés d'après la date saisie, nombre d'Epics / Features) ;
+  // sous-lignes et burnup seulement caret déplié (relBurnOpen) ; « Rouvrir… » efface la date de livraison (relSetDelivered)
+  const bigN = n => n ? `${n} ${n > 1 ? relBigLabel().split(' / ').map(t => t + 's').join(' / ') : relBigLabel()}` : `aucune ${relBigLabel()}`;
+  const doneTr = r => { const id = r.sc.rel.id, open = relBurnOpen.has(id);
+    return `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}" class="fc-rel fc-relhist">
+      ${cell('name', `<div class="fc-relname"><button type="button" class="link fc-burntoggle" data-act="rel-burn" data-id="${esc(id)}" aria-expanded="${open}" title="Burnup de la release et ses Epics / Features">${ico('caret')}<b>${esc(r.sc.name)}</b></button>
+        <button class="btn small" data-act="rel-reopen" data-id="${esc(id)}" title="Effacer la date de livraison : la release redevient ouverte (rien n’est écrit dans Jira)">Rouvrir…</button><span class="muted fc-histn">${esc(bigN(r.items.length))}</span></div>`)}${relProg(r)}${cell('rest', '', 'num')}
+      ${cell('date', `<b class="fc-deliv">Livrée le ${dd(r.delivered)}</b><span class="muted fc-gap"> · ${esc(relGapTxt(r))}</span>`)}${cell('target', target(r))}${light(r)}
+    </tr>${open ? `<tr class="fc-burn" data-burn="${esc(id)}"><td colspan="${COLS}">${relBurnHTML(id)}</td></tr>${r.items.map(x => itemTr(x, r.sc.rel)).join('')}${relAddHTML(r.sc.rel) ? `<tr class="fc-add" data-rel="${esc(id)}"><td colspan="${COLS}">${relAddHTML(r.sc.rel)}</td></tr>` : ''}` : ''}`; };
+  const hist = rels.filter(relInHist).sort((a, b) => b.delivered.localeCompare(a.delivered) || S.slices.indexOf(b.sc.rel) - S.slices.indexOf(a.sc.rel)), current = rels.filter(r => !relInHist(r));
+  const histOpen = relHistIsOpen();
+  const histHead = hist.length ? `<tr class="grp fc-histhead"><td colspan="${COLS}"><button type="button" class="link fc-histbtn" data-act="rel-hist" aria-expanded="${histOpen}" aria-controls="fc-hist">${ico('caret')}<b>Livrées (${hist.length})</b></button></td></tr>` : '';
+  const none = rels.length && !current.length ? `<tr class="fc-nocur"><td colspan="${COLS}" class="empty">Aucune release en cours : toutes sont livrées.</td></tr>` : '';
+  const rows = rels.length ? grp('Releases') + current.map(relTr).join('') + none + histHead : '';
+  const histRows = hist.map(doneTr).join('');
+  const versRows = vers.length ? grp('Versions Jira') + vers.map(tr).join('') : '';
+  const histSum = hist.length ? `<p class="muted fc-histsum" id="fc-histsum">${current.length} en cours · ${hist.length} livrée${hist.length > 1 ? 's' : ''} · dernière livrée le ${dd(hist[0].delivered)}</p>` : '';
   // Alerte au-dessus du tableau : Epics / Features rattachées, non terminées, sans « Date d'échéance » dans Jira
   const nodue = rels.flatMap(r => r.items).filter(x => x.nodue);
   const nodueHTML = nodue.length ? `<div class="warnbox fc-nodue-box"><b>${nodue.length} ${esc(relBigLabel())} sans « Date d’échéance » dans Jira</b> : renseignez-la dans Jira, puis relisez le backlog. En attendant, la date prévue de sa release sert au voyant.
@@ -634,18 +669,21 @@ function forecastHTML() {
         <li>Date probable : seulement une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée) ; sinon « Travaux non démarrés », sans barre estimée sur la frise.
           Une release dont une Epic / Feature n’a pas démarré n’a pas de date probable non plus.</li>
         <li>Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent, même non démarré. Dans une release, les Epics / Features sont indépendantes : chacune part du début de sa release avec son seul travail ; la release finit avec tout son travail.</li>
-        <li>Une release n’est jamais terminée toute seule : quand toutes ses Epics / Features sont terminées, elle est « Prête à clôturer ». « Clôturer » (ou « Gérer les releases », ou un clic sur son jalon) enregistre sa date de livraison : « Terminée », jalon à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation (fausse manipulation). La clôture est refusée tant qu’une de ses Epics / Features est ouverte, ou si aucune n’y est rattachée. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison ») : la release reste clôturée et ce travail ne retarde pas les releases suivantes. Effacer la date de livraison rouvre la release.</li>
+        <li>Une release n’est jamais terminée toute seule : quand toutes ses Epics / Features sont terminées, elle est « Prête à clôturer ». « Clôturer » (ou « Gérer les releases », ou un clic sur son jalon) enregistre sa date de livraison : « Terminée », jalon à cette date ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation (fausse manipulation). La clôture est refusée tant qu’une de ses Epics / Features est ouverte, ou si aucune n’y est rattachée. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison ») : la release reste clôturée et ce travail ne retarde pas les releases suivantes. Effacer la date de livraison rouvre la release (« Rouvrir… » sur sa ligne).</li>
+        <li>Les releases livrées (clôturées) sont rangées dans la section « Livrées (n) », repliée par défaut (choix mémorisé sur ce poste), de la plus récente à la plus ancienne ; l’écart avec la date prévue est compté en jours ouvrés d’après la date de livraison saisie. Une release clôturée dont une Epic / Feature a été rouverte reste dans la liste principale. Les menus de rattachement ne proposent plus les releases livrées.</li>
         <li>Une Epic / Feature terminée garde sa release (fond vert) : son rattachement est figé.</li>
         <li>Burnup : la flèche devant le nom d’une release (ou sa barre) le déplie. Il compte des Epics / Features, jamais des tickets ni des points : le périmètre monte le jour du rattachement, le terminé à la date de clôture Jira. Une Epic / Feature retirée ne laisse pas de trace.</li>
         <li>Versions Jira (champ fixVersion des tickets) : pour information, chacune comptée depuis aujourd’hui.</li>
       </ul>
     </details>
-    ${nodueHTML}
+    ${nodueHTML}${histSum}
     <div class="tablewrap"><table class="grid fc-table">
       <thead><tr>${th('Périmètre', 'Release et ses Epics / Features rattachées, ou version Jira')}${th('Avancement', 'Tickets terminés (stories, bugs, tâches) sur le total, et leurs points', false, 'prog')}${th('Reste', 'Points des tickets ouverts ; ceux sans estimation ne sont pas comptés (date alors optimiste)', true, 'rest')}
         ${th('Fin probable', 'Au rythme de l’équipe (du plus rapide au plus lent), et sprints restants depuis aujourd’hui, avec le travail restant des releases qui précèdent', false, 'date')}${th('Date prévue', 'Release : saisie ici, sinon date de la version Jira du même nom. Epic / Feature : sa « Date d’échéance » Jira. Version : sa date dans Jira, sinon saisie ici', false, 'target')}${th('Voyant', 'Fin probable comparée à la date prévue (voir la légende)', false, 'state')}</tr></thead>
-      <tbody>${rows || `<tr><td colspan="${COLS}" class="empty">Aucune release à prévoir pour l’instant.<br>Créez vos releases (MVP, Release 2…) avec « Gérer les releases » puis rattachez-y vos Epics / Features ;
+      <tbody>${rows || versRows ? rows : `<tr><td colspan="${COLS}" class="empty">Aucune release à prévoir pour l’instant.<br>Créez vos releases (MVP, Release 2…) avec « Gérer les releases » puis rattachez-y vos Epics / Features ;
         ou, dans Jira, renseignez une version (fixVersion) sur des tickets puis relisez le backlog.</td></tr>`}</tbody>
+      ${hist.length ? `<tbody id="fc-hist"${histOpen ? '' : ' hidden'}>${histRows}</tbody>` : ''}
+      ${versRows ? `<tbody>${versRows}</tbody>` : ''}
     </table></div>
     ${doneV ? `<p class="muted">${doneV} version${doneV > 1 ? 's' : ''} terminée${doneV > 1 ? 's' : ''} masquée${doneV > 1 ? 's' : ''}.</p>` : ''}
   </section>`;
@@ -702,7 +740,8 @@ function relHelpSections() {
       <p>Une Epic rattachée emmène ses Features, sauf celles rattachées à une autre release ; une story compte dans la release de son Epic / Feature rattachée la plus proche.</p>
       ${tip('« Voir sur la frise » ouvre la Roadmap : une release datée y est un jalon, et ses Epics / Features sont regroupées dans son bandeau.')}`, 'Préparer'],
     ['close', 'Clôturer une release', `<p>Une release n’est jamais terminée toute seule. Toutes ses Epics / Features terminées, elle est « <b>Prête à clôturer</b> » : « Clôturer » demande sa date de livraison. « Clôturer » reste inactif tant qu’une de ses Epics / Features est ouverte (l’infobulle dit combien), ou si aucune n’y est rattachée.</p>
-      <p>Clôturée, elle affiche « Livrée le … » et « Terminée » ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison »), sans rouvrir la release. Effacer la date de livraison (« Gérer les releases ») la rouvre.</p>
+      <p>Clôturée, elle affiche « Livrée le … » et « Terminée » ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison »), sans rouvrir la release. Effacer la date de livraison (« Gérer les releases ») ou « Rouvrir… » sur sa ligne la rouvre.</p>
+      <p>Les releases livrées passent dans la section « Livrées (n) », repliée par défaut : un clic sur son titre la déplie (le choix est mémorisé sur ce poste). Chaque livrée tient sur une ligne : date de livraison, écart avec la date prévue en jours ouvrés (d’après la date saisie) et nombre d’Epics / Features ; sa flèche déplie ses Epics / Features et son burnup. Une release clôturée dont une Epic / Feature a été rouverte reste dans la liste principale, pour que le signal ne passe pas inaperçu.</p>
       <p>Une Epic / Feature terminée garde sa release : sa ligne est sur fond vert et son rattachement est figé.</p>`, 'Livrer'],
     ['calc', 'Vélocité et calcul', `<p>La vélocité vient de l’historique des sprints lu dans Jira, ou de celle saisie dans Réglages (« Prévision de release ») ; sa source est indiquée au-dessus du tableau. Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent.</p>
       <p>Le détail est dans le tableau lui-même (« Comment c’est calculé ? »). Le même calcul place les barres estimées de la frise.</p>

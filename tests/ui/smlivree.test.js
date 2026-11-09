@@ -76,6 +76,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Bandeau en vert (comme sur la roadmap et l’Accueil)', await ban.locator('summary b').evaluate(e => getComputedStyle(e).color) === okColor);
   ok('Bandeau hors de la grille de travail', await p.locator('.sm .sm-done-rel').count() === 0 && await p.locator('.sm-scroll .sm-done-rel').count() === 0);
   await p.screenshot({ path: SHOT + '/02-apres-replie.png' });
+  // Les releases livrées sont repliées sous « Livrées (n) » : on déplie d'abord cette section
+  if (!await p.locator('details.sm-hist').evaluate(e => e.open)) await p.locator('details.sm-hist > summary').click();
   await ban.locator('summary').click();
   const list = await ban.locator('[data-smkey]').evaluateAll(l => l.map(e => e.dataset.smkey));
   ok('Déplié : stories de la release en lecture seule (ni glisser-déposer ni cellule)', [...s10, open12].every(k => list.includes(k)) && list.length === n

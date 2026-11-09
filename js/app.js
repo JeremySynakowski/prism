@@ -95,6 +95,12 @@ const ACT = {
   'rel-edit': a => relModal(a.dataset.id),
   'rel-close': a => relCloseModal(a.dataset.id),
   'rel-del': a => relSet(a.dataset.key, ''),
+  'rel-hist': a => { relHistSet(a.getAttribute('aria-expanded') !== 'true'); render(); const b = $('[data-act="rel-hist"]'); if (b) b.focus({ preventScroll: true }); },
+  'rel-reopen': async a => {
+    const r = relById(a.dataset.id); if (!r || !relClosed(r)) return;
+    if (!await confirmBox(`Rouvrir la release « ${r.name} » ?\nSa date de livraison (${frDate(r.delivered)}) est effacée : elle redevient ouverte, de nouveau prévue et ouverte aux rattachements. Rien n’est écrit dans Jira.`)) return;
+    if (relSetDelivered(r, '')) { save(); render(); }
+  },
   'rel-burn': a => { const id = a.dataset.id; if (!relBurnOpen.delete(id)) relBurnOpen.add(id); render(); },
   'sm-slices': () => slicesModal(),
   'sm-versions': () => slicesFromVersions(),
@@ -360,7 +366,7 @@ document.addEventListener('change', async e => {
 // Bouton de la souris enfoncé (glisser-déposer possible) : la lecture automatique attend
 document.addEventListener('pointerdown', () => { pointerHeld = true; }, true);
 // Légende des voyants de l'onglet Releases : son état ouvert / replié survit aux rendus de la visite (prevision.js)
-document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('fc-legend-box')) fcLegendOpen = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (!e.target.classList) return; if (e.target.classList.contains('fc-legend-box')) fcLegendOpen = e.target.open; else if (e.target.classList.contains('sm-hist')) relHistSet(e.target.open); }, true);
 ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { pointerHeld = false; }, true));
 // Panneau d'état : refermé quand le focus clavier quitte l'indicateur et son panneau
 $('.hdr-status').addEventListener('focusout', e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) statusPop(false); });

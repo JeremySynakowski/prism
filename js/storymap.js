@@ -190,13 +190,16 @@ function smFinHTML(m, interactive) {
 function smDoneHTML(m, interactive) {
   if (!m.done.length && !m.fin.length) return '';
   const sp = k => num((iss(k) || {}).sp) || 0;
-  return `<div class="sm-done" role="group" aria-label="Releases livrées et Epics / Features terminées">${m.done.map(({ r, stories }) => {
+  const doneRels = m.done.map(({ r, stories }) => {
     const n = stories.length, pts = stories.reduce((a, x) => a + sp(x.s.key), 0), open = stories.filter(x => x.s.cat !== 'done').length;
     const list = [...new Set(stories.map(x => x.act))].map(a => `<li>${a ? smItemHTML(a, interactive) : '<span class="muted">Stories non rattachées</span>'}<ul>${stories.filter(x => x.act === a).map(({ s }) => smStoryLi(s, interactive)).join('')}</ul></li>`).join('');
     return `<details class="sm-done-rel" data-smdone="${esc(r.id)}"><summary title="Release clôturée"><b>${ico('check')} ${esc(r.name)}</b> · livrée le ${frDate(r.delivered)} · ${n} stor${n > 1 ? 'ies' : 'y'}${pts ? ` · ${sprPt(pts)}` : ''}${open ? ` · <span class="sm-done-open">${open} non terminée${open > 1 ? 's' : ''}</span>` : ''}</summary>
       <p class="muted">Release livrée : en lecture seule, hors de la grille. Pour la modifier, rouvrez-la en effaçant sa date de livraison (« Gérer les releases »).</p>
       ${n ? `<ul class="sm-done-list">${list}</ul>` : '<p class="muted">Aucune story.</p>'}</details>`;
-  }).join('')}${smFinHTML(m, interactive)}</div>`;
+  }).join('');
+  // Releases livrées : repliées sous « Livrées (n) » (même mémoire que l'onglet Releases, clé opo-rel-hist) ; dépliées dans l'export
+  const hist = m.done.length ? `<details class="sm-hist"${!interactive || relHistIsOpen() ? ' open' : ''}><summary><b>Livrées (${m.done.length})</b></summary><div class="sm-done">${doneRels}</div></details>` : '';
+  return `<div class="sm-done" role="group" aria-label="Releases livrées et Epics / Features terminées">${hist}${smFinHTML(m, interactive)}</div>`;
 }
 function viewStorymap() {
   if (!S.order.length) return pageNeedJira({ title: 'Story map', help: SM_HELP_BTN, sub: 'Le parcours de l’utilisateur, de gauche à droite, et ses stories rangées par release.' });

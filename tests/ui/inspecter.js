@@ -42,6 +42,13 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
     S.milestones.push({ id: 'ms-a', date: addDays(t, 12), label: 'PI Planning 4', kind: 'PI Planning' }, { id: 'ms-b', date: addDays(t, 3), label: 'MEP v2.3', kind: 'Release' });
     S.slices.push({ id: 'r1', name: 'MVP paiement', date: addDays(t, 20) });
     if (big[0]) LV(big[0].key).release = 'r1';
+    // Releases livrées (section « Livrées (n) » de l'onglet Releases, story map) : leurs Epics / Features et stories sont terminées
+    S.slices.unshift({ id: 'r-pilote', name: 'Pilote', date: addDays(t, -50), delivered: addDays(t, -45) }, { id: 'r-beta', name: 'Bêta', date: addDays(t, -22), delivered: addDays(t, -20) });
+    const fin = new Set([big[1], big[2]].filter(Boolean).map(i => i.key));
+    for (let n = 0; n < 3; n++) Object.values(S.issues).forEach(i => { if (fin.has(i.parent)) fin.add(i.key); });
+    fin.forEach(k => { S.issues[k].cat = 'done'; });
+    if (big[1]) LV(big[1].key).release = 'r-pilote';
+    if (big[2]) LV(big[2].key).release = 'r-beta';
     S.discovery = [
       { id: 'f1', title: 'Relance des paniers abandonnés', status: 'valid', jiraKey: '', analysisKey: '' },
       { id: 'f2', title: 'Paiement fractionné', status: 'test', jiraKey: 'PAY-10', analysisKey: '' },
