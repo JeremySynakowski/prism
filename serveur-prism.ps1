@@ -175,6 +175,14 @@ while ($listener.IsListening) {
             continue
         }
 
+        # Arrêt de l'outil demandé par la page (bouton ⏻ du bandeau) : la clé de session est déjà vérifiée ; le serveur se ferme après la réponse
+        if ($path -eq '/api/quit' -and $req.HttpMethod -eq 'POST') {
+            Send-Json $ctx ([ordered]@{ ok = $true })
+            Write-Host "  Arrêt demandé depuis la page."
+            $listener.Stop()
+            continue
+        }
+
         if ($path -eq '/api/jira/session' -and $req.HttpMethod -eq 'GET') {
             $saved = Get-StoredJiraCredentials
             Send-Json $ctx ([ordered]@{

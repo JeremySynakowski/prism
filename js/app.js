@@ -209,6 +209,8 @@ const ACT = {
   'map-q-del': a => mapQDel(a),
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
+  'quit': () => quitPrism(),
+
   'status-pop': () => statusPop(),
   'theme': () => toggleTheme(),
   'backup': () => exportBackup(),
@@ -434,6 +436,19 @@ function toggleTheme() {
   document.documentElement.setAttribute('data-theme', next);
   try { localStorage.setItem('opo-theme', next); } catch (e) {}
   themeBtn();
+}
+
+/* ------------------------------ Arrêt de l'outil ------------------------------ */
+// Bouton ⏻ du bandeau : enregistre, demande au serveur de s'arrêter (POST /api/quit), puis remplace la page par un message
+async function quitPrism() {
+  if (!HAS_PROXY) return toast('Prism n’a pas été ouvert par « Lancer-Prism.cmd » : fermez simplement cet onglet.');
+  const busy = jiraBusy || IV.running;
+  if (!await confirmBox('Arrêter Prism ?\n\nVos données sont enregistrées sur ce poste : vous les retrouverez au prochain lancement.' + (busy ? '\n\nAttention : une lecture ou une analyse est en cours, elle sera interrompue.' : ''))) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  try { if (DB.db) await persist(); } catch (e) { return toast('Erreur de sauvegarde, Prism reste ouvert : ' + e.message, 'err'); }
+  try { await api('/api/quit', {}); } catch { /* le serveur se ferme : la réponse peut ne pas arriver */ }
+  document.title = 'Prism arrêté';
+  document.body.innerHTML = '<main style="max-width:560px;margin:15vh auto;padding:0 16px;text-align:center" role="status"><h1>Prism est arrêté</h1><p>Vos données sont enregistrées sur ce poste. Vous pouvez fermer cet onglet.</p><p>Pour reprendre, relancez « Lancer-Prism.cmd ».</p></main>';
 }
 
 /* ------------------------------ Démarrage ------------------------------ */

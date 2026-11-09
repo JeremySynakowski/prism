@@ -218,7 +218,7 @@ function syncShort() {
   if (!jiraSess.authenticated) return HAS_PROXY ? 'Jira déconnecté' : 'Jira';
   if (!S.lastSync) return 'Jira connecté';
   const d = new Date(S.lastSync), t = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  return 'Jira · ' + (d.toDateString() === new Date().toDateString() ? t
+  return (d.toDateString() === new Date().toDateString() ? t
     : d.toDateString() === new Date(Date.now() - DAY).toDateString() ? `hier ${t}` : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }));
 }
 function paintStatus() {
@@ -226,6 +226,7 @@ function paintStatus() {
   const on = jiraSess.authenticated, n = S.changes ? chgCount(S.changes) : 0;
   b.classList.toggle('on', on); b.classList.toggle('off', !on && HAS_PROXY);
   $('#sync-short').textContent = syncShort();
+  const sb = $('#sync-btn'); if (sb) { sb.classList.toggle('busy', !!jiraBusy); sb.setAttribute('aria-busy', String(!!jiraBusy)); }
   const nw = $('#sync-new');
   nw.hidden = !n || !!jiraBusy || !on;   // Jira déconnecté : l'alerte passe d'abord (changements dans l'infobulle et le panneau)
   nw.textContent = '+' + (n > 99 ? '99' : n);
