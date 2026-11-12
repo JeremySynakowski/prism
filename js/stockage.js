@@ -74,6 +74,7 @@ function loadState(st) {
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     S.settings.prep = prepClean(S.settings.prep);
+    S.settings.forecast = fcClean(S.settings.forecast);   // vélocité moyenne saisie ; reprend l'ancienne fourchette basse / haute (prevision.js)
     S.relMigrated = st.relMigrated === true;
     relLoad();   // releases : forme contrôlée, reprise des anciens jalons et dates (prevision.js)
     return;

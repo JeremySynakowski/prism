@@ -32,7 +32,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('fcDays : sprint Jira lundi → lundi 10, lundi → vendredi 9, lundi → lundi à 3 semaines 15 ; réglage 3 semaines = 15', JSON.stringify(fd) === '[10,9,15,15,false]', JSON.stringify(fd));
   // Date probable : jamais un week-end, sprints × durée en jours ouvrés (une seule date, au rythme moyen : 7,5 points par sprint de 10 jours)
   const fc = await ev(() => {
-    const v = { src: 'manual', low: 5, high: 10, avg: 7.5, days: { n: 10, jira: false } }, out = [];
+    const v = { src: 'manual', avg: 7.5, days: { n: 10, jira: false } }, out = [];
     ['2026-11-04', '2026-11-06', '2026-11-07', '2026-11-09'].forEach(t => { const r = fcDates({ target: '' }, 15, v, t); out.push(r.mean, r.meanN); });
     return out;
   });
@@ -40,14 +40,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     JSON.stringify(fc) === JSON.stringify(['2026-12-02', 2, '2026-12-04', 2, '2026-12-04', 2, '2026-12-07', 2]), JSON.stringify(fc));
   // Date probable en jours ouvrés réels : le reste ne se pousse pas à la fin d'un sprint entier (5 points au rythme de 10 par sprint de 10 jours = 5 jours ouvrés)
   const fr = await ev(() => {
-    const v = { src: 'manual', low: 10, high: 10, avg: 10, days: { n: 10, jira: false } }, a = fcDates({ target: '' }, 5, v, '2026-11-04'), b = fcDates({ target: '' }, 1, v, '2026-11-04');
+    const v = { src: 'manual', avg: 10, days: { n: 10, jira: false } }, a = fcDates({ target: '' }, 5, v, '2026-11-04'), b = fcDates({ target: '' }, 1, v, '2026-11-04');
     return [a.mean, a.meanN, b.mean, a.opt === undefined, a.pes === undefined, fcDates({ target: '' }, 5, { src: '' }, '2026-11-04').mean === undefined];
   });
   ok('fcDates : 5 points sur 10 par sprint → +5 jours ouvrés (pas +10) ; 1 point → le lendemain au moins ; « dans 1 sprint » ; plus de date optimiste ni pessimiste',
     JSON.stringify(fr) === JSON.stringify(['2026-11-11', 1, '2026-11-05', true, true, true]), JSON.stringify(fr));
   // Voyant : écart signé en jours ouvrés entre la fin probable (mercredi 4 + 5 jours ouvrés = mercredi 11) et la date prévue
   const lt = await ev(() => {
-    const v = { src: 'manual', low: 10, high: 10, avg: 10, days: { n: 10, jira: false } };
+    const v = { src: 'manual', avg: 10, days: { n: 10, jira: false } };
     return ['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-16', ''].map(t => { const r = fcDates({ target: t }, 5, v, '2026-11-04'); return [r.light, r.gap || 0]; });
   });
   ok('Voyant : fin probable mercredi 11 ; prévue lundi 9 (+2 j) → En retard, mardi 10 (+1 j) → À risque, mercredi 11 (0) → Dans les temps, jeudi 12 (−1 j) → En avance',
@@ -56,13 +56,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     JSON.stringify(lt.slice(4)) === JSON.stringify([['ahead', 0], ['ahead', 0], ['ahead', 0], ['nodate', 0]]), JSON.stringify(lt));
   // Week-end : un samedi ou un dimanche compte comme le vendredi ; fin probable vendredi 13 (vendredi 6 + 5 jours ouvrés)
   const we = await ev(() => {
-    const v = { src: 'manual', low: 10, high: 10, avg: 10, days: { n: 10, jira: false } };
+    const v = { src: 'manual', avg: 10, days: { n: 10, jira: false } };
     return ['2026-11-13', '2026-11-14', '2026-11-15', '2026-11-12', '2026-11-11'].map(t => fcDates({ target: t }, 5, v, '2026-11-06').light);
   });
   ok('Voyant : fin probable vendredi 13 ; prévue vendredi, samedi ou dimanche → Dans les temps, jeudi → À risque, mercredi → En retard',
     JSON.stringify(we) === JSON.stringify(['ok', 'ok', 'ok', 'risk', 'late']), JSON.stringify(we));
   ok('Vélocité inconnue → unknown, même avec une date prévue', await ev(() => fcDates({ target: '2026-11-20' }, 5, { src: null, days: { n: 10 } }, '2026-11-04').light === 'unknown'));
-  ok('Dates probables toujours un jour ouvré', await ev(() => { const v = { src: 'manual', low: 3, high: 7, avg: 5, days: { n: 10, jira: false } }; for (let k = 0; k < 60; k++) for (const l of [1, 9, 40]) { const r = fcDates({ target: '' }, l, v, addDays('2026-11-02', k)); if (!isWorkDay(r.mean)) return false; } return true; }));
+  ok('Dates probables toujours un jour ouvré', await ev(() => { const v = { src: 'manual', avg: 5, days: { n: 10, jira: false } }; for (let k = 0; k < 60; k++) for (const l of [1, 9, 40]) { const r = fcDates({ target: '' }, l, v, addDays('2026-11-02', k)); if (!isWorkDay(r.mean)) return false; } return true; }));
   // Temps du sprint : jours restants / écoulés en jours ouvrés
   const st = await ev(() => ['2026-11-05', '2026-11-06', '2026-11-07', '2026-11-09', '2026-11-10'].map(t => { const x = sprTime({ start: '2026-10-26', end: '2026-11-09' }, t); return [x.len, x.left, x.elapsed]; }));
   ok('sprTime : sprint du 26/10 au 09/11 (11 jours, premier et dernier compris) ; jeudi 6 jours restants… dimanche 1, lundi dernier jour, mardi fin dépassée', JSON.stringify(st) === '[[11,2,8],[11,1,9],[11,1,9],[11,0,10],[11,-1,11]]', JSON.stringify(st));

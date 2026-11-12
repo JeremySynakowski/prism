@@ -257,7 +257,7 @@ SPRINT PLANNING (menu Sprint)
 - Objectif du sprint : une phrase, pourquoi ce sprint a de la valeur.
   Si un objectif est déjà saisi dans Jira, « Reprendre » le recopie.
 - Capacité : la vélocité de la prévision de release (historique des
-  sprints Jira, ou vélocité saisie dans Réglages), basse et haute,
+  sprints Jira, ou vélocité saisie dans Réglages), une seule valeur moyenne,
   multipliée par la disponibilité de l'équipe (100 % par défaut ; 80 %
   si un cinquième de l'équipe est absent). C'est un repère : ajustez-le
   avec l'équipe.
@@ -267,7 +267,7 @@ SPRINT PLANNING (menu Sprint)
   reprend les tickets du sprint Jira ; cochez ou décochez, ou
   « Retirer » sur un ticket proposé. Les tickets sont rangés sous
   leur Epic, du WSJF le plus haut au plus bas dans une même Epic. Le cumul des
-  points suit l'ordre affiché, de la première à la dernière ligne, et une ligne orange montrent où la capacité haute est
+  points suit l'ordre affiché, de la première à la dernière ligne, et une ligne orange montrent où la capacité est
   dépassée ; chaque ticket indique s'il est prêt (mêmes règles que
   « Le sprint est-il prêt ? ») et s'il est déjà dans le sprint Jira
   (ou dans un autre sprint).
@@ -784,8 +784,8 @@ RELEASES
   terminés sur les 3 derniers sprints terminés (nombre réglable) ;
   l'écran affiche leur moyenne (« Vélocité moyenne 44 points par
   sprint »), qui sert de capacité au sprint planning (« De la marge »
-  sous 80 % de cette capacité) ; la fourchette du plus faible au plus
-  fort ne sert qu'aux dates probables. Comme le rapport
+  sous 80 % de cette capacité) ; il n'y a plus de fourchette
+  basse / haute, nulle part. Comme le rapport
   de vélocité de Jira, Prism relit chaque sprint (lecture seule) et
   compte les stories, bugs et tâches terminés pendant le sprint (à l'heure près : un ticket résolu le jour
   de la clôture mais après elle n'y compte pas ; sans date de résolution, un ticket reporté
@@ -796,8 +796,9 @@ RELEASES
   Sans historique exploitable (tickets lus avant cette version de Prism,
   champ Sprint non associé, tickets terminés hors de la requête), ou si
   vous le choisissez, Prism prend la vélocité saisie dans Réglages,
-  section « Prévision de release » (basse et haute, en points par
-  sprint ; durée d'un sprint en semaines). La source utilisée est
+  section « Prévision de release » (une vélocité moyenne en points par
+  sprint ; durée d'un sprint en semaines). Les anciennes saisies basse et
+  haute sont reprises seules : leur moyenne, ou la valeur qui existait. La source utilisée est
   toujours écrite au-dessus du tableau. Rien n'est écrit dans Jira.
 
 JOURS OUVRÉS

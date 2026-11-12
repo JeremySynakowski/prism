@@ -226,7 +226,7 @@ function relEstimates() {
   const m = relModel();
   if (m.est) return m.est;
   const est = m.est = new Map(), v = fcVelocity();
-  const speed = v.src === 'history' ? v.avg : (v.low + v.high) / 2;
+  const speed = v.avg;
   if (!v.src || !(speed > 0)) return est;
   const plan = relPlan(), today = todayS(), days = p => p / speed * v.days.n;
   plan.steps.forEach(({ i, from: p0, to }) => {
@@ -401,18 +401,29 @@ function fcDays(hist) {
   if (d.length) return { n: d[Math.floor(d.length / 2)], jira: true };
   return { n: Math.max(1, Math.round(+FC().weeks) || 2) * 5, jira: false };
 }
-// Vélocité utilisée : { low, high, src: 'history' | 'manual' | null, … }
+// Vélocité utilisée : { avg (points par sprint), src: 'history' | 'manual' | null, … } ; une seule valeur, la moyenne
 function fcVelocity() {
   const f = FC(), hist = fcHistory(), n = Math.max(1, Math.round(+f.sprints) || 3), used = hist.slice(-n), days = fcDays(hist);
-  const lo = fcNum(f.low), hi = fcNum(f.high);
-  const manual = lo || hi ? { low: Math.min(lo || hi, hi || lo), high: Math.max(lo || hi, hi || lo) } : null;
+  const manual = fcNum(f.vel);
   const auto = used.some(x => x.pts > 0);
-  if (f.source !== 'manual' && auto) {
-    const p = used.map(x => x.pts);
-    return { src: 'history', low: Math.min(...p), high: Math.max(...p), avg: p.reduce((a, x) => a + x, 0) / p.length, used, days };
-  }
-  if (manual) return { src: 'manual', fallback: f.source !== 'manual', ...manual, avg: (manual.low + manual.high) / 2, days };
+  if (f.source !== 'manual' && auto) return { src: 'history', avg: used.reduce((a, x) => a + x.pts, 0) / used.length, used, days };
+  if (manual) return { src: 'manual', fallback: f.source !== 'manual', avg: manual, days };
   return { src: null, days };
+}
+// Réglages de la prévision : forme contrôlée au chargement (état ancien, sauvegarde, synchronisation). Les anciennes
+// saisies basse / haute (`low` / `high`) deviennent la vélocité moyenne saisie `vel` : leur moyenne si les deux existent,
+// sinon celle qui existe ; une `vel` déjà saisie est gardée.
+function fcClean(f) {
+  const o = f && typeof f === 'object' && !Array.isArray(f) ? f : {}, def = DEFAULT_SETTINGS.forecast;
+  const lo = fcNum(o.low), hi = fcNum(o.high), cur = fcNum(o.vel);
+  const out = Object.assign({}, def, o);
+  delete out.low; delete out.high;
+  out.vel = cur || (lo && hi ? (lo + hi) / 2 : lo || hi || null);
+  out.source = out.source === 'manual' ? 'manual' : 'auto';
+  out.sprints = Math.max(1, Math.round(+out.sprints) || def.sprints);
+  out.weeks = Math.max(1, Math.round(+out.weeks) || def.weeks);
+  out.targets = out.targets && typeof out.targets === 'object' && !Array.isArray(out.targets) ? out.targets : {};
+  return out;
 }
 // Parent le plus proche de niveau Feature ou au-dessus (null : ticket sans parent)
 function fcFeat(i) {
@@ -449,7 +460,7 @@ function fcDates(r, left, v, today) {
   if (!v.src) return Object.assign(r, { light: 'unknown' });
   if (!left) return Object.assign(r, { light: 'noest' });
   // Date en jours ouvrés réels (reste ÷ rythme × durée d'un sprint, arrondi au jour, un jour au moins), pas au sprint entier : elle peut tomber au milieu d'un sprint.
-  // Une seule date : r.mean (sprints r.meanN), au rythme moyen (v.avg, moyenne de la saisie basse / haute si la vélocité est saisie).
+  // Une seule date : r.mean (sprints r.meanN), au rythme moyen (v.avg, la vélocité saisie si elle n'est pas lue dans Jira).
   delete r.gap; delete r.mean; delete r.meanN;
   if (!(v.avg > 0)) return Object.assign(r, { light: 'unknown' });
   r.mean = addWorkDays(today, Math.max(1, Math.ceil(left / v.avg * v.days.n - 1e-9))); r.meanN = Math.ceil(left / v.avg);
@@ -504,7 +515,7 @@ function relRows(v, today) {
 function fcVelHTML(v) {
   const days = `sprints de ${v.days.n} jours (${v.days.jira ? 'dates des sprints Jira' : 'durée saisie dans Réglages'})`;
   const set = '<button class="link" data-act="fc-settings">Réglages</button>';
-  const pace = () => v.src === 'history' ? `<b>Vélocité moyenne ${fcPts(v.avg)} points par sprint</b>` : `<b>Vélocité : ${v.low === v.high ? fcPts(v.low) : `${fcPts(v.low)} à ${fcPts(v.high)}`} points par sprint</b>`;
+  const pace = () => `<b>Vélocité moyenne ${fcPts(v.avg)} points par sprint</b>`;
   if (v.src === 'history') {
     const n = v.used.length;
     return `<div>${pace()}</div>
@@ -707,8 +718,7 @@ function fcSettingsHTML() {
       <div><label class="f">Durée d’un sprint (semaines), si Jira ne donne pas les dates des sprints</label><input type="number" min="1" max="8" class="f-input" data-fc="weeks" value="${v(f.weeks)}"></div>
     </div>
     <div class="grid3">
-      <div><label class="f">Vélocité saisie : basse (points par sprint)</label><input type="number" min="0" step="any" class="f-input" data-fc="low" value="${v(f.low)}"></div>
-      <div><label class="f">Vélocité saisie : haute (points par sprint)</label><input type="number" min="0" step="any" class="f-input" data-fc="high" value="${v(f.high)}"></div>
+      <div><label class="f">Vélocité moyenne saisie (points par sprint)</label><input type="number" min="0" step="any" class="f-input" data-fc="vel" value="${v(f.vel)}"></div>
     </div>
   </section>`;
 }
@@ -717,7 +727,7 @@ function fcSet(k, value) {
   if (k === 'source') f.source = value === 'manual' ? 'manual' : 'auto';
   else if (k === 'sprints') f.sprints = Math.max(1, Math.round(+value) || 3);
   else if (k === 'weeks') f.weeks = Math.max(1, Math.round(+value) || 2);
-  else if (k === 'low' || k === 'high') f[k] = fcNum(String(value).replace(',', '.'));
+  else if (k === 'vel') f.vel = fcNum(String(value).replace(',', '.'));
   save(); toast('Réglage enregistré', 'ok');
 }
 function fcSetTarget(id, value) {

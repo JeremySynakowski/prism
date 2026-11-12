@@ -105,10 +105,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(l => { S.local = JSON.parse(l); renderDrawer(); }, local0);
 
   // 5. Vélocité saisie : « de la marge » ; inconnue : pas de verdict
-  await p.evaluate(() => { Object.assign(S.settings.forecast, { source: 'manual', low: 30, high: 40 }); save(); renderDrawer(); });
+  await p.evaluate(() => { Object.assign(S.settings.forecast, { source: 'manual', vel: 35 }); save(); renderDrawer(); });
   const m13 = await txt('#sprint [data-sprint="Sprint 13"]');
-  ok('Vélocité saisie de 30 à 40 : de la marge', m13.includes('17 pts pour une vélocité de 35') && m13.includes('De la marge') && (await txt('#sprint .spr-help')).includes('vélocité saisie'), m13);
-  await p.evaluate(() => { Object.assign(S.settings.forecast, { low: null, high: null }); save(); renderDrawer(); });
+  ok('Vélocité moyenne saisie de 35 : de la marge', m13.includes('17 pts pour une vélocité de 35') && m13.includes('De la marge') && (await txt('#sprint .spr-help')).includes('vélocité saisie'), m13);
+  await p.evaluate(() => { Object.assign(S.settings.forecast, { vel: null }); save(); renderDrawer(); });
   const u13 = await txt('#sprint [data-sprint="Sprint 13"]');
   ok('Vélocité inconnue : points affichés, sans verdict', u13.includes('17 pts') && u13.includes('Vélocité inconnue') && await p.locator('#sprint .spr-v').count() === 0, u13);
   await p.evaluate(() => { Object.assign(S.settings.forecast, { source: 'auto' }); save(); renderDrawer(); });
