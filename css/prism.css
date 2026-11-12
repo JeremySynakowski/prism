@@ -358,6 +358,7 @@ table.grid.fc-table td[data-c="name"] { min-width: 240px; }
 .fc-light.late { background: var(--danger-soft); color: var(--danger); }
 .fc-light.ready { background: var(--accent-soft); color: var(--accent); }
 .fc-light::before { content: '● '; }
+.fc-gapnow { font-size: var(--t-xs); margin-top: 2px; white-space: nowrap; }
 @media (max-width: 1250px) { .rm-split { flex-direction: column; align-items: stretch; } .rm-rank { flex: none; max-height: none; } }
 .tl-canvas { position: relative; }
 .tl-canvas .seg1, .tl-canvas .seg2 { position: absolute; border-left: 1px solid var(--line); font-size: var(--t-2xs); color: var(--muted); padding: 2px 5px; white-space: nowrap; overflow: hidden; }

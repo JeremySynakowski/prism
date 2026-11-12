@@ -647,7 +647,10 @@ RELEASES
   sert au voyant.
   Voyant « En avance » (vert plein) : fini avant la date prévue, même au
   rythme bas ; vert : fini pile à la date prévue au rythme bas ; orange : tenu seulement au
-  rythme haut ; rouge : en retard même au rythme haut ; gris : pas de
+  rythme haut ; rouge : en retard même au rythme haut (orange et rouge
+  ajoutent sous le voyant « +3 jours ouvrés après l'échéance » : l'écart en
+  jours ouvrés au rythme moyen, jamais en tickets ni en points, et rien
+  s'il n'y a pas de retard au rythme moyen) ; gris : pas de
   date prévue, travaux non démarrés, vélocité inconnue, rien d'estimé ou
   rien de rattaché ; bleu « Prête à clôturer » : toutes ses Epics /
   Features sont terminées ; « Terminée » : release clôturée (la légende

@@ -82,7 +82,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addWorkDays(todayS(), 8)));
   await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
   r = await row('v:R3');
-  ok('Date probable pile à la date prévue → « Dans les temps »', r.light === 'ok' && r.state.includes('Dans les temps'), JSON.stringify(r));
+  ok('Date probable pile à la date prévue → « Dans les temps », sans écart chiffré', r.light === 'ok' && r.state.includes('Dans les temps') && !r.state.includes('échéance'), JSON.stringify(r));
+  // Écart chiffré au rythme moyen (12,7 points par sprint de 10 jours : 8 points → 7 jours ouvrés), seulement pour À risque et En retard
+  const setTarget = async k => { await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(k => addWorkDays(todayS(), k), k)); await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change'); return row('v:R3'); };
+  r = await setTarget(4);
+  ok('En retard : « +3 jours ouvrés après l’échéance », sans chiffre de tickets ni de points', r.light === 'late' && r.state.includes('En retard') && r.state.includes('+3 jours ouvrés après l’échéance') && !/pt|ticket/.test(r.state), JSON.stringify(r));
+  r = await setTarget(6);
+  ok('À risque : « +1 jour ouvré après l’échéance » (singulier)', r.light === 'risk' && r.state.includes('+1 jour ouvré après l’échéance'), JSON.stringify(r));
+  r = await setTarget(7);
+  ok('À risque mais date moyenne pile à l’échéance : aucun écart affiché (pas de retard à 0)', r.light === 'risk' && !r.state.includes('échéance'), JSON.stringify(r));
   await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addDays(todayS(), 30)));
   await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
   ok('Version entièrement terminée masquée (R0)', !(await row('v:R0')) && (await p.textContent('#forecast')).includes('1 version terminée masquée'));

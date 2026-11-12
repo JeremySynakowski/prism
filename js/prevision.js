@@ -456,6 +456,14 @@ function fcDates(r, left, v, today) {
   if (v.low > 0) { r.pesN = Math.ceil(left / v.low); r.pes = addWorkDays(today, Math.max(1, Math.ceil(left / v.low * v.days.n - 1e-9))); }
   // En avance : finie avant la date prévue, même au rythme le plus lent ; dans les temps : pile à la date prévue
   r.light = !r.target ? 'nodate' : r.pes && r.pes < r.target ? 'ahead' : r.pes && r.pes === r.target ? 'ok' : r.opt <= r.target ? 'risk' : 'late';
+  // Écart chiffré (À risque, En retard) : jours ouvrés entre la date prévue et la date probable à la vélocité moyenne (celle de
+  // relEstimates) ; rien sans vélocité moyenne, ni quand cette date n'est pas après l'échéance (jamais de « retard » à 0 ou moins)
+  delete r.gap;
+  const speed = v.src === 'history' ? v.avg : (v.low + v.high) / 2;
+  if ((r.light === 'risk' || r.light === 'late') && speed > 0) {
+    const k = workDays(r.target, addWorkDays(today, Math.max(1, Math.ceil(left / speed * v.days.n - 1e-9))));
+    if (k > 0) r.gap = k;
+  }
   return r;
 }
 function fcRow(sc, v, today) {
@@ -594,7 +602,8 @@ function forecastHTML() {
   const light = (r, extra = '') => {
     if (r.light === 'reopened') return cell('state', `<span class="fc-nodue fc-reopened" title="${esc(REOPENED)}">${ico('warn')} Rouverte après livraison</span>`);
     const tip = tips[r.light] || (r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '');
-    return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>${extra}`);
+    const gap = r.gap ? `<div class="muted fc-gapnow" title="Écart en jours ouvrés entre la date prévue et la date probable au rythme moyen de l’équipe">+${esc(plural(r.gap, 'jour ouvré', 'jours ouvrés'))} après l’échéance</div>` : '';
+    return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>${gap}${extra}`);
   };
   // Version Jira : tous ses chiffres
   const tr = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}">
