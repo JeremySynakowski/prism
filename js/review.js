@@ -119,7 +119,7 @@ function rvCopy() {
 /* ---- Releases : la prévision de release (relRows) mise à jour avec ce qui vient d'être livré ---- */
 const rvRels = () => relRows(fcVelocity(), todayS()).filter(r => r.items.length);
 function rvRelTxt(r) {
-  const d = r.opt === undefined ? '' : r.opt === r.pes ? frDate(r.opt) : r.pes ? `${frDate(r.opt)} – ${frDate(r.pes)}` : `à partir du ${frDate(r.opt)}`;
+  const d = r.mean === undefined ? '' : frDate(r.mean);
   return [FC_LIGHTS[r.light], r.delivered ? `livrée le ${frDate(r.delivered)}` : d ? `date probable ${d}` : '', r.target ? `prévue le ${frDate(r.target)}` : ''].filter(Boolean).join(', ');
 }
 function rvRelHTML() {
