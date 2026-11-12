@@ -1,0 +1,28 @@
+name: Version
+
+# À chaque fusion sur main, incrémente js/version.js : correctif (x.y.Z) si le titre commence par
+# « Correctif », « Correction » ou « Fix », sinon ajout (x.Y.0).
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Incrémenter la version
+        run: |
+          titre="$(git log -1 --pretty=%s)"
+          v="$(grep -oE "[0-9]+\.[0-9]+\.[0-9]+" js/version.js | head -1)"
+          IFS=. read -r maj min pat <<< "$v"
+          if echo "$titre" | grep -qiE '^(correctif|correction|fix)'; then pat=$((pat+1)); else min=$((min+1)); pat=0; fi
+          sed -i "s/'$v'/'$maj.$min.$pat'/" js/version.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Version $maj.$min.$pat [skip ci]"
+          git push

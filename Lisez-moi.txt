@@ -53,7 +53,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    mode clair ou en mode sombre ; le choix est gardé sur ce poste (sans choix,
    Prism suit le thème de Windows).
    Le bandeau regroupe, à droite, trois icônes discrètes : ↻ synchroniser (avec
-   l'heure de dernière lecture à côté), le thème, et ⏻ pour arrêter Prism
+   l'heure de dernière lecture à côté), le thème, ⓘ pour « À propos de Prism » (auteur, version), et ⏻ pour arrêter Prism
    (après confirmation : vos données sont enregistrées, la fenêtre noire se
    ferme ; pour reprendre, relancez « Lancer-Prism.cmd »).
    Synchronisation automatique : onglet Jira, section « Synchronisation

@@ -210,6 +210,7 @@ const ACT = {
   'jira-fields': () => jiraFields(),
   'jira-sync': () => jiraSync(),
   'quit': () => quitPrism(),
+  'about': () => aboutPrism(),
 
   'status-pop': () => statusPop(),
   'theme': () => toggleTheme(),
@@ -452,6 +453,28 @@ async function quitPrism() {
   document.body.innerHTML = `<main class="bye"><section class="bye-card" role="status"><h1>${logo} À bientôt !</h1>
     <p>Prism est arrêté. Vous pouvez fermer cet onglet.</p>
     <p class="muted">Vos données sont enregistrées sur ce poste. Pour reprendre, relancez « Lancer-Prism.cmd ».</p></section></main>`;
+}
+
+/* ------------------------------ À propos ------------------------------ */
+// Icône ⓘ du bandeau : auteur, version (js/version.js) et deux textes dépliables
+function aboutPrism() {
+  const logo = ($('.brand .logo') || {}).outerHTML || '';
+  modal('À propos', `<div class="about">${logo}<h2>Prism</h2><p class="muted">Le compagnon du Product Owner</p>
+    <p class="by">Conçu et développé par</p><p class="who">Jérémy Synakowski</p>
+    <p class="by">Version</p><p class="who" id="about-version">${esc(PRISM_VERSION)}</p>
+    <details><summary>Pourquoi Prism ?</summary>
+      <p>Un prisme décompose une lumière blanche en un spectre de couleurs : ce que l’œil voit en bloc devient lisible, couleur par couleur.</p>
+      <p>C’est le travail du Product Owner : prendre un backlog Jira touffu, des idées, des entretiens et des Features trop grosses, puis les décomposer en priorités claires, en Stories prêtes à développer et en une trajectoire que toute l’équipe comprend. Prism porte ce nom pour cette idée de clarté par la décomposition.</p></details>
+    <details><summary>Que fait Prism ?</summary>
+      <p>Prism lit votre backlog Jira (en lecture seule) et vous aide à :</p>
+      <ul><li>préparer vos produits : Discovery, hypothèses et entretiens ;</li>
+        <li>prioriser avec le WSJF, puis envoyer les notes vers Jira après aperçu et confirmation ;</li>
+        <li>découper les Features en User Stories INVEST, avec l’IA ou le moteur local, et affiner en séance (Example Mapping) ;</li>
+        <li>construire la roadmap, la story map, les releases et leur prévision ;</li>
+        <li>conduire le sprint : planning, suivi et review ;</li>
+        <li>garder un œil sur la santé du backlog et sur vos documents.</li></ul>
+      <p>Tout reste sur votre poste : vos données et votre token Jira ne sont jamais envoyés ailleurs que vers Jira (et vers l’IA si vous la configurez).</p></details>
+  </div>`, [{ label: 'Fermer', cls: 'primary' }]);
 }
 
 /* ------------------------------ Démarrage ------------------------------ */
