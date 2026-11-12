@@ -634,7 +634,9 @@ RELEASES
   Reste (points restants, tickets ouverts, dont sans estimation ; vide
   sur la ligne d'une release et sur celle d'une Epic / Feature
   terminée), Fin
-  probable (date et sprints restants), Date prévue, Voyant ; chaque
+  probable (date et sprints : « dans ce sprint » si elle tombe avant la fin
+  du sprint en cours lu dans Jira, sinon « dans 1 sprint », « dans 2 sprints »…
+  après lui ; sans sprint en cours daté, sprints de travail restants), Date prévue, Voyant ; chaque
   chiffre porte son unité (« 1 ticket ouvert », « 19 pts »). Chaque
   en-tête explique sa colonne au survol, et les en-têtes restent
   visibles quand on fait défiler la page. Date prévue : celle saisie dans le tableau (ou dans
