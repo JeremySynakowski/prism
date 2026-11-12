@@ -105,8 +105,8 @@ const TD_RULES = [
     const row = c.rels().find(x => x.sc.rel === s);
     return tdRem('rel-due', s.id, { text: `Release « ${s.name} » échue le ${tdShort(relDate(s))}, pas encore clôturée`, due: relDate(s),
       sub: row && row.light === 'ready' ? 'Prête à clôturer' : 'Des Epics / Features restent à terminer', go: tdGo('goto', 'Voir', { tab: 'releases' }) }); } },
-  { id: 'rel-late', test: c => tdRelRule(c, 'late', n => `Release « ${n} » en retard sur sa date`, 'La prévision dépasse la date prévue') },
-  { id: 'rel-risk', test: c => tdRelRule(c, 'risk', n => `Release « ${n} » à risque pour sa date`, 'La date n’est tenue qu’au rythme le plus rapide') },
+  { id: 'rel-late', test: c => tdRelRule(c, 'late', n => `Release « ${n} » en retard sur sa date`, 'La fin probable dépasse la date prévue de 2 jours ouvrés ou plus') },
+  { id: 'rel-risk', test: c => tdRelRule(c, 'risk', n => `Release « ${n} » à risque pour sa date`, 'La fin probable tombe 1 jour ouvré après la date prévue') },
   // R9 à R12 : Discovery ; jamais de contenu d'hypothèse ni d'entretien : l'étiquette Hn, le titre de la fiche, des dates
   // R9 : expérience dont la fin prévue est passée (1 à 30 jours), verdict toujours à rendre ; disparaît quand le verdict est rendu
   { id: 'hyp-late', test: c => {

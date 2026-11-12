@@ -645,12 +645,13 @@ RELEASES
   du tableau liste ces Epics / Features : renseignez la date dans Jira,
   puis relisez le backlog. En attendant, la date prévue de sa release
   sert au voyant.
-  Voyant « En avance » (vert plein) : fini avant la date prévue, même au
-  rythme bas ; vert : fini pile à la date prévue au rythme bas ; orange : tenu seulement au
-  rythme haut ; rouge : en retard même au rythme haut (orange et rouge
-  ajoutent sous le voyant « +3 jours ouvrés après l'échéance » : l'écart en
-  jours ouvrés au rythme moyen, jamais en tickets ni en points, et rien
-  s'il n'y a pas de retard au rythme moyen) ; gris : pas de
+  Le voyant compare la date probable (au rythme moyen) à la date prévue,
+  en jours ouvrés : « En retard » (rouge) à 2 jours ouvrés ou plus après
+  la date prévue ; « À risque » (orange) à 1 jour ouvré après ; « Dans les
+  temps » (vert) pile à la date prévue ; « En avance » (vert plein) à 1 jour
+  ouvré ou plus avant (orange et rouge ajoutent sous le voyant « +3 jours
+  ouvrés après l'échéance » : cet écart, jamais en tickets ni en points) ;
+  gris : pas de
   date prévue, travaux non démarrés, vélocité inconnue, rien d'estimé ou
   rien de rattaché ; bleu « Prête à clôturer » : toutes ses Epics /
   Features sont terminées ; « Terminée » : release clôturée (la légende
@@ -665,8 +666,7 @@ RELEASES
   sans estimation (part en infobulle : ils ne sont pas comptés, la
   prévision est donc optimiste, signalé par *), date probable et
   sprints restants, à partir d'aujourd'hui : une seule date, au rythme
-  moyen de l'équipe (les rythmes haut et bas ne servent qu'au voyant, et
-  la release affiche de la même façon sa date au rythme moyen). Pas de date probable : un tiret, et
+  moyen de l'équipe (aucune fourchette ; la release affiche de la même façon sa date au rythme moyen). Pas de date probable : un tiret, et
   pourquoi au survol (tout est terminé, vélocité inconnue…). Sa date prévue : celle saisie sur
   la ligne (gardée dans Prism, jamais envoyée à Jira), sinon celle de sa
   release, rappelée en gris « (release : …) » ; son voyant compare les

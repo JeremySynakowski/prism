@@ -342,7 +342,7 @@ function relLoad() {
 // probable compte aussi le travail restant de celles qui précèdent, et n'est donnée qu'une fois leurs travaux démarrés.
 // Versions Jira à part, chacune depuis aujourd'hui ; une epic ou une feature rattachée à une
 // version apporte ses stories. Date probable = aujourd'hui + sprints restants × durée d'un sprint, au rythme moyen (seule date affichée) ;
-// les vélocités haute (date optimiste) et basse (date pessimiste) ne servent qu'au voyant (fcDates).
+// Le voyant compare cette seule date à la date prévue, en jours ouvrés (fcDates) ; pas de fourchette.
 const FC = () => S.settings.forecast;
 // Légende des voyants (onglet Releases) : dépliée à la première visite sur ce navigateur, repliée ensuite (clé opo-fc-legend) ;
 // pendant la visite, elle reste comme l'utilisateur l'a laissée (fcLegendOpen, mis à jour par l'événement toggle, app.js)
@@ -449,22 +449,16 @@ function fcDates(r, left, v, today) {
   if (!v.src) return Object.assign(r, { light: 'unknown' });
   if (!left) return Object.assign(r, { light: 'noest' });
   // Date en jours ouvrés réels (reste ÷ rythme × durée d'un sprint, arrondi au jour, un jour au moins), pas au sprint entier : elle peut tomber au milieu d'un sprint.
-  // optN / pesN : nombre de sprints, arrondi à l'entier, pour l'affichage (« dans 1 sprint »).
-  const wd = pts => Math.max(1, Math.ceil(pts / v.high * v.days.n - 1e-9));
-  r.optN = Math.ceil(left / v.high); r.opt = addWorkDays(today, wd(left));
-  // Un sprint sans aucun point terminé dans l'historique : pas de date pessimiste
-  if (v.low > 0) { r.pesN = Math.ceil(left / v.low); r.pes = addWorkDays(today, Math.max(1, Math.ceil(left / v.low * v.days.n - 1e-9))); }
-  // En avance : finie avant la date prévue, même au rythme le plus lent ; dans les temps : pile à la date prévue
-  r.light = !r.target ? 'nodate' : r.pes && r.pes < r.target ? 'ahead' : r.pes && r.pes === r.target ? 'ok' : r.opt <= r.target ? 'risk' : 'late';
-  // Écart chiffré (À risque, En retard) : jours ouvrés entre la date prévue et la date probable à la vélocité moyenne (celle de
-  // relEstimates) ; rien sans vélocité moyenne, ni quand cette date n'est pas après l'échéance (jamais de « retard » à 0 ou moins)
-  // Cette même date (r.mean, sprints r.meanN) est la seule affichée : l'optimiste et la pessimiste ne servent qu'au voyant.
+  // Une seule date : r.mean (sprints r.meanN), au rythme moyen (v.avg, moyenne de la saisie basse / haute si la vélocité est saisie).
   delete r.gap; delete r.mean; delete r.meanN;
-  const speed = v.src === 'history' ? v.avg : (v.low + v.high) / 2;
-  if (speed > 0) {
-    r.mean = addWorkDays(today, Math.max(1, Math.ceil(left / speed * v.days.n - 1e-9))); r.meanN = Math.ceil(left / speed);
-    if (r.light === 'risk' || r.light === 'late') { const k = workDays(r.target, r.mean); if (k > 0) r.gap = k; }
-  }
+  if (!(v.avg > 0)) return Object.assign(r, { light: 'unknown' });
+  r.mean = addWorkDays(today, Math.max(1, Math.ceil(left / v.avg * v.days.n - 1e-9))); r.meanN = Math.ceil(left / v.avg);
+  // Voyant : écart signé en jours ouvrés entre la date probable et la date prévue (un week-end compte comme le vendredi) :
+  // 2 jours ou plus après → En retard ; 1 jour après → À risque ; pile → Dans les temps ; 1 jour ou plus avant → En avance
+  if (!r.target) { r.light = 'nodate'; return r; }
+  const k = workDays(r.target, r.mean);
+  r.light = k >= 2 ? 'late' : k === 1 ? 'risk' : k === 0 ? 'ok' : 'ahead';
+  if (k > 0) r.gap = k;
   return r;
 }
 function fcRow(sc, v, today) {
@@ -662,10 +656,10 @@ function forecastHTML() {
       <button class="btn small" data-act="sm-slices">Gérer les releases</button></p>
     <details class="fc-legend-box"${fcLegendIsOpen() ? ' open' : ''}><summary>Légende des voyants</summary>
     <ul class="fc-legend">
-      ${lg('ahead', 'finie avant la date prévue, même au rythme le plus lent de l’équipe')}
-      ${lg('ok', 'finie pile à la date prévue, même au rythme le plus lent')}
-      ${lg('risk', 'finie à temps seulement au rythme le plus rapide')}
-      ${lg('late', 'en retard, même au rythme le plus rapide')}
+      ${lg('ahead', 'fin probable au moins 1 jour ouvré avant la date prévue')}
+      ${lg('ok', 'fin probable pile à la date prévue')}
+      ${lg('risk', 'fin probable 1 jour ouvré après la date prévue')}
+      ${lg('late', 'fin probable 2 jours ouvrés ou plus après la date prévue')}
       ${lg('nodate', '(gris) pas de date prévue, travaux non démarrés, vélocité inconnue, rien d’estimé ou rien de rattaché')}
       ${lg('ready', 'toutes ses Epics / Features sont terminées : « Clôturer » pour saisir sa date de livraison')}
       ${lg('done', 'release clôturée (« Livrée le … ») ; fond vert : Epic / Feature terminée, rattachement figé')}

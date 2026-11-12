@@ -57,7 +57,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   let r = await row('v:R1');
   ok('Version R1 : avancement en tickets terminés sur le total, et points terminés', r && r.prog === '6 / 14 tickets terminés 9 pts terminés', JSON.stringify(r));
   ok('Version R1 : reste en points, tickets ouverts, dont sans estimation (part en infobulle)', r.rest === '10 pts 8 tickets ouverts dont 1 sans estimation' && r.restTip.includes('13 %'), JSON.stringify(r));
-  ok('Version R1 : une seule date de fin probable, au rythme moyen (8 jours ouvrés, pas un sprint entier, pas de fourchette), « dans 1 sprint » ; voyant orange (calculé avec les rythmes haut et bas)', r.date === `${await wd(8)} dans 1 sprint` && r.target === await day(10) && r.targetTip.includes('Jira') && r.light === 'risk'
+  ok('Version R1 : une seule date de fin probable, au rythme moyen (8 jours ouvrés, pas un sprint entier, pas de fourchette), « dans 1 sprint » ; voyant orange (1 jour ouvré après la date prévue)', r.date === `${await wd(8)} dans 1 sprint` && r.target === await day(10) && r.targetTip.includes('Jira') && r.light === 'risk'
     && r.state.includes('À risque'), JSON.stringify(r));
   ok('« (Jira) » plus répété sous les dates prévues', !(await p.textContent('#forecast tbody')).includes('(Jira)'));
   // Portable (~1250 px) : le tableau tient dans le panneau, sans défilement horizontal
@@ -67,7 +67,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.setViewportSize({ width: 1500, height: 1000 });
   // R2 : 37 points restants → 3 sprints (16 / sprint) à 4 sprints (10 / sprint) ; prévue dans 50 jours → orange
   r = await row('v:R2');
-  ok('Version R2 : date moyenne seule (3 sprints), voyant orange', r && r.rest.startsWith('37 pts ') && r.prog.endsWith(' 19 pts terminés') && r.date === `${await wd(30)} dans 3 sprints` && r.light === 'risk' && r.state.includes('À risque'), JSON.stringify(r));
+  ok('Version R2 : date moyenne seule (3 sprints), échéance bien plus tard → En avance', r && r.rest.startsWith('37 pts ') && r.prog.endsWith(' 19 pts terminés') && r.date === `${await wd(30)} dans 3 sprints` && r.light === 'ahead' && r.state.includes('En avance'), JSON.stringify(r));
   // R3 : sans date dans Jira → date saisissable dans Prism
   r = await row('v:R3');
   ok('Version sans date Jira : voyant neutre et date à saisir', r && r.light === 'nodate' && r.rest === '8 pts 1 ticket ouvert' && r.prog === '0 / 1 ticket terminé 0 pt terminé' && await p.locator('#forecast [data-fcdate="v:R3"]').count() === 1, JSON.stringify(r));
@@ -78,18 +78,20 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && await p.evaluate(() => S.settings.forecast.targets['v:R3'] === addDays(todayS(), 30)), JSON.stringify(r));
   ok('Voyant « En avance » d’une autre couleur que « Dans les temps »', await p.evaluate(() => { const c = l => { const e = document.createElement('span'); e.className = 'fc-light ' + l;
     document.body.appendChild(e); const v = getComputedStyle(e).backgroundColor; e.remove(); return v; }; return c('ahead') !== c('ok'); }));
-  await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addWorkDays(todayS(), 8)));
+  await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addWorkDays(todayS(), 7)));
   await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
   r = await row('v:R3');
   ok('Date probable pile à la date prévue → « Dans les temps », sans écart chiffré', r.light === 'ok' && r.state.includes('Dans les temps') && !r.state.includes('échéance'), JSON.stringify(r));
-  // Écart chiffré au rythme moyen (12,7 points par sprint de 10 jours : 8 points → 7 jours ouvrés), seulement pour À risque et En retard
+  // Voyant et écart chiffré au rythme moyen (12,7 points par sprint de 10 jours : 8 points → fin probable à +7 jours ouvrés), l'écart seulement pour À risque et En retard
   const setTarget = async k => { await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(k => addWorkDays(todayS(), k), k)); await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change'); return row('v:R3'); };
   r = await setTarget(4);
   ok('En retard : « +3 jours ouvrés après l’échéance », sans chiffre de tickets ni de points', r.light === 'late' && r.state.includes('En retard') && r.state.includes('+3 jours ouvrés après l’échéance') && !/pt|ticket/.test(r.state), JSON.stringify(r));
   r = await setTarget(6);
   ok('À risque : « +1 jour ouvré après l’échéance » (singulier)', r.light === 'risk' && r.state.includes('+1 jour ouvré après l’échéance'), JSON.stringify(r));
-  r = await setTarget(7);
-  ok('À risque mais date moyenne pile à l’échéance : aucun écart affiché (pas de retard à 0)', r.light === 'risk' && !r.state.includes('échéance'), JSON.stringify(r));
+  r = await setTarget(5);
+  ok('+2 jours ouvrés après l’échéance → En retard (seuil)', r.light === 'late' && r.state.includes('+2 jours ouvrés après l’échéance'), JSON.stringify(r));
+  r = await setTarget(8);
+  ok('1 jour ouvré avant l’échéance → En avance, aucun écart affiché', r.light === 'ahead' && !r.state.includes('échéance'), JSON.stringify(r));
   await p.fill('#forecast [data-fcdate="v:R3"]', await p.evaluate(() => addDays(todayS(), 30)));
   await p.locator('#forecast [data-fcdate="v:R3"]').dispatchEvent('change');
   ok('Version entièrement terminée masquée (R0)', !(await row('v:R0')) && (await p.textContent('#forecast')).includes('1 version terminée masquée'));
