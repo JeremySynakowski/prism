@@ -57,7 +57,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   let r = await row('v:R1');
   ok('Version R1 : avancement en tickets terminés sur le total, et points terminés', r && r.prog === '6 / 14 tickets terminés 9 pts terminés', JSON.stringify(r));
   ok('Version R1 : reste en points, tickets ouverts, dont sans estimation (part en infobulle)', r.rest === '10 pts 8 tickets ouverts dont 1 sans estimation' && r.restTip.includes('13 %'), JSON.stringify(r));
-  ok('Version R1 : fin probable en jours ouvrés réels (7 à 10, pas un sprint entier), « dans 1 sprint », avant la date Jira au plus vite et après au plus lent → orange', r.date === `${await wd(7)} – ${await wd(10)} dans 1 sprint` && r.target === await day(10) && r.targetTip.includes('Jira') && r.light === 'risk'
+  ok('Version R1 : une seule date de fin probable, au rythme moyen (8 jours ouvrés, pas un sprint entier, pas de fourchette), « dans 1 sprint » ; voyant orange (calculé avec les rythmes haut et bas)', r.date === `${await wd(8)} dans 1 sprint` && r.target === await day(10) && r.targetTip.includes('Jira') && r.light === 'risk'
     && r.state.includes('À risque'), JSON.stringify(r));
   ok('« (Jira) » plus répété sous les dates prévues', !(await p.textContent('#forecast tbody')).includes('(Jira)'));
   // Portable (~1250 px) : le tableau tient dans le panneau, sans défilement horizontal
@@ -67,8 +67,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.setViewportSize({ width: 1500, height: 1000 });
   // R2 : 37 points restants → 3 sprints (16 / sprint) à 4 sprints (10 / sprint) ; prévue dans 50 jours → orange
   r = await row('v:R2');
-  ok('Version R2 : fourchette 3 à 4 sprints, entre les deux dates → orange', r && r.rest.startsWith('37 pts ') && r.prog.endsWith(' 19 pts terminés') && r.date.endsWith('dans 3 à 4 sprints')
-    && r.date.includes(await wd(24)) && r.date.includes(await wd(37)) && r.light === 'risk' && r.state.includes('À risque'), JSON.stringify(r));
+  ok('Version R2 : date moyenne seule (3 sprints), voyant orange', r && r.rest.startsWith('37 pts ') && r.prog.endsWith(' 19 pts terminés') && r.date === `${await wd(30)} dans 3 sprints` && r.light === 'risk' && r.state.includes('À risque'), JSON.stringify(r));
   // R3 : sans date dans Jira → date saisissable dans Prism
   r = await row('v:R3');
   ok('Version sans date Jira : voyant neutre et date à saisir', r && r.light === 'nodate' && r.rest === '8 pts 1 ticket ouvert' && r.prog === '0 / 1 ticket terminé 0 pt terminé' && await p.locator('#forecast [data-fcdate="v:R3"]').count() === 1, JSON.stringify(r));
@@ -138,7 +137,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { L('PAY-13').release = S.slices[0].id; save(); render(); });
   r = await row(mvpId);
   const it = await cellsOf('#forecast tr[data-fcitem="PAY-13"]');
-  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.rest === '19 pts 5 tickets ouverts' && it.prog === '0 / 5 tickets terminés 0 pt terminé' && it.date === `${await wd(12)} – ${await wd(19)} dans 2 sprints`, JSON.stringify(it));
+  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.rest === '19 pts 5 tickets ouverts' && it.prog === '0 / 5 tickets terminés 0 pt terminé' && it.date === `${await wd(15)} dans 2 sprints` && !it.date.includes('–'), JSON.stringify(it));
   // Règle métier : une release ne porte pas d'avancement chiffré, seulement une barre (moyenne de ses Epics / Features)
   const relBar = await p.locator(`#forecast tr[data-fc="${mvpId}"] td[data-c="prog"] .fc-bar`);
   ok('Ligne de la release : ni chiffre d’avancement ni reste, une barre ; date probable et voyant', r.rest === '' && r.prog === '' && await relBar.count() === 1
@@ -177,7 +176,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
   ok('Vélocité saisie dans Réglages : 5 à 8 points, source indiquée', v.includes('5 à 8 points par sprint') && v.includes('saisie dans Réglages') && !v.includes('Sprint 9'), v);
-  ok('R2 avec 5 à 8 points : 5 à 8 sprints', r.date.endsWith('dans 5 à 8 sprints') && r.date.includes(await wd(47)) && r.date.includes(await wd(74)) && r.light === 'late', JSON.stringify(r));
+  ok('R2 avec 5 à 8 points : date au rythme moyen (6,5), 6 sprints, voyant rouge', r.date === `${await wd(57)} dans 6 sprints` && r.light === 'late', JSON.stringify(r));
   await tab('settings'); await setFc('weeks', 3); await setFc('source', 'auto');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
@@ -187,8 +186,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { delete i.sprints; }); jiraDirty = true; save(); render(); });
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
-  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 15 jours') && r.date.endsWith('dans 5 à 8 sprints')
-    && r.date.includes(await wd(70)) && r.date.includes(await wd(111)), v + ' ' + JSON.stringify(r));
+  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 15 jours') && r.date === `${await wd(86)} dans 6 sprints`, v + ' ' + JSON.stringify(r));
   await tab('settings'); await setFc('low', ''); await setFc('high', '');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');

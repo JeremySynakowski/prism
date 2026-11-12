@@ -341,8 +341,8 @@ function relLoad() {
 // Features rattachées (relModel) ; les chiffres sont donnés par Epic / Feature, qui s'enchaînent (relPlan) : leur date
 // probable compte aussi le travail restant de celles qui précèdent, et n'est donnée qu'une fois leurs travaux démarrés.
 // Versions Jira à part, chacune depuis aujourd'hui ; une epic ou une feature rattachée à une
-// version apporte ses stories. Date probable = aujourd'hui + sprints restants × durée d'un sprint, en fourchette :
-// vélocité haute (date optimiste) et basse (date pessimiste).
+// version apporte ses stories. Date probable = aujourd'hui + sprints restants × durée d'un sprint, au rythme moyen (seule date affichée) ;
+// les vélocités haute (date optimiste) et basse (date pessimiste) ne servent qu'au voyant (fcDates).
 const FC = () => S.settings.forecast;
 // Légende des voyants (onglet Releases) : dépliée à la première visite sur ce navigateur, repliée ensuite (clé opo-fc-legend) ;
 // pendant la visite, elle reste comme l'utilisateur l'a laissée (fcLegendOpen, mis à jour par l'événement toggle, app.js)
@@ -458,11 +458,12 @@ function fcDates(r, left, v, today) {
   r.light = !r.target ? 'nodate' : r.pes && r.pes < r.target ? 'ahead' : r.pes && r.pes === r.target ? 'ok' : r.opt <= r.target ? 'risk' : 'late';
   // Écart chiffré (À risque, En retard) : jours ouvrés entre la date prévue et la date probable à la vélocité moyenne (celle de
   // relEstimates) ; rien sans vélocité moyenne, ni quand cette date n'est pas après l'échéance (jamais de « retard » à 0 ou moins)
-  delete r.gap;
+  // Cette même date (r.mean, sprints r.meanN) est la seule affichée : l'optimiste et la pessimiste ne servent qu'au voyant.
+  delete r.gap; delete r.mean; delete r.meanN;
   const speed = v.src === 'history' ? v.avg : (v.low + v.high) / 2;
-  if ((r.light === 'risk' || r.light === 'late') && speed > 0) {
-    const k = workDays(r.target, addWorkDays(today, Math.max(1, Math.ceil(left / speed * v.days.n - 1e-9))));
-    if (k > 0) r.gap = k;
+  if (speed > 0) {
+    r.mean = addWorkDays(today, Math.max(1, Math.ceil(left / speed * v.days.n - 1e-9))); r.meanN = Math.ceil(left / speed);
+    if (r.light === 'risk' || r.light === 'late') { const k = workDays(r.target, r.mean); if (k > 0) r.gap = k; }
   }
   return r;
 }
@@ -578,16 +579,14 @@ function forecastHTML() {
     const lbl = `Avancement des ${relBigLabel().split(' / ').map(t => t + 's').join(' / ')}${r.delivered ? ' : release livrée' : ''} : ${pc} %`;
     return cell('prog', `<button type="button" class="link fc-burnbtn" data-act="rel-burn" data-id="${esc(r.sc.rel.id)}" aria-expanded="${relBurnOpen.has(r.sc.rel.id)}" title="${hist ? 'Afficher ou masquer les Epics / Features de la release' : 'Afficher ou masquer le burnup de la release'}"><span class="fc-bar fc-relbar" role="img" aria-label="${esc(lbl)}" title="${esc(lbl + (r.delivered ? '' : ' (moyenne de leur avancement, une terminée compte pour 100 %)') + (hist ? ' : cliquez pour ses Epics / Features' : ' : cliquez pour le burnup'))}" data-pct="${pc}"><i style="width:${pc}%"></i></span></button>`);
   };
-  const sprintsTxt = r => r.pesN === r.optN ? fcSprintWord(r.optN) : r.pesN === undefined ? `${fcSprintWord(r.optN)} ou plus` : `${r.optN} à ${fcSprintWord(r.pesN)}`;
-  const dateTxt = r => r.opt === r.pes ? dd(r.opt) : r.pes ? `${dd(r.opt)}&nbsp;– ${dd(r.pes)}` : `à partir du ${dd(r.opt)}`;
   // Pas de date probable : un tiret, et pourquoi en infobulle
   const NODATE = { done: 'Tout est terminé', unknown: 'Vélocité inconnue : voir « Réglages » au-dessus du tableau', noest: 'Aucun point restant estimé',
     empty: 'Aucune Epic / Feature rattachée', ready: 'Toutes ses Epics / Features sont terminées' };
   const REL_DATE = 'Fin de tout son travail réuni : celui de toutes ses Epics / Features, après le travail restant des releases qui la précèdent. Chaque Epic / Feature est comptée seule, depuis le début de la release : elle peut être en avance alors que la release est en retard.';
   const fin = (r, tip = '') => {
     if (r.light === 'notstarted') return cell('date', '<span class="muted fc-ns">Travaux non démarrés</span>', '', 'Aucune story en cours ou terminée : pas de date probable tant que les travaux n’ont pas démarré');
-    if (r.opt === undefined) return cell('date', '<span class="muted">–</span>', '', NODATE[r.light] || '');
-    return cell('date', `${dateTxt(r)}${sm(`dans ${sprintsTxt(r)}`)}`, '', tip || (r.pes && r.pes !== r.opt ? 'Au rythme le plus rapide de l’équipe, puis au plus lent' : ''));
+    if (r.mean === undefined) return cell('date', '<span class="muted">–</span>', '', NODATE[r.light] || '');
+    return cell('date', `${dd(r.mean)}${sm(`dans ${fcSprintWord(r.meanN)}`)}`, '', tip || 'Au rythme moyen de l’équipe');
   };
   // Date prévue : sa source en infobulle (pas de « (Jira) » répété)
   const jiraDate = (d, tip) => `<span title="${esc(tip)}">${dd(d)}</span>`;
@@ -603,7 +602,7 @@ function forecastHTML() {
     if (r.light === 'reopened') return cell('state', `<span class="fc-nodue fc-reopened" title="${esc(REOPENED)}">${ico('warn')} Rouverte après livraison</span>`);
     const tip = tips[r.light] || (r.unest ? `Prévision optimiste : ${r.unest} ticket${r.unest > 1 ? 's' : ''} sans estimation ne ${r.unest > 1 ? 'sont' : 'est'} pas compté${r.unest > 1 ? 's' : ''}` : '');
     const gap = r.gap ? `<div class="muted fc-gapnow" title="Écart en jours ouvrés entre la date prévue et la date probable au rythme moyen de l’équipe">+${esc(plural(r.gap, 'jour ouvré', 'jours ouvrés'))} après l’échéance</div>` : '';
-    return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.optN !== undefined ? ' *' : ''}</span>${gap}${extra}`);
+    return cell('state', `<span class="fc-light ${r.light}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(FC_LIGHTS[r.light])}${r.unest && r.mean !== undefined ? ' *' : ''}</span>${gap}${extra}`);
   };
   // Version Jira : tous ses chiffres
   const tr = r => `<tr data-fc="${esc(r.sc.id)}" data-light="${r.light}">
@@ -691,7 +690,7 @@ function forecastHTML() {
     ${nodueHTML}${histSum}
     <div class="tablewrap"><table class="grid fc-table">
       <thead><tr>${th('Périmètre', 'Release et ses Epics / Features rattachées, ou version Jira')}${th('Avancement', 'Tickets terminés (stories, bugs, tâches) sur le total, et leurs points', false, 'prog')}${th('Reste', 'Points des tickets ouverts ; ceux sans estimation ne sont pas comptés (date alors optimiste)', true, 'rest')}
-        ${th('Fin probable', 'Au rythme de l’équipe (du plus rapide au plus lent), et sprints restants depuis aujourd’hui, avec le travail restant des releases qui précèdent', false, 'date')}${th('Date prévue', 'Release : saisie ici, sinon date de la version Jira du même nom. Epic / Feature : sa « Date d’échéance » Jira. Version : sa date dans Jira, sinon saisie ici', false, 'target')}${th('Voyant', 'Fin probable comparée à la date prévue (voir la légende)', false, 'state')}</tr></thead>
+        ${th('Fin probable', 'Date probable au rythme moyen de l’équipe, et sprints restants depuis aujourd’hui, avec le travail restant des releases qui précèdent', false, 'date')}${th('Date prévue', 'Release : saisie ici, sinon date de la version Jira du même nom. Epic / Feature : sa « Date d’échéance » Jira. Version : sa date dans Jira, sinon saisie ici', false, 'target')}${th('Voyant', 'Fin probable comparée à la date prévue (voir la légende)', false, 'state')}</tr></thead>
       <tbody>${rows || versRows ? rows : `<tr><td colspan="${COLS}" class="empty">Aucune release à prévoir pour l’instant.<br>Créez vos releases (MVP, Release 2…) avec « Gérer les releases » puis rattachez-y vos Epics / Features ;
         ou, dans Jira, renseignez une version (fixVersion) sur des tickets puis relisez le backlog.</td></tr>`}</tbody>
       ${hist.length ? `<tbody id="fc-hist"${histOpen ? '' : ' hidden'}>${histRows}</tbody>` : ''}
