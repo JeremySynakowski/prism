@@ -377,7 +377,14 @@ const FC_LIGHTS = { ahead: 'En avance', ok: 'Dans les temps', risk: 'À risque',
   empty: 'Rien de rattaché', done: 'Terminée', notstarted: 'Non démarrée', ready: 'Prête à clôturer' };
 const fcNum = v => { const n = num(v); return n !== null && n > 0 ? n : null; };
 const fcPts = n => String(Math.round(n * 10) / 10).replace('.', ',');
-const fcSprintWord = n => `${n} sprint${n > 1 ? 's' : ''}`;
+const fcSprintWord = n => n === 0 ? 'ce sprint' : `${n} sprint${n > 1 ? 's' : ''}`;
+// Rang de la date probable par rapport au sprint en cours (lu dans Jira, avec sa date de fin) : 0 = elle tient dans ce sprint,
+// 1 = dans le sprint suivant, etc. (durée d'un sprint v.days.n en jours ouvrés). Sans sprint en cours daté : nombre de sprints de travail (reste ÷ vélocité).
+function fcSprintRank(mean, today, v, fallback) {
+  const end = [...sprintIndex().values()].filter(x => x.state === 'active' && isDate(x.end) && x.end >= today).map(x => x.end).sort().pop();
+  if (!end) return fallback;
+  return mean <= end ? 0 : Math.max(1, Math.ceil(workDays(end, mean) / v.days.n));
+}
 // Sprints terminés, du plus ancien au plus récent (date de fin, sinon nom : « Sprint 9 » avant « Sprint 10 »),
 // avec les points des tickets terminés dont c'est le dernier sprint
 function fcHistory() {
@@ -463,7 +470,7 @@ function fcDates(r, left, v, today) {
   // Une seule date : r.mean (sprints r.meanN), au rythme moyen (v.avg, la vélocité saisie si elle n'est pas lue dans Jira).
   delete r.gap; delete r.mean; delete r.meanN;
   if (!(v.avg > 0)) return Object.assign(r, { light: 'unknown' });
-  r.mean = addWorkDays(today, Math.max(1, Math.ceil(left / v.avg * v.days.n - 1e-9))); r.meanN = Math.ceil(left / v.avg);
+  r.mean = addWorkDays(today, Math.max(1, Math.ceil(left / v.avg * v.days.n - 1e-9))); r.meanN = fcSprintRank(r.mean, today, v, Math.ceil(left / v.avg));
   // Voyant : écart signé en jours ouvrés entre la date probable et la date prévue (un week-end compte comme le vendredi) :
   // 2 jours ou plus après → En retard ; 1 jour après → À risque ; pile → Dans les temps ; 1 jour ou plus avant → En avance
   if (!r.target) { r.light = 'nodate'; return r; }

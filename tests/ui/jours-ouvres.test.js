@@ -45,6 +45,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   });
   ok('fcDates : 5 points sur 10 par sprint → +5 jours ouvrés (pas +10) ; 1 point → le lendemain au moins ; « dans 1 sprint » ; plus de date optimiste ni pessimiste',
     JSON.stringify(fr) === JSON.stringify(['2026-11-11', 1, '2026-11-05', true, true, true]), JSON.stringify(fr));
+  // Libellé « dans ce sprint » / « dans N sprints » : rang de la date probable par rapport à la fin du sprint en cours (vendredi 13 novembre)
+  const rk = await ev(() => {
+    const v = { src: 'manual', avg: 10, days: { n: 10, jira: false } };
+    S.issues = { 'A-1': { key: 'A-1', sprints: [{ name: 'S1', state: 'active', start: '2026-11-02', end: '2026-11-13' }] } };
+    const r = [5, 10, 11, 25].map(left => fcDates({ target: '' }, left, v, '2026-11-04').meanN);
+    S.issues = {}; return r.concat([fcDates({ target: '' }, 5, v, '2026-11-04').meanN, fcSprintWord(0), fcSprintWord(2)]);
+  });
+  ok('fcDates : fin dans le sprint en cours → 0 (« ce sprint »), puis 1, 2, 3 sprints après lui ; sans sprint en cours, reste ÷ vélocité',
+    JSON.stringify(rk) === JSON.stringify([0, 1, 1, 2, 1, 'ce sprint', '2 sprints']), JSON.stringify(rk));
   // Voyant : écart signé en jours ouvrés entre la fin probable (mercredi 4 + 5 jours ouvrés = mercredi 11) et la date prévue
   const lt = await ev(() => {
     const v = { src: 'manual', avg: 10, days: { n: 10, jira: false } };

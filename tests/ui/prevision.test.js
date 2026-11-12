@@ -139,7 +139,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { L('PAY-13').release = S.slices[0].id; save(); render(); });
   r = await row(mvpId);
   const it = await cellsOf('#forecast tr[data-fcitem="PAY-13"]');
-  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.rest === '19 pts 5 tickets ouverts' && it.prog === '0 / 5 tickets terminés 0 pt terminé' && it.date === `${await wd(15)} dans 2 sprints` && !it.date.includes('–'), JSON.stringify(it));
+  ok('Feature rattachée : ses stories comptent, sur sa sous-ligne (19 points, 5 ouvertes)', it.rest === '19 pts 5 tickets ouverts' && it.prog === '0 / 5 tickets terminés 0 pt terminé' && it.date === `${await wd(15)} dans 1 sprint` && !it.date.includes('–'), JSON.stringify(it));
   // Règle métier : une release ne porte pas d'avancement chiffré, seulement une barre (moyenne de ses Epics / Features)
   const relBar = await p.locator(`#forecast tr[data-fc="${mvpId}"] td[data-c="prog"] .fc-bar`);
   ok('Ligne de la release : ni chiffre d’avancement ni reste, une barre ; date probable et voyant', r.rest === '' && r.prog === '' && await relBar.count() === 1

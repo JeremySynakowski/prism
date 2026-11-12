@@ -83,8 +83,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // Feature rattachée à une autre release : le rattachement le plus précis l'emporte ; les Epics / Features s'enchaînent
   await pick(`#forecast select[data-fcadd="${r2}"]`, 'PAY-12');
   r = await rel(mvp); it = await item('PAY-1');
-  ok('Feature rattachée ailleurs : retirée de la release de son Epic', sameFigures(r, it) && it.prog.startsWith('3 / 10 tickets terminés') && it.rest.startsWith('30 pts 7 tickets ouverts') && it.date === `${await wd(24)} dans 3 sprints`
-    && r.date === `${await wd(24)} dans 3 sprints`, JSON.stringify([r, it]));
+  ok('Feature rattachée ailleurs : retirée de la release de son Epic', sameFigures(r, it) && it.prog.startsWith('3 / 10 tickets terminés') && it.rest.startsWith('30 pts 7 tickets ouverts') && it.date === `${await wd(24)} dans 2 sprints`
+    && r.date === `${await wd(24)} dans 2 sprints`, JSON.stringify([r, it]));
   it = await item('PAY-12'); r = await rel(r2);
   ok('Release 2 après MVP : date probable de la Feature et de la release cumulées (49 points depuis aujourd’hui)', sameFigures(r, it) && r.date === `${await wd(39)} dans 4 sprints` && it.rest === '19 pts 5 tickets ouverts'
     && it.date === `${await wd(39)} dans 4 sprints` && it.prog.startsWith('0 / 5 tickets terminés'), JSON.stringify([r, it]));
@@ -200,7 +200,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   r = await rel(mvp); it = await item('PAY-1');
   ok('Date prévue saisie : enregistrée sur la release, voyant', (await st()).slices[0].date === await iso(33) && r.light === 'risk' && r.state.includes('À risque'), JSON.stringify(r));
   ok('Epic démarrée : date probable comparée à la date prévue de sa release (3 sprints, 1 jour ouvré après → à risque)', it.light === 'risk' && it.state.includes('À risque')
-    && it.date === `${await wd(24)} dans 3 sprints` && it.target.includes('release') && it.target.includes(await day(33))
+    && it.date === `${await wd(24)} dans 2 sprints` && it.target.includes('release') && it.target.includes(await day(33))
     && it.target.includes('Échéance à renseigner dans Jira') && await p.locator('#forecast [data-fcitemdate]').count() === 0, JSON.stringify(it));
   await view('roadmap');
   ok('Release datée : jalon sur la frise et date dans son bandeau', await p.locator('.tl-canvas .ms.rel', { hasText: 'MVP' }).count() === 1
