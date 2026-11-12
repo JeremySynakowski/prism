@@ -55,7 +55,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     S.issues = {}; S.order = list.map(i => i.key); list.forEach(i => { S.issues[i.key] = i; });
     S.local = {}; S.slices = []; S.refinement = { sessions: [], maps: {} };
     S.settings.jira.fields.sprint = 'customfield_10020'; S.settings.jira.fields.sp = 'customfield_10016';
-    S.settings.forecast.source = 'manual'; S.settings.forecast.low = o.vel; S.settings.forecast.high = o.vel;
+    S.settings.forecast.source = 'manual'; S.settings.forecast.vel = o.vel;
     S.settings.prep = { maxSp: 13, minAutonomy: 2 }; S.settings.health.off = [];
     if (o.sessions) {
       const d = addDays(t, -7);

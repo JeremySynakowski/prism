@@ -1,5 +1,5 @@
 // Prévision de release (onglet Releases) : pour chaque release (Epics / Features rattachées) et chaque version Jira,
-// points restants / terminés, tickets non estimés, date probable en fourchette (vélocité basse / haute)
+// points restants / terminés, tickets non estimés, une seule date probable (vélocité moyenne)
 // comparée à la date prévue, voyant en avance / vert / orange / rouge. Vélocité tirée de l'historique des sprints
 // (variante « prevision » du faux serveur) ou saisie dans Réglages. Aucune écriture vers Jira.
 const { chromium } = require('playwright');
@@ -173,12 +173,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('Vélocité saisie choisie mais vide : vélocité inconnue', v.includes('Vélocité inconnue') && (await row('v:R2')).light === 'unknown', v);
   await tab('settings');
-  await setFc('low', 5); await setFc('high', 8);
+  ok('Réglages : un seul champ de vélocité saisie (pas de basse / haute)', await p.locator('[data-fc="vel"]').count() === 1 && await p.locator('[data-fc="low"], [data-fc="high"]').count() === 0
+    && !(await p.textContent('#view')).includes('basse') && !(await p.textContent('#view')).includes('haute'));
+  await setFc('vel', 6.5);
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
-  ok('Vélocité saisie dans Réglages : 5 à 8 points, source indiquée', v.includes('5 à 8 points par sprint') && v.includes('saisie dans Réglages') && !v.includes('Sprint 9'), v);
-  ok('R2 avec 5 à 8 points : date au rythme moyen (6,5), 6 sprints, voyant rouge', r.date === `${await wd(57)} dans 6 sprints` && r.light === 'late', JSON.stringify(r));
+  ok('Vélocité moyenne saisie dans Réglages : 6,5 points, une seule valeur, source indiquée', v.includes('Vélocité moyenne 6,5 points par sprint') && !v.includes(' à ') && v.includes('saisie dans Réglages') && !v.includes('Sprint 9'), v);
+  ok('R2 avec 6,5 points : date au rythme moyen (6,5), 6 sprints, voyant rouge', r.date === `${await wd(57)} dans 6 sprints` && r.light === 'late', JSON.stringify(r));
   await tab('settings'); await setFc('weeks', 3); await setFc('source', 'auto');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
@@ -188,12 +190,39 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { delete i.sprints; }); jiraDirty = true; save(); render(); });
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
-  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('5 à 8 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 15 jours') && r.date === `${await wd(86)} dans 6 sprints`, v + ' ' + JSON.stringify(r));
-  await tab('settings'); await setFc('low', ''); await setFc('high', '');
+  ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('Vélocité moyenne 6,5 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 15 jours') && r.date === `${await wd(86)} dans 6 sprints`, v + ' ' + JSON.stringify(r));
+  await tab('settings'); await setFc('vel', '');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R1');
   ok('Ni historique ni vélocité saisie : vélocité inconnue, points toujours affichés', v.includes('Vélocité inconnue') && r.light === 'unknown' && r.rest.startsWith('10 pts ') && r.date === '–' && r.dateTip.includes('Vélocité inconnue'), v + ' ' + JSON.stringify(r));
+  // Migration : l'ancienne fourchette basse / haute devient la vélocité moyenne saisie, sans rien perdre
+  const mig = await p.evaluate(() => {
+    const keep = JSON.stringify(S), out = [];
+    const load = f => { loadState({ version: 2, settings: { forecast: f } }); const x = S.settings.forecast; return [x.vel, 'low' in x, 'high' in x, x.source, x.sprints, x.weeks]; };
+    out.push(load({ source: 'manual', sprints: 4, low: 5, high: 8, weeks: 3 }));   // les deux
+    out.push(load({ low: 6, high: null }));                                       // basse seule
+    out.push(load({ high: 9 }));                                                  // haute seule
+    out.push(load({ low: null, high: null }));                                    // aucune
+    out.push(load({ vel: 12, low: 5, high: 8 }));                                 // déjà migrée : la valeur saisie est gardée
+    out.push(load({ low: '7', high: 'abc', sprints: 'x', source: 'zz' }));        // données abîmées
+    out.push(load(undefined));                                                    // sauvegarde sans réglage de prévision
+    loadState(JSON.parse(keep));
+    return out;
+  });
+  ok('Migration : basse + haute → moyenne (6,5), conservant source, sprints, semaines', JSON.stringify(mig[0]) === JSON.stringify([6.5, false, false, 'manual', 4, 3]), JSON.stringify(mig[0]));
+  ok('Migration : une seule valeur (basse ou haute) reprise telle quelle', mig[1][0] === 6 && mig[2][0] === 9, JSON.stringify([mig[1], mig[2]]));
+  ok('Migration : aucune valeur → pas de vélocité saisie', mig[3][0] === null && mig[6][0] === null && mig[6][3] === 'auto' && mig[6][4] === 3 && mig[6][5] === 2, JSON.stringify([mig[3], mig[6]]));
+  ok('Migration : une vélocité déjà saisie est gardée', mig[4][0] === 12 && !mig[4][1], JSON.stringify(mig[4]));
+  ok('Migration : valeurs abîmées contrôlées', mig[5][0] === 7 && mig[5][3] === 'auto' && mig[5][4] === 3, JSON.stringify(mig[5]));
+  // Ancienne sauvegarde (export `outil-po` avec low / high) restaurée : la vélocité moyenne apparaît dans Réglages
+  await p.evaluate(() => { const st = JSON.parse(JSON.stringify(S)); st.settings.forecast = { show: false, source: 'manual', sprints: 3, low: 4, high: 10, weeks: 2, targets: {} }; loadState(st); save(); render(); });
+  await tab('settings');
+  ok('Ancienne sauvegarde : réglages affichent la vélocité moyenne saisie (7)', await p.inputValue('[data-fc="vel"]') === '7' && await p.locator('[data-fc="low"], [data-fc="high"]').count() === 0);
+  await tab('releases');
+  v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
+  ok('Ancienne sauvegarde : une seule valeur affichée sur Releases', v.includes('Vélocité moyenne 7 points par sprint') && !v.includes(' à '), v);
+  await p.evaluate(() => { S.settings.forecast.vel = null; S.settings.forecast.source = 'auto'; save(); render(); });
   // Rien à prévoir : message qui dit comment faire apparaître une ligne
   await p.evaluate(() => { Object.values(S.issues).forEach(i => { i.fixVersions = []; }); S.slices = []; jiraDirty = true; save(); render(); });
   const empty = (await p.textContent('#forecast tbody')).replace(/\s+/g, ' ');
