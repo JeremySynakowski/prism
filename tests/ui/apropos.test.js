@@ -1,0 +1,31 @@
+// À propos de Prism : icône ⓘ du bandeau (entre le thème et l'arrêt), auteur, version (js/version.js) et deux textes dépliables.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+(async () => {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push(e.message));
+  await p.goto(URL0); await p.waitForSelector('nav.tabs');
+  const order = await p.$$eval('header.top .hdr-ico', l => l.map(x => x.id).filter(i => ['theme-btn', 'about-btn', 'quit-btn'].includes(i)));
+  ok('Icône « À propos » entre le thème et l’arrêt', order.join() === 'theme-btn,about-btn,quit-btn', order.join());
+  await p.click('#about-btn');
+  const t = (await p.textContent('.modal .about')).replace(/\s+/g, ' ');
+  const ver = await p.textContent('#about-version');
+  const src = fs.readFileSync(__dirname + '/../../js/version.js', 'utf8');
+  ok('Fenêtre : nom, auteur et version du fichier version.js', t.includes('Prism') && t.includes('Jérémy Synakowski') && /^\d+\.\d+\.\d+$/.test(ver) && src.includes(`'${ver}'`), ver);
+  const open = () => p.$$eval('.about details', l => l.map(d => d.open));
+  ok('Deux textes repliés au départ', (await open()).join() === 'false,false');
+  await p.click('.about summary >> nth=0');
+  ok('« Pourquoi Prism ? » se déplie seul', (await open()).join() === 'true,false');
+  await p.click('.about summary >> nth=1');
+  ok('« Que fait Prism ? » se déplie', (await open()).join() === 'true,true');
+  await p.click('.modal footer button');
+  ok('« Fermer » ferme la fenêtre', !(await p.$('.modal')));
+  ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
+  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
+})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });

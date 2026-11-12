@@ -1039,3 +1039,16 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .fc-table tr.fc-relhist td { white-space: nowrap; }
 .sm-hist { margin-bottom: 6px; } .sm-hist > summary { cursor: pointer; font-size: var(--t-sm); color: var(--muted); width: max-content; margin-bottom: 6px; }
 .sm-hist:not([open]) > summary { margin-bottom: 0; }
+
+/* À propos de Prism (icône ⓘ du bandeau) */
+.about { text-align: center; }
+.about .logo { width: 56px; height: 56px; border-radius: 16px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; margin: 4px auto 10px; }
+.about .logo svg { width: 30px; height: 30px; }
+.about h2 { margin: 0 0 2px; font-size: var(--t-xl); }
+.about .by { margin: 14px 0 0; color: var(--muted); }
+.about .who { margin: 0 0 12px; font-weight: 600; }
+.about details { border-top: 1px solid var(--line); text-align: left; }
+.about summary { list-style: none; cursor: pointer; padding: 10px 0; text-align: center; font-weight: 600; color: var(--accent); }
+.about summary::-webkit-details-marker { display: none; }
+.about details p, .about details ul { margin: 0 0 10px; }
+.about details ul { padding-left: 20px; }
