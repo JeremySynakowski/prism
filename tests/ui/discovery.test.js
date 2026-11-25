@@ -29,6 +29,10 @@ const log = readLog;
   const pathStates = () => p.$$eval('.disc-path li', l => l.map(x => x.classList.contains('done') ? 'done' : x.classList.contains('todo') ? 'todo' : x.classList.contains('on') ? 'on' : '').join(','));
   const pill = name => p.locator('.disc-item', { hasText: name }).locator('.disc-st.done');
   const pathEnd = async () => (await p.locator('#disc-end').count()) ? (await p.textContent('#disc-end')).trim() : '';
+  // Contexte (facultatif) : replié par défaut ; les rubriques du cadrage se saisissent une fois déplié
+  const openCtx = () => p.evaluate(() => { const d = $('#disc-ctx'); if (d && !d.open) d.open = true; }).then(() => p.waitForFunction(() => DISC.ctx === true));
+  // « Copier pour Jira » est au pied de la Learning Card
+  const copyJira = async () => { if (await p.locator('#disc-tab-learn').count()) await p.click('#disc-tab-learn'); await p.click('[data-act="disc-copy"]'); };
   const clip = async () => { await p.waitForTimeout(300); return p.evaluate(() => navigator.clipboard.readText()); };
   // Décision go/no-go : passer à « Validée » ou « Abandonnée » ouvre une modale (raison, date, hypothèses justificatives)
   const decide = async (status, reason, date) => {
@@ -55,20 +59,22 @@ const log = readLog;
   const pathTxt = await p.locator('.disc-path li').allTextContents();
   const accroche = (await p.textContent('#view .sub')).trim();
   ok('Parcours en 4 étapes et accroche courte de l’onglet', (await p.locator('.disc-path li').count()) === 4
-    && ['Cadrer', 'Valider', 'Créer dans Jira', 'Découper en User Stories'].every((t, i) => pathTxt[i].includes(t))
-    && accroche === 'Cadrez une opportunité et prouvez-la avant d’en faire un ticket Feature dans Jira.', pathTxt.join(' | ') + ' / ' + accroche);
+    && ['Tester', 'Valider', 'Créer dans Jira', 'Découper'].every((t, i) => pathTxt[i].includes(t))
+    && accroche === 'Formulez une hypothèse, testez-la, retenez ce que vous avez appris, puis préparez le ticket Feature de Jira.', pathTxt.join(' | ') + ' / ' + accroche);
   ok('Aucune fiche : étapes non cliquables, pas de barre de repères', await p.locator('.disc-path [data-act="disc-go"]').count() === 0 && await p.locator('.disc-nav').count() === 0);
   ok('Aucune fiche : aucune étape en évidence', await p.locator('.disc-path li.on').count() === 0);
   ok('Aucune fiche : message et bouton de création', (await p.textContent('#view')).includes('Aucune fiche de cadrage') && await p.locator('[data-act="disc-new"]').count() >= 1);
   await p.locator('[data-act="disc-new"]').first().click();
   let s = await st();
   ok('Nouvelle fiche créée, statut « À explorer »', s.discovery.length === 1 && s.discovery[0].status === 'explore' && await p.locator('[data-disc="title"]').count() === 1);
-  ok('Nouvelle fiche : étape ① Cadrer en évidence', (await pathOn()).includes('Cadrer'), await pathOn());
-  ok('Passage à la Delivery : la fiche deviendra une Feature', (await p.textContent('.disc-edit')).includes('Cette fiche deviendra un ticket Feature dans Jira'));
+  ok('Nouvelle fiche : étape ① Tester en évidence', (await pathOn()).includes('Tester'), await pathOn());
+  ok('Contexte (facultatif) : la clé Jira du ticket Feature s’y trouve', (await p.textContent('#disc-ctx')).includes('Clé Jira du ticket Feature'));
 
   // 2. Saisie de la fiche
+  ok('Nouvelle fiche : contexte replié, Test Card ouverte', await p.evaluate(() => !$('#disc-ctx').open) && (await pathOn()).includes('Tester') && await p.locator('#disc-panel-test').isVisible());
   await p.fill('[data-disc="title"]', 'Paiement fractionné');
   ok('Le titre se met à jour dans la liste pendant la frappe', (await p.textContent('.disc-list')).includes('Paiement fractionné'));
+  await openCtx();
   await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 300 €.');
   await p.fill('[data-disc="persona"]', 'Client particulier, achat ponctuel');
   await p.fill('[data-disc="when"]', 'mon panier dépasse mon budget du mois');
@@ -82,9 +88,9 @@ const log = readLog;
   await p.selectOption('[data-disc="status"]', 'test');
   s = await st();
   ok('Champs enregistrés dans S.discovery', s.discovery[0].title === 'Paiement fractionné' && s.discovery[0].job.want === 'étaler le paiement' && s.discovery[0].status === 'test' && s.discovery[0].success.includes('5 %'));
-  ok('Statut affiché dans la liste', (await p.textContent('.disc-list')).includes('En test'));
-  ok('Fiche non validée : avertissement non bloquant', (await p.textContent('#disc-warn')).includes('pas encore « Validée »') && await p.locator('[data-act="disc-copy"]').isEnabled() && await p.locator('[data-act="disc-cut"]').isEnabled());
-  ok('En test : toujours à l’étape ① Cadrer', (await pathOn()).includes('Cadrer'));
+  ok('État affiché dans la liste : une seule puce, « À cadrer » (aucune Test Card écrite)', (await p.textContent('.disc-list')).includes('À cadrer') && await p.locator('.disc-item.on .disc-st').count() === 1);
+  ok('Fiche non validée : avertissement non bloquant', (await p.textContent('#disc-warn')).includes('pas encore « Validée »') && await p.locator('[data-act="disc-copy"]').isEnabled() && await p.locator('.disc-cut-btn').isEnabled());
+  ok('En test : toujours à l’étape ① Cadrer', (await pathOn()).includes('Tester'));
   await p.fill('[data-disc="persona"]', 'Client particulier, achat ponctuel en ligne');
   await p.waitForTimeout(600);   // enregistrement différé pendant la frappe (saveSoon)
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
@@ -93,82 +99,24 @@ const log = readLog;
   ok('Fiche conservée après rechargement (frappe enregistrée)', s.discovery.length === 1 && s.discovery[0].persona === 'Client particulier, achat ponctuel en ligne' && (await p.inputValue('[data-disc="problem"]')).includes('300 €'), JSON.stringify(s.discovery).slice(0, 300));
   await p.screenshot({ path: SHOT + '/01-fiche.png', fullPage: true });
 
-  // 2 bis. Repères de la fiche : étapes cliquables, barre collante (parties et actions principales)
-  const navTxt = (await p.locator('.disc-nav [data-act="disc-go"]').allTextContents()).map(t => t.trim());
-  ok('Barre de repères : une entrée par partie de la fiche (pas de bilan sans ticket livré)',
-    navTxt.join('|') === 'Problème|Job|Résultat|Solution|Comportements|Critères|Entretiens|Hypothèses|Décisions|Delivery', navTxt.join('|'));
-  ok('Barre de repères : actions principales, sans doublon', await p.locator('.disc-nav [data-act="disc-copy"]').count() === 1 && await p.locator('.disc-nav [data-act="disc-cut"]').count() === 1
-    && await p.locator('[data-act="disc-copy"]').count() === 1 && await p.locator('[data-act="disc-cut"]').count() === 1);
-  // Position d'une partie : son haut doit arriver juste sous la barre collante (elle-même sous le bandeau)
-  // (ou aussi haut que possible quand la page est au bout de son défilement : gap renvoie alors 0)
-  // Chaque partie entièrement visible dans la barre, jamais sous les actions, même dans une fiche étroite
-  const navAllVisible = () => p.evaluate(() => { const box = $('.disc-nav-links').getBoundingClientRect(), acts = $('.disc-nav-acts').getBoundingClientRect();
-    return $$('.disc-nav-a').every(a => { const r = a.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1 && r.right <= acts.left + 1; }); });
-  const vp0 = p.viewportSize();
-  for (const w of [1500, 1280, 1100]) { await p.setViewportSize({ width: w, height: vp0.height }); ok(`Barre de repères à ${w} px : toutes les parties visibles, aucune sous « Copier pour Jira »`, await navAllVisible()); }
-  await p.setViewportSize(vp0);
-  const partGap = k => p.evaluate(k => { const a = $(`.disc-edit [data-anchor="${k}"]`).getBoundingClientRect().top, n = $('.disc-nav').getBoundingClientRect().bottom;
-    const end = Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) <= 2; return end && a >= n - 1 && a < innerHeight ? 0 : Math.round(a - n); }, k);
-  const navOn = async () => (await p.locator('.disc-nav [data-act="disc-go"].on').allTextContents()).map(t => t.trim()).join(',');
-  const navStuck = () => p.evaluate(() => { const n = $('.disc-nav').getBoundingClientRect(), h = $('header.top').getBoundingClientRect(); return Math.abs(n.top - h.bottom) <= 2 && n.bottom <= innerHeight; });
-  const inView = sel => p.evaluate(sel => { const r = $(sel).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.width > 0; }, sel);
+  // 2 bis. Étapes de la frise cliquables ; plus de barre de repères collante ni de sommaire des 11 parties
   ok('Étapes du parcours cliquables (fiche affichée)', await p.locator('.disc-path li [data-act="disc-go"]').count() === 4);
+  ok('Plus de barre de repères ni d’ancres', await p.locator('.disc-nav, .disc-anchor, [data-act="disc-nav-tog"]').count() === 0);
   await p.locator('.disc-path li').nth(1).locator('[data-act="disc-go"]').click();
-  let gap = await partGap('hyp');
-  ok('Clic sur ② Valider : défile jusqu’aux hypothèses, mises en évidence dans la barre', gap >= 0 && gap <= 16 && await navOn() === 'Hypothèses' && await p.evaluate(() => scrollY > 300), `écart ${gap} px, ${await navOn()}`);
-  ok('Après défilement : la barre reste visible sous le bandeau', await navStuck());
-  ok('Après défilement : « Copier pour Jira » et « Découper » atteignables sans redescendre', await inView('[data-act="disc-copy"]') && await inView('[data-act="disc-cut"]'));
-  await p.locator('.disc-path li').nth(2).locator('[data-act="disc-go"]').click();
-  gap = await partGap('delivery');
-  ok('Clic sur ③ Créer dans Jira : défile jusqu’au passage à la Delivery', (await p.evaluate(() => { const r = $('.disc-edit [data-anchor="delivery"]').getBoundingClientRect(); return r.top >= $('.disc-nav').getBoundingClientRect().bottom - 1 && r.top < innerHeight; }))
-    && await navOn() === 'Delivery', `écart ${gap} px, ${await navOn()}`);
+  ok('Clic sur ② Valider : la Learning Card s’affiche', (await p.getAttribute('#disc-tab-learn', 'aria-selected')) === 'true' && await p.locator('#disc-panel-learn').isVisible() && !(await p.locator('#disc-panel-test').isVisible()));
   await p.locator('.disc-path li').nth(0).locator('[data-act="disc-go"]').click();
-  gap = await partGap('problem');
-  ok('Clic sur ① Cadrer : défile jusqu’au problème', gap >= 0 && gap <= 16 && await navOn() === 'Problème', `écart ${gap} px, ${await navOn()}`);
-  await p.locator('.disc-nav [data-act="disc-go"]', { hasText: 'Décisions' }).click();
-  gap = await partGap('dec');
-  ok('Barre : clic sur « Décisions » mène à la partie', gap >= 0 && gap <= 16 && await navOn() === 'Décisions', `écart ${gap} px, ${await navOn()}`);
-  // Défilement à la main : la partie visible est mise en évidence
-  await p.evaluate(() => { const n = $('.disc-nav'); scrollTo(0, $('.disc-edit [data-anchor="outcome"]').getBoundingClientRect().top + scrollY - $('header.top').offsetHeight - n.offsetHeight - 4); });
-  await p.waitForFunction(() => { const a = $('.disc-nav .on'); return a && a.textContent.trim() === 'Résultat'; }, null, { timeout: 2000 }).catch(() => {});
-  ok('Défilement à la main : la partie visible est mise en évidence', await navOn() === 'Résultat' && await navStuck(), await navOn());
-  await p.mouse.wheel(0, 250); await p.waitForTimeout(300);
-  const onAfter = await navOn();
-  ok('Défilement à la main : la mise en évidence suit', onAfter && onAfter !== 'Résultat' && ['Solution', 'Comportements'].includes(onAfter), onAfter);
-  await p.click('.disc-nav [data-act="disc-copy"]');
-  ok('« Copier pour Jira » depuis la barre : description copiée', (await clip()).startsWith('Paiement fractionné\n\nProblème\n'));
-  await p.evaluate(() => { $('#toast').innerHTML = ''; });
-  await p.locator('.disc-nav [data-act="disc-go"]', { hasText: 'Hypothèses' }).click();
-  await p.screenshot({ path: SHOT + '/01-fiche-reperes.png' });
-  await p.emulateMedia({ colorScheme: 'dark' });
-  const navBg = await p.evaluate(() => getComputedStyle($('.disc-nav')).backgroundColor);
-  ok('Barre de repères : thème sombre (variables du thème)', navBg === await panelBg(), navBg);
-  await p.screenshot({ path: SHOT + '/01-fiche-reperes-sombre.png' });
-  await p.emulateMedia({ colorScheme: 'light' });
-  // Petit écran : pas de sommaire latéral, barre repliable
-  await p.setViewportSize({ width: 390, height: 640 });
-  await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(100);
-  const mob = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, nav: $('.disc-nav').getBoundingClientRect().width, links: getComputedStyle($('.disc-nav-links')).display, tog: getComputedStyle($('.disc-nav-tog')).display }));
-  ok('Petit écran : barre repliée, sans débordement de la page', mob.page <= 390 && mob.nav <= 390 && mob.links === 'none' && mob.tog !== 'none', JSON.stringify(mob));
-  await p.click('.disc-nav-tog');
-  ok('Petit écran : le bouton déplie la liste des parties', await p.locator('.disc-nav-links').isVisible() && (await p.getAttribute('.disc-nav-tog', 'aria-expanded')) === 'true');
-  await p.screenshot({ path: SHOT + '/01-fiche-reperes-mobile-ouvert.png' });
-  await p.locator('.disc-nav [data-act="disc-go"]', { hasText: 'Critères' }).click();
-  gap = await partGap('success');
-  ok('Petit écran : un choix mène à la partie et replie la liste', gap >= 0 && gap <= 16 && !(await p.locator('.disc-nav-links').isVisible()) && await navStuck()
-    && (await p.textContent('.disc-nav-tog')).includes('Critères'), `écart ${gap} px`);
-  ok('Petit écran : actions atteignables, sans débordement', await inView('.disc-nav [data-act="disc-copy"]') && await inView('.disc-nav [data-act="disc-cut"]')
-    && await p.evaluate(() => document.documentElement.scrollWidth) <= 390);
-  await p.screenshot({ path: SHOT + '/01-fiche-reperes-mobile.png' });
-  await p.emulateMedia({ colorScheme: 'dark' });
-  await p.screenshot({ path: SHOT + '/01-fiche-reperes-mobile-sombre.png' });
-  await p.emulateMedia({ colorScheme: 'light' });
-  await p.setViewportSize({ width: 1500, height: 1000 });
+  ok('Clic sur ① Tester : la Test Card s’affiche', (await p.getAttribute('#disc-tab-test', 'aria-selected')) === 'true' && await p.locator('#disc-panel-test').isVisible());
+  await p.evaluate(() => { const d = $('#disc-ctx'); d.open = false; });
+  await p.waitForFunction(() => DISC.ctx === false);
+  await p.locator('.disc-path li').nth(2).locator('[data-act="disc-go"]').click();
+  ok('Clic sur ③ Créer dans Jira : le contexte se déplie sur la clé Jira, visible', await p.evaluate(() => $('#disc-ctx').open) && await p.locator('#disc-jiraKey').isVisible()
+    && await p.evaluate(() => { const r = $('#disc-jira-block').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
+  await openCtx();
   await p.evaluate(() => scrollTo(0, 0));
   ok('Repères : rien n’a changé dans la fiche', JSON.stringify((await st()).discovery[0]) === JSON.stringify(s.discovery[0]));
 
   // 3. Copier pour Jira
-  await p.click('[data-act="disc-copy"]');
+  await copyJira();
   const c1 = await clip();
   ok('Copier pour Jira : description de Feature mise en forme', ['Problème', 'Les clients abandonnent', 'Persona', 'Job à accomplir', 'Quand mon panier dépasse', 'Résultat visé', 'Solution retenue', 'Hors périmètre', '- Paiement en dix fois', 'Critères de succès', '- Taux d’abandon < 20 %'].every(t => c1.includes(t)), c1.slice(0, 200));
   ok('Copier pour Jira : titre de la fiche en première ligne', c1.startsWith('Paiement fractionné\n\nProblème\n'), c1.slice(0, 60));
@@ -180,7 +128,7 @@ const log = readLog;
   await p.screenshot({ path: SHOT + '/00-parcours.png', fullPage: true });
 
   // 4. Découper en User Stories
-  await p.click('[data-act="disc-cut"]');
+  await p.click('.disc-cut-btn');
   await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
   const input = await p.inputValue('[data-iv="input"]');
   ok('Découpage INVEST pré-rempli en description libre', input.startsWith('Feature : Paiement fractionné') && input.includes('Les clients abandonnent') && input.includes('Critères de succès'), input.slice(0, 80));
@@ -200,7 +148,7 @@ const log = readLog;
   await p.screenshot({ path: SHOT + '/05-a-completer.png', fullPage: true });
   // Fiche modifiée : le découpage précédent est retrouvé
   await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier au-delà de 250 €.');
-  await p.click('[data-act="disc-cut"]');
+  await p.click('.disc-cut-btn');
   await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
   ok('Fiche modifiée : son découpage est retrouvé', await p.locator('.iv-side .iv-toc-i').count() === 2 && (await p.inputValue('[data-iv="input"]')).includes('250 €'));
   ok('Fiche modifiée : invitation à relancer', (await p.textContent('#view')).includes('La fiche a changé'));
@@ -217,7 +165,7 @@ const log = readLog;
   await p.screenshot({ path: SHOT + '/06-terminee.png', fullPage: true });
   // Fiche complète : pour relancer le découpage, il faut d'abord le rouvrir ; l'analyse relancée n'est pas terminée
   await p.evaluate(() => { ivcOpenFor(discCur().analysisKey).reopenedAt = new Date().toISOString(); save(); render(); });
-  await p.click('[data-act="disc-cut"]');
+  await p.click('.disc-cut-btn');
   await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
   await p.click('[data-act="iv-go"]');
   await p.waitForFunction(() => !IV.running && IV.msg && IV.msg.kind === 'ok', null, { timeout: 20000 });
@@ -242,7 +190,7 @@ const log = readLog;
   // 6. Deuxième fiche, échappement, sélection
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', '<img src=x onerror="window.__xss=1">Idée');
-  ok('Fiche vide : étape ①', (await pathOn()).includes('Cadrer'));
+  ok('Fiche vide : étape ①', (await pathOn()).includes('Tester'));
   await p.fill('[data-disc="jiraKey"]', 'PAY-11'); await p.locator('[data-disc="jiraKey"]').blur();
   ok('Clé Jira sans validation : ③ faite, ② à compléter, ④ à faire', (await pathStates()) === 'done,todo,done,on' && (await pathOn()).includes('Découper'), await pathStates());
   await decide('drop', 'Pas de besoin identifié');
@@ -268,8 +216,8 @@ const log = readLog;
   // Fiche ancienne, sans job, statut ni clé : s'affiche sans erreur
   await p.evaluate(() => { S.discovery.push({ id: 'ancienne', title: 'Ancienne fiche', problem: 'Un problème' }); render(); });
   await p.locator('.disc-item', { hasText: 'Ancienne fiche' }).click();
-  ok('Fiche ancienne affichée (étape ①, avertissement)', (await pathOn()).includes('Cadrer') && await p.locator('#disc-warn').count() === 1);
-  await p.click('[data-act="disc-copy"]');
+  ok('Fiche ancienne affichée (étape ①, avertissement)', (await pathOn()).includes('Tester') && await p.locator('#disc-warn').count() === 1);
+  await copyJira();
   ok('Fiche ancienne : copie avec son titre', (await clip()).startsWith('Ancienne fiche\n\nProblème'));
   await p.evaluate(() => { S.discovery = S.discovery.filter(f => f.id !== 'ancienne'); DISC.sel = null; save(); render(); });
 
@@ -297,10 +245,10 @@ const log = readLog;
   ok('Fiche importée (Validée, sans clé ni découpage) : ③ à faire, pas de pastille', (await pathStates()) === 'done,done,on,' && await pill('Paiement fractionné').count() === 1, await pathStates());
   // Comportements attendus : rubrique de la fiche, reprise dans la copie pour Jira et dans le texte du découpage
   ok('Rubrique « Comportements attendus » remplie par l’import', (await p.inputValue('[data-disc="behaviors"]')).startsWith('Le client doit pouvoir choisir') && imp.behaviors.split('\n').length === 6);
-  await p.click('[data-act="disc-copy"]');
+  await copyJira();
   const cpy = await clip();
   ok('Copie pour Jira : comportements attendus en liste, après la solution', /Solution retenue\n[^]*\n\nComportements attendus\n- Le client doit pouvoir choisir/.test(cpy) && cpy.indexOf('Comportements attendus') < cpy.indexOf('Hors périmètre'), cpy.slice(0, 120));
-  await p.click('[data-act="disc-cut"]');
+  await p.click('.disc-cut-btn');
   await p.waitForSelector('nav.tabs button.on[data-tab="invest"]', { state: 'attached' });
   ok('Découpage : le texte envoyé contient les comportements attendus', (await p.evaluate(() => IV.input)).includes("Comportements attendus\n- Le client doit pouvoir choisir") && (await p.evaluate(() => IV.input)).includes("\n- Le système doit afficher l'échéancier"));
   await tab('discovery');
@@ -323,237 +271,269 @@ const log = readLog;
     && s.discovery[0].problem === '42' && s.discovery[0].job.when === '' && await p.locator('.disc-list img').count() === 0 && !(await p.evaluate(() => window.pirate)));
   await p.screenshot({ path: SHOT + '/04-import.png', fullPage: true });
 
-  // 9. Hypothèses et expériences (test cards), matrice importance × preuve
+  // 9. Une fiche = une hypothèse : Test Card puis Learning Card, en deux onglets
+  const today = await p.evaluate(() => todayS());
+  const tabSel = async () => (await p.$$eval('.disc-tabs [role="tab"]', l => l.filter(b => b.getAttribute('aria-selected') === 'true').map(b => b.dataset.card))).join(',');
+  await p.locator('[data-act="disc-new"]').first().click();
+  await p.fill('[data-disc="title"]', 'Badge vérifié');
+  s = await st();
+  ok('Nouvelle fiche : une seule hypothèse, vide, prête à remplir', s.discovery[0].hypotheses.length === 1 && s.discovery[0].hypotheses[0].text === '' && s.discovery[0].hypotheses[0].verdict === 'open'
+    && s.discovery[0].hypotheses[0].cost === '' && s.discovery[0].hypotheses[0].name === '' && s.discovery[0].hypotheses[0].owner === '' && s.discovery[0].hypotheses[0].metric === '' && s.discovery[0].hypotheses[0].learnedOn === '');
+  const tabsTxt = (await p.locator('.disc-tabs [role="tab"]').allTextContents()).map(t => t.trim());
+  ok('Deux onglets « 1 · Test Card » et « 2 · Learning Card » (role tablist), ouverte sur la Test Card', tabsTxt.join('|') === '1 · Test Card|2 · Learning Card' && (await p.getAttribute('.disc-tabs', 'role')) === 'tablist'
+    && await tabSel() === 'test' && await p.locator('#disc-panel-test').isVisible() && !(await p.locator('#disc-panel-learn').isVisible())
+    && (await p.getAttribute('#disc-tab-test', 'aria-controls')) === 'disc-panel-test' && (await p.getAttribute('#disc-panel-test', 'role')) === 'tabpanel', tabsTxt.join('|'));
+  const tcLabels = (await p.locator('#disc-panel-test .tc-step > label').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
+  ok('Test Card : ① Nous pensons que…, ② Pour le vérifier, nous allons…, ③ Et nous mesurerons…, ④ Nous aurons raison si…', ['Nous pensons que…', 'Pour le vérifier, nous allons…', 'Et nous mesurerons…', 'Nous aurons raison si…'].every((t, i) => tcLabels[i].startsWith(t)), tcLabels.join(' | '));
+  const metaLab = (await p.locator('#disc-panel-test .tc-meta label').allTextContents()).map(t => t.trim());
+  ok('Test Card : nom du test, échéance, responsable (et début du test)', metaLab.join('|') === 'Nom du test|Échéance|Responsable|Début du test', metaLab.join('|'));
+  const dis = await p.textContent('.disc-edit');
+  ok('Type, importance, preuve et matrice ne s’affichent plus', !/Importance|Preuve actuelle|Désirabilité|Viabilité/.test(dis) && await p.locator('.disc-mx, [data-hyp="type"], [data-hyp="importance"], [data-hyp="evidence"]').count() === 0);
+  ok('Section « Contexte (facultatif) » présente sous les cartes', (await p.textContent('#disc-ctx > summary')).includes('Contexte (facultatif)') && await p.locator('#disc-ctx').count() === 1);
+  await p.fill('[data-hyp="name"]', 'Test du badge');
+  await p.fill('[data-hyp="end"]', '2026-12-12');
+  await p.fill('[data-hyp="owner"]', 'Camille');
+  await p.fill('[data-hyp="text"]', 'un badge « vérifié » augmentera le nombre de fans inscrits');
+  await p.fill('[data-hyp="method"]', 'inviter 100 fans avec badge et 100 sans');
+  await p.fill('[data-hyp="metric"]', 'le nombre d’inscrits dans chaque groupe');
+  await p.fill('[data-hyp="criterion"]', 'au moins deux fois plus d’inscrits avec le badge');
+  await p.click('[data-act="disc-seg"][data-k="cost"][data-v="mid"]');
+  await p.click('[data-act="disc-seg"][data-k="reliab"][data-v="high"]');
+  s = await st();
+  let hy = s.discovery[0].hypotheses[0];
+  ok('Test Card enregistrée : name, end, owner, text, method, metric, criterion, coût et fiabilité', hy.name === 'Test du badge' && hy.end === '2026-12-12' && hy.owner === 'Camille' && hy.text.startsWith('un badge')
+    && hy.method.startsWith('inviter') && hy.metric.startsWith('le nombre') && hy.criterion.startsWith('au moins') && hy.cost === 'mid' && hy.reliab === 'high', JSON.stringify(hy));
+  ok('Coût et fiabilité : boutons Faible / Moyen / Élevé et Faible / Moyenne / Forte, choix actif marqué', (await p.locator('[data-k="cost"]').allTextContents()).join('|') === 'Faible|Moyen|Élevé'
+    && (await p.locator('[data-k="reliab"]').allTextContents()).join('|') === 'Faible|Moyenne|Forte'
+    && (await p.getAttribute('[data-k="cost"][data-v="mid"]', 'aria-pressed')) === 'true' && (await p.getAttribute('[data-k="cost"][data-v="low"]', 'aria-pressed')) === 'false');
+  await p.click('[data-act="disc-seg"][data-k="cost"][data-v="mid"]');
+  ok('Second clic sur le choix actif : coût retiré', (await fiche()).hypotheses[0].cost === '' && await p.evaluate(() => document.activeElement.dataset.v) === 'mid');
+  await p.click('[data-act="disc-seg"][data-k="cost"][data-v="mid"]');
+  // Clavier : flèches gauche / droite entre les deux onglets
+  await p.focus('#disc-tab-test');
+  await p.keyboard.press('ArrowRight');
+  ok('Flèche droite : Learning Card affichée, focus sur son onglet', await tabSel() === 'learn' && await p.locator('#disc-panel-learn').isVisible() && !(await p.locator('#disc-panel-test').isVisible())
+    && await p.evaluate(() => document.activeElement.id) === 'disc-tab-learn' && (await p.getAttribute('#disc-tab-learn', 'tabindex')) === '0' && (await p.getAttribute('#disc-tab-test', 'tabindex')) === '-1');
+  await p.keyboard.press('ArrowLeft');
+  ok('Flèche gauche : retour à la Test Card', await tabSel() === 'test' && await p.evaluate(() => document.activeElement.id) === 'disc-tab-test');
+  await p.keyboard.press('End'); const e1 = await tabSel(); await p.keyboard.press('Home');
+  ok('Fin / Début : dernière / première carte', e1 === 'learn' && await tabSel() === 'test');
+  // Learning Card : l'hypothèse en citation non modifiable
+  await p.keyboard.press('ArrowRight');
+  const lcLabels = (await p.locator('#disc-panel-learn .tc-step > label').allTextContents()).map(t => t.replace(/\s+/g, ' ').trim());
+  ok('Learning Card : ① Nous pensions que…, ② Nous avons observé…, ③ Nous en avons appris que…, ④ Donc, nous allons…', ['Nous pensions que…', 'Nous avons observé…', 'Nous en avons appris que…', 'Donc, nous allons…'].every((t, i) => lcLabels[i].startsWith(t)), lcLabels.join(' | '));
+  ok('Learning Card : citation de l’hypothèse, non modifiable', (await p.textContent('#disc-quote')).includes('un badge « vérifié » augmentera') && await p.locator('#disc-quote input, #disc-quote textarea, #disc-quote [contenteditable]').count() === 0
+    && await p.locator('#disc-panel-learn [data-hyp="text"]').count() === 0);
+  ok('Learning Card : critère rappelé, date et verdict', (await p.textContent('#disc-panel-learn .tc-crit')).includes('au moins deux fois') && await p.locator('#disc-panel-learn [data-hyp="learnedOn"]').count() === 1
+    && (await p.locator('#disc-panel-learn [data-k="verdict"]').allTextContents()).join('|') === 'Confirmée|Infirmée|Non concluante');
+  await p.keyboard.press('ArrowLeft');
+  await p.fill('[data-hyp="text"]', 'un badge « vérifié » augmentera le nombre de fans inscrits, vraiment');
+  await p.keyboard.press('Tab');   // sortie du champ : retour à la page
+  ok('Texte de l’hypothèse modifié dans la Test Card : la citation suit', (await p.textContent('#disc-quote')).endsWith('vraiment'));
+  // Enchaînement Test → Learning
+  await p.click('#disc-panel-test [data-act="disc-tab"]');
+  ok('« J’ai les résultats » : Learning Card affichée, focus sur « Nous avons observé… »', await tabSel() === 'learn' && await p.evaluate(() => document.activeElement.dataset.hyp) === 'result');
+  await p.fill('[data-hyp="result"]', '5 inscrits sur 100 avec badge, 4 sur 100 sans');
+  await p.fill('[data-hyp="learned"]', 'le badge coûte trop cher pour l’effet obtenu');
+  await p.fill('[data-hyp="next"]', 'chercher la vraie cause du peu de partage');
+  ok('Avant le verdict : la fiche est « À tester »', (await p.textContent('.disc-item.on .chips')).includes('À tester') && await p.locator('.disc-item.on .disc-st').count() === 1);
+  await p.click('[data-act="disc-seg"][data-k="verdict"][data-v="refuted"]');
+  hy = (await fiche()).hypotheses[0];
+  ok('Verdict Infirmée : enregistré, date de l’apprentissage proposée (aujourd’hui)', hy.verdict === 'refuted' && hy.learnedOn === today && hy.result.startsWith('5 inscrits') && hy.learned.includes('trop cher') && hy.next.startsWith('chercher')
+    && await tabSel() === 'learn', JSON.stringify(hy));
+  ok('Verdict rendu : puce « Appris », une seule puce d’état', (await p.textContent('.disc-item.on .chips')).includes('Appris') && await p.locator('.disc-item.on .disc-st').count() === 1 && (await p.getAttribute('[data-k="verdict"][data-v="refuted"]', 'aria-pressed')) === 'true');
+  await p.fill('[data-hyp="learnedOn"]', '2026-12-14'); await p.locator('[data-hyp="learnedOn"]').blur();
+  ok('Date de l’apprentissage modifiable', (await fiche()).hypotheses[0].learnedOn === '2026-12-14');
+  ok('Bandeau d’action en bas de la Learning Card : « Découper (INVEST)… » principal, « Copier pour Jira » à côté', (await p.textContent('#disc-panel-learn .tc-cta [data-act="disc-cut"]')).trim() === 'Découper (INVEST)…'
+    && (await p.getAttribute('#disc-panel-learn .tc-cta [data-act="disc-cut"]', 'class')).includes('primary') && await p.locator('#disc-panel-learn .tc-cta [data-act="disc-copy"]').count() === 1);
+  ok('En-tête de fiche : bouton « Découper » plein, jamais abrégé', (await p.textContent('.disc-head .disc-cut-btn')).trim() === 'Découper' && (await p.getAttribute('.disc-head .disc-cut-btn', 'class')).includes('primary'));
+  // Fiche sans contexte : rien à découper, mais la fiche l'explique et déplie le contexte
+  await p.evaluate(() => { $('#disc-ctx').open = false; });
+  await p.waitForFunction(() => DISC.ctx === false);
+  await p.click('.disc-cut-btn');
+  await p.waitForSelector('#toast .err:has-text("Rien à découper")');
+  ok('Découper sans contexte : message précis, contexte déplié, on reste sur la fiche', await p.evaluate(() => $('#disc-ctx').open) && await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1);
+  await p.evaluate(() => { $('#toast').innerHTML = ''; });
+  await p.screenshot({ path: SHOT + '/07-learning-card.png', fullPage: true });
+  await p.click('#disc-tab-test');
+  await p.screenshot({ path: SHOT + '/07-test-card.png', fullPage: true });
+  await p.emulateMedia({ colorScheme: 'dark' });
+  const tcBg = await p.evaluate(() => getComputedStyle($('#disc-panel-test')).backgroundColor);
+  ok('Test Card : thème sombre (variable --panel)', tcBg === await panelBg(), tcBg);
+  await p.screenshot({ path: SHOT + '/07-test-card-sombre.png', fullPage: true });
+  await p.click('#disc-tab-learn');
+  await p.screenshot({ path: SHOT + '/07-learning-card-sombre.png', fullPage: true });
+  await p.emulateMedia({ colorScheme: 'light' });
+  await p.setViewportSize({ width: 390, height: 800 });
+  const mob = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, tabs: $('.disc-tabs').getBoundingClientRect().right }));
+  ok('Petit écran : pas de débordement horizontal, onglets visibles', mob.page <= 390 && mob.tabs <= 390, JSON.stringify(mob));
+  await p.screenshot({ path: SHOT + '/07-learning-card-mobile.png', fullPage: true });
+  await p.setViewportSize({ width: 1500, height: 1000 });
+  await p.click('#disc-tab-test');
+
+  // Alertes d'un test : lancé sans critère, fin passée sans verdict
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', 'Livraison express');
-  ok('Fiche sans hypothèse : invitation à en formuler', (await p.textContent('#disc-hyps')).includes('Aucune hypothèse') && (await st()).discovery[0].hypotheses.length === 0);
-  // Aide sur les hypothèses : fenêtre « Comment ça marche », sommaire par sections
-  ok('Aide : bouton à côté du titre « Hypothèses et expériences », pas de second bouton dans le message d’invitation', await p.locator('h4 [data-act="disc-hyp-help"]').count() === 1
-    && await p.locator('#disc-hyps [data-act="disc-hyp-help"]').count() === 0 && await p.locator('#disc-hyps .disc-help-btn').count() === 0
-    && (await p.textContent('#disc-hyps')).includes('Formulez ce qui doit être vrai') && (await p.textContent('h4 [data-act="disc-hyp-help"]')).includes('Comment ça marche'));
-  await p.locator('h4 [data-act="disc-hyp-help"]').click();
-  await p.waitForSelector('#disc-help');
-  const helpTabs = await p.locator('#disc-help [role="tab"]').allTextContents();
-  const helpWant = ['Pourquoi', 'Types', 'Bien écrire', 'Matrice', 'Test card', 'Expérience', 'Entretiens', 'Effet sur la fiche', 'Exemple', 'Erreurs courantes'];
-  ok('Aide : fenêtre ouverte, sommaire des 10 sections', await p.locator('.modal-back #disc-help').count() === 1 && helpWant.every((t, i) => (helpTabs[i] || '').trim() === t)
-    && await p.locator('#disc-help [role="tabpanel"]').count() === 10, helpTabs.join(' | '));
-  const visSec = () => p.$$eval('#disc-help [role="tabpanel"]', l => l.filter(x => !x.hidden).map(x => x.dataset.sec).join(','));
-  ok('Aide : première section affichée seule', await visSec() === 'why' && (await p.getAttribute('#disc-help [role="tab"][data-sec="why"]', 'aria-selected')) === 'true', await visSec());
-  await p.locator('#disc-help [role="tab"]', { hasText: 'Matrice' }).click();
-  ok('Aide : le sommaire change de section', await visSec() === 'matrix' && (await p.getAttribute('#disc-help [role="tab"][data-sec="matrix"]', 'aria-selected')) === 'true'
-    && (await p.getAttribute('#disc-help [role="tab"][data-sec="why"]', 'aria-selected')) === 'false'
-    && (await p.textContent('#disc-help [data-sec="matrix"][role="tabpanel"]')).includes('À tester d’abord'), await visSec());
-  await p.locator('#disc-help [role="tabpanel"][data-sec="matrix"] [data-act="disc-help-sec"]').click();
-  ok('Aide : « Suivant » mène à la section suivante', await visSec() === 'card', await visSec());
-  await p.locator('#disc-help [role="tab"]', { hasText: 'Bien écrire' }).click();
-  ok('Aide : exemples bon et mauvais mis en évidence', await p.locator('#disc-help [data-sec="write"] .disc-help-ex.good').count() >= 1 && await p.locator('#disc-help [data-sec="write"] .disc-help-ex.bad').count() >= 1);
-  await p.evaluate(() => { $('#toast').innerHTML = ''; });   // messages des étapes précédentes : hors des captures
-  await p.screenshot({ path: SHOT + '/10-aide-hypotheses.png' });
-  await p.emulateMedia({ colorScheme: 'dark' });
-  const helpBg = await p.evaluate(() => getComputedStyle($('.modal-back .modal')).backgroundColor);
-  ok('Aide : thème sombre (variables du thème)', helpBg === await panelBg(), helpBg);
-  await p.screenshot({ path: SHOT + '/10-aide-hypotheses-sombre.png' });
-  await p.locator('#disc-help [role="tab"]', { hasText: 'Matrice' }).click();
-  await p.screenshot({ path: SHOT + '/10-aide-matrice-sombre.png' });
-  await p.locator('#disc-help [role="tab"]', { hasText: 'Exemple' }).click();
-  await p.screenshot({ path: SHOT + '/10-aide-exemple-sombre.png' });
-  await p.emulateMedia({ colorScheme: 'light' });
-  await p.setViewportSize({ width: 390, height: 640 });
-  const helpBox = await p.locator('.modal-back .modal').boundingBox();
-  const helpScroll = await p.evaluate(() => { const b = $('.modal-back .modal .body'); return b.scrollHeight > b.clientHeight && getComputedStyle(b).overflowY === 'auto'; });
-  ok('Aide : sur un petit écran, la fenêtre tient dans la page et défile à l’intérieur', helpBox.y >= 0 && helpBox.y + helpBox.height <= 640 && helpScroll, JSON.stringify(helpBox));
-  await p.screenshot({ path: SHOT + '/10-aide-hypotheses-mobile.png' });
-  await p.setViewportSize({ width: 1500, height: 1000 });
-  await p.keyboard.press('Escape');
-  ok('Aide : Échap ferme la fenêtre', await p.locator('#disc-help').count() === 0);
-  await p.locator('h4 [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
-  // Section « Expérience » : l'expérience elle-même (dates, critère, verdict, learning card), renvoi à l'onglet Expériences
-  await p.locator('#disc-help [role="tab"]', { hasText: 'Expérience' }).click();
-  const expSec = (await p.textContent('#disc-help [data-sec="exp"][role="tabpanel"]')).replace(/\s+/g, ' ');
-  ok('Aide des hypothèses : section « Expérience » (dates, critère, verdict, learning card, onglet Expériences)', ['Début de l’expérience', 'Fin prévue', 'Critère de succès', 'Verdict', 'Nous avons appris…', 'Donc nous allons…', 'onglet Expériences']
-    .every(t => expSec.includes(t)), expSec);
-  await p.locator('#disc-help [data-sec="exp"][role="tabpanel"] [data-act="exp-help"]').click(); await p.waitForSelector('#exp-help');
-  ok('Section « Expérience » : lien vers l’aide de l’onglet Expériences (une seule fenêtre)', await p.locator('#disc-help').count() === 0 && await p.locator('.modal-back').count() === 1);
-  await p.keyboard.press('Escape');
-  await p.locator('h4 [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
-  await p.mouse.click(5, 500);
-  ok('Aide : un clic à l’extérieur ferme la fenêtre ; rien n’est enregistré', await p.locator('#disc-help').count() === 0 && (await st()).discovery[0].hypotheses.length === 0);
-  // Mode d'emploi global de la fiche de cadrage : sommaire en groupes, une section à la fois, « ? » par partie
-  ok('Mode d’emploi : bouton visible en haut de l’onglet', await p.locator('section.page-head .page-head-top [data-act="disc-guide"]:not([data-sec])').count() === 1
-    && (await p.textContent('.page-head-top [data-act="disc-guide"]:not([data-sec])')).includes('Comment ça marche ?'));
-  await p.locator('.page-head-top [data-act="disc-guide"]:not([data-sec])').click();
-  await p.waitForSelector('#disc-guide');
-  const gTabs = (await p.locator('#disc-guide [role="tab"]').allTextContents()).map(t => t.trim());
-  const gWant = ['Parcours', 'Problème et persona', 'Job à accomplir', 'Résultat visé', 'Solution retenue', 'Comportements et hors périmètre', 'Critères de succès',
-    'Entretiens', 'Hypothèses', 'Statut et décisions', 'Copier pour Jira', 'Découpage INVEST', 'Bilan après livraison', 'Export et import', 'Exemple complet', 'Erreurs courantes'];
-  const gGroups = (await p.locator('#disc-guide .disc-help-gt').allTextContents()).map(t => t.trim());
-  ok('Mode d’emploi : fenêtre ouverte, 16 sections rangées en 5 groupes', await p.locator('.modal-back #disc-guide').count() === 1 && gTabs.join('|') === gWant.join('|')
-    && await p.locator('#disc-guide [role="tabpanel"]').count() === 16 && gGroups.join('|') === 'Démarrer|Cadrer|Valider|Passer à Jira|Repères', gTabs.join(' | ') + ' / ' + gGroups.join(' | '));
-  const gVis = () => p.$$eval('#disc-guide [role="tabpanel"]', l => l.filter(x => !x.hidden).map(x => x.dataset.sec).join(','));
-  ok('Mode d’emploi : s’ouvre sur le parcours (① à ⑤)', await gVis() === 'path' && (await p.$$eval('#disc-guide [role="tabpanel"][data-sec="path"] ol .step-no', l => l.map(x => x.textContent).join(''))) === '12345', await gVis());
-  const gPath = await p.textContent('#disc-guide [role="tabpanel"][data-sec="path"]');
-  ok('Mode d’emploi : reprend ce que disait l’ancienne introduction, et explique les repères', ['avant qu’elle n’existe dans Jira', 'reste dans ce navigateur et dans vos sauvegardes', 'rien ne part vers Jira',
-    'un clic sur une étape', 'reste visible pendant le défilement'].every(t => gPath.includes(t)) && (await p.textContent('#disc-guide [role="tabpanel"][data-sec="jira"]')).includes('Prism ne crée aucun ticket'), gPath.slice(0, 300));
-  const gPanels = await p.$$eval('#disc-guide [role="tabpanel"]', l => l.map(x => ({ k: x.dataset.sec, h: !!x.querySelector('h3'), len: x.textContent.trim().length, next: !!x.querySelector('[data-act="disc-help-sec"]') })));
-  ok('Mode d’emploi : chaque section a un titre, un contenu et « Suivant » (sauf la dernière)', gPanels.every((x, i) => x.h && x.len > 150 && x.next === (i < gPanels.length - 1)), JSON.stringify(gPanels.filter(x => !x.h || x.len <= 150)));
-  const gEx = await p.$$eval('#disc-guide [role="tabpanel"]', l => l.filter(x => x.querySelector('.disc-help-ex.good') && x.querySelector('.disc-help-ex.bad')).map(x => x.dataset.sec));
-  ok('Mode d’emploi : exemples « Bon / À éviter » dans les parties à remplir', ['problem', 'job', 'outcome', 'behaviors', 'success'].every(k => gEx.includes(k)), gEx.join(','));
-  ok('Mode d’emploi : « Bon » et « À éviter » marqués d’une icône (coche, croix)', await p.locator('#disc-guide .disc-help-ex.good b svg.ico').count() > 0 && await p.locator('#disc-guide .disc-help-ex.bad b svg.ico').count() > 0);
-  await p.locator('#disc-guide [role="tabpanel"][data-sec="path"] [data-act="disc-help-sec"]').click();
-  ok('Mode d’emploi : « Suivant » passe d’un groupe à l’autre', await gVis() === 'problem', await gVis());
-  await p.locator('#disc-guide [role="tab"]', { hasText: 'Critères de succès' }).click();
-  const gSucc = await p.textContent('#disc-guide [role="tabpanel"][data-sec="success"]');
-  ok('Mode d’emploi : critère de succès de la fiche distingué de celui d’une hypothèse', gSucc.includes('hypothèse') && gSucc.includes('après la livraison') && gSucc.includes('pendant la Discovery'), gSucc.slice(0, 200));
+  await p.fill('[data-hyp="text"]', 'les clients paieront 5 € pour être livrés le lendemain');
+  await p.fill('[data-hyp="start"]', '2026-10-01'); await p.locator('[data-hyp="start"]').blur();
+  ok('Test lancé sans critère de réussite : alerte', (await p.textContent('#disc-panel-test .disc-hyp-alerts')).includes('sans critère de réussite') && (await p.textContent('.disc-item.on .chips')).includes('Test en cours'));
+  await p.fill('[data-hyp="criterion"]', 'au moins 3 % de clics'); await p.locator('[data-hyp="criterion"]').blur();
+  await p.fill('[data-hyp="end"]', '2026-10-15'); await p.locator('[data-hyp="end"]').blur();
+  ok('Fin prévue passée sans verdict : alerte (critère saisi : l’autre alerte disparaît)', (await p.textContent('#disc-panel-test .disc-hyp-alerts')).includes('Date de fin passée sans verdict') && !(await p.textContent('#disc-panel-test .disc-hyp-alerts')).includes('sans critère'));
+  await p.fill('[data-hyp="end"]', '2026-09-01'); await p.locator('[data-hyp="end"]').blur();
+  await p.waitForSelector('#toast .err:has-text("fin prévue")');
+  ok('Fin avant le début : refusée', (await fiche()).hypotheses[0].end === '2026-10-15');
   await p.evaluate(() => { $('#toast').innerHTML = ''; });
-  await p.screenshot({ path: SHOT + '/11-mode-emploi.png' });
-  await p.locator('#disc-guide [role="tab"]', { hasText: 'Exemple complet' }).click();
-  ok('Mode d’emploi : exemple complet du paiement fractionné', (await p.textContent('#disc-guide [data-sec="example"][role="tabpanel"]')).includes('Paiement fractionné'));
-  await p.screenshot({ path: SHOT + '/11-mode-emploi-exemple.png' });
-  await p.emulateMedia({ colorScheme: 'dark' });
-  const gBg = await p.evaluate(() => getComputedStyle($('.modal-back .modal')).backgroundColor);
-  ok('Mode d’emploi : thème sombre (variables du thème)', gBg === await panelBg(), gBg);
-  await p.locator('#disc-guide [role="tab"]', { hasText: 'Résultat visé' }).click();
-  await p.screenshot({ path: SHOT + '/11-mode-emploi-sombre.png' });
-  await p.emulateMedia({ colorScheme: 'light' });
-  await p.setViewportSize({ width: 390, height: 640 });
-  const gBox = await p.locator('.modal-back .modal').boundingBox();
-  const gFit = await p.evaluate(() => { const b = $('.modal-back .modal .body'); return b.scrollHeight > b.clientHeight && getComputedStyle(b).overflowY === 'auto'; });
-  ok('Mode d’emploi : sur un petit écran, la fenêtre tient dans la page et défile à l’intérieur', gBox.x >= 0 && gBox.x + gBox.width <= 390 && gBox.y >= 0 && gBox.y + gBox.height <= 640 && gFit, JSON.stringify(gBox));
-  await p.locator('#disc-guide [role="tab"]', { hasText: 'Critères de succès' }).click();
-  const gSee = await p.evaluate(() => { const b = $('.modal-back .modal .body').getBoundingClientRect(), h = $('#disc-guide [data-sec="success"][role="tabpanel"] h3').getBoundingClientRect(); return h.top >= b.top && h.bottom <= b.bottom; });
-  ok('Mode d’emploi : sur un petit écran, la section choisie s’affiche sous le sommaire', gSee && await gVis() === 'success');
-  await p.screenshot({ path: SHOT + '/11-mode-emploi-mobile.png' });
-  await p.setViewportSize({ width: 1500, height: 1000 });
-  await p.keyboard.press('Escape');
-  ok('Mode d’emploi : Échap ferme la fenêtre', await p.locator('#disc-guide').count() === 0 && await p.locator('.modal-back').count() === 0);
-  // « ? » à côté du titre de chaque partie : ouvre le mode d'emploi directement à la bonne section
-  const qs = await p.$$eval('.disc-edit [data-act="disc-guide"][data-sec]', l => l.map(x => x.dataset.sec));
-  ok('« ? » de partie : un par partie de la fiche', ['status', 'problem', 'job', 'outcome', 'solution', 'behaviors', 'success', 'itw', 'jira', 'cut'].every(k => qs.includes(k)) && qs.length >= 12, qs.join(','));
-  await p.locator('.disc-edit [data-act="disc-guide"][data-sec="job"]').click(); await p.waitForSelector('#disc-guide');
-  ok('« ? » du job : le mode d’emploi s’ouvre sur « Job à accomplir »', await gVis() === 'job' && (await p.getAttribute('#disc-guide [role="tab"][data-sec="job"]', 'aria-selected')) === 'true'
-    && (await p.getAttribute('#disc-guide [role="tab"][data-sec="path"]', 'aria-selected')) === 'false' && await p.evaluate(() => document.activeElement.id) === 'disc-guide-t-job', await gVis());
-  await p.keyboard.press('Escape');
-  let gAll = true;
-  for (const k of [...new Set(qs)]) {
-    await p.locator(`.disc-edit [data-act="disc-guide"][data-sec="${k}"]`).first().click(); await p.waitForSelector('#disc-guide');
-    if (await gVis() !== k) gAll = false;
-    await p.keyboard.press('Escape');
-  }
-  ok('« ? » de partie : chacun mène à sa section', gAll && await p.locator('.modal-back').count() === 0);
-  // Hypothèses : résumé dans le mode d'emploi, lien vers l'aide détaillée (et retour)
-  await p.locator('.disc-edit [data-act="disc-guide"][data-sec="itw"]').click(); await p.waitForSelector('#disc-guide');
-  await p.locator('#disc-guide [role="tab"]', { hasText: /^Hypothèses$/ }).click();
-  ok('Mode d’emploi : la section Hypothèses résume et propose l’aide détaillée', await gVis() === 'hyp' && await p.locator('#disc-guide [data-sec="hyp"][role="tabpanel"] [data-act="disc-hyp-help"]').count() === 1);
-  await p.locator('#disc-guide [data-sec="hyp"][role="tabpanel"] [data-act="disc-hyp-help"]').click(); await p.waitForSelector('#disc-help');
-  ok('Lien vers l’aide des hypothèses : une seule fenêtre ouverte, la bonne', await p.locator('#disc-guide').count() === 0 && await p.locator('.modal-back').count() === 1
-    && await p.locator('#disc-help [role="tabpanel"]').count() === 10);
-  await p.locator('.modal-back footer button', { hasText: 'Mode d’emploi de la fiche' }).click(); await p.waitForSelector('#disc-guide');
-  ok('Aide des hypothèses : retour au mode d’emploi, sur la section Hypothèses', await p.locator('#disc-help').count() === 0 && await p.locator('.modal-back').count() === 1 && await gVis() === 'hyp', await gVis());
-  await p.keyboard.press('Escape');
-  // Infobulles : la question à se poser, sur chaque champ de la fiche
-  const dTips = await p.$$eval('.disc-edit [data-disc]', l => l.map(x => [x.dataset.disc, x.getAttribute('title') || '']));
-  ok('Infobulles sur les champs de la fiche (une question)', dTips.length >= 13 && dTips.every(([, t]) => t.trim().length > 15 && t.includes('?')), JSON.stringify(dTips.filter(([, t]) => !t.includes('?'))));
-  ok('Mode d’emploi : rien n’est enregistré', (await st()).discovery[0].hypotheses.length === 0 && (await st()).discovery[0].title === 'Livraison express');
-  await p.click('[data-act="disc-hyp-add"]'); await p.click('[data-act="disc-hyp-add"]');
-  const tip = async k => (await p.locator(`.disc-hyp [data-hyp="${k}"]`).first().getAttribute('title')) || '';
-  ok('Infobulles : Importance, Preuve actuelle, Critère de succès', (await tip('importance')).includes('l’opportunité tombe') && (await tip('evidence')).includes('Faible')
-    && (await tip('criterion')).includes('avant'), [await tip('importance'), await tip('evidence'), await tip('criterion')].join(' | '));
-  ok('Aide : le lien du message d’invitation disparaît avec la première hypothèse, le bouton du titre reste', await p.locator('#disc-hyps [data-act="disc-hyp-help"]').count() === 0 && await p.locator('h4 [data-act="disc-hyp-help"]').count() === 1);
-  s = await st();
-  ok('Deux hypothèses ajoutées, formulées « Nous pensons que… »', await p.locator('.disc-hyp').count() === 2 && s.discovery[0].hypotheses.length === 2
-    && (await p.locator('.disc-hyp [data-hyp="text"]').first().inputValue()).startsWith('Nous pensons que') && s.discovery[0].hypotheses.every(h => h.verdict === 'open'));
-  const hp1 = p.locator(".disc-hyp").nth(0);
-  await hp1.locator('[data-hyp="text"]').fill('Nous pensons que les clients paieront 5 € pour être livrés le lendemain');
-  await hp1.locator('[data-hyp="type"]').selectOption('viab');
-  await hp1.locator('[data-hyp="importance"]').selectOption('high');
-  await hp1.locator('[data-hyp="method"]').fill('Smoke test : bouton « Livraison express » sur la page panier');
-  await hp1.locator('[data-hyp="criterion"]').fill('Au moins 3 % de clics sur deux semaines');
-  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="text"]').fill('<img src=x onerror="window.__hyp=1">Nous pensons que les transporteurs suivront');
-  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="type"]').selectOption('faisa');
-  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="importance"]').selectOption('high');
-  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="evidence"]').selectOption('strong');
-  s = await st();
-  const hy = s.discovery[0].hypotheses;
-  ok('Test card enregistrée (type, importance, méthode, critère défini avant)', hy[0].type === 'viab' && hy[0].importance === 'high' && hy[0].evidence === 'weak' && hy[0].method.startsWith('Smoke test') && hy[0].criterion.includes('3 %')
-    && hy[1].evidence === 'strong' && hy[1].type === 'faisa', JSON.stringify(hy).slice(0, 300));
-  ok('Matrice : importante et peu prouvée = « À tester d’abord »', (await p.textContent('.disc-mx [data-q="test"]')).includes('H1') && !(await p.textContent('.disc-mx [data-q="test"]')).includes('H2')
-    && (await p.textContent('.disc-mx [data-q="known"]')).includes('H2'), await p.textContent('.disc-mx'));
-  ok('Hypothèse échappée', await p.locator('#disc-hyps img').count() === 0 && !(await p.evaluate(() => window.__hyp)));
-  await p.screenshot({ path: SHOT + '/07-hypotheses.png', fullPage: true });
 
-  // 10. Décision go/no-go : avertir sans bloquer, raison obligatoire, annulation
+  // 10. Statut et décision : alerte « Test Card sans verdict » non bloquante, bloc « Décision » simple
   await p.selectOption('[data-disc="status"]', 'valid'); await p.waitForSelector('#disc-dec');
-  ok('Validée avec hypothèses importantes non confirmées : avertissement dans la modale', (await p.textContent('#disc-dec')).includes('2 hypothèses importantes non confirmées'), await p.textContent('#disc-dec'));
+  ok('Validée avec une Test Card sans verdict : avertissement dans la fenêtre', (await p.textContent('#disc-dec .warnbox')).includes('1 Test Card sans verdict'), await p.textContent('#disc-dec'));
   await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
   s = await st();
   ok('Décision annulée : statut inchangé, rien dans le journal', s.discovery[0].status === 'explore' && (await p.inputValue('[data-disc="status"]')) === 'explore' && s.discovery[0].decisions.length === 0);
-  await hp1.locator('[data-hyp="result"]').fill('4,2 % de clics');
-  await hp1.locator('[data-hyp="verdict"]').selectOption('confirmed');
-  ok('Hypothèse confirmée : sort de « À tester d’abord »', !(await p.textContent('.disc-mx [data-q="test"]')).includes('H1') && (await st()).discovery[0].hypotheses[0].result === '4,2 % de clics');
   await p.selectOption('[data-disc="status"]', 'valid'); await p.waitForSelector('#disc-dec');
-  ok('Modale : une hypothèse importante non confirmée, H1 confirmée cochée d’office', (await p.textContent('#disc-dec')).includes('1 hypothèse importante non confirmée : H2')
-    && await p.locator('#disc-dec [data-dhyp]').nth(0).isChecked() && !(await p.locator('#disc-dec [data-dhyp]').nth(1).isChecked()) && await p.locator('#disc-dec img').count() === 0);
+  ok('Fenêtre de décision : raison et date, pas de liste d’hypothèses pour une fiche à une hypothèse', await p.locator('#disc-dec [data-dhyp]').count() === 0 && await p.locator('#disc-dec-reason').count() === 1);
   await p.locator('.modal-back button', { hasText: 'Enregistrer la décision' }).click();
   await p.waitForSelector('#toast .err:has-text("raison")');
-  ok('Raison obligatoire : la modale reste ouverte', await p.locator('#disc-dec').count() === 1 && (await st()).discovery[0].status === 'explore');
-  await p.fill('#disc-dec-reason', 'Smoke test concluant ; transporteurs à confirmer'); await p.fill('#disc-dec-date', '2026-10-01');
+  ok('Raison obligatoire : la fenêtre reste ouverte', await p.locator('#disc-dec').count() === 1 && (await fiche()).status === 'explore');
+  await p.fill('#disc-dec-reason', 'On y va quand même ; verdict à rendre'); await p.fill('#disc-dec-date', '2026-10-01');
   await p.locator('.modal-back button', { hasText: 'Enregistrer la décision' }).click(); await p.waitForSelector('#disc-dec', { state: 'detached' });
   s = await st();
-  const d1 = s.discovery[0].decisions[0];
-  ok('Décision enregistrée (statut, raison, date, hypothèse justificative)', s.discovery[0].status === 'valid' && s.discovery[0].decisions.length === 1 && d1.status === 'valid' && d1.date === '2026-10-01'
-    && d1.reason.startsWith('Smoke test') && d1.hyps.length === 1 && d1.hyps[0] === s.discovery[0].hypotheses[0].id, JSON.stringify(d1));
-  const jr = await p.textContent('#disc-decisions');
-  ok('Journal des décisions sur la fiche', ['Validée', '01/10/2026', 'Smoke test concluant', 'H1'].every(t => jr.includes(t)), jr);
-  ok('Fiche Validée : avertissement non bloquant sur H2', (await p.textContent('#disc-hyp-warn')).includes('H2') && await p.locator('[data-act="disc-copy"]').isEnabled());
-  await p.click('[data-act="disc-copy"]');
+  ok('Décision enregistrée (statut, raison, date)', s.discovery[0].status === 'valid' && s.discovery[0].decisions.length === 1 && s.discovery[0].decisions[0].date === '2026-10-01' && s.discovery[0].decisions[0].reason.startsWith('On y va'));
+  await p.click('#disc-tab-learn');
+  ok('Alerte « 1 Test Card sans verdict », non bloquante (copie possible)', (await p.textContent('#disc-hyp-warn')).includes('1 Test Card sans verdict') && await p.locator('[data-act="disc-copy"]').isEnabled()
+    && !(await p.textContent('.disc-edit')).includes('hypothèses importantes'));
+  const dec1 = await p.textContent('#disc-decisions');
+  ok('Bloc « Décision » : statut, date, raison', ['Validée', '01/10/2026', 'On y va quand même'].every(t => dec1.includes(t)), dec1);
+  await p.click('[data-act="disc-seg"][data-k="verdict"][data-v="confirmed"]');
+  await p.fill('[data-hyp="result"]', '4,2 % de clics'); await p.fill('[data-hyp="learned"]', 'les gros paniers cliquent deux fois plus'); await p.fill('[data-hyp="next"]', 'proposer la livraison express dès 150 €');
+  ok('Verdict rendu : plus d’alerte', await p.locator('#disc-hyp-warn').count() === 0 && (await fiche()).hypotheses[0].verdict === 'confirmed');
+  await copyJira();
   const c3 = await clip();
-  ok('Copier pour Jira : hypothèses confirmées seulement', c3.includes('Hypothèses confirmées\n- Nous pensons que les clients paieront 5 € pour être livrés le lendemain (4,2 % de clics)') && !c3.includes('transporteurs'), c3);
+  ok('Copier pour Jira : hypothèse confirmée avec son résultat, son enseignement et la suite', c3.includes('Hypothèses confirmées\n- les clients paieront 5 € pour être livrés le lendemain (4,2 % de clics) — Appris : les gros paniers cliquent deux fois plus — Suite : proposer la livraison express dès 150 €'), c3);
   ok('Texte du découpage INVEST : sans les hypothèses', !(await p.evaluate(() => discText(discCur()))).includes('Hypothèses'));
-  await p.screenshot({ path: SHOT + '/08-decision.png', fullPage: true });
-  // Abandon : hypothèse infirmée cochée d'office, filtre « ce qu'on a appris »
-  await p.locator('.disc-hyp').nth(1).locator('[data-hyp="verdict"]').selectOption('refuted');
   await p.selectOption('[data-disc="status"]', 'drop'); await p.waitForSelector('#disc-dec');
-  ok('Abandon : hypothèse infirmée cochée d’office', !(await p.locator('#disc-dec [data-dhyp]').nth(0).isChecked()) && await p.locator('#disc-dec [data-dhyp]').nth(1).isChecked());
   await p.fill('#disc-dec-reason', 'Les transporteurs ne livrent pas le lendemain en zone rurale');
   await p.locator('.modal-back button', { hasText: 'Enregistrer la décision' }).click(); await p.waitForSelector('#disc-dec', { state: 'detached' });
+  await p.click('#disc-tab-learn');
   s = await st();
-  ok('Deux décisions, la plus récente en tête, datée du jour', s.discovery[0].decisions.length === 2 && s.discovery[0].decisions[0].status === 'drop' && /^\d{4}-\d{2}-\d{2}$/.test(s.discovery[0].decisions[0].date)
-    && (await p.locator('#disc-decisions li').count()) === 2 && (await p.locator('#disc-decisions li').first().textContent()).includes('Abandonnée'));
-  await p.click('[data-act="disc-learn"]');
-  const learn = await p.locator('.disc-item').allTextContents();
-  ok('Filtre « Abandonnées : ce qu’on a appris »', learn.length === 1 && learn[0].includes('Livraison express') && learn[0].includes('Les transporteurs ne livrent pas'), learn.join(' | '));
-  await p.screenshot({ path: SHOT + '/09-appris.png', fullPage: true });
-  await p.click('[data-act="disc-learn"]');
-  ok('Filtre retiré : toutes les fiches', await p.locator('.disc-item').count() === (await st()).discovery.length);
+  ok('Deux décisions conservées, une seule affichée (la dernière)', s.discovery[0].decisions.length === 2 && s.discovery[0].decisions[0].status === 'drop' && await p.locator('#disc-decisions li').count() === 1
+    && (await p.textContent('#disc-decisions')).includes('Abandonnée') && (await p.textContent('#disc-decisions')).includes('1 décision plus ancienne conservée'), await p.textContent('#disc-decisions'));
+  await p.screenshot({ path: SHOT + '/08-decision.png', fullPage: true });
 
-  // 11. Export / import des hypothèses et décisions
+  // Liste : filtre Toutes / À tester / Appris, une seule puce d'état, état vide explicite
+  const filt = async v => { await p.click(`[data-act="disc-filter"][data-v="${v}"]`); return (await p.locator('.disc-item .disc-t').allTextContents()).map(t => t.trim()); };
+  ok('Filtre : trois boutons Toutes, À tester, Appris', (await p.locator('.disc-filter button').allTextContents()).join('|') === 'Toutes|À tester|Appris' && (await p.getAttribute('[data-v="all"]', 'aria-pressed')) === 'true');
+  const all0 = await filt('all');
+  ok('Chaque fiche porte une seule puce d’état', (await p.$$eval('.disc-item', l => l.every(x => x.querySelectorAll('.disc-st').length === 1))));
+  const tst = await filt('test'), app = await filt('learned');
+  ok('Filtre « À tester » : les fiches sans verdict ; « Appris » : abandonnées, validées ou tranchées, avec ce qu’on en a appris', tst.every(t => !app.includes(t)) && tst.length + app.length === all0.length
+    && app.includes('Livraison express') && app.includes('Badge vérifié') && !tst.includes('Livraison express')
+    && (await p.locator('.disc-item', { hasText: 'Livraison express' }).textContent()).includes('Appris : Les transporteurs ne livrent pas'), `${all0.join(',')} / ${tst.join(',')} / ${app.join(',')}`);
+  const keep = await p.evaluate(() => JSON.stringify(S.discovery));
+  await p.evaluate(() => { DISC.list = 'test'; S.discovery.forEach(f => { f.status = 'drop'; }); render(); });
+  ok('Filtre « À tester » sans fiche : message explicite', (await p.textContent('#disc-fiches')).includes('Aucune fiche à tester'));
+  await p.evaluate(() => { DISC.list = 'learned'; S.discovery.forEach(f => { f.status = 'explore'; f.hypotheses = []; }); render(); });
+  ok('Filtre « Appris » sans fiche : message explicite', (await p.textContent('#disc-fiches')).includes('Aucune fiche apprise'));
+  await p.evaluate(k => { S.discovery = JSON.parse(k); DISC.list = 'all'; render(); }, keep);   // état d'avant l'essai : rien n'a été enregistré entre-temps
+  await p.screenshot({ path: SHOT + '/09-liste.png', fullPage: true });
+
+  // 11. Export et import : nouveaux champs, type / importance / preuve conservés, contrôle des valeurs
   const [ex2] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="disc-export"]')]);
   const ex2F = JSON.parse(fs.readFileSync(await ex2.path(), 'utf8')).fiches[0];
-  ok('Export : hypothèses et décisions incluses', ex2F.hypotheses.length === 2 && ex2F.hypotheses[0].verdict === 'confirmed' && ex2F.decisions.length === 2 && ex2F.decisions[1].hyps[0] === ex2F.hypotheses[0].id);
+  ok('Export : champs de la Test Card et de la Learning Card, type, importance et preuve conservés', ex2F.hypotheses.length === 1 && ['name', 'owner', 'metric', 'learnedOn', 'method', 'criterion', 'result', 'learned', 'next', 'cost', 'reliab', 'type', 'importance', 'evidence'].every(k => k in ex2F.hypotheses[0])
+    && ex2F.hypotheses[0].owner === '' && ex2F.decisions.length === 2, JSON.stringify(ex2F.hypotheses[0]));
   const n0 = (await st()).discovery.length;
   await p.setInputFiles('#file-disc', await ex2.path());
   await p.waitForFunction(n => S.discovery.length === n + 1, n0);
   s = await st();
   const im2 = s.discovery[0], src = s.discovery[1];
-  ok('Import : hypothèses et décisions reprises, identifiants renouvelés et liens conservés', im2.hypotheses.length === 2 && im2.hypotheses[0].id !== src.hypotheses[0].id && im2.hypotheses[0].text === src.hypotheses[0].text
-    && im2.decisions.length === 2 && im2.decisions[1].hyps[0] === im2.hypotheses[0].id && im2.decisions[0].reason.startsWith('Les transporteurs'), JSON.stringify(im2.decisions));
+  const strip = h => { const o = Object.assign({}, h); delete o.id; return JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]])); };
+  ok('Aller-retour export / import : l’hypothèse revient identique (identifiant renouvelé), décisions conservées', im2.hypotheses.length === 1 && im2.hypotheses[0].id !== src.hypotheses[0].id
+    && ['text', 'name', 'owner', 'metric', 'method', 'criterion', 'result', 'learned', 'next', 'cost', 'reliab', 'learnedOn', 'start', 'end', 'verdict', 'type', 'importance', 'evidence'].every(k => im2.hypotheses[0][k] === src.hypotheses[0][k])
+    && im2.decisions.length === 2 && im2.decisions[0].status === 'drop' && im2.decisions[1].status === 'valid', strip(im2.hypotheses[0]));
   fs.writeFileSync(tmp + '/piege2.json', JSON.stringify({ app: 'outil-po', type: 'fiche-cadrage', version: 1, fiches: [{ title: 'Piège 2',
-    hypotheses: [{ id: 'h', text: '<b>x</b>', type: 'pirate', importance: 'énorme', evidence: 3, verdict: 'pirate', method: { a: 1 } }, 'chaîne', null],
+    hypotheses: [{ id: 'h', text: '<b>x</b>', type: 'pirate', importance: 'énorme', evidence: 3, verdict: 'pirate', method: { a: 1 }, name: '<i>n</i>', owner: 5, metric: [1], cost: 'gigantesque', reliab: 7, learnedOn: 'pas une date', start: '2026-02-30x' }, 'chaîne', null],
     decisions: [{ status: 'pirate', reason: 'x' }, { status: 'drop', date: 'pas une date', reason: 'r', hyps: ['inconnu', 'h'] }, 'texte'] }] }));
   await p.setInputFiles('#file-disc', tmp + '/piege2.json');
   await p.waitForFunction(n => S.discovery.length === n + 2, n0);
   const pg = (await st()).discovery[0], ph = pg.hypotheses[0] || {}, pd = pg.decisions[0] || {};
-  ok('Import contrôlé des hypothèses et décisions', pg.hypotheses.length === 1 && ph.type === 'desir' && ph.importance === 'low' && ph.evidence === 'weak' && ph.verdict === 'open' && ph.method === '' && ph.id !== 'h'
+  ok('Import contrôlé : valeurs inconnues ramenées aux valeurs sûres (type, coût, date, texte)', pg.hypotheses.length === 1 && ph.type === 'desir' && ph.importance === 'low' && ph.evidence === 'weak' && ph.verdict === 'open' && ph.method === '' && ph.id !== 'h'
+    && ph.cost === '' && ph.reliab === '' && ph.learnedOn === '' && ph.start === '' && ph.owner === '5' && ph.metric === '' && ph.name === '<i>n</i>'
     && pg.decisions.length === 1 && pd.status === 'drop' && pd.date === '' && pd.hyps.length === 1 && pd.hyps[0] === ph.id, JSON.stringify(pg).slice(0, 400));
-  ok('Hypothèse importée échappée', await p.locator('#disc-hyps b', { hasText: /^x$/ }).count() === 0 && (await p.inputValue('.disc-hyp [data-hyp="text"]')) === '<b>x</b>');
+  ok('Hypothèse importée échappée', await p.locator('.disc-edit b', { hasText: /^x$/ }).count() === 0 && await p.locator('.disc-edit i', { hasText: /^n$/ }).count() === 0 && (await p.inputValue('[data-hyp="text"]')) === '<b>x</b>');
 
-  // 12. Supprimer une hypothèse
-  await p.locator('.disc-item', { hasText: 'Livraison express' }).nth(1).click();
-  await p.locator('.disc-hyp').nth(1).locator('[data-act="disc-hyp-del"]').click(); await confirm();
-  s = await st();
-  const le = s.discovery.find(f => f.title === 'Livraison express' && f.id === src.id);
-  ok('Hypothèse supprimée, journal toujours affiché', le.hypotheses.length === 1 && await p.locator('.disc-hyp').count() === 1 && (await p.locator('#disc-decisions li').count()) === 2
-    && (await p.textContent('#disc-decisions')).includes('hypothèse supprimée'), await p.textContent('#disc-decisions'));
+  // 12. Fiche ancienne à plusieurs hypothèses : lisible, rien de perdu
+  const legacy = { id: 'vieille', title: 'Fiche ancienne', problem: 'Un problème', status: 'test', jiraKey: '', analysisKey: '', rules: [{ id: 'r', text: 'ancienne règle' }],
+    hypotheses: [
+      { id: 'a1', text: 'Nous pensons que les clients veulent étaler', type: 'viab', importance: 'high', evidence: 'strong', method: 'Smoke test', criterion: '3 % de clics', result: '4,2 %', learned: 'Ça marche', next: 'Construire', start: '2026-10-01', end: '2026-10-15', verdict: 'confirmed', interviews: ['zz'] },
+      { id: 'a2', text: 'Nous pensons que les transporteurs suivront', type: 'faisa', importance: 'low', evidence: 'weak', method: '', criterion: '', result: '', verdict: 'open' }],
+    decisions: [{ id: 'd1', status: 'valid', date: '2026-10-16', reason: 'Concluant', hyps: ['a1', 'a2'], at: 1 }], review: [], created: 1, updated: 1 };
+  const before = JSON.stringify(legacy);
+  await p.evaluate(l => { S.discovery.unshift(JSON.parse(JSON.stringify(l))); DISC.sel = 'vieille'; DISC.hyp = null; DISC.tab = 'test'; render(); }, legacy);
+  ok('Fiche ancienne : ouverte sur la Test Card de H1, sélecteur H1 / H2', await tabSel() === 'test' && (await p.locator('.tc-hsel button').allTextContents()).join('|') === 'H1|H2' && (await p.inputValue('[data-hyp="text"]')).includes('veulent étaler')
+    && (await p.inputValue('[data-hyp="method"]')) === 'Smoke test' && (await p.inputValue('[data-hyp="criterion"]')) === '3 % de clics' && (await p.inputValue('[data-hyp="name"]')) === '');
+  await p.click('#disc-tab-learn');
+  ok('Fiche ancienne : Learning Card de H1 (résultat, appris, suite, verdict) lisible', (await p.inputValue('[data-hyp="result"]')) === '4,2 %' && (await p.inputValue('[data-hyp="learned"]')) === 'Ça marche' && (await p.inputValue('[data-hyp="next"]')) === 'Construire'
+    && (await p.getAttribute('[data-k="verdict"][data-v="confirmed"]', 'aria-pressed')) === 'true');
+  await p.click('[data-act="disc-hyp-sel"][data-id="a2"]');
+  ok('Sélecteur : H2 affichée avec sa propre carte', (await p.getAttribute('[data-act="disc-hyp-sel"][data-id="a2"]', 'aria-pressed')) === 'true' && (await p.inputValue('[data-hyp="text"]')).includes('transporteurs'));
+  await p.click('#disc-tab-test');
+  await p.fill('[data-hyp="method"]', 'Appeler deux transporteurs');
+  const afterEdit = (await st()).discovery[0];
+  ok('Rien n’est perdu : type, importance, preuve, entretiens cités, ancien atelier et décision intacts', afterEdit.hypotheses[0].type === 'viab' && afterEdit.hypotheses[0].importance === 'high' && afterEdit.hypotheses[0].evidence === 'strong'
+    && afterEdit.hypotheses[1].type === 'faisa' && afterEdit.hypotheses[1].method === 'Appeler deux transporteurs' && afterEdit.hypotheses[0].interviews[0] === 'zz'
+    && afterEdit.rules[0].text === 'ancienne règle' && JSON.stringify(afterEdit.decisions) === JSON.stringify(legacy.decisions)
+    && JSON.stringify(afterEdit.hypotheses[0]) === JSON.stringify(legacy.hypotheses[0]), JSON.stringify(afterEdit.hypotheses[0]));
+  ok('Décision d’une fiche à plusieurs hypothèses : hypothèses justificatives citées', (await p.textContent('#disc-decisions')).includes('H1') && (await p.textContent('#disc-decisions')).includes('H2'));
+  await p.selectOption('[data-disc="status"]', 'drop'); await p.waitForSelector('#disc-dec');
+  ok('Fiche à plusieurs hypothèses : la fenêtre de décision garde les cases d’hypothèses', await p.locator('#disc-dec [data-dhyp]').count() === 2);
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
+  const [ex3] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="disc-export"]')]);
+  const ex3F = JSON.parse(fs.readFileSync(await ex3.path(), 'utf8')).fiches[0];
+  ok('Export d’une fiche ancienne : les deux hypothèses avec type, importance et preuve', ex3F.hypotheses.length === 2 && ex3F.hypotheses[0].type === 'viab' && ex3F.hypotheses[0].importance === 'high' && ex3F.hypotheses[0].evidence === 'strong' && ex3F.hypotheses[1].type === 'faisa'
+    && ex3F.hypotheses[0].learned === 'Ça marche' && ex3F.decisions[0].hyps.length === 2);
+  await p.setInputFiles('#file-disc', await ex3.path());
+  await p.waitForFunction(() => S.discovery.filter(f => f.title === 'Fiche ancienne').length === 2);
+  const back = (await st()).discovery[0];
+  ok('Réimport d’une fiche ancienne : deux hypothèses, décision reliée aux nouveaux identifiants, type / importance / preuve conservés', back.id !== 'vieille' && back.hypotheses.length === 2 && back.hypotheses[0].id !== 'a1'
+    && back.decisions[0].hyps.join() === back.hypotheses.map(h => h.id).join() && back.hypotheses[0].type === 'viab' && back.hypotheses[0].importance === 'high' && back.hypotheses[0].evidence === 'strong' && back.hypotheses[1].type === 'faisa'
+    && back.hypotheses[0].learned === 'Ça marche' && !('interviews' in back.hypotheses[0]));
+  await p.evaluate(() => { S.discovery = S.discovery.filter(f => f.id === 'vieille' || f.title !== 'Fiche ancienne'); DISC.sel = 'vieille'; render(); });
+  await p.evaluate(() => { S.discovery[0].hypotheses = []; render(); });
+  ok('Fiche sans aucune hypothèse : invitation à écrire la Test Card (pas d’onglets vides)', await p.locator('#disc-nocard').count() === 1 && await p.locator('.disc-tabs').count() === 0);
+  await p.click('#disc-nocard [data-act="disc-hyp-add"]');
+  ok('« Écrire la Test Card » : une hypothèse vide, prête à remplir', (await p.evaluate(() => S.discovery[0].hypotheses.length)) === 1 && await p.evaluate(() => document.activeElement.dataset.hyp) === 'text');
+  await p.click('#disc-panel-test [data-act="disc-hyp-del"]'); await confirm();
+  ok('Hypothèse supprimée : la fiche reste', (await p.evaluate(() => S.discovery[0].hypotheses.length)) === 0 && await p.locator('#disc-nocard').count() === 1);
+  await p.evaluate(() => { S.discovery = S.discovery.filter(f => f.id !== 'vieille'); DISC.sel = null; save(); render(); });
+
+  // 13. Aide : une seule fenêtre « Test Card et Learning Card »
+  ok('Aide : un seul bouton « Comment ça marche ? » dans le titre, plus d’aide des hypothèses ni de mode d’emploi séparés', await p.locator('.page-head-top [data-act="disc-guide"]').count() === 1
+    && await p.locator('[data-act="disc-hyp-help"], [data-act="exp-help"], .disc-qm').count() === 0);
+  await p.locator('.page-head-top [data-act="disc-guide"]').click(); await p.waitForSelector('#disc-help');
+  const hTabs = (await p.locator('#disc-help [role="tab"]').allTextContents()).map(t => t.trim());
+  ok('Aide : fenêtre « Test Card et Learning Card » à sommaire', (await p.textContent('.modal-back .modal')).includes('Test Card et Learning Card') && ['Pourquoi', 'Test Card', 'Learning Card', 'Exemple'].every((t, i) => hTabs[i] === t) && await p.locator('.modal-back').count() === 1, hTabs.join('|'));
+  await p.locator('#disc-help [role="tab"]', { hasText: 'Exemple' }).click();
+  const hEx = await p.textContent('#disc-help [data-sec="example"][role="tabpanel"]');
+  ok('Aide : exemple « badge vérifié », Test Card puis Learning Card', ['Badge vérifié', 'Nous pensons que', 'Pour le vérifier, nous allons', 'Et nous mesurerons', 'Nous aurons raison si', 'Nous avons observé', 'Nous en avons appris que', 'Donc, nous allons'].every(t => hEx.includes(t)));
+  await p.locator('#disc-help [role="tab"]', { hasText: /^Test Card$/ }).click();
+  ok('Aide : exemples « Bon » et « À éviter »', await p.locator('#disc-help [data-sec="test"] .disc-help-ex.good').count() >= 1 && await p.locator('#disc-help [data-sec="test"] .disc-help-ex.bad').count() >= 1);
+  ok('Aide : pas de vocabulaire anglais « Job » ni « Delivery » dans les titres de la fiche', !/\bDelivery\b/.test(await p.textContent('.disc-edit')) && !/\bJob\b/.test(await p.textContent('.disc-edit')));
+  await p.evaluate(() => { $('#toast').innerHTML = ''; });
+  await p.screenshot({ path: SHOT + '/10-aide.png' });
+  await p.emulateMedia({ colorScheme: 'dark' });
+  const helpBg = await p.evaluate(() => getComputedStyle($('.modal-back .modal')).backgroundColor);
+  ok('Aide : thème sombre (variables du thème)', helpBg === await panelBg(), helpBg);
+  await p.screenshot({ path: SHOT + '/10-aide-sombre.png' });
+  await p.emulateMedia({ colorScheme: 'light' });
+  await p.keyboard.press('Escape');
+  ok('Aide : Échap ferme la fenêtre', await p.locator('#disc-help').count() === 0);
+
+  // État vide
+  await p.evaluate(() => { S.discovery = []; DISC.sel = null; save(); render(); });
+  ok('État vide explicite : une fiche = une hypothèse', (await p.textContent('#view .empty')).includes('Une fiche = une hypothèse à tester, puis ce que vous en avez appris') && await p.locator('#view .empty [data-act="disc-new"]').count() === 1);
+  await p.screenshot({ path: SHOT + '/11-vide.png', fullPage: true });
 
   ok('Aucune écriture vers Jira', !(await log()).some(l => l.p === '/api/jira/wsjf') && (await log()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));

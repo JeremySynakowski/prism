@@ -1,5 +1,5 @@
-// Rappels Discovery de la liste « À faire » (Accueil) : expérience à échéance dépassée (fin+1 à fin+30 jours), expérience lancée
-// sans date de fin (début+14 à début+60), bilan après livraison (14 à 120 jours après la clôture Jira), fiche validée sans ticket
+// Rappels Discovery de la liste « À faire » (Accueil) : test à échéance dépassée (fin+1 à fin+30 jours), plus de rappel « lancé
+// sans date de fin » (supprimé), bilan après livraison (14 à 120 jours après la clôture Jira), fiche validée sans ticket
 // (7 à 45 jours après la décision). Fenêtres bornes comprises, clé d'occurrence, preuve cochée, bouton, texte sans contenu d'hypothèse.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -50,7 +50,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const short = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
   const win = async (build, re, ks) => { const o = {}; for (const k of ks) { await setup(await build(k)); o[k] = (await mine(re)).length; } return o; };
 
-  // 1. Expérience à échéance dépassée : fin+1 à fin+30 jours, verdict à rendre
+  // 1. Test à échéance dépassée : fin+1 à fin+30 jours, verdict à rendre
   const late = async k => [{ hypotheses: [hyp({ start: await day(k - 20), end: await day(k) })] }];
   let w = await win(late, /^hyp-late/, [0, -1, -30, -31]);
   ok('Échéance dépassée : de fin+1 à fin+30 jours (pas le jour même ni à fin+31)', JSON.stringify(w) === JSON.stringify({ 0: 0, '-1': 1, '-30': 1, '-31': 0 }), JSON.stringify(w));
@@ -59,7 +59,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     && JSON.stringify(x.btns) === '["Trancher","C’est fait","Plus tard"]' && x.id === `hyp-late|h1|${await day(-3)}`, JSON.stringify(x));
   ok('Aucun texte de l’hypothèse dans le rappel', !(x.text + x.sub).includes('SECRET') && await p.locator('#home-todo b').count() === 0);
   await p.click('[data-td-auto^="hyp-late"] button:has-text("Trancher")');
-  ok('« Trancher » ouvre la fiche sur ses hypothèses', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
+  ok('« Trancher » ouvre la fiche sur la Test Card de l’hypothèse', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && DISC.hyp === 'h1' && DISC.tab === 'test'));
   await setup(await late(-3)); await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addWorkDays(todayS(), 4); render(); });
   ok('Fin prolongée : plus de rappel', !(await mine(/^hyp-late/)).length);
   await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.end = addWorkDays(todayS(), -3); h.verdict = 'confirmed'; render(); });
@@ -71,20 +71,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('[data-td-auto^="hyp-late"] button:has-text("Plus tard")');
   ok('« Plus tard » masque le rappel', !(await mine(/^hyp-late/)).length);
 
-  // 2. Expérience lancée sans date de fin : début+14 à début+60 jours
+  // 2. Plus de rappel « test lancé sans date de fin » (règle hyp-open supprimée avec la simplification de la Discovery)
   const open = async k => [{ hypotheses: [hyp({ start: await day(k) })] }];
-  w = await win(open, /^hyp-open/, [-13, -14, -60, -61]);
-  ok('Sans date de fin : de début+14 à début+60 jours', JSON.stringify(w) === JSON.stringify({ '-13': 0, '-14': 1, '-60': 1, '-61': 0 }), JSON.stringify(w));
-  await setup(await open(-20)); x = (await mine(/^hyp-open/))[0];
-  ok('Sans date de fin : texte, bouton, clé', x.text === `Expérience H1 de la fiche « Paiement » lancée le ${short(await day(-20))} sans date de fin` && x.btns[0] === 'Fixer'
-    && x.id === `hyp-open|h1|${await day(-20)}` && !(x.text + x.sub).includes('SECRET'), JSON.stringify(x));
-  await p.click('[data-td-auto^="hyp-open"] button:has-text("Fixer")');
-  ok('« Fixer » ouvre la fiche', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
-  await setup(await open(-20)); await p.evaluate(() => { S.discovery[0].hypotheses[0].end = addWorkDays(todayS(), 5); render(); });
-  ok('Date de fin saisie : plus de rappel', !(await mine(/^hyp-open/)).length);
-  await p.evaluate(() => { const h = S.discovery[0].hypotheses[0]; h.end = ''; h.verdict = 'refuted'; render(); });
-  ok('Verdict rendu : plus de rappel', !(await mine(/^hyp-open/)).length);
-  await setup([{ hypotheses: [hyp({ start: await day(-20) }), hyp({ id: 'h2', start: await day(-30) })] }]);
+  w = await win(open, /^hyp-/, [-13, -14, -30, -61]);
+  ok('Test lancé sans date de fin : aucun rappel, à aucune échéance', JSON.stringify(w) === JSON.stringify({ '-13': 0, '-14': 0, '-30': 0, '-61': 0 }), JSON.stringify(w));
+  ok('Règle supprimée du code', await p.evaluate(() => !TD_RULES.some(r => r.id === 'hyp-open') && typeof TD_HOPEN === 'undefined'));
+  await setup([{ hypotheses: [hyp({ end: await day(-3) }), hyp({ id: 'h2', end: await day(-9) })] }]);
   x = await mine(/^hyp-/);
   ok('Une seule ligne par règle : la plus ancienne (H2)', x.length === 1 && x[0].text.startsWith('Expérience H2'), JSON.stringify(x));
 
@@ -97,7 +89,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await shipAt(-20); x = (await mine(/^bilan/))[0];
   ok('Bilan : texte, critères à juger, bouton, clé', x.text === `Bilan à faire pour la fiche « Paiement » : ${key} est livré` && x.sub === '2 critères sur 2 à juger' && x.btns[0] === 'Mesurer' && x.id === `bilan|f1|${key}`, JSON.stringify(x));
   await p.click('[data-td-auto^="bilan"] button:has-text("Mesurer")');
-  ok('« Mesurer » ouvre la fiche sur le bilan', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && DISC_NAV.lock === 'review' && !!$('#disc-rev')));
+  ok('« Mesurer » ouvre la fiche sur le bilan', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && !!$('#disc-rev')));
   await shipAt(-20, { review: [{ crit: 'Abandon < 25 %', value: '', verdict: 'met', date: '' }] }); x = (await mine(/^bilan/))[0];
   ok('Bilan commencé : 1 critère sur 2 à juger', x.sub === '1 critère sur 2 à juger', x.sub);
   await shipAt(-20, { review: [{ crit: 'Abandon < 25 %', value: '', verdict: 'met', date: '' }, { crit: 'CSAT > 4', value: '', verdict: 'missed', date: '' }] }); x = (await mine(/^bilan/))[0];
@@ -119,7 +111,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Fiche validée : texte, bouton, clé, rien de la raison', x.text === `Fiche « Paiement » validée le ${short(await day(-10))} : créer le ticket dans Jira, puis le lier` && x.btns[0] === 'Ouvrir'
     && x.id === `valid|f1|${await day(-10)}` && !(x.text + x.sub).includes('SECRET'), JSON.stringify(x));
   await p.click('[data-td-auto^="valid|"] button:has-text("Ouvrir")');
-  ok('« Ouvrir » ouvre la fiche sur sa partie « livraison »', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && DISC_NAV.lock === 'delivery'));
+  ok('« Ouvrir » ouvre la fiche sur la clé Jira (contexte déplié)', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && $('#disc-ctx').open && DISC.ctx));
   await setup(await valid(-10, { jiraKey: key })); x = (await mine(/^valid\|/))[0];
   ok('Clé du ticket saisie : coché avec sa preuve', x.done && x.sub === `Ticket lié : ${key}` && x.btns.length === 0, JSON.stringify(x));
   await setup(await valid(-10, { status: 'test' }));
@@ -129,8 +121,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Nouvelle décision de validation : autre clé d’occurrence', (await mine(/^valid\|/))[0].id !== kv);
 
   // 5. Échappement, silence sans backlog lu, aucune écriture
-  await setup([{ title: 'Fiche <img src=x onerror="window.__x=1">', hypotheses: [hyp({ start: await day(-20) })] }]);
-  ok('Titre de fiche échappé', await p.evaluate(() => !window.__x) && await p.locator('#home-todo img').count() === 0 && (await mine(/^hyp-open/)).length === 1);
+  await setup([{ title: 'Fiche <img src=x onerror="window.__x=1">', hypotheses: [hyp({ end: await day(-3) })] }]);
+  ok('Titre de fiche échappé', await p.evaluate(() => !window.__x) && await p.locator('#home-todo img').count() === 0 && (await mine(/^hyp-late/)).length === 1);
   await p.evaluate(() => { window.__order = S.order; S.order = []; render(); });
   ok('Sans backlog lu : aucun rappel (comme les autres)', !(await rem()).length);
   const lg = await readLog();

@@ -44,7 +44,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await tab('discovery');
   await p.locator('[data-act="disc-new"]').first().click(); await p.fill('[data-disc="title"]', 'Relances de paiement');
   await p.locator('[data-act="disc-new"]').first().click(); await p.fill('[data-disc="title"]', 'Paiement fractionné');
-  await p.click('[data-act="disc-hyp-add"]'); await p.fill('[data-hyp="text"]', 'Nous pensons que les clients veulent étaler leurs gros achats');
+  await p.fill('[data-hyp="text"]', 'Nous pensons que les clients veulent étaler leurs gros achats');
   ok('Fiche sans entretien : section « Entretiens » vide', (await txt('#disc-itws')).includes('Aucun entretien'), await txt('#disc-itws'));
 
   // 3. Saisie d'un entretien
@@ -96,12 +96,12 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.screenshot({ path: SHOT + '/2-fiche.png', fullPage: true });
 
   // 5. Ouvrir un entretien depuis la fiche ; l'entretien montre où il est cité
-  await p.click('#disc-itws [data-act="itw-open"]:has-text("P7")');
+  await p.evaluate(() => { const d = $('#disc-ctx'); if (d) d.open = true; }); await p.click('#disc-itws [data-act="itw-open"]:has-text("P7")');
   ok('Ouvrir un entretien depuis la fiche', await p.evaluate(() => tab) === 'interviews' && await p.inputValue('[data-itw="who"]') === 'P7');
   ok('Entretien : hypothèses qu’il étaye', (await txt('#itw-uses')).includes('Paiement fractionné') && (await txt('#itw-uses')).includes('H1'), await txt('#itw-uses'));
   // Nouvel entretien depuis la fiche : rattaché d'office
   await tab('discovery'); await p.click('.disc-item:has-text("Paiement fractionné")');
-  await p.click('#disc-itws [data-act="itw-new"]');
+  await p.evaluate(() => { const d = $('#disc-ctx'); if (d) d.open = true; }); await p.click('#disc-itws [data-act="itw-new"]');
   const pn = (await itws()).find(x => x.who === 'P10');
   ok('Nouvel entretien depuis la fiche : pseudonyme suivant, rattaché à la fiche', !!pn && pn.fiches.includes(fp.id) && await p.evaluate(() => tab) === 'interviews');
   await p.click('[data-act="itw-del"]'); await confirm();
@@ -159,7 +159,8 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
     st.discovery[0].hypotheses = [{ id: 'h', text: 'H', interviews: 'abîmé' }, { id: 'h2', text: 'H2', interviews: [null, 'a', 'disparu'] }]; loadState(st); ITW.sel = null; DISC.sel = st.discovery[0].id; render(); });
   ok('État abîmé : un seul entretien gardé, champs remis en forme', await p.evaluate(() => S.interviews.length === 1 && S.interviews[0].who === '5' && S.interviews[0].date === '' && Array.isArray(S.interviews[0].fiches) && S.interviews[0].pains === ''));
   await tab('discovery');
-  ok('État abîmé : fiche affichée sans erreur', (await txt('.disc-hyp:nth-child(2) .itw-cite')).includes('Étayée par 5') && errors.length === 0, errors.join(' | '));
+  await p.click('[data-act="disc-hyp-sel"][data-id="h2"]');
+  ok('État abîmé : fiche affichée sans erreur (hypothèse H2 par le sélecteur)', (await txt('.disc-hyp .itw-cite')).includes('Étayée par 5') && errors.length === 0, errors.join(' | '));
   await tab('interviews');
   ok('État abîmé : onglet Entretiens sans erreur', await p.locator('.itw-item').count() === 1 && errors.length === 0, errors.join(' | '));
 
@@ -224,12 +225,12 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Fiche : section Entretiens avec P2, P3, P5', ['P2', 'P3', 'P5'].every(w => secT.includes(w)) && (await txt('.disc-item.on .chips')).includes('3 entretiens'), secT);
   const words = ['panier', 'Étaler', 'paie', 'trois fois', 'Citation secrète', 'Frais cachés', 'Particulier', 'Professionnel'];
   const blob = JSON.stringify(Object.assign({}, nf, { id: '', created: 0, updated: 0 }));
-  ok('Fiche : aucun texte d’entretien recopié', !words.some(w => blob.includes(w)) && !nf.problem && !nf.persona && !nf.hypotheses.length, blob);
+  ok('Fiche : aucun texte d’entretien recopié', !words.some(w => blob.includes(w)) && !nf.problem && !nf.persona && nf.hypotheses.length === 1 && !nf.hypotheses[0].text, blob);
   const [ex] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="disc-export"]')]);
   const exT = fs.readFileSync(await ex.path(), 'utf8');
   ok('Export de la fiche : aucun propos de participant', exT.includes('Paiement trop lourd') && !words.some(w => exT.includes(w)));
-  await p.fill('[data-disc="problem"]', 'À préciser'); await p.locator('[data-disc="problem"]').blur();
-  await p.click('[data-act="disc-cut"]');
+  await p.evaluate(() => { const d = $('#disc-ctx'); if (d) d.open = true; }); await p.fill('[data-disc="problem"]', 'À préciser'); await p.locator('[data-disc="problem"]').blur();
+  await p.click('.disc-cut-btn');
   const ivIn = await p.evaluate(() => IV.input);
   ok('Découpage INVEST (texte envoyé à l’IA) : aucun propos de participant', ivIn.includes('Paiement trop lourd') && !words.some(w => ivIn.includes(w)), ivIn);
 

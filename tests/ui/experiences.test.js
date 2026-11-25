@@ -1,6 +1,6 @@
-// Tableau des expériences (onglet « Expériences » du menu Discovery) et learning cards :
-// hypothèses de toutes les fiches groupées (à tester d'abord, en cours, plus tard, tranchées), alertes
-// (expérience lancée sans critère de succès, date de fin passée sans verdict), « Nous avons appris… » /
+// Tableau des expériences (onglet « Expériences » du menu Discovery) et Learning Cards :
+// Test Cards de toutes les fiches groupées en trois colonnes (à lancer, en cours, apprises), alertes
+// (test lancé sans critère de réussite, date de fin passée sans verdict), « Nous avons appris… » /
 // « Donc nous allons… » repris dans « Copier pour Jira », ligne de l'Accueil. Rien vers Jira ni l'IA.
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -36,7 +36,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
         hypotheses: [
           // ancienne forme : ni start, ni end, ni learned, ni next
           { id: 'h1', text: 'Nous pensons que les clients veulent payer en 3 fois', type: 'desir', importance: 'high', evidence: 'weak', method: '', criterion: '', result: '', verdict: 'open', interviews: ['itw1'] },
-          { id: 'h2', text: 'Nous pensons que le prestataire suit', type: 'faisa', importance: 'high', evidence: 'weak', method: 'Appel API', criterion: '', result: '', verdict: 'open', start: addDays(t, -3), end: addDays(t, 4) },
+          { id: 'h2', text: 'Nous pensons que le prestataire suit', name: 'Appel au prestataire', owner: 'Camille', metric: 'Le taux de réponse', type: 'faisa', importance: 'high', evidence: 'weak', method: 'Appel API', criterion: '', result: '', verdict: 'open', start: addDays(t, -3), end: addDays(t, 4) },
           { id: 'h3', text: 'Nous pensons que les impayés restent sous 1,5 %', type: 'viab', importance: 'high', evidence: 'weak', method: 'Données', criterion: 'Moins de 1,5 %', result: '', verdict: 'open', start: addDays(t, -20), end: addDays(t, -2) },
           { id: 'h4', text: 'Nous pensons que le bouton se voit', type: 'usab', importance: 'low', evidence: 'weak', method: '', criterion: '', result: '', verdict: 'open' },
           { id: 'h5', text: '<img src=x onerror="window.__exp=1">Nous pensons que 3 % cliqueront', type: 'desir', importance: 'high', evidence: 'weak', method: 'Smoke test', criterion: 'Au moins 3 %', result: '4,2 %', verdict: 'confirmed',
@@ -45,6 +45,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
       { id: 'f2', title: 'Fiche abandonnée', status: 'drop', job: {}, decisions: [],
         hypotheses: [{ id: 'h9', text: 'Nous pensons que personne ne verra ceci', importance: 'high', evidence: 'weak', verdict: 'open', start: addDays(t, -9), end: addDays(t, -1) }], created: 1, updated: 1 },
       { id: 'f3', title: 'Fiche sans hypothèse', status: 'explore', job: {}, created: 1, updated: 1 },
+      { id: 'f4', title: 'Fiche neuve', status: 'explore', job: {}, decisions: [], hypotheses: [{ id: 'h0', text: '', verdict: 'open' }], created: 1, updated: 1 },
     ];
     save(); render();
   });
@@ -53,22 +54,25 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Menu « Discovery » : entrée « Expériences »', (await p.textContent('nav.tabs .tab-group[data-group="discovery"] button[data-tab="experiences"]')).trim() === 'Expériences');
   await tab('experiences');
   ok('Onglet Expériences affiché', await p.locator('#exp-board').count() === 1 && (await p.textContent('#view h2')).includes('Expériences'));
-  ok('Quatre groupes : à tester d’abord, en cours, plus tard, tranchées', (await p.$$eval('#exp-board .exp-col', l => l.map(x => x.dataset.g).join(','))) === 'first,run,later,done');
-  ok('À tester d’abord : hypothèse importante, peu prouvée, pas lancée (ancienne forme tolérée)', (await colTxt('first')).includes('payer en 3 fois') && !(await colTxt('first')).includes('prestataire'), await colTxt('first'));
-  ok('En cours : expériences lancées, avec leur fin prévue', (await colTxt('run')).includes('prestataire') && (await colTxt('run')).includes('impayés'), await colTxt('run'));
-  ok('Plus tard : hypothèse secondaire pas lancée', (await colTxt('later')).includes('le bouton se voit'), await colTxt('later'));
-  ok('Tranchées : hypothèse confirmée et sa learning card', (await colTxt('done')).includes('3 % cliqueront') && (await colTxt('done')).includes('Confirmée')
-    && (await colTxt('done')).includes('les gros paniers <b>cliquent</b> davantage') && (await colTxt('done')).includes('proposer le 3 fois dès 150 €'), await colTxt('done'));
+  ok('Trois colonnes : à lancer, en cours, apprises', (await p.$$eval('#exp-board .exp-col', l => l.map(x => x.dataset.g).join(','))) === 'todo,run,done'
+    && (await p.$$eval('#exp-board .exp-col h3', l => l.map(x => x.textContent.replace(/\s+\(\d+\)/, '').trim()).join('|'))) === 'À lancer|En cours|Apprises');
+  ok('À lancer : Test Card pas commencée, ancienne forme tolérée, importante ou non', (await colTxt('todo')).includes('payer en 3 fois') && (await colTxt('todo')).includes('le bouton se voit') && !(await colTxt('todo')).includes('prestataire'), await colTxt('todo'));
+  ok('En cours : tests lancés, avec leur période', (await colTxt('run')).includes('prestataire') && (await colTxt('run')).includes('impayés') && (await colTxt('run')).includes('Période'), await colTxt('run'));
+  ok('Apprises : hypothèse confirmée et sa Learning Card', (await colTxt('done')).includes('3 % cliqueront') && (await colTxt('done')).includes('Confirmée')
+    && (await colTxt('done')).includes('les gros paniers <b>cliquent</b> davantage') && (await colTxt('done')).includes('proposer le 3 fois dès 150 €') && (await colTxt('done')).includes('Appris') && (await colTxt('done')).includes('Donc'), await colTxt('done'));
   ok('Chaque carte cite sa fiche et son numéro d’hypothèse', (await card('prestataire').textContent()).includes('Paiement fractionné') && (await card('prestataire').textContent()).includes('H2'));
+  ok('Nom du test, mesure, responsable : repris quand ils sont saisis', (await card('prestataire').textContent()).includes('Appel au prestataire') && (await card('prestataire').textContent()).includes('Responsable') && (await card('prestataire').textContent()).includes('Camille')
+    && (await card('prestataire').textContent()).includes('Mesure'));
   ok('Fiches abandonnées non reprises', !(await p.textContent('#exp-board')).includes('personne ne verra'));
+  ok('Test Card vide d’une fiche neuve non reprise', !(await p.textContent('#exp-board')).includes('Fiche neuve') && (await p.$$eval('#exp-board .exp-card', l => l.length)) === 5);
   ok('Aucun contenu d’entretien dans le tableau', !(await p.textContent('#view')).includes('confidentielle'));
   ok('Texte échappé (aucune balise interprétée)', await p.evaluate(() => window.__exp === undefined) && await p.locator('#exp-board img').count() === 0);
   // Alertes
-  ok('Alerte : expérience lancée sans critère de succès', (await card('prestataire').locator('.exp-alert').textContent()).includes('sans critère de succès'));
+  ok('Alerte : test lancé sans critère de réussite', (await card('prestataire').locator('.exp-alert').textContent()).includes('sans critère de réussite'));
   ok('Alerte : date de fin passée sans verdict', (await card('impayés').locator('.exp-alert').textContent()).includes('Date de fin passée sans verdict'));
-  ok('Pas d’alerte sur une expérience tranchée ou pas lancée', await card('3 % cliqueront').locator('.exp-alert').count() === 0 && await card('payer en 3 fois').locator('.exp-alert').count() === 0);
+  ok('Pas d’alerte sur un test apprenti ou pas lancé', await card('3 % cliqueront').locator('.exp-alert').count() === 0 && await card('payer en 3 fois').locator('.exp-alert').count() === 0);
   ok('Résumé des alertes en haut du tableau', (await p.textContent('#exp-alerts')).replace(/\s+/g, ' ').includes('2 alertes'), await p.textContent('#exp-alerts'));
-  ok('Expériences en retard affichées en premier', (await col('run').locator('.exp-card').first().textContent()).includes('impayés'));
+  ok('Tests en retard affichés en premier', (await col('run').locator('.exp-card').first().textContent()).includes('impayés'));
   await p.screenshot({ path: SHOT + '/01-tableau.png', fullPage: true });
   await p.emulateMedia({ colorScheme: 'dark' }); await p.screenshot({ path: SHOT + '/01-tableau-sombre.png', fullPage: true }); await p.emulateMedia({ colorScheme: 'light' });
   await p.setViewportSize({ width: 390, height: 800 });
@@ -77,96 +81,80 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.setViewportSize({ width: 1500, height: 1000 });
   ok('Rien n’est enregistré par l’affichage', (await st()).discovery[0].hypotheses[0].start === undefined);
 
-  // 2. Aide
-  ok('Aide : bouton « Comment ça marche ? » propre à l’onglet (pas l’aide des hypothèses)', await p.locator('#view [data-act="exp-help"]', { hasText: 'Comment ça marche' }).count() === 1
-    && await p.locator('#view [data-act="disc-hyp-help"]').count() === 0);
-  await p.locator('#view [data-act="exp-help"]').click(); await p.waitForSelector('#exp-help');
-  const eTabs = (await p.locator('#exp-help [role="tab"]').allTextContents()).map(t => t.trim());
-  const eWant = ['À quoi ça sert', 'Les colonnes', 'Lancer', 'Alertes', 'Verdict', 'Où saisir', 'Exemple'];
-  ok('Aide de l’onglet : fenêtre à sommaire, ses 7 sections', await p.locator('.modal-back #exp-help').count() === 1 && eWant.every((t, i) => eTabs[i] === t)
-    && await p.locator('#exp-help [role="tabpanel"]').count() === 7, eTabs.join(' | '));
-  const eSec = async k => (await p.textContent(`#exp-help [data-sec="${k}"][role="tabpanel"]`)).replace(/\s+/g, ' ');
-  const cols = await eSec('cols');
-  ok('Aide : section « Les colonnes »', ['À tester d’abord', 'En cours', 'Plus tard', 'Tranchées', 'Début de l’expérience', 'verdict'].every(t => cols.includes(t)), cols);
-  const launch = await eSec('launch');
-  ok('Aide : lancer une expérience (début, fin prévue, critère fixé avant)', ['Début de l’expérience', 'Fin prévue', 'Critère de succès', 'avant'].every(t => launch.includes(t)), launch);
-  const al = await eSec('alerts');
-  ok('Aide : les deux alertes', al.includes('sans critère de succès') && al.includes('Date de fin passée sans verdict'), al);
-  const vd = await eSec('verdict');
-  ok('Aide : verdict et learning card', ['Confirmée', 'Infirmée', 'Non concluante', 'Nous avons appris…', 'Donc nous allons…'].every(t => vd.includes(t)), vd);
-  ok('Aide : tout se saisit dans la fiche, tableau en lecture seule', (await eSec('where')).includes('lecture seule'), await eSec('where'));
-  ok('Aide : un exemple concret', (await eSec('example')).includes('Paiement fractionné'));
-  await p.locator('#exp-help [role="tab"]', { hasText: 'Les colonnes' }).click();
-  await p.screenshot({ path: SHOT + '/02-aide.png' });
-  await p.locator('.modal-back footer button', { hasText: 'Aide des hypothèses' }).click(); await p.waitForSelector('#disc-help');
-  ok('Aide : lien vers l’aide des hypothèses (une seule fenêtre)', await p.locator('#exp-help').count() === 0 && await p.locator('.modal-back').count() === 1);
+  // 2. Aide : la même fenêtre que celle de la fiche
+  ok('Aide : un bouton « Comment ça marche ? », celui de la fiche', await p.locator('#view [data-act="disc-guide"]', { hasText: 'Comment ça marche' }).count() === 1 && await p.locator('#view [data-act="exp-help"]').count() === 0);
+  await p.locator('#view [data-act="disc-guide"]').click(); await p.waitForSelector('#disc-help');
+  ok('Aide : « Test Card et Learning Card », ouverte sur la Test Card', (await p.textContent('.modal-back .modal')).includes('Test Card et Learning Card') && (await p.getAttribute('#disc-help [role="tab"][data-sec="test"]', 'aria-selected')) === 'true');
   await p.keyboard.press('Escape');
-  ok('Aide : rien n’est enregistré', (await st()).discovery[0].hypotheses[0].start === undefined);
 
-  // 3. Lien vers la fiche
+  // 3. Lien vers la fiche : Test Card (à lancer) ou Learning Card (apprise)
   await card('payer en 3 fois').locator('[data-act="exp-open"]').click();
   await p.waitForSelector('.disc-edit');
-  ok('Lien de la carte : ouvre la fiche dans l’onglet Fiches de cadrage', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1'));
+  ok('Lien de la carte « à lancer » : ouvre la fiche sur sa Test Card, bonne hypothèse', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && DISC.hyp === 'h1' && DISC.tab === 'test') && await p.locator('#disc-panel-test').isVisible());
+  await tab('experiences');
+  await card('3 % cliqueront').locator('[data-act="exp-open"]').click();
+  await p.waitForSelector('.disc-edit');
+  ok('Lien d’une carte apprise : ouvre la Learning Card de la bonne hypothèse', await p.evaluate(() => DISC.hyp === 'h5' && DISC.tab === 'learn') && await p.locator('#disc-panel-learn').isVisible() && (await p.inputValue('[data-hyp="learned"]')).includes('cliquent'));
+  await p.click('[data-act="disc-hyp-sel"][data-id="h1"]');
 
-  // 4. Dates de l'expérience dans la fiche
-  const h1 = p.locator('.disc-hyp').nth(0), h2 = p.locator('.disc-hyp').nth(1), h3 = p.locator('.disc-hyp').nth(2);
-  ok('Fiche : début et fin prévue de l’expérience', await h1.locator('input[type="date"][data-hyp="start"]').count() === 1 && await h1.locator('input[type="date"][data-hyp="end"]').count() === 1);
-  ok('Fiche : alertes sur les cartes d’hypothèse', (await h2.locator('.disc-hyp-alert').textContent()).includes('sans critère de succès') && (await h3.locator('.disc-hyp-alert').textContent()).includes('Date de fin passée sans verdict')
-    && await h1.locator('.disc-hyp-alert').count() === 0);
+  // 4. Dates du test dans la fiche (Test Card)
+  await p.click('#disc-tab-test');
+  ok('Fiche : échéance et début du test', await p.locator('input[type="date"][data-hyp="start"]').count() === 1 && await p.locator('input[type="date"][data-hyp="end"]').count() === 1);
+  await p.click('[data-act="disc-hyp-sel"][data-id="h2"]'); await p.click('#disc-tab-test');
+  ok('Fiche : alerte sur la Test Card lancée sans critère', (await p.locator('#disc-panel-test .disc-hyp-alert').textContent()).includes('sans critère de réussite'));
+  await p.click('[data-act="disc-hyp-sel"][data-id="h3"]'); await p.click('#disc-tab-test');
+  ok('Fiche : alerte sur la Test Card dont la fin est passée', (await p.locator('#disc-panel-test .disc-hyp-alert').textContent()).includes('Date de fin passée sans verdict'));
+  await p.click('[data-act="disc-hyp-sel"][data-id="h1"]'); await p.click('#disc-tab-test');
+  ok('H1 : pas d’alerte tant qu’elle n’est pas lancée', await p.locator('#disc-panel-test .disc-hyp-alert').count() === 0);
   const today = await p.evaluate(() => todayS()), later = await p.evaluate(() => addDays(todayS(), 14));
-  await h1.locator('[data-hyp="start"]').fill(today);
-  await p.locator('.disc-hyp').nth(0).locator('[data-hyp="end"]').fill(later);
+  await p.fill('[data-hyp="start"]', today);
+  await p.fill('[data-hyp="end"]', later);
   let s = await st();
   ok('Dates enregistrées sur l’hypothèse', s.discovery[0].hypotheses[0].start === today && s.discovery[0].hypotheses[0].end === later);
-  ok('Lancée sans critère : alerte dans la fiche', (await p.locator('.disc-hyp').nth(0).locator('.disc-hyp-alert').textContent()).includes('sans critère de succès'));
-  await p.locator('.disc-hyp').nth(0).locator('[data-hyp="criterion"]').fill('Au moins 5 entretiens sur 8');
-  await p.locator('.disc-hyp').nth(0).locator('[data-hyp="criterion"]').blur();
-  ok('Critère saisi : l’alerte disparaît', await p.locator('.disc-hyp').nth(0).locator('.disc-hyp-alert').count() === 0);
-  // Date de fin avant le début : refusée
-  await p.locator('.disc-hyp').nth(0).locator('[data-hyp="end"]').fill(await p.evaluate(() => addDays(todayS(), -1)));
+  ok('Lancée sans critère : alerte dans la fiche', (await p.locator('#disc-panel-test .disc-hyp-alert').textContent()).includes('sans critère de réussite'));
+  await p.fill('[data-hyp="criterion"]', 'Au moins 5 entretiens sur 8'); await p.locator('[data-hyp="criterion"]').blur();
+  ok('Critère saisi : l’alerte disparaît', await p.locator('#disc-panel-test .disc-hyp-alert').count() === 0);
+  await p.fill('[data-hyp="end"]', await p.evaluate(() => addDays(todayS(), -1)));
   ok('Fin avant le début : refusée', (await st()).discovery[0].hypotheses[0].end === later && await p.locator('#toast .toast-msg', { hasText: 'avant' }).count() >= 1);
 
-  // 5. Learning card : visible une fois l'hypothèse tranchée
-  ok('Learning card masquée tant que l’hypothèse est à tester', await p.locator('.disc-hyp').nth(0).locator('[data-hyp="learned"]').count() === 0);
-  await p.locator('.disc-hyp').nth(0).locator('[data-hyp="result"]').fill('6 sur 8');
-  await p.locator('.disc-hyp').nth(0).locator('[data-hyp="verdict"]').selectOption('confirmed');
-  const L = p.locator('.disc-hyp').nth(0);
-  ok('Hypothèse tranchée : « Nous avons appris… » et « Donc nous allons… »', await L.locator('[data-hyp="learned"]').count() === 1 && await L.locator('[data-hyp="next"]').count() === 1
-    && (await L.textContent()).includes('Nous avons appris') && (await L.textContent()).includes('Donc nous allons'));
-  await L.locator('[data-hyp="learned"]').fill('que les clients veulent étaler au-delà de 300 €');
-  await L.locator('[data-hyp="next"]').fill('construire le paiement en 3 fois');
+  // 5. Learning Card
+  await p.click('#disc-tab-learn');
+  await p.fill('[data-hyp="result"]', '6 sur 8');
+  await p.click('[data-act="disc-seg"][data-k="verdict"][data-v="confirmed"]');
+  await p.fill('[data-hyp="learned"]', 'que les clients veulent étaler au-delà de 300 €');
+  await p.fill('[data-hyp="next"]', 'construire le paiement en 3 fois');
   await p.waitForTimeout(500);
   s = await st();
-  ok('Learning card enregistrée', s.discovery[0].hypotheses[0].learned === 'que les clients veulent étaler au-delà de 300 €' && s.discovery[0].hypotheses[0].next === 'construire le paiement en 3 fois');
-  // Copier pour Jira : learning card des hypothèses confirmées
+  ok('Learning Card enregistrée', s.discovery[0].hypotheses[0].learned === 'que les clients veulent étaler au-delà de 300 €' && s.discovery[0].hypotheses[0].next === 'construire le paiement en 3 fois' && s.discovery[0].hypotheses[0].verdict === 'confirmed');
+  // Copier pour Jira : Learning Card des hypothèses confirmées
   await p.locator('[data-act="disc-copy"]').click();
   const c = await clip();
   ok('Copier pour Jira : appris et suite des hypothèses confirmées', c.includes('- Nous pensons que les clients veulent payer en 3 fois (6 sur 8) — Appris : que les clients veulent étaler au-delà de 300 € — Suite : construire le paiement en 3 fois'), c);
-  ok('Copier pour Jira : learning card d’une hypothèse non confirmée absente', !c.includes('prestataire'));
+  ok('Copier pour Jira : Learning Card d’une hypothèse non confirmée absente', !c.includes('prestataire'));
   await p.screenshot({ path: SHOT + '/02-learning-card.png' });
 
   // 6. Export / import : les nouveaux champs voyagent, contrôlés
   const imp = await p.evaluate(() => discClean({ title: 'Importée', hypotheses: [
-    { id: 'a', text: 'x', start: '2026-01-05', end: 'pas une date', learned: 'appris', next: 'suite', verdict: 'confirmed' }, { id: 'b', text: 'ancienne' }] }).hypotheses);
-  ok('Import : dates contrôlées, learning card gardée, ancienne forme tolérée', imp[0].start === '2026-01-05' && imp[0].end === '' && imp[0].learned === 'appris' && imp[0].next === 'suite'
-    && imp[1].start === '' && imp[1].learned === '');
+    { id: 'a', text: 'x', start: '2026-01-05', end: 'pas une date', learned: 'appris', next: 'suite', name: 'Test A', owner: 'Léa', metric: 'clics', learnedOn: '2026-02-01', cost: 'low', reliab: 'high', verdict: 'confirmed' }, { id: 'b', text: 'ancienne' }] }).hypotheses);
+  ok('Import : dates contrôlées, Learning Card gardée, ancienne forme tolérée', imp[0].start === '2026-01-05' && imp[0].end === '' && imp[0].learned === 'appris' && imp[0].next === 'suite'
+    && imp[0].name === 'Test A' && imp[0].owner === 'Léa' && imp[0].metric === 'clics' && imp[0].learnedOn === '2026-02-01' && imp[0].cost === 'low' && imp[0].reliab === 'high'
+    && imp[1].start === '' && imp[1].learned === '' && imp[1].name === '' && imp[1].cost === '');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('[data-act="disc-export"]').click()]);
   const out = JSON.parse(fs.readFileSync(await dl.path(), 'utf8')).fiches[0].hypotheses[0];
-  ok('Export : dates et learning card', out.start === today && out.end === later && out.learned.startsWith('que les clients') && out.next === 'construire le paiement en 3 fois');
+  ok('Export : dates et Learning Card', out.start === today && out.end === later && out.learned.startsWith('que les clients') && out.next === 'construire le paiement en 3 fois');
 
   // 7. Accueil : ligne de résumé des expériences
   await tab('home');
   const home = (await p.textContent('#home-exp')).replace(/\s+/g, ' ');
-  ok('Accueil : expériences en cours et alertes', home.includes('2 en cours') && home.includes('2 alertes'), home);
+  ok('Accueil : tests en cours, à lancer et alertes', home.includes('2 en cours') && home.includes('1 à lancer') && home.includes('2 alertes'), home);
   await p.locator('#home-discovery [data-act="goto"][data-tab="experiences"]').click();
   ok('Accueil : bouton vers le tableau des expériences', await p.locator('#exp-board').count() === 1);
-  // Tableau à jour : H1 tranchée
   ok('Tableau à jour après la saisie dans la fiche', (await colTxt('done')).includes('payer en 3 fois') && (await colTxt('done')).includes('construire le paiement en 3 fois'));
-  // Aucune hypothèse : message d'invitation
+  // Aucune Test Card : l'état vide dit quoi faire
   await p.evaluate(() => { S.discovery = []; save(); render(); });
-  ok('Sans hypothèse : invitation à en formuler', (await p.textContent('#view')).includes('Aucune hypothèse') && await p.locator('#exp-board .exp-card').count() === 0);
+  ok('Sans Test Card : l’état vide dit quoi faire', (await p.textContent('#view')).includes('Aucune Test Card') && (await p.textContent('#view .empty')).includes('écrivez sa Test Card') && await p.locator('#exp-board .exp-card').count() === 0);
   await tab('home');
-  ok('Accueil sans hypothèse : pas de ligne d’expériences', await p.locator('#home-exp').count() === 0);
+  ok('Accueil sans Test Card : pas de ligne d’expériences', await p.locator('#home-exp').count() === 0);
 
   ok('Aucune écriture vers Jira, aucun appel à l’IA', !(await readLog()).some(l => l.p === '/api/jira/wsjf' || l.p.startsWith('/api/invest')) && (await readLog()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));

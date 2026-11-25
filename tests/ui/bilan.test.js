@@ -25,7 +25,8 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   const item = name => p.locator('.disc-item', { has: p.locator('.disc-t', { hasText: new RegExp('^' + name + '$') }) });
   const pill = name => item(name).locator('.disc-st.bilan');
   const row = i => p.locator('#disc-bilan .disc-bil').nth(i);
-  const key = async k => { await p.fill('[data-disc="jiraKey"]', k); await p.locator('[data-disc="jiraKey"]').blur(); };
+  const openCtx = () => p.evaluate(() => { const d = $('#disc-ctx'); if (d) d.open = true; });
+  const key = async k => { await openCtx(); await p.fill('[data-disc="jiraKey"]', k); await p.locator('[data-disc="jiraKey"]').blur(); };
   const sync = async () => {
     const at = await p.evaluate(() => S.lastSync);
     await tab('jira'); await p.locator('.panel [data-act="jira-sync"]').click();
@@ -47,8 +48,8 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   await tab('discovery');
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', 'Tableau de bord des ventes');
-  await p.fill('[data-disc="problem"]', 'Les gestionnaires ne voient pas leurs ventes du jour.');
-  await p.fill('[data-disc="success"]', 'Temps d’affichage < 2 s\nAdoption : 60 % des gestionnaires\n<img src=x onerror="window.__bil=1">Critère piégé');
+  await openCtx(); await p.fill('[data-disc=\"problem\"]', 'Les gestionnaires ne voient pas leurs ventes du jour.');
+  await openCtx(); await p.fill('[data-disc=\"success\"]', 'Temps d’affichage < 2 s\nAdoption : 60 % des gestionnaires\n<img src=x onerror="window.__bil=1">Critère piégé');
   ok('Sans ticket lié : parcours en 4 étapes, pas de bilan', await p.locator('.disc-path li').count() === 4 && await p.locator('#disc-bilan').count() === 0);
   // 2. Ticket lié mais en cours : rien de plus
   await key('PAY-10');
@@ -70,13 +71,10 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   ok('Section du bilan : ticket nommé par son type Jira, une ligne par critère', await p.locator('#disc-bilan').count() === 1
     && (await p.textContent('#disc-bilan')).includes('Feature PAY-15') && await p.locator('#disc-bilan .disc-bil').count() === 3, (await p.textContent('#disc-bilan')).replace(/\s+/g, ' ').slice(0, 200));
   ok('Critère échappé', await p.locator('#disc-bilan img').count() === 0 && !(await p.evaluate(() => window.__bil)) && (await p.textContent('#disc-bilan')).includes('<img src=x'));
-  ok('Barre de repères : partie « Bilan » ajoutée sans recharger', (await p.locator('.disc-nav [data-act="disc-go"]').last().textContent()).trim() === 'Bilan');
+  ok('Le bilan s’affiche sous les cartes, sans barre de repères', await p.locator('.disc-nav').count() === 0 && await p.evaluate(() => !!$('#disc-bilan') && $('#disc-rev').compareDocumentPosition($('#disc-ctx')) & Node.DOCUMENT_POSITION_FOLLOWING));
   await p.locator('.disc-path li').nth(4).locator('[data-act="disc-go"]').click();
-  // Le bilan est en bas de la page : il arrive sous la barre, ou aussi haut que le défilement le permet
-  const bilGap = await p.evaluate(() => Math.round($('#disc-bilan').getBoundingClientRect().top - $('.disc-nav').getBoundingClientRect().bottom));
-  const bilEnd = await p.evaluate(() => Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) <= 2);
-  ok('Clic sur ⑤ Mesurer : défile jusqu’au bilan', bilGap >= 0 && (bilGap <= 16 || bilEnd) && (await p.textContent('.disc-nav .on')).trim() === 'Bilan', bilGap + ' px');
-  ok('Pas encore de pastille « Bilan fait »', await pill('Tableau de bord des ventes').count() === 0);
+  ok('Clic sur ⑤ Mesurer : défile jusqu’au bilan, visible', await p.evaluate(() => { const r = $('#disc-bilan').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
+  ok('Pas encore de puce « Bilan fait »', await pill('Tableau de bord des ventes').count() === 0);
   // Découpage et validation faits : ⑤ devient la prochaine étape
   await p.evaluate(() => { const f = discCur(); f.status = 'valid'; f.analysisKey = 'factice'; S.invClosed.push({ id: 'c1', featureKey: 'factice', title: '', at: new Date().toISOString(), reopenedAt: '', stories: [], rejectedByQuality: [], requirements: [], coverage: [] }); save(); render(); });
   ok('Discovery terminée : ⑤ « Mesurer » en évidence, Discovery toujours terminée', (await pathStates()) === 'done,done,done,done,on'
@@ -112,12 +110,12 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   await tab('discovery');
 
   // 5. Critères modifiés après coup : le bilan suit le texte des critères
-  await p.fill('[data-disc="success"]', 'Temps d’affichage < 2 s\nAdoption : 60 % des gestionnaires\n<img src=x onerror="window.__bil=1">Critère piégé\nMoins d’appels au support');
+  await openCtx(); await p.fill('[data-disc=\"success\"]', 'Temps d’affichage < 2 s\nAdoption : 60 % des gestionnaires\n<img src=x onerror="window.__bil=1">Critère piégé\nMoins d’appels au support');
   await p.locator('[data-disc="success"]').blur();
   await tab('wsjf'); await tab('discovery');
   ok('Nouveau critère : bilan de nouveau incomplet', await pill('Tableau de bord des ventes').count() === 0 && await p.locator('#disc-bilan .disc-bil').count() === 4
     && (await row(0).locator('[data-bil="value"]').inputValue()) === '1,4 s');
-  await p.fill('[data-disc="success"]', 'Temps d’affichage < 2 s\nAdoption : 60 % des gestionnaires\n<img src=x onerror="window.__bil=1">Critère piégé');
+  await openCtx(); await p.fill('[data-disc=\"success\"]', 'Temps d’affichage < 2 s\nAdoption : 60 % des gestionnaires\n<img src=x onerror="window.__bil=1">Critère piégé');
   await tab('wsjf'); await tab('discovery');
   ok('Critère retiré : bilan de nouveau fait, mesures gardées', await pill('Tableau de bord des ventes').count() === 1);
 

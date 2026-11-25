@@ -39,7 +39,7 @@ function tdOpen() {
 /* ----------------------------- Rappels automatiques ----------------------------- */
 const TD_PLAN_BEFORE = 2, TD_PLAN_AFTER = 1, TD_REVIEW_BEFORE = 1, TD_REVIEW_AFTER = 5, TD_REFINE_DAYS = 7, TD_REL_DAYS = 30;
 // Discovery : fenêtres en jours écoulés (bornes comprises)
-const TD_HLATE = [1, 30], TD_HOPEN = [14, 60], TD_BILAN = [14, 120], TD_VALID = [7, 45];
+const TD_HLATE = [1, 30], TD_BILAN = [14, 120], TD_VALID = [7, 45];
 const tdDays = (d, t) => workDays(t, d);   // jours ouvrés de t à d (négatif : d est passée) ; tous les délais des rappels sont en jours ouvrés
 // Date pivot J : début du prochain sprint ; les sprints à venir n'en ont souvent pas dans Jira, alors la fin du sprint en cours
 function tdPivot(r) {
@@ -107,17 +107,12 @@ const TD_RULES = [
       sub: row && row.light === 'ready' ? 'Prête à clôturer' : 'Des Epics / Features restent à terminer', go: tdGo('goto', 'Voir', { tab: 'releases' }) }); } },
   { id: 'rel-late', test: c => tdRelRule(c, 'late', n => `Release « ${n} » en retard sur sa date`, 'La fin probable dépasse la date prévue de 2 jours ouvrés ou plus') },
   { id: 'rel-risk', test: c => tdRelRule(c, 'risk', n => `Release « ${n} » à risque pour sa date`, 'La fin probable tombe 1 jour ouvré après la date prévue') },
-  // R9 à R12 : Discovery ; jamais de contenu d'hypothèse ni d'entretien : l'étiquette Hn, le titre de la fiche, des dates
-  // R9 : expérience dont la fin prévue est passée (1 à 30 jours), verdict toujours à rendre ; disparaît quand le verdict est rendu
+  // R9, R11 et R12 : Discovery ; jamais de contenu d'hypothèse ni d'entretien : l'étiquette Hn, le titre de la fiche, des dates
+  // R9 : test dont la fin prévue est passée (1 à 30 jours), verdict toujours à rendre ; disparaît quand le verdict est rendu
   { id: 'hyp-late', test: c => {
     const x = tdHyps(c.t, TD_HLATE, 'end', h => discHypOpen(h) && isDate(h.end))[0];
     return x ? tdRem('hyp-late', `${x.h.id}|${x.h.end}`, { text: `Expérience ${x.n} de la fiche « ${x.name} » : fin prévue dépassée, verdict à rendre`, due: x.h.end,
-      sub: `Fin prévue le ${tdShort(x.h.end)}`, go: tdGo('exp-open', 'Trancher', { id: x.f.id }) }) : null; } },
-  // R10 : expérience lancée depuis 14 à 60 jours, sans date de fin ni verdict (le cas que R9 ne voit pas)
-  { id: 'hyp-open', test: c => {
-    const x = tdHyps(c.t, TD_HOPEN, 'start', h => discHypRunning(h) && !isDate(h.end))[0];
-    return x ? tdRem('hyp-open', `${x.h.id}|${x.h.start}`, { text: `Expérience ${x.n} de la fiche « ${x.name} » lancée le ${tdShort(x.h.start)} sans date de fin`,
-      sub: 'Fixez une échéance ou rendez le verdict', go: tdGo('exp-open', 'Fixer', { id: x.f.id }) }) : null; } },
+      sub: `Fin prévue le ${tdShort(x.h.end)}`, go: tdGo('exp-open', 'Trancher', { id: x.f.id, hid: x.h.id }) }) : null; } },
   // R11 : ticket de la fiche livré depuis 14 à 120 jours (date de clôture Jira), bilan des critères de succès pas fait ; coché quand chaque critère a son verdict
   { id: 'bilan', test: c => {
     const l = S.discovery.filter(f => f && f.status !== 'drop' && f.jiraKey && discShipped(f) && discLines(f.success).length && tdIn(iss(f.jiraKey).resolved, c.t, TD_BILAN))

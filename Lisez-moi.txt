@@ -178,9 +178,8 @@ ACCUEIL
   à risque (date dans 30 jours ou moins ; son nom, son état et sa date,
   sans chiffres d'avancement), et, côté Discovery (jamais le texte d'une
   hypothèse ni d'un entretien : l'étiquette H1, le titre de la fiche, des
-  dates) : une expérience dont la fin prévue est passée sans verdict (de 1 à
-  30 jours après), une expérience lancée depuis 14 à 60 jours sans date de
-  fin, un bilan « Mesurer » à faire (ticket de la fiche livré depuis 14 à
+  dates) : un test dont la fin prévue est passée sans verdict (de 1 à
+  30 jours après), un bilan « Mesurer » à faire (ticket de la fiche livré depuis 14 à
   120 jours d'après sa date de clôture dans Jira ; le bouton ouvre la fiche
   sur le bilan), une fiche validée depuis 7 à 45 jours sans ticket Jira lié
   (à créer dans Jira vous-même, avec « Copier pour Jira » : Prism n'en crée
@@ -212,8 +211,8 @@ ACCUEIL
   statut, et fiches en attente : Feature à créer dans Jira, à découper
   en User Stories, à compléter ; et la ligne « tickets livrés sans
   bilan » : fiches dont la Feature est terminée dans Jira mais dont le
-  bilan n'est pas fait ; et, s'il y a des hypothèses, la ligne
-  « Expériences » : nombre en cours, à tester d'abord, et alertes).
+  bilan n'est pas fait ; et, s'il y a des Test Cards, la ligne
+  « Expériences » : nombre en cours, à lancer, et alertes).
 - Cliquez sur une clé pour ouvrir le détail du ticket, sur une fiche
   pour l'ouvrir dans Discovery, ou sur le bouton d'un bloc pour aller à
   l'onglet correspondant (« + Nouvelle fiche » est dans le bloc Discovery ;
@@ -870,48 +869,81 @@ STORY MAP
   livraison : elle revient dans la grille comme avant.
 
 DISCOVERY
-- Fiches de cadrage d'une opportunité, avant qu'elle n'existe dans Jira :
-  titre, énoncé du problème, persona, job à accomplir (Quand… / je veux… /
-  afin de…), résultat visé, solution retenue, comportements attendus,
-  hors périmètre, critères de succès (un par ligne) et statut (à explorer,
-  en test, validée, abandonnée). « + Nouvelle fiche » ; la saisie est
-  enregistrée au fil de la frappe.
-- Aide : « Comment ça marche ? », en haut de l'onglet, explique
-  chaque partie de la fiche (à quoi elle sert, comment la remplir, un
-  exemple « Bon / À éviter », ce qu'elle devient ensuite), avec un
-  sommaire rangé par étape (Démarrer, Cadrer, Valider, Passer à Jira,
-  Repères), un exemple complet (paiement fractionné) et les erreurs
-  courantes. Le petit « ? » à côté du titre d'une partie ouvre
-  directement sa section ; « Suivant » passe à la suivante ; Échap ferme
-  la fenêtre. La section « Hypothèses » mène à l'aide détaillée des
-  hypothèses, qui ramène au mode d'emploi. Laissez la souris sur un champ
-  pour voir la question à vous poser.
-- Se repérer dans une fiche longue : un clic sur une étape du parcours
-  (1 Cadrer, 2 Valider, 3 Créer dans Jira, 4 Découper, 5 Mesurer) fait
-  défiler jusqu'à la partie concernée. En haut de la fiche, une barre
-  reste visible pendant le défilement : ses liens (Problème, Job,
-  Résultat, Solution, Comportements, Critères, Entretiens, Hypothèses,
-  Décisions, Delivery, Bilan) mènent à chaque partie, celle à l'écran est
-  mise en évidence, et « Copier pour Jira » et « Découper » y sont
-  toujours à portée de main. Sur un petit écran, la liste des parties se
-  déplie avec le bouton de gauche de la barre.
+- Une fiche = une hypothèse, suivie dans deux onglets de la fiche, d'après
+  la Test Card et la Learning Card de Strategyzer. « + Nouvelle fiche »
+  crée une fiche avec sa Test Card vide ; la saisie est enregistrée au fil
+  de la frappe. Un titre (l'opportunité) et un statut (à explorer, en
+  test, validée, abandonnée) sont en haut de la fiche, avec le bouton
+  « Découper ».
+- 1 · Test Card (la fiche s'ouvre dessus) : nom du test, échéance,
+  responsable et début du test (le test passe « En cours » dans l'onglet
+  Expériences), puis quatre phrases à compléter : « Nous pensons que… »
+  (l'hypothèse), « Pour le vérifier, nous allons… » (l'expérience ; le
+  coût et la fiabilité des données se notent en boutons Faible / Moyen /
+  Élevé, facultatifs ; un second clic sur le choix actif l'enlève), « Et
+  nous mesurerons… » et « Nous aurons raison si… » (le critère, fixé
+  AVANT le test). Sous l'hypothèse, « + Citer un entretien » (voir
+  ENTRETIENS). Prism vous alerte, sans rien bloquer, quand un test est
+  lancé sans critère de réussite, ou quand sa fin prévue est passée sans
+  verdict.
+- 2 · Learning Card : « J'ai les résultats : passer à la Learning Card »
+  (ou un clic sur l'onglet). L'hypothèse y est reprise en citation, non
+  modifiable (« Nous pensions que… », avec le critère rappelé), puis
+  « Nous avons observé… », « Nous en avons appris que… » et « Donc, nous
+  allons… », la date de l'apprentissage et le verdict (confirmée,
+  infirmée, non concluante ; la date du jour est proposée au premier
+  verdict). Les deux onglets se parcourent aussi aux flèches gauche et
+  droite du clavier (Début et Fin y vont directement).
+- En bas de la Learning Card : « Découper (INVEST)… » (bouton principal)
+  et « Copier pour Jira ». Le bloc « Décision » montre la dernière
+  décision de la fiche.
+- Contexte (facultatif) : section repliée sous les cartes. Elle contient
+  le reste du cadrage : énoncé du problème, persona, ce que la personne
+  cherche à faire (Quand… / je veux… / afin de…), résultat visé, solution
+  retenue, comportements attendus, hors périmètre, critères de succès (un
+  par ligne), entretiens rattachés et clé Jira du ticket. C'est elle qui
+  alimente « Copier pour Jira » et le texte envoyé au découpage INVEST :
+  sans comportements attendus, il n'y a rien à découper (le message vous
+  l'explique et déplie la section).
+- Fiches créées avant ce modèle : elles peuvent porter plusieurs
+  hypothèses. Un sélecteur « H1, H2… » apparaît alors au-dessus des cartes
+  et chaque hypothèse garde sa Test Card et sa Learning Card : rien n'est
+  perdu. « + Autre hypothèse » (pied de la Test Card) en ajoute une.
+  Le type, l'importance et la preuve de ces hypothèses ne s'affichent plus
+  (plus de matrice) mais restent dans la fiche, les sauvegardes et
+  l'export. Une fiche sans hypothèse invite à « Écrire la Test Card ».
+- La liste des fiches se filtre en Toutes / À tester / Appris (« Appris » :
+  fiches dont toutes les hypothèses ont leur verdict, validées ou
+  abandonnées, avec ce qu'on en a appris). Chaque fiche porte une seule
+  puce d'état : À cadrer (rien d'écrit), À tester, Test en cours, Appris,
+  Validée, Discovery terminée, Bilan fait ou Abandonnée ; la clé Jira et
+  le nombre d'entretiens sont du texte discret.
+- Aide : « Comment ça marche ? », en haut de l'onglet (et de l'onglet
+  Expériences), ouvre une seule fenêtre « Test Card et Learning Card » :
+  pourquoi, la Test Card, la Learning Card, un exemple (le badge
+  « vérifié »), l'après (statut, découpage, Copier pour Jira), le contexte,
+  plusieurs hypothèses, entretiens et export, erreurs courantes. Échap
+  ferme la fenêtre. Laissez la souris sur un champ pour voir la question à
+  vous poser.
+- Un clic sur une étape du parcours (1 Tester, 2 Valider, 3 Créer dans
+  Jira, 4 Découper, 5 Mesurer) mène à la partie concernée : la Test Card,
+  la Learning Card, la clé Jira (le contexte se déplie) ou le bilan.
 - Comportements attendus : ce que l'utilisateur pourra faire, un par
   ligne, avec un acteur et une action (« Le client doit pouvoir choisir le
   nombre d'échéances », « Le système doit afficher l'échéancier »). C'est
   ce que le découpage INVEST transforme en User Stories : sans IA, le
   moteur local ne trouve rien dans une fiche qui n'en contient pas.
 - La sortie d'une fiche est une Feature dans Jira (ou un Epic : voir
-  ci-dessous). Un parcours en haut de
-  l'onglet montre où en est la fiche sélectionnée : 1 Cadrer, 2 Valider
-  (statut « Validée »), 3 Créer dans Jira (clé de la Feature saisie),
-  4 Découper en User Stories (découpage rattaché). Les étapes faites sont
-  en vert ; une étape sautée alors qu'une suivante est faite est en orange
-  (« à compléter », non bloquant).
+  ci-dessous). Un parcours en haut de l'onglet montre où en est la fiche
+  sélectionnée : 1 Tester, 2 Valider (statut « Validée »), 3 Créer dans
+  Jira (clé de la Feature saisie), 4 Découper (découpage rattaché). Les
+  étapes faites sont en vert ; une étape sautée alors qu'une suivante est
+  faite est en orange (« à compléter », non bloquant).
 - Discovery terminée : quand la fiche est « Validée », a sa clé Jira et
   a été découpée (une analyse menée jusqu'au bout, un simple clic sur
   « Découper en User Stories » ne suffit pas), toute la frise est verte
-  et la fiche porte la pastille « Discovery terminée » dans la liste. Une
-  fiche découpée mais incomplète n'a pas la pastille : la ligne sous la
+  et la fiche porte la puce « Discovery terminée » dans la liste. Une
+  fiche découpée mais incomplète n'a pas cette puce : la ligne sous la
   frise et le message de fin du découpage disent ce qui manque. La fiche
   reste terminée même si son analyse est retirée plus tard des analyses
   enregistrées (30 au plus).
@@ -921,58 +953,35 @@ DISCOVERY
   après livraison » sous la clé Jira. Pour chaque critère de succès de
   la fiche : la valeur mesurée, le verdict (atteint, partiel, non
   atteint) et la date (celle du jour est proposée au premier verdict).
-  Quand chaque critère a son verdict, la fiche porte la pastille « Bilan
+  Quand chaque critère a son verdict, la fiche porte la puce « Bilan
   fait ». Le bilan suit le texte des critères : un critère ajouté ou
   réécrit est à mesurer, un critère retiré garde sa mesure s'il revient.
   Sans clé Jira, ou si le ticket n'est pas (encore) terminé dans le
   backlog lu, rien n'apparaît : pas de bilan à la main. Un bilan déjà
   commencé reste affiché si le ticket n'est plus lu. Rien n'est écrit
   dans Jira ; « Discovery terminée » ne change pas.
-- Hypothèses et expériences : « + Hypothèse » ajoute une hypothèse
-  (« Nous pensons que… ») avec son type (désirabilité, viabilité,
-  faisabilité, utilisabilité), son importance, la preuve dont vous
-  disposez, puis son expérience : méthode, critère de succès fixé avant
-  de la lancer, résultat observé et verdict (à tester, confirmée,
-  infirmée, non concluante). Une matrice importance × preuve range les
-  hypothèses ; « À tester d'abord » regroupe les importantes encore peu
-  prouvées.
-  Chaque expérience a aussi son « Début de l'expérience » et sa « Fin
-  prévue » (la fin ne peut pas précéder le début). Prism vous alerte,
-  sur la carte de l'hypothèse et dans l'onglet Expériences, quand une
-  expérience est lancée sans critère de succès, ou quand sa fin prévue
-  est passée sans verdict ; rien n'est bloqué.
-  Learning card : une fois le verdict rendu, deux champs apparaissent,
-  « Nous avons appris… » et « Donc nous allons… ».
-  « Comment ça marche ? », à côté du titre de la section, ouvre une aide
-  (pourquoi, types, bien écrire, matrice, test card, expérience, entretiens, effet sur
-  la fiche, exemple, erreurs courantes) ; Échap la ferme. La section
-  « Expérience » explique le suivi d'une expérience (dates, critère,
-  verdict, learning card) et mène à l'aide de l'onglet Expériences. Laissez la souris
-  sur « Importance », « Preuve actuelle » ou « Critère de succès » pour
-  voir la question à vous poser.
 - Décision : passer une fiche à « Validée » ou « Abandonnée » demande la
-  raison (obligatoire), la date et les hypothèses qui la justifient
-  (confirmées cochées d'office pour une validation, infirmées pour un
-  abandon). « Annuler » remet l'ancien statut. Si des hypothèses
-  importantes ne sont pas confirmées, Prism vous prévient sans bloquer.
-  Les décisions forment un journal sur la fiche ; le bouton
-  « Abandonnées : ce qu'on a appris » ne montre que les fiches
-  abandonnées, avec la raison de l'abandon.
-- « Copier pour Jira » (barre en haut de la fiche) : copie le titre de la fiche (première ligne, pour
+  raison (obligatoire) et la date ; « Annuler » remet l'ancien statut. Une
+  fiche « Validée » dont des Test Cards n'ont pas de verdict affiche
+  « N Test Card sans verdict » : Prism vous prévient sans bloquer. La
+  fiche n'affiche que la dernière décision ; les précédentes sont
+  conservées (et exportées). Une fiche à plusieurs hypothèses demande en
+  plus quelles hypothèses justifient la décision.
+- « Copier pour Jira » (bas de la Learning Card) : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
   à coller dans Jira, avec les hypothèses confirmées, leur résultat et
-  leur learning card (« Appris : … — Suite : … »).
+  leur enseignement (« Appris : … — Suite : … »).
   Prism ne crée pas la Feature : créez-la vous-même.
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
-- « Découper » (barre en haut de la fiche) : ouvre le découpage INVEST avec le texte
+- « Découper » (en-tête de la fiche, ou « Découper (INVEST)… » en bas de la Learning Card) : ouvre le découpage INVEST avec le texte
   de la fiche. Si la fiche a une clé Jira, la saisie commence par cette clé
   (le ticket est lu dans Jira, son titre s'affiche dans les listes) ; sinon
   c'est le titre de la fiche qui sert de titre. Le découpage obtenu reste
   attaché à la fiche par son identifiant (deux fiches ne se confondent
   jamais) : si vous la modifiez, le bouton le retrouve, avec le texte à
   jour pour le relancer.
-- « Clé Jira de la Feature » (ex. PAY-12), une fois la Feature créée : le
+- « Clé Jira du ticket Feature » (section Contexte ; ex. PAY-12), une fois la Feature créée : le
   détail de ce ticket affiche un lien « Cadrage Discovery » vers la fiche.
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
   la partager ; « Importer une fiche » ajoute une fiche exportée depuis
@@ -1053,7 +1062,7 @@ ENTRETIENS (menu Discovery)
   La fiche affiche alors le nombre d'entretiens (dans la liste des
   fiches) et leur liste (section « Entretiens », avec « + Nouvel
   entretien pour cette fiche », rattaché d'office).
-- Preuve d'une hypothèse : sur une hypothèse de la fiche, « + Citer un
+- Preuve d'une hypothèse : sous « Nous pensons que… » de la Test Card, « + Citer un
   entretien » ; l'hypothèse affiche « Étayée par P3, P7 ». Citer un
   entretien le rattache aussi à la fiche ; un clic sur un pseudonyme
   le retire des preuves. L'entretien liste les hypothèses qu'il étaye
@@ -1082,22 +1091,21 @@ ENTRETIENS (menu Discovery)
   fiche ni chez le fournisseur d'IA lors d'un découpage INVEST.
 
 EXPÉRIENCES (menu Discovery)
-- Les hypothèses de toutes vos fiches de cadrage, en quatre colonnes :
-  « À tester d'abord » (importantes, peu prouvées, pas encore lancées),
-  « En cours » (début de l'expérience saisi, verdict à rendre ; celles
-  dont la fin prévue est passée en premier), « Plus tard » (les autres
-  pas encore lancées) et « Tranchées » (verdict rendu, avec résultat et
-  learning card).
-- En haut, le nombre d'alertes : expériences lancées sans critère de
-  succès, fins prévues passées sans verdict.
+- Les Test Cards de toutes vos fiches de cadrage, en trois colonnes :
+  « À lancer » (Test Card écrite, pas de début de test saisi), « En
+  cours » (début saisi, verdict à rendre ; celles dont la fin prévue est
+  passée en premier) et « Apprises » (verdict rendu, avec résultat et
+  Learning Card). Une Test Card encore vide n'est pas reprise.
+- En haut, le nombre d'alertes : tests lancés sans critère de réussite,
+  fins prévues passées sans verdict.
 - L'onglet ne fait qu'afficher : tout se saisit dans la fiche. Le nom de
-  la fiche, sur chaque carte, ouvre la fiche sur ses hypothèses.
+  la fiche, sur chaque carte, ouvre la fiche sur la Test Card (ou sur la
+  Learning Card si le verdict est rendu). Sans Test Card, l'onglet vous
+  dit quoi faire.
 - Les fiches abandonnées ne sont pas reprises. Le contenu des entretiens
   n'apparaît jamais dans cet onglet. Rien n'est envoyé à Jira ni à l'IA.
-- « Comment ça marche ? », en haut de l'onglet, ouvre son aide : à quoi
-  sert le tableau, les colonnes et ce qui fait passer de l'une à l'autre,
-  lancer une expérience, les alertes, le verdict et la learning card, où
-  tout se saisit, et un exemple. Échap la ferme.
+- « Comment ça marche ? », en haut de l'onglet, ouvre la même fenêtre
+  d'aide que la fiche (« Test Card et Learning Card »). Échap la ferme.
 
 DÉCOUPAGE INVEST (ex-Jira INVEST Splitter)
 - Transforme une Feature Jira (ou une description libre) en User Stories
