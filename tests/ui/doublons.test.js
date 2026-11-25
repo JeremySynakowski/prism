@@ -41,7 +41,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.disc-list [data-act="disc-new"]').click();
   ok('« + Nouvelle fiche » de la liste : deuxième fiche créée et titre focalisé', (await p.evaluate(() => S.discovery.length)) === 2 && await p.evaluate(() => document.activeElement.dataset.disc) === 'title');
   await p.fill('[data-disc="title"]', 'Relances de paiement');
-  await p.click('[data-act="disc-hyp-add"]'); await p.fill('[data-hyp="text"]', 'Nous pensons que les clients oublient de payer');
+  await p.click('.tc-more > summary'); await p.click('[data-act="disc-hyp-add"]'); await p.fill('[data-hyp="text"]', 'Nous pensons que les clients oublient de payer');
   await p.screenshot({ path: SHOT + '/discovery.png' });
 
   // Entretiens

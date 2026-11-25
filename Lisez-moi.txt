@@ -886,6 +886,12 @@ DISCOVERY
   ENTRETIENS). Prism vous alerte, sans rien bloquer, quand un test est
   lancé sans critère de réussite, ou quand sa fin prévue est passée sans
   verdict.
+- Dates : sous chaque champ de date (échéance, début du test, date de
+  l'apprentissage), la date est écrite en toutes lettres (« jeudi 3
+  décembre 2026 »), pour ne pas confondre jour et mois avec le format
+  MM/JJ/AAAA du sélecteur. Sur un écran de moins de 1 400 px, les quatre
+  champs de la Test Card se rangent deux par deux : le nom du test n'est
+  plus tronqué.
 - 2 · Learning Card : « J'ai les résultats : passer à la Learning Card »
   (ou un clic sur l'onglet). L'hypothèse y est reprise en citation, non
   modifiable (« Nous pensions que… »), précédée du critère fixé avant le
@@ -897,10 +903,12 @@ DISCOVERY
   « Validée »… » : la décision habituelle s'ouvre (raison demandée), rien
   n'est validé tout seul. Les deux onglets se parcourent aussi aux flèches gauche et
   droite du clavier (Début et Fin y vont directement).
-- En bas de la Learning Card : « Découper (INVEST)… » (bouton principal)
-  et « Copier pour Jira ». Le bloc « Décision » montre la dernière
-  décision de la fiche. Tant que le contexte est vide, « Découper » est
-  grisé (la raison s'affiche au survol ; un clic l'explique et déplie le
+- En bas de la Learning Card : l'état du découpage (« Pas encore
+  découpée en User Stories », ou date et nombre d'US) et « Copier pour
+  Jira ». Un seul bouton « Découper » existe, dans l'en-tête de la fiche
+  (toujours visible, quelle que soit la carte). Le bloc « Décision »
+  montre la dernière décision de la fiche. Tant que le contexte est vide,
+  « Découper » est grisé (la raison s'affiche au survol ; un clic l'explique et déplie le
   contexte) et se réactive dès que vous saisissez le contexte.
 - Contexte (facultatif) : section repliée sous les cartes. Elle contient
   le reste du cadrage : énoncé du problème, persona, ce que la personne
@@ -913,7 +921,8 @@ DISCOVERY
 - Fiches créées avant ce modèle : elles peuvent porter plusieurs
   hypothèses. Un sélecteur « H1, H2… » apparaît alors au-dessus des cartes
   et chaque hypothèse garde sa Test Card et sa Learning Card : rien n'est
-  perdu. « + Autre hypothèse » (pied de la Test Card) en ajoute une.
+  perdu. « Plus… » (pied de la Test Card) propose « + Autre hypothèse » et
+  « Supprimer l'hypothèse », à l'écart du bouton « J'ai les résultats ».
   Le type, l'importance et la preuve de ces hypothèses ne s'affichent plus
   (plus de matrice) mais restent dans la fiche, les sauvegardes et
   l'export. Une fiche sans hypothèse invite à « Écrire la Test Card »
@@ -985,7 +994,7 @@ DISCOVERY
   Prism ne crée pas la Feature : créez-la vous-même.
   Tant que la fiche n'est pas « Validée », un avertissement le rappelle,
   sans empêcher la copie ni le découpage.
-- « Découper » (en-tête de la fiche, ou « Découper (INVEST)… » en bas de la Learning Card) : ouvre le découpage INVEST avec le texte
+- « Découper » (en-tête de la fiche) : ouvre le découpage INVEST avec le texte
   de la fiche. Si la fiche a une clé Jira, la saisie commence par cette clé
   (le ticket est lu dans Jira, son titre s'affiche dans les listes) ; sinon
   c'est le titre de la fiche qui sert de titre. Le découpage obtenu reste
@@ -1064,8 +1073,9 @@ ENTRETIENS (menu Discovery)
   suivant), date, segment (ex. « Client particulier, panier > 300 € »),
   citations marquantes, douleurs, besoins et opportunités repérées (une
   par ligne). La liste de gauche, de la plus récente à la plus ancienne,
-  ouvre un entretien.
-- IMPORTANT : utilisez un pseudonyme et un segment, jamais le nom,
+  ouvre un entretien. Sans entretien, l'onglet explique à quoi il sert
+  et propose « + Nouvel entretien ».
+- IMPORTANT (rappel en une ligne sous le titre de l'onglet) : utilisez un pseudonyme et un segment, jamais le nom,
   l'adresse e-mail ou l'entreprise du participant. Les entretiens
   partent dans les sauvegardes et la synchronisation entre postes.
   Rien n'est envoyé à Jira ni au fournisseur d'IA.
@@ -1109,9 +1119,12 @@ EXPÉRIENCES (menu Discovery)
   Learning Card). Une Test Card encore vide n'est pas reprise.
 - En haut, le nombre d'alertes : tests lancés sans critère de réussite,
   fins prévues passées sans verdict.
-- L'onglet ne fait qu'afficher : tout se saisit dans la fiche. Le nom de
-  la fiche, sur chaque carte, ouvre la fiche sur la Test Card (ou sur la
-  Learning Card si le verdict est rendu). Sans Test Card, l'onglet vous
+- L'onglet ne fait qu'afficher : tout se saisit dans la fiche. Toute la
+  carte est cliquable (« Ouvrir la Test Card › ») et ouvre la fiche sur la
+  Test Card (ou sur la Learning Card si le verdict est rendu) ; le nom de
+  la fiche reste le bouton du clavier. Un test dont la fin prévue est
+  passée porte un badge « Échéance dépassée ». Une colonne vide (souvent
+  « À lancer ») se réduit pour laisser la place aux autres. Sans Test Card, l'onglet vous
   dit quoi faire.
 - Les fiches abandonnées ne sont pas reprises. Le contenu des entretiens
   n'apparaît jamais dans cet onglet. Rien n'est envoyé à Jira ni à l'IA.

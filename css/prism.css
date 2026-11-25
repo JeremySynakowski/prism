@@ -621,7 +621,7 @@ table.grid th.th-help { text-decoration: underline dotted; text-underline-offset
 .disc-path li:has(> .disc-step):hover { border-color: var(--accent); }
 .disc-hyp-alert { margin: 6px 0 0; padding: 4px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font-size: var(--t-sm); }
 /* Onglet Expériences : trois colonnes, une seule en petit écran */
-.exp-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.exp-board { display: grid; grid-template-columns: var(--exp-cols, repeat(3, minmax(0, 1fr))); gap: 12px; }
 .exp-col { background: var(--panel2); border-radius: 10px; padding: 10px; min-width: 0; }
 .exp-col h3 { margin: 0; font-size: var(--t-lg); }
 .exp-col > small { display: block; margin-bottom: 8px; }
@@ -637,6 +637,21 @@ table.grid th.th-help { text-decoration: underline dotted; text-underline-offset
 .exp-l { margin: 2px 0; font-size: var(--t-sm); }
 .exp-alert { margin: 6px 0 0; padding: 4px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font-size: var(--t-sm); }
 @media (max-width: 900px) { .exp-board { grid-template-columns: 1fr; } }
+/* Carte d'expérience cliquable (toute la carte ouvre la fiche), badge d'échéance dépassée */
+.exp-card[data-act] { cursor: pointer; }
+.exp-card[data-act]:hover { border-color: var(--accent); background: var(--accent-soft); }
+.exp-late { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font-size: var(--t-xs); font-weight: 600; }
+.exp-go { margin: 6px 0 0; font-size: var(--t-xs); color: var(--accent); text-align: right; }
+/* Note de confidentialité des entretiens : une ligne dense, pas un bloc */
+.warnbox.warn-compact { padding: 6px 12px; font-size: var(--t-sm); margin-bottom: 0; }
+/* Date saisie en toutes lettres, sous le champ ; pied de la Test Card : menu « Plus… » */
+.f-date { display: block; min-height: 1.3em; margin-top: 2px; color: var(--muted); font-size: var(--t-xs); }
+.tc-more { position: relative; }
+.tc-more > summary { list-style: none; cursor: pointer; }
+.tc-more > summary::-webkit-details-marker { display: none; }
+.tc-more-pop { position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; min-width: 190px; }
+.tc-more-pop .btn { justify-content: flex-start; width: 100%; }
+@media (max-width: 1400px) { .tc-meta:not(.tc-meta2) { grid-template-columns: 1fr 1fr; } }
 .disc-hc { display: inline-block; border-radius: 999px; font-size: var(--t-2xs); padding: 1px 8px; margin: 2px 4px 0 0; font-weight: 600; background: var(--panel2); color: var(--muted); }
 .disc-hc.v-confirmed { background: var(--ok-soft); color: var(--ok); }
 .disc-hc.v-refuted { background: var(--danger-soft); color: var(--danger); }

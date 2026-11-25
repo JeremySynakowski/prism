@@ -180,7 +180,7 @@ const ACT = {
   'disc-guide': a => discHelp(a.dataset.sec),
   'disc-go': a => discGo(a.dataset.part),
   'disc-filter': a => { DISC.list = a.dataset.v; render(); const b = $(`.disc-filter [data-v="${a.dataset.v}"]`); if (b) b.focus(); },
-  'exp-open': a => expOpen(a.dataset.id, a.dataset.hid),
+  'exp-open': a => { if (a.tagName === 'ARTICLE' && String(window.getSelection())) return; expOpen(a.dataset.id, a.dataset.hid); },   // carte entière cliquable, sauf pendant une sélection de texte
   'itw-new': a => itwNew(a.dataset.fiche),
   'itw-sel': a => { ITW.sel = a.dataset.id; render(); },
   'itw-del': () => itwDelete(),

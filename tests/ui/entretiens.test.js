@@ -38,6 +38,10 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Aucun entretien : message et bouton', (await p.textContent('#view')).includes('Aucun entretien') && await p.locator('[data-act="itw-new"]').count() >= 1);
   const warn = await txt('#itw-warn');
   ok('Avertissement : pseudonyme, pas de données personnelles, sauvegardes et synchronisation', warn.includes('pseudonyme') && warn.includes('données personnelles') && warn.includes('sauvegardes') && warn.includes('synchronisation'), warn);
+  ok('État vide : dit à quoi sert un entretien et quoi faire ensuite', (await txt('#view .empty')).includes('Après chaque entretien') && (await txt('#view .empty')).includes('preuve d’une hypothèse'));
+  ok('Avertissement compact (une seule ligne de texte, pas un bloc) et bouton d’aide à la taille de celui de Discovery', await p.locator('#itw-warn.warn-compact').count() === 1 && (await p.locator('#itw-warn').boundingBox()).height < 60
+    && await p.locator('#view .disc-help-btn.small').count() === 0);
+  ok('En-tête raccourci : moins de 330 caractères de présentation', (await txt('.page-head-sub')).length < 330, String((await txt('.page-head-sub')).length));
   ok('Aucune donnée envoyée à l’IA ni à Jira (texte de l’onglet)', (await p.textContent('#view')).includes('Rien n’est envoyé à Jira ni au fournisseur d’IA'));
 
   // 2. Deux fiches de cadrage, avec une hypothèse sur la première
