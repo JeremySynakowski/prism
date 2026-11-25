@@ -12,7 +12,8 @@ for t in "${@:-po.test.js invest.test.js discovery.test.js refinement.test.js pr
   for f in $t; do
     port="${PRISM_TEST_PORT:-$(free_port)}"
     python3 -I "$DIR/mock-server.py" "$ROOT" "$port" & pid=$!
-    sleep 1
+    # Attend que le faux serveur écoute (10 s au plus) au lieu d'une pause fixe d'une seconde
+    for _ in $(seq 100); do (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && break; sleep 0.1; done
     PRISM_TEST_PORT="$port" node "$DIR/$f" || status=1
     kill $pid 2>/dev/null; wait $pid 2>/dev/null
   done
