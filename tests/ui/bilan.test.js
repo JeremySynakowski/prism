@@ -20,7 +20,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const cur = () => p.evaluate(() => discCur());
-  const pathStates = () => p.$$eval('.disc-path li', l => l.map(x => x.classList.contains('done') ? 'done' : x.classList.contains('todo') ? 'todo' : x.classList.contains('on') ? 'on' : '').join(','));
+  const pathStates = () => p.$$eval('.disc-path li:not(.idle)', l => l.map(x => x.classList.contains('done') ? 'done' : x.classList.contains('todo') ? 'todo' : x.classList.contains('on') ? 'on' : '').join(','));
   // Fiche de la liste par son titre exact ; pastille « Bilan fait » de cette fiche
   const item = name => p.locator('.disc-item', { has: p.locator('.disc-t', { hasText: new RegExp('^' + name + '$') }) });
   const pill = name => item(name).locator('.disc-st.bilan');
@@ -50,14 +50,14 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   await p.fill('[data-disc="title"]', 'Tableau de bord des ventes');
   await openCtx(); await p.fill('[data-disc=\"problem\"]', 'Les gestionnaires ne voient pas leurs ventes du jour.');
   await openCtx(); await p.fill('[data-disc=\"success\"]', 'Temps d’affichage < 2 s\nAdoption : 60 % des gestionnaires\n<img src=x onerror="window.__bil=1">Critère piégé');
-  ok('Sans ticket lié : parcours en 4 étapes, pas de bilan', await p.locator('.disc-path li').count() === 4 && await p.locator('#disc-bilan').count() === 0);
+  ok('Sans ticket lié : parcours en 4 étapes, pas de bilan', await p.locator('.disc-path li:not(.idle)').count() === 4 && await p.locator('#disc-bilan').count() === 0);
   // 2. Ticket lié mais en cours : rien de plus
   await key('PAY-10');
-  ok('Ticket lié en cours : toujours 4 étapes, pas de bilan', await p.locator('.disc-path li').count() === 4 && await p.locator('#disc-bilan').count() === 0
+  ok('Ticket lié en cours : toujours 4 étapes, pas de bilan', await p.locator('.disc-path li:not(.idle)').count() === 4 && await p.locator('#disc-bilan').count() === 0
     && (await pathStates()) === 'done,todo,done,on', await pathStates());
   // Ticket lié absent du backlog lu : rien, sans erreur
   await key('ZZZ-9');
-  ok('Ticket absent du backlog lu : pas de bilan, pas d’erreur', await p.locator('.disc-path li').count() === 4 && await p.locator('#disc-bilan').count() === 0 && !errors.length);
+  ok('Ticket absent du backlog lu : pas de bilan, pas d’erreur', await p.locator('.disc-path li:not(.idle)').count() === 4 && await p.locator('#disc-bilan').count() === 0 && !errors.length);
   await tab('home');
   ok('Accueil : pas de ligne « livrés sans bilan » sans ticket terminé', await p.locator('#home-bilan').count() === 0);
 

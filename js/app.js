@@ -160,6 +160,7 @@ const ACT = {
   'disc-del': () => discDelete(),
   'disc-copy': () => discCopy(),
   'disc-cut': () => discCut(),
+  'disc-validate': () => discValidate(),
   'disc-open': a => discOpen(a.dataset.id),
   'disc-export': () => discExport(),
   'disc-import': () => $('#file-disc').click(),

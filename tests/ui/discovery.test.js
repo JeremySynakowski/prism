@@ -26,7 +26,7 @@ const log = readLog;
   const closeCut = () => p.evaluate(() => { const k = discCur().analysisKey; if (!ivcOpenFor(k)) S.invClosed.unshift({ id: uid(), featureKey: k, title: '', at: new Date().toISOString(), reopenedAt: '', stories: [], rejectedByQuality: [], requirements: [], coverage: [] }); save(); render(); });
   const pathOn = async () => (await p.locator('.disc-path li.on').count()) === 1 ? (await p.textContent('.disc-path li.on')).trim() : '';
   // État de chaque étape du parcours : done (faite), todo (sautée, à compléter), on (prochaine à faire), '' (à venir)
-  const pathStates = () => p.$$eval('.disc-path li', l => l.map(x => x.classList.contains('done') ? 'done' : x.classList.contains('todo') ? 'todo' : x.classList.contains('on') ? 'on' : '').join(','));
+  const pathStates = () => p.$$eval('.disc-path li:not(.idle)', l => l.map(x => x.classList.contains('done') ? 'done' : x.classList.contains('todo') ? 'todo' : x.classList.contains('on') ? 'on' : '').join(','));
   const pill = name => p.locator('.disc-item', { hasText: name }).locator('.disc-st.done');
   const pathEnd = async () => (await p.locator('#disc-end').count()) ? (await p.textContent('#disc-end')).trim() : '';
   // Contexte (facultatif) : replié par défaut ; les rubriques du cadrage se saisissent une fois déplié
@@ -58,7 +58,7 @@ const log = readLog;
   await tab('discovery');
   const pathTxt = await p.locator('.disc-path li').allTextContents();
   const accroche = (await p.textContent('#view .sub')).trim();
-  ok('Parcours en 4 étapes et accroche courte de l’onglet', (await p.locator('.disc-path li').count()) === 4
+  ok('Parcours en 4 étapes et accroche courte de l’onglet', (await p.locator('.disc-path li').count()) === 5
     && ['Tester', 'Valider', 'Créer dans Jira', 'Découper'].every((t, i) => pathTxt[i].includes(t))
     && accroche === 'Formulez une hypothèse, testez-la, retenez ce que vous avez appris, puis préparez le ticket Feature de Jira.', pathTxt.join(' | ') + ' / ' + accroche);
   ok('Aucune fiche : étapes non cliquables, pas de barre de repères', await p.locator('.disc-path [data-act="disc-go"]').count() === 0 && await p.locator('.disc-nav').count() === 0);
@@ -216,7 +216,7 @@ const log = readLog;
   // Fiche ancienne, sans job, statut ni clé : s'affiche sans erreur
   await p.evaluate(() => { S.discovery.push({ id: 'ancienne', title: 'Ancienne fiche', problem: 'Un problème' }); render(); });
   await p.locator('.disc-item', { hasText: 'Ancienne fiche' }).click();
-  ok('Fiche ancienne affichée (étape ①, avertissement)', (await pathOn()).includes('Tester') && await p.locator('#disc-warn').count() === 1);
+  ok('Fiche ancienne sans Test Card : étape ①, une seule invitation, sans l’avertissement « pas encore validée »', (await pathOn()).includes('Tester') && await p.locator('#disc-nocard').count() === 1 && await p.locator('#disc-warn').count() === 0 && await p.locator('.tc-cta [data-act="disc-copy"]').count() === 1);
   await copyJira();
   ok('Fiche ancienne : copie avec son titre', (await clip()).startsWith('Ancienne fiche\n\nProblème'));
   await p.evaluate(() => { S.discovery = S.discovery.filter(f => f.id !== 'ancienne'); DISC.sel = null; save(); render(); });
@@ -324,7 +324,7 @@ const log = readLog;
   ok('Learning Card : ① Nous pensions que…, ② Nous avons observé…, ③ Nous en avons appris que…, ④ Donc, nous allons…', ['Nous pensions que…', 'Nous avons observé…', 'Nous en avons appris que…', 'Donc, nous allons…'].every((t, i) => lcLabels[i].startsWith(t)), lcLabels.join(' | '));
   ok('Learning Card : citation de l’hypothèse, non modifiable', (await p.textContent('#disc-quote')).includes('un badge « vérifié » augmentera') && await p.locator('#disc-quote input, #disc-quote textarea, #disc-quote [contenteditable]').count() === 0
     && await p.locator('#disc-panel-learn [data-hyp="text"]').count() === 0);
-  ok('Learning Card : critère rappelé, date et verdict', (await p.textContent('#disc-panel-learn .tc-crit')).includes('au moins deux fois') && await p.locator('#disc-panel-learn [data-hyp="learnedOn"]').count() === 1
+  ok('Learning Card : critère rappelé, date et verdict', (await p.textContent('#disc-crit')).includes('au moins deux fois') && await p.locator('#disc-panel-learn [data-hyp="learnedOn"]').count() === 1
     && (await p.locator('#disc-panel-learn [data-k="verdict"]').allTextContents()).join('|') === 'Confirmée|Infirmée|Non concluante');
   await p.keyboard.press('ArrowLeft');
   await p.fill('[data-hyp="text"]', 'un badge « vérifié » augmentera le nombre de fans inscrits, vraiment');
@@ -350,7 +350,7 @@ const log = readLog;
   // Fiche sans contexte : rien à découper, mais la fiche l'explique et déplie le contexte
   await p.evaluate(() => { $('#disc-ctx').open = false; });
   await p.waitForFunction(() => DISC.ctx === false);
-  await p.click('.disc-cut-btn');
+  await p.click('.disc-cut-btn', { force: true });
   await p.waitForSelector('#toast .err:has-text("Rien à découper")');
   ok('Découper sans contexte : message précis, contexte déplié, on reste sur la fiche', await p.evaluate(() => $('#disc-ctx').open) && await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1);
   await p.evaluate(() => { $('#toast').innerHTML = ''; });
@@ -507,6 +507,60 @@ const log = readLog;
   await p.click('#disc-panel-test [data-act="disc-hyp-del"]'); await confirm();
   ok('Hypothèse supprimée : la fiche reste', (await p.evaluate(() => S.discovery[0].hypotheses.length)) === 0 && await p.locator('#disc-nocard').count() === 1);
   await p.evaluate(() => { S.discovery = S.discovery.filter(f => f.id !== 'vieille'); DISC.sel = null; save(); render(); });
+
+  // 12 bis. Frise fidèle, fiche sans contexte, Learning Card dans l'ordre du travail
+  const seed = (extra, hyp) => p.evaluate(([e, h]) => {
+    S.discovery = [Object.assign({ id: 'fz', title: 'Fiche frise', status: 'test', jiraKey: '', analysisKey: '', problem: '', behaviors: '', decisions: [],
+      hypotheses: [Object.assign({ id: 'hz', text: 'Les clients paieront en 3 fois', name: 'Test bouton', owner: '', method: 'Bouton factice', cost: '', reliab: '', metric: 'Clics', criterion: 'Au moins 3 % de clics',
+        result: '', learned: '', next: '', start: addDays(todayS(), -3), end: addDays(todayS(), 9), learnedOn: '', type: 'desir', importance: 'low', evidence: 'weak', verdict: 'open' }, h)] }, e)];
+    DISC.sel = 'fz'; DISC.hyp = null; DISC.tab = 'test'; DISC.ctx = false; DISC.list = 'all'; save(); render();
+  }, [extra, hyp || {}]);
+  const notes = () => p.$$eval('.disc-path li', l => l.map(x => x.querySelector('small').textContent));
+  await seed({ jiraKey: 'PAY-1' });
+  ok('Frise : test sans verdict mais ticket créé, « Tester » à compléter (plus de coche trompeuse), « Valider » aussi', (await pathStates()) === 'todo,todo,done,on' && (await notes())[0].startsWith('À compléter : test en cours jusqu’au'), (await pathStates()) + ' ' + (await notes()).join('|'));
+  ok('Frise : toujours cinq colonnes, « Mesurer » grisée et non cliquable sans ticket livré', await p.locator('.disc-path li').count() === 5 && await p.locator('.disc-path li.idle').count() === 1
+    && (await notes())[4] === 'Après la livraison du ticket' && await p.locator('.disc-path li.idle [data-act]').count() === 0);
+  ok('Frise : l’état est écrit (sous-texte) et lu (aria-label), l’étape à faire porte aria-current', (await p.getAttribute('.disc-path li:nth-child(1) [data-act="disc-go"]', 'aria-label')).startsWith('Étape 1, Tester : à compléter.')
+    && (await p.locator('.disc-path li[aria-current="step"]').count()) === 1 && (await p.locator('.disc-path li.todo').first().textContent()).includes('À compléter'));
+  await seed({}, { start: '' });
+  ok('Frise : Test Card écrite non lancée, « Test à lancer », étape ① à faire', (await notes())[0] === 'Test à lancer' && (await pathStates()) === 'on,,,');
+  await seed({ status: 'valid' }, { verdict: 'confirmed', learnedOn: '2026-11-04' });
+  ok('Frise : verdict rendu, « Tester » faite avec son verdict, ③ à faire', (await pathStates()) === 'done,done,on,' && (await notes())[0] === 'Verdict : Confirmée');
+  await seed({ status: 'drop' }, { verdict: 'refuted' });
+  ok('Frise : sous-texte du statut', (await notes())[1] === 'Statut : Abandonnée');
+
+  // Fiche sans contexte : « Découper » indisponible, avec la raison
+  await seed({});
+  ok('Sans contexte : « Découper » marqué indisponible, la raison en infobulle', await p.getAttribute('.disc-cut-btn', 'aria-disabled') === 'true' && (await p.getAttribute('.disc-cut-btn', 'title')).includes('Renseignez d’abord le contexte')
+    && await p.getAttribute('#disc-panel-learn [data-act="disc-cut"]', 'aria-disabled') === 'true');
+  await p.click('.disc-cut-btn', { force: true });
+  ok('Clic sans contexte : le message explique, on reste sur Discovery avec le contexte déplié', (await p.evaluate(() => tab)) === 'discovery' && await p.evaluate(() => $('#disc-ctx').open)
+    && await p.locator('#toast div:has-text("Rien à découper")').count() >= 1);
+  await p.fill('#disc-behaviors', 'Le client doit pouvoir payer en 3 fois');
+  ok('Contexte saisi : « Découper » redevient disponible sans redessiner', await p.getAttribute('.disc-cut-btn', 'aria-disabled') === null && (await p.getAttribute('.disc-cut-btn', 'title')) === 'Ouvrir le Découpage INVEST avec le texte de la fiche');
+  await p.fill('#disc-behaviors', '');
+  ok('Contexte vidé : « Découper » indisponible de nouveau', await p.getAttribute('.disc-cut-btn', 'aria-disabled') === 'true');
+  await p.evaluate(() => { S.discovery[0].hypotheses = []; render(); });
+  ok('Sans Test Card ni contexte : une seule invitation, ni bandeau ni avertissement', await p.locator('#disc-nocard').count() === 1 && await p.locator('.tc-cta, #disc-warn').count() === 0);
+
+  // Learning Card : critère, citation, faits, enseignement, décision, puis verdict et date ; proposition de validation
+  await seed({ behaviors: 'Le client doit pouvoir payer en 3 fois' }, { verdict: 'open' });
+  await p.click('#disc-tab-learn');
+  const order = await p.evaluate(() => ['#disc-crit', '#disc-quote', '[data-hyp="result"]', '[data-hyp="learned"]', '[data-hyp="next"]', '[data-act="disc-seg"][data-k="verdict"]', '#disc-decisions']
+    .map(q => { const e = $('#disc-panel-learn ' + q); return e ? e.getBoundingClientRect().top : -1; }));
+  ok('Learning Card : critère visible en tête, puis citation, faits, enseignement, décision à prendre, verdict (avec sa date), puis les décisions notées', order.every(y => y > 0) && order.every((y, i) => !i || y > order[i - 1]), order.join(' < '));
+  ok('Learning Card : le critère fixé avant le test est dans un encadré lisible', (await p.textContent('#disc-crit')).includes('Au moins 3 % de clics') && (await p.textContent('#disc-crit')).includes('Critère fixé avant le test'));
+  ok('Verdict encore ouvert : aucune proposition de validation', await p.locator('#disc-suggest').count() === 0);
+  await p.click('[data-act="disc-seg"][data-k="verdict"][data-v="confirmed"]');
+  ok('Verdict « Confirmée » : la fiche peut passer à « Validée » (proposition, statut inchangé)', await p.locator('#disc-suggest [data-act="disc-validate"]').count() === 1 && (await p.evaluate(() => S.discovery[0].status)) === 'test');
+  await p.click('#disc-suggest [data-act="disc-validate"]'); await p.waitForSelector('#disc-dec');
+  ok('La proposition ouvre la décision habituelle (raison demandée), rien n’est validé tout seul', (await p.textContent('#disc-dec')).includes('Validée') && (await p.evaluate(() => S.discovery[0].status)) === 'test');
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).click(); await p.waitForSelector('#disc-dec', { state: 'detached' });
+  ok('Annuler : statut inchangé, proposition toujours là', (await p.evaluate(() => S.discovery[0].status)) === 'test' && await p.locator('#disc-suggest').count() === 1);
+  await p.click('[data-act="disc-seg"][data-k="verdict"][data-v="refuted"]');
+  ok('Verdict « Infirmée » : pas de proposition', await p.locator('#disc-suggest').count() === 0);
+  await seed({ status: 'valid' }, { verdict: 'confirmed' }); await p.click('#disc-tab-learn');
+  ok('Fiche déjà validée : pas de proposition', await p.locator('#disc-suggest').count() === 0);
 
   // 13. Aide : une seule fenêtre « Test Card et Learning Card »
   ok('Aide : un seul bouton « Comment ça marche ? » dans le titre, plus d’aide des hypothèses ni de mode d’emploi séparés', await p.locator('.page-head-top [data-act="disc-guide"]').count() === 1

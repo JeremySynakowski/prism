@@ -611,6 +611,8 @@ table.grid th.th-help { text-decoration: underline dotted; text-underline-offset
 .disc-path li.done { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
 .disc-path li.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .disc-path li.todo { color: var(--warn); background: var(--warn-soft); border-color: var(--warn); border-style: dashed; }
+.disc-path li.idle { background: transparent; border-style: dotted; border-color: var(--line-strong); }
+.disc-path li.on small, .disc-path li.todo small { font-weight: 600; }
 .disc-end { margin: 8px 0 0; font-size: var(--t-sm); color: var(--warn); }
 .disc-end.ok { color: var(--ok); font-weight: 600; }
 /* Étape de la frise cliquable (fiche affichée) : mène à sa partie de la fiche, sans changer l'apparence de la carte */
@@ -711,6 +713,13 @@ table.grid th.th-help { text-decoration: underline dotted; text-underline-offset
 .tc-step > .f-input, .tc-step > .tc-quote { grid-column: 2; }
 .tc-quote { margin: 0; background: var(--panel2); border-left: 3px solid var(--line-strong); padding: 8px 10px; border-radius: 6px; font-size: var(--t-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
 .tc-crit { margin: 8px 0 0 38px; font-size: var(--t-sm); }
+/* Learning Card : le critère fixé avant le test, en vue ; verdict après les faits ; proposition de validation */
+.tc-crit-box { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--line-strong); border-left: 4px solid var(--accent); border-radius: 6px; background: var(--panel2); font-size: var(--t-sm); }
+.tc-crit-box b { font-size: var(--t-xs); color: var(--muted); font-weight: 600; }
+.tc-verdict { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tc-sugg { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); font-size: var(--t-sm); font-weight: 600; }
+.tc-sugg > span { flex: 1; min-width: 200px; }
+.disc-edit [data-act="disc-cut"][aria-disabled="true"] { background: transparent; border: 1px dashed var(--line-strong); color: var(--muted); font-weight: 400; cursor: not-allowed; filter: none; }
 .tc-card .itw-cite { margin: 6px 0 0 38px; }
 .tc-segs > div { display: flex; gap: 8px 18px; flex-wrap: wrap; }
 .tc-seg { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-xs); }
