@@ -888,15 +888,20 @@ DISCOVERY
   verdict.
 - 2 · Learning Card : « J'ai les résultats : passer à la Learning Card »
   (ou un clic sur l'onglet). L'hypothèse y est reprise en citation, non
-  modifiable (« Nous pensions que… », avec le critère rappelé), puis
-  « Nous avons observé… », « Nous en avons appris que… » et « Donc, nous
-  allons… », la date de l'apprentissage et le verdict (confirmée,
-  infirmée, non concluante ; la date du jour est proposée au premier
-  verdict). Les deux onglets se parcourent aussi aux flèches gauche et
+  modifiable (« Nous pensions que… »), précédée du critère fixé avant le
+  test, en encadré, puis « Nous avons observé… », « Nous en avons appris
+  que… » et « Donc, nous allons… », et enfin votre verdict (confirmée,
+  infirmée, non concluante) avec la date de l'apprentissage (la date du
+  jour est proposée au premier verdict). Quand l'hypothèse est confirmée
+  et que la fiche n'est ni validée ni abandonnée, Prism propose « Passer à
+  « Validée »… » : la décision habituelle s'ouvre (raison demandée), rien
+  n'est validé tout seul. Les deux onglets se parcourent aussi aux flèches gauche et
   droite du clavier (Début et Fin y vont directement).
 - En bas de la Learning Card : « Découper (INVEST)… » (bouton principal)
   et « Copier pour Jira ». Le bloc « Décision » montre la dernière
-  décision de la fiche.
+  décision de la fiche. Tant que le contexte est vide, « Découper » est
+  grisé (la raison s'affiche au survol ; un clic l'explique et déplie le
+  contexte) et se réactive dès que vous saisissez le contexte.
 - Contexte (facultatif) : section repliée sous les cartes. Elle contient
   le reste du cadrage : énoncé du problème, persona, ce que la personne
   cherche à faire (Quand… / je veux… / afin de…), résultat visé, solution
@@ -911,7 +916,9 @@ DISCOVERY
   perdu. « + Autre hypothèse » (pied de la Test Card) en ajoute une.
   Le type, l'importance et la preuve de ces hypothèses ne s'affichent plus
   (plus de matrice) mais restent dans la fiche, les sauvegardes et
-  l'export. Une fiche sans hypothèse invite à « Écrire la Test Card ».
+  l'export. Une fiche sans hypothèse invite à « Écrire la Test Card »
+  (seule invitation : le bandeau de copie et de découpage n'apparaît que
+  si le contexte de la fiche est rempli).
 - La liste des fiches se filtre en Toutes / À tester / Appris (« Appris » :
   fiches dont toutes les hypothèses ont leur verdict, validées ou
   abandonnées, avec ce qu'on en a appris). Chaque fiche porte une seule
@@ -936,9 +943,13 @@ DISCOVERY
 - La sortie d'une fiche est une Feature dans Jira (ou un Epic : voir
   ci-dessous). Un parcours en haut de l'onglet montre où en est la fiche
   sélectionnée : 1 Tester, 2 Valider (statut « Validée »), 3 Créer dans
-  Jira (clé de la Feature saisie), 4 Découper (découpage rattaché). Les
-  étapes faites sont en vert ; une étape sautée alors qu'une suivante est
-  faite est en orange (« à compléter », non bloquant).
+  Jira (clé de la Feature saisie), 4 Découper (découpage rattaché), puis
+  5 Mesurer, toujours présente mais grisée tant que le ticket n'est pas
+  livré. Chaque étape écrit son état (« Verdict : Confirmée », « Test en
+  cours jusqu'au 03/12/2026 », « Pas encore découpée »). « Tester » n'est
+  faite (vert, coche) que lorsqu'une Test Card a son verdict ; une étape
+  inachevée ou sautée alors qu'une suivante est faite est en orange
+  pointillé (« à compléter », non bloquant).
 - Discovery terminée : quand la fiche est « Validée », a sa clé Jira et
   a été découpée (une analyse menée jusqu'au bout, un simple clic sur
   « Découper en User Stories » ne suffit pas), toute la frise est verte

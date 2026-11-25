@@ -152,7 +152,7 @@ function discInput(el) {
   const f = discCur(), k = el.dataset.disc; if (!f || k === 'status') return;   // statut : à « change » (décision éventuelle)
   if (['when', 'want', 'so'].includes(k)) { f.job = f.job || {}; f.job[k] = el.value; const j = $('#disc-job'); if (j) j.textContent = discJob(f.job) || DISC_JOB_EMPTY; }
   else f[k] = el.value;
-  f.updated = Date.now(); saveSoon();
+  f.updated = Date.now(); saveSoon(); discCutPaint(f);
   if (k === 'title') { const t = $(`.disc-item[data-id="${CSS.escape(f.id)}"] .disc-t`); if (t) t.textContent = f.title || 'Sans titre'; }
 }
 function discChange(el) {
@@ -340,21 +340,32 @@ function discCardsHTML(f, h, i) {
   const dec = discDecHTML(f), n = discNoVerdict(f);
   const learn = `<section role="tabpanel" class="tc-card learn disc-learn-panel" id="disc-panel-learn" aria-labelledby="disc-tab-learn"${DISC.tab === 'learn' ? '' : ' hidden'}>
     <h3>Learning Card <span class="muted">· après le test</span></h3>
-    <div class="tc-meta tc-meta2"><div>${seg('verdict', 'Verdict', DISC_VERDICTS.slice(1), 'v-')}</div>${meta('learnedOn', 'Date de l’apprentissage', 'date')}</div>
+    ${String(h.criterion || '').trim() ? `<div class="tc-crit-box" id="disc-crit"><b>Critère fixé avant le test</b><span>${esc(h.criterion)}</span></div>` : '<p class="tc-hint tc-crit"><span class="muted">Aucun critère n’a été fixé dans la Test Card.</span></p>'}
     <div class="tc-step"><b>1</b><label>Nous pensions que…<small>repris de la Test Card, non modifiable</small></label><p class="tc-quote" id="disc-quote">${discQuoteHTML(h)}</p></div>
-    ${String(h.criterion || '').trim() ? `<p class="tc-hint tc-crit"><span class="muted">Critère fixé avant le test :</span> ${esc(h.criterion)}</p>` : ''}
     ${step(2, 'result', 'Nous avons observé…', 'les faits', 'ex. 5 inscrits sur 100 avec le badge, contre 4 sur 100 sans')}
     ${step(3, 'learned', 'Nous en avons appris que…', 'l’enseignement', 'ex. le badge coûte trop cher pour l’effet obtenu')}
     ${step(4, 'next', 'Donc, nous allons…', 'la décision', 'ex. chercher la vraie cause du peu de partage des offres')}
+    <div class="tc-meta tc-meta2 tc-verdict"><div>${seg('verdict', 'Votre verdict', DISC_VERDICTS.slice(1), 'v-')}</div>${meta('learnedOn', 'Date de l’apprentissage', 'date')}</div>
+    ${discSuggestHTML(f, h)}
     <div id="disc-hyp-warn-wrap">${f.status === 'valid' && n ? `<div class="warnbox" id="disc-hyp-warn">Fiche « Validée » avec ${esc(discNoVerdictTxt(n))}. Rien n’est bloqué ; vérifiez qu’elles ne remettent pas la décision en cause.</div>` : ''}</div>
     <h4 class="disc-h4">Décision</h4>${dec}
     ${discBandHTML(f)}</section>`;
   return `${tabs}${test}${learn}`;
 }
+// Verdict « Confirmée » rendu, plus aucune Test Card sans verdict, fiche ni validée ni abandonnée : proposition (non automatique) de passer la fiche à « Validée »
+const discSuggest = (f, h) => !!h && h.verdict === 'confirmed' && !['valid', 'drop'].includes(f.status) && discNoVerdict(f) === 0;
+const discSuggestHTML = (f, h) => !discSuggest(f, h) ? '' : `<div class="tc-sugg" id="disc-suggest"><span>${ico('check')} Hypothèse confirmée : la fiche peut passer à « Validée ».</span><button type="button" class="btn small" data-act="disc-validate" title="Passer la fiche à « Validée » : la raison de la décision vous sera demandée">Passer à « Validée »…</button></div>`;
+function discValidate() { const f = discCur(); if (f && f.status !== 'valid') discDecide(f, 'valid', $('#disc-status')); }
+// Le découpage a besoin de contexte : bouton marqué indisponible (aria-disabled, donc toujours focalisable) avec la raison en infobulle ; le clic l'explique
+const discCanCut = f => discSections(f).length > 0;
+const DISC_CUT_TIP = 'Ouvrir le Découpage INVEST avec le texte de la fiche';
+const DISC_CUT_NO = 'Renseignez d’abord le contexte de la fiche (au moins les comportements attendus) : le découpage en a besoin';
+const discCutAttrs = f => ` title="${esc(discCanCut(f) ? DISC_CUT_TIP : DISC_CUT_NO)}"${discCanCut(f) ? '' : ' aria-disabled="true"'}`;
+function discCutPaint(f) { $$('[data-act="disc-cut"]').forEach(b => { const ok = discCanCut(f); b.title = ok ? DISC_CUT_TIP : DISC_CUT_NO; if (ok) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); }); }
 // Avertissement « pas encore validée » et bandeau d'action : « Découper (INVEST)… » et « Copier pour Jira » (sous la Learning Card, ou sous l'invitation d'une fiche sans Test Card)
-function discBandHTML(f) {
-  return `${f.status !== 'valid' ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</p>` : ''}
-    <div class="tc-cta"><p id="disc-cutinfo">${discCutInfo(f)}</p><button type="button" class="btn primary" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">Découper (INVEST)…</button>
+function discBandHTML(f, quiet) {
+  return `${f.status !== 'valid' && !quiet ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</p>` : ''}
+    <div class="tc-cta"><p id="disc-cutinfo">${discCutInfo(f)}</p><button type="button" class="btn primary" data-act="disc-cut"${discCutAttrs(f)}>Découper (INVEST)…</button>
       <button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button></div>`;
 }
 function discCutInfo(f) {
@@ -521,35 +532,56 @@ function discCutKey(f) {
   return an && an.ficheId && an.ficheId !== f.id ? '' : f.analysisKey || '';
 }
 const discCutDone = f => !!discClosedFor(f);
-const discFacts = f => [false, f.status === 'valid', !!f.jiraKey, discCutDone(f)];
+// Test Cards réelles (non vides) : « Tester » est faite quand l'une a son verdict ; une fiche ancienne ou importée sans Test Card n'a rien à compléter de ce côté
+const discReal = f => discHyps(f).filter(h => !discHypBlank(h));
+const discTested = f => discReal(f).some(h => !discHypOpen(h));
+const discFacts = f => [discTested(f), f.status === 'valid', !!f.jiraKey, discCutDone(f)];
+// Étape 1 effective : faite par un verdict, ou rien à compléter (aucune Test Card réelle) alors qu'une étape suivante est faite
+const discFact0 = f => { const x = discFacts(f); return x[0] || (x.slice(1).some(Boolean) && !discReal(f).length); };
 // Étape la plus avancée réellement faite (1 à 4), 0 sans fiche
 function discStep(f) {
   if (!f) return 0;
-  const k = discFacts(f).lastIndexOf(true);
+  const x = discFacts(f); x[0] = discFact0(f);
+  const k = x.lastIndexOf(true);
   return k < 0 ? 1 : k + 1;
 }
 // Ce qui manque à une fiche découpée pour terminer sa Discovery (critère strict : Validée, clé Jira, découpage)
 const discMissing = f => [f.status !== 'valid' && 'statut « Validée »', !f.jiraKey && 'clé Jira du ticket ' + lvl1Label(), !discCutDone(f) && 'découpage à terminer'].filter(Boolean);
 const discDone = f => !!discCutKey(f) && !discMissing(f).length;
-// État de chaque étape : done (faite), todo (sautée alors qu'une suivante est faite : à compléter, non bloquant),
-// on (prochaine étape à faire), '' (à venir). L'étape 1 (Cadrer) est faite dès qu'une étape suivante l'est.
+// État de chaque étape : done (faite), todo (sautée ou inachevée alors qu'une suivante est faite : à compléter, non bloquant),
+// on (prochaine étape à faire), '' (à venir). Tester est faite dès qu'une Test Card a son verdict ; un test sans verdict reste « à compléter » si la suite est déjà engagée.
 function discStepStates(f) {
   if (!f) return ['', '', '', ''];
-  const n = discStep(f), facts = discFacts(f);
-  return facts.map((x, i) => i === 0 ? (n > 1 ? 'done' : 'on') : x ? 'done' : i + 1 < n ? 'todo' : n > 1 && i === n ? 'on' : '');
+  const x = discFacts(f), e0 = discFact0(f), later = x.slice(1).some(Boolean), last = Math.max(e0 ? 0 : -1, x.lastIndexOf(true));
+  return x.map((v, i) => i === 0 ? (e0 ? 'done' : later ? 'todo' : 'on') : v ? 'done' : i < last ? 'todo' : i === last + 1 ? 'on' : '');
+}
+// Texte d'état de chaque étape : ce qui est fait ou ce qui reste à faire (jamais la seule couleur)
+function discStepNote(f, i, st) {
+  const hs = discReal(f), tested = hs.filter(h => !discHypOpen(h)), run = hs.find(discHypRunning) || hs.find(h => discHypOpen(h));
+  const when = h => isDate(h.end) ? ` jusqu’au ${frDate(h.end)}` : '';
+  if (i === 0) return tested.length ? (hs.length > 1 ? `${tested.length} hypothèse${tested.length > 1 ? 's' : ''} tranchée${tested.length > 1 ? 's' : ''} sur ${hs.length}` : 'Verdict : ' + discLabel(DISC_VERDICTS, tested[0].verdict))
+    : !hs.length ? 'Test Card à écrire' : discHypRunning(run) ? 'Test en cours' + when(run) : 'Test à lancer';
+  if (i === 1) return f.status === 'valid' ? 'Fiche validée' : 'Statut : ' + discStatus(f.status);
+  if (i === 2) return f.jiraKey ? 'Ticket ' + f.jiraKey : 'Copier-coller, puis saisir la clé';
+  return discCutDone(f) ? 'Découpage terminé et figé' : discCutKey(f) ? 'Découpage lancé, à terminer' : 'Pas encore découpée';
 }
 function discPathHTML(f) {
   const st = discStepStates(f), an = f && discCutKey(f) && analysesOf(discCutKey(f)), miss = f ? discMissing(f) : [];
   const end = !f || !discCutKey(f) ? ''
     : discDone(f) ? `<p class="disc-end ok" id="disc-end">Discovery terminée${an ? ` : découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')}, ${an.stories.length} US` : ''}.</p>`
     : `<p class="disc-end" id="disc-end">Découpage ${discCutDone(f) ? 'terminé' : 'lancé'} ; reste à compléter : ${esc(miss.join(', '))}.</p>`;
-  // 5. Mesurer : seulement quand le ticket lié est livré (ou le bilan commencé) ; prochaine étape si aucune autre n'est en cours
+  // 5. Mesurer : toujours présente (cinq colonnes fixes), grisée tant que le ticket lié n'est pas livré ; prochaine étape si aucune autre n'est en cours
   const m = discMeasure(f), m5 = !m ? '' : discRevDone(f) ? 'done' : st.includes('on') ? '' : 'on';
-  // Fiche affichée : chaque étape est un bouton qui mène à sa partie de la fiche (DISC_STEP_PART)
-  const step = (i, cls, num, t, d) => { const in_ = `<b>${num}</b> ${esc(t)}<small>${esc(d)}</small>`;
-    return `<li class="${cls}">${f ? `<button type="button" class="disc-step" data-act="disc-go" data-part="${DISC_STEP_PART[i]}" title="Aller à la partie de la fiche : ${esc(t)}">${in_}</button>` : in_}</li>`; };
-  const fifth = m ? step(4, m5, m5 === 'done' ? ico('check', 'Faite') : stepNo(5), DISC_STEP5[0], m5 === 'done' ? 'Bilan fait' : DISC_STEP5[1]) : '';
-  return `<div class="disc-path-wrap"><ol class="disc-path${m ? ' n5' : ''}">${DISC_STEPS.map(([t, d], i) => step(i, st[i], st[i] === 'done' ? ico('check', 'Faite') : stepNo(i + 1), t, st[i] === 'todo' ? 'À compléter : ' + d.charAt(0).toLowerCase() + d.slice(1) : d)).join('')}${fifth}</ol>${end}</div>`;
+  const STATE = { done: 'faite', todo: 'à compléter', on: 'prochaine étape', '': 'à venir' };
+  // Fiche affichée : chaque étape est un bouton qui mène à sa partie de la fiche (DISC_STEP_PART) ; l'état est écrit en toutes lettres, pas seulement coloré
+  const step = (i, cls, num, t, d, note) => { const in_ = `<b>${num}</b> ${esc(t)}<small>${esc(d)}</small>`;
+    const aria = `Étape ${i + 1}, ${t} : ${note}. ${d}. Aller à la partie de la fiche`;
+    return `<li class="${cls}"${cls === 'on' ? ' aria-current="step"' : ''}>${f ? `<button type="button" class="disc-step" data-act="disc-go" data-part="${DISC_STEP_PART[i]}" title="Aller à la partie de la fiche : ${esc(t)}" aria-label="${esc(aria)}">${in_}</button>` : in_}</li>`; };
+  const four = DISC_STEPS.map(([t, d0], i) => { const d = !f ? d0 : (st[i] === 'todo' ? 'À compléter : ' + discStepNote(f, i, st[i]).replace(/^./, c => c.toLowerCase()) : discStepNote(f, i, st[i]));
+    return step(i, st[i], st[i] === 'done' ? ico('check', 'Faite') : stepNo(i + 1), t, d, STATE[st[i]]); }).join('');
+  const fifth = m ? step(4, m5, m5 === 'done' ? ico('check', 'Faite') : stepNo(5), DISC_STEP5[0], m5 === 'done' ? 'Bilan fait' : DISC_STEP5[1], STATE[m5])
+    : `<li class="idle"><b>${stepNo(5)}</b> ${esc(DISC_STEP5[0])}<small>Après la livraison du ticket</small></li>`;
+  return `<div class="disc-path-wrap"><ol class="disc-path n5">${four}${fifth}</ol>${end}</div>`;
 }
 // État de la fiche en une puce : Abandonnée, Bilan fait, Discovery terminée, Validée, Appris (toutes les hypothèses tranchées), Test en cours, À tester, À cadrer (rien d'écrit)
 function discState(f) {
@@ -682,7 +714,7 @@ function viewDiscovery() {
   const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}"${tt(k)}>${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"${tt(k)}></div>`;
   const filled = [f.problem, f.persona, f.outcome, f.solution, f.behaviors, f.outOfScope, f.success, f.jiraKey].filter(x => String(x || '').trim()).length;
   const cards = h ? discCardsHTML(f, h, hs.indexOf(h))
-    : `<div class="empty" id="disc-nocard">Aucune Test Card sur cette fiche.<br><br><button class="btn primary" data-act="disc-hyp-add">+ Écrire la Test Card</button></div>${discBandHTML(f)}`;
+    : `<div class="empty" id="disc-nocard">Aucune Test Card sur cette fiche.<br><br><button class="btn primary" data-act="disc-hyp-add">+ Écrire la Test Card</button></div>${discCanCut(f) ? discBandHTML(f, true) : ''}`;   // sans Test Card : une seule invitation ; le bandeau (copie, découpage) seulement si le contexte est rempli, sans l'avertissement de validation
   return `
   ${head}
   <div class="disc-grid">
@@ -693,7 +725,7 @@ function viewDiscovery() {
     <section class="panel disc-edit">
       <div class="disc-head"><div class="disc-head-t">${lab('title', 'Titre de l’opportunité')}<input type="text" class="f-input" id="disc-title" data-disc="title" value="${esc(f.title)}" placeholder="ex. Paiement fractionné"${tt('title')}></div>
         <div>${lab('status', 'Statut')}<select class="f-input" id="disc-status" data-disc="status"${tt('status')}>${DISC_STATUS.map(([v, l]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <button class="btn primary disc-cut-btn" data-act="disc-cut" title="Ouvrir le Découpage INVEST avec le texte de la fiche">${ico('cut')} Découper</button></div>
+        <button class="btn primary disc-cut-btn" data-act="disc-cut"${discCutAttrs(f)}>${ico('cut')} Découper</button></div>
       ${cards}
       <div id="disc-rev">${discRevHTML(f)}</div>
       <details class="disc-ctx" id="disc-ctx"${DISC.ctx ? ' open' : ''}><summary><b>Contexte (facultatif)</b> <span class="muted">${filled ? `${filled} rubrique${filled > 1 ? 's' : ''} remplie${filled > 1 ? 's' : ''}` : 'rien de saisi'} · alimente « Copier pour Jira » et le découpage</span></summary>
