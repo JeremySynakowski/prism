@@ -288,8 +288,8 @@ function discHypChange(el) {
   if (k === 'cite') { if (el.value) itwCite(discCur(), h, el.value); return; }   // entretien cité en preuve (entretiens.js)
   if (DISC_HYP_DATES.includes(k)) {
     const v = isDate(el.value) ? el.value : '', o = Object.assign({}, h, { [k]: v });
-    if (k !== 'learnedOn' && isDate(o.start) && isDate(o.end) && o.end < o.start) { el.value = h[k] || ''; return toast('La fin prévue ne peut pas être avant le début du test', 'err'); }
-    h[k] = v; discCur().updated = Date.now(); save(); discHypAlertPaint(h); discTestSumPaint(h); discChipsPaint(discCur()); return;
+    if (k !== 'learnedOn' && isDate(o.start) && isDate(o.end) && o.end < o.start) { el.value = h[k] || ''; discDatePaint(el); return toast('La fin prévue ne peut pas être avant le début du test', 'err'); }
+    h[k] = v; discCur().updated = Date.now(); save(); discDatePaint(el); discHypAlertPaint(h); discTestSumPaint(h); discChipsPaint(discCur()); return;
   }
   if (DISC_HYP_TEXT.includes(k)) { h[k] = el.value; save(); if (k === 'criterion') discHypAlertPaint(h); }
 }
@@ -308,13 +308,16 @@ function discTestSum(h) {
   return isDate(h.start) ? `Test lancé le ${frDate(h.start)}${isDate(h.end) ? ` · fin prévue le ${frDate(h.end)}` : ''}` : isDate(h.end) ? `Pas encore lancé · fin prévue le ${frDate(h.end)}` : 'Pas encore lancé';
 }
 function discTestSumPaint(h) { const el = $('#disc-test-sum'); if (el) el.textContent = discTestSum(h); }
+// Date en toutes lettres sous le champ : le sélecteur natif affiche MM/JJ/AAAA selon le navigateur, ce qui prête à confusion avec « 03/12/2026 »
+const discDateWords = v => isDate(v) ? new Date(v + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+function discDatePaint(el) { const w = $('#' + CSS.escape(el.id + '-w')); if (w) w.textContent = discDateWords(el.value); }
 const discQuoteHTML = h => String(h.text || '').trim() ? esc(h.text) : '<span class="muted">Écrivez d’abord l’hypothèse dans la Test Card.</span>';
 
 // Cartes : Test Card (avant le test) puis Learning Card (après), en deux onglets
 function discCardsHTML(f, h, i) {
   const id = `hyp-${i}`, hid = esc(h.id), hs = discHyps(f);
   const tip = k => DISC_FIELD_TIPS[k] ? ` title="${esc(DISC_FIELD_TIPS[k])}"` : '';
-  const meta = (k, label, type, ph) => `<div><label class="f" for="${id}-${k}"${tip(k)}>${label}</label><input type="${type}" class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${hid}" value="${esc(type === 'date' ? (isDate(h[k]) ? h[k] : '') : h[k] || '')}"${ph ? ` placeholder="${esc(ph)}"` : ''}${tip(k)}></div>`;
+  const meta = (k, label, type, ph) => `<div><label class="f" for="${id}-${k}"${tip(k)}>${label}</label><input type="${type}" class="f-input" id="${id}-${k}" data-hyp="${k}" data-id="${hid}" value="${esc(type === 'date' ? (isDate(h[k]) ? h[k] : '') : h[k] || '')}"${ph ? ` placeholder="${esc(ph)}"` : ''}${tip(k)}${type === 'date' ? ` aria-describedby="${id}-${k}-w"` : ''}>${type === 'date' ? `<small class="f-date" id="${id}-${k}-w">${esc(discDateWords(h[k]))}</small>` : ''}</div>`;
   const step = (n, k, label, hint, ph, rows = 2) => `<div class="tc-step"><b>${n}</b><label for="${id}-${k}"${tip(k)}>${label}<small>${hint}</small></label><textarea class="f-input" rows="${rows}" id="${id}-${k}" data-hyp="${k}" data-id="${hid}" placeholder="${esc(ph)}"${tip(k)}>${esc(h[k] || '')}</textarea></div>`;
   const seg = (k, label, list, cls) => `<span class="tc-seg"><span id="${id}-${k}-l">${label}</span><span class="tc-seg3" role="group" aria-labelledby="${id}-${k}-l">${list.map(([v, l]) =>
     `<button type="button" class="${h[k] === v ? 'on' : ''}${cls ? ' ' + cls + v : ''}" data-act="disc-seg" data-k="${k}" data-v="${v}" data-id="${hid}" aria-pressed="${h[k] === v}">${esc(l)}</button>`).join('')}</span></span>`;
@@ -334,8 +337,9 @@ function discCardsHTML(f, h, i) {
     ${step(4, 'criterion', 'Nous aurons raison si…', 'le critère, fixé avant le test', 'ex. il y a au moins deux fois plus d’inscrits avec le badge')}
     <div class="disc-hyp-alerts" data-alerts="${hid}">${discHypAlertsHTML(h)}</div>
     <div class="tc-foot"><span class="muted" id="disc-test-sum">${esc(discTestSum(h))}</span><span class="grow"></span>
-      <button type="button" class="btn danger small" data-act="disc-hyp-del" data-id="${hid}" title="Supprimer cette hypothèse, sa Test Card et sa Learning Card">Supprimer l’hypothèse</button>
-      <button type="button" class="btn small" data-act="disc-hyp-add" title="Ajouter une autre hypothèse à cette fiche">+ Autre hypothèse</button>
+      <details class="tc-more"><summary class="btn small" aria-label="Plus d’actions sur cette hypothèse" title="Ajouter une autre hypothèse ou supprimer celle-ci">Plus…</summary>
+        <div class="tc-more-pop"><button type="button" class="btn small" data-act="disc-hyp-add" title="Ajouter une autre hypothèse à cette fiche">+ Autre hypothèse</button>
+          <button type="button" class="btn danger small" data-act="disc-hyp-del" data-id="${hid}" title="Supprimer cette hypothèse, sa Test Card et sa Learning Card">Supprimer l’hypothèse</button></div></details>
       <button type="button" class="btn primary" data-act="disc-tab" data-card="learn" data-focus="1">J’ai les résultats : passer à la Learning Card</button></div></section>`;
   const dec = discDecHTML(f), n = discNoVerdict(f);
   const learn = `<section role="tabpanel" class="tc-card learn disc-learn-panel" id="disc-panel-learn" aria-labelledby="disc-tab-learn"${DISC.tab === 'learn' ? '' : ' hidden'}>
@@ -365,8 +369,7 @@ function discCutPaint(f) { $$('[data-act="disc-cut"]').forEach(b => { const ok =
 // Avertissement « pas encore validée » et bandeau d'action : « Découper (INVEST)… » et « Copier pour Jira » (sous la Learning Card, ou sous l'invitation d'une fiche sans Test Card)
 function discBandHTML(f, quiet) {
   return `${f.status !== 'valid' && !quiet ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</p>` : ''}
-    <div class="tc-cta"><p id="disc-cutinfo">${discCutInfo(f)}</p><button type="button" class="btn primary" data-act="disc-cut"${discCutAttrs(f)}>Découper (INVEST)…</button>
-      <button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button></div>`;
+    <div class="tc-cta"><p id="disc-cutinfo">${discCutInfo(f)}</p><button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button></div>`;
 }
 function discCutInfo(f) {
   const an = discCutKey(f) && analysesOf(discCutKey(f));
@@ -381,6 +384,9 @@ function discTab(k, how) {
   if (how === 'tab') { const t = $('#disc-tab-' + k); if (t) t.focus(); }
   if (how === 'field') { const t = $(k === 'learn' ? '#disc-panel-learn [data-hyp="result"]' : '#disc-panel-test [data-hyp="text"]'); if (t) t.focus(); }
 }
+// Menu « Plus… » du pied de la Test Card : se ferme au clic ailleurs et sur Échap
+document.addEventListener('click', e => { $$('.tc-more[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.tc-more[open]').forEach(d => { d.open = false; const sm = $('summary', d); if (sm) sm.focus(); }); });
 // Clavier : flèches gauche / droite (et début / fin) passent d'une carte à l'autre
 document.addEventListener('keydown', e => {
   const t = e.target.closest && e.target.closest('.disc-tabs [role="tab"]'); if (!t || e.altKey || e.ctrlKey || e.metaKey) return;

@@ -188,7 +188,7 @@ function viewItwSynth(head) {
 
 /* ---- Rendu de l'onglet ---- */
 /* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
-const ITW_HELP_BTN = '<button class="btn small disc-help-btn" data-act="itw-help" title="Saisir un entretien, le rattacher aux fiches, citer une preuve, la synthèse par thème">Comment ça marche ?</button>';
+const ITW_HELP_BTN = '<button class="btn disc-help-btn" data-act="itw-help" title="Saisir un entretien, le rattacher aux fiches, citer une preuve, la synthèse par thème">Comment ça marche ?</button>';
 const ITW_HELP = () => [
   ['why', 'À quoi ça sert', `<p>Garder une synthèse d’une page par entretien utilisateur, et s’en servir comme preuve : une hypothèse « étayée par P3, P7 » vaut mieux qu’une intuition.</p>`],
   ['write', 'Saisir un entretien', `<dl class="disc-help-dl"><dt>Participant</dt><dd>Un pseudonyme (P1, P2…) et un segment, jamais un nom, un e-mail ou une entreprise.</dd>
@@ -201,13 +201,13 @@ const ITW_HELP = () => [
 function itwHelp() { helpModal('itw-help', 'Entretiens : comment ça marche', ITW_HELP(), null, [{ label: 'Fermer' }]); }
 function viewInterviews() {
   const x = itwCur(); if (x) ITW.sel = x.id;
-  const intro = `Une synthèse par entretien utilisateur : qui (sous pseudonyme), quand, ce qu’il a dit, ses douleurs, ses besoins et les opportunités repérées. Rattachez-la aux fiches de cadrage qu’elle nourrit, puis citez-la en preuve de leurs hypothèses (« H2 étayée par P3, P7 »). Les entretiens restent dans ce navigateur. Rien n’est envoyé à Jira ni au fournisseur d’IA.`;
-  const warn = `<div class="warnbox" id="itw-warn">Utilisez un pseudonyme (P1, P2…) et un segment, jamais le nom, l’adresse e-mail ou l’entreprise du participant : pas de données personnelles. Les entretiens partent dans les sauvegardes et la synchronisation entre postes.</div>`;
+  const intro = `Une synthèse par entretien : qui (sous pseudonyme), quand, ce qu’il a dit, ses douleurs, ses besoins, les opportunités. Rattachez-la aux fiches qu’elle nourrit, puis citez-la en preuve de leurs hypothèses. Les entretiens restent dans ce navigateur. Rien n’est envoyé à Jira ni au fournisseur d’IA.`;
+  const warn = `<div class="warnbox warn-compact" id="itw-warn"><b>Pas de données personnelles.</b> Un pseudonyme (P1, P2…) et un segment, jamais le nom, l’adresse e-mail ou l’entreprise. Les entretiens partent dans les sauvegardes et la synchronisation entre postes.</div>`;
   // « + Nouvel entretien » est dans la page (liste, synthèse ou invitation si aucun), pas dans le bloc titre, pour ne pas l'afficher deux fois
   const head = pageHead({ title: 'Entretiens', help: ITW_HELP_BTN, sub: intro, extra: warn,
     actions: `${x ? `<button class="btn" data-act="itw-synth" title="${ITW.synth ? 'Revenir à la saisie des entretiens' : 'Regrouper par thème les douleurs, besoins et opportunités de tous les entretiens'}">${ITW.synth ? 'Retour aux entretiens' : 'Synthèse'}</button>` : ''}` });
   if (x && ITW.synth) return viewItwSynth(head);
-  if (!x) return head + '<section class="panel"><div class="empty">Aucun entretien pour l’instant.<br><br><button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div></section>';
+  if (!x) return head + `<section class="panel"><div class="empty"><b>Aucun entretien pour l’instant.</b><br>Après chaque entretien utilisateur, notez en quelques minutes qui c’était (un pseudonyme), ce qu’il a dit, ses douleurs, ses besoins et les opportunités repérées.<br>Rattachez-le ensuite à une fiche de cadrage pour l’utiliser en preuve d’une hypothèse${S.discovery.length ? '' : ' (créez d’abord une fiche dans « Fiches de cadrage »)'}.<br><br><button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div></section>`;
   const txt = (k, label, ph) => `<label class="f" for="itw-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="itw-${k}" data-itw="${k}" placeholder="${esc(ph)}">${esc(x[k] || '')}</textarea>`;
   const fs = S.discovery, on = itwFicheIds(x), uses = itwUses(x);
   return `${head}

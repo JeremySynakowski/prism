@@ -344,8 +344,8 @@ const log = readLog;
   ok('Verdict rendu : puce « Appris », une seule puce d’état', (await p.textContent('.disc-item.on .chips')).includes('Appris') && await p.locator('.disc-item.on .disc-st').count() === 1 && (await p.getAttribute('[data-k="verdict"][data-v="refuted"]', 'aria-pressed')) === 'true');
   await p.fill('[data-hyp="learnedOn"]', '2026-12-14'); await p.locator('[data-hyp="learnedOn"]').blur();
   ok('Date de l’apprentissage modifiable', (await fiche()).hypotheses[0].learnedOn === '2026-12-14');
-  ok('Bandeau d’action en bas de la Learning Card : « Découper (INVEST)… » principal, « Copier pour Jira » à côté', (await p.textContent('#disc-panel-learn .tc-cta [data-act="disc-cut"]')).trim() === 'Découper (INVEST)…'
-    && (await p.getAttribute('#disc-panel-learn .tc-cta [data-act="disc-cut"]', 'class')).includes('primary') && await p.locator('#disc-panel-learn .tc-cta [data-act="disc-copy"]').count() === 1);
+  ok('Un seul bouton « Découper » dans la fiche (en-tête) ; le bandeau de la Learning Card garde l’état du découpage et « Copier pour Jira »', await p.locator('[data-act="disc-cut"]').count() === 1
+    && await p.locator('#disc-panel-learn .tc-cta [data-act="disc-cut"]').count() === 0 && await p.locator('#disc-panel-learn .tc-cta [data-act="disc-copy"]').count() === 1 && (await p.textContent('#disc-cutinfo')).includes('découp'));
   ok('En-tête de fiche : bouton « Découper » plein, jamais abrégé', (await p.textContent('.disc-head .disc-cut-btn')).trim() === 'Découper' && (await p.getAttribute('.disc-head .disc-cut-btn', 'class')).includes('primary'));
   // Fiche sans contexte : rien à découper, mais la fiche l'explique et déplie le contexte
   await p.evaluate(() => { $('#disc-ctx').open = false; });
@@ -504,7 +504,7 @@ const log = readLog;
   ok('Fiche sans aucune hypothèse : invitation à écrire la Test Card (pas d’onglets vides)', await p.locator('#disc-nocard').count() === 1 && await p.locator('.disc-tabs').count() === 0);
   await p.click('#disc-nocard [data-act="disc-hyp-add"]');
   ok('« Écrire la Test Card » : une hypothèse vide, prête à remplir', (await p.evaluate(() => S.discovery[0].hypotheses.length)) === 1 && await p.evaluate(() => document.activeElement.dataset.hyp) === 'text');
-  await p.click('#disc-panel-test [data-act="disc-hyp-del"]'); await confirm();
+  await p.click('#disc-panel-test .tc-more > summary'); await p.click('#disc-panel-test [data-act="disc-hyp-del"]'); await confirm();
   ok('Hypothèse supprimée : la fiche reste', (await p.evaluate(() => S.discovery[0].hypotheses.length)) === 0 && await p.locator('#disc-nocard').count() === 1);
   await p.evaluate(() => { S.discovery = S.discovery.filter(f => f.id !== 'vieille'); DISC.sel = null; save(); render(); });
 
@@ -531,8 +531,7 @@ const log = readLog;
 
   // Fiche sans contexte : « Découper » indisponible, avec la raison
   await seed({});
-  ok('Sans contexte : « Découper » marqué indisponible, la raison en infobulle', await p.getAttribute('.disc-cut-btn', 'aria-disabled') === 'true' && (await p.getAttribute('.disc-cut-btn', 'title')).includes('Renseignez d’abord le contexte')
-    && await p.getAttribute('#disc-panel-learn [data-act="disc-cut"]', 'aria-disabled') === 'true');
+  ok('Sans contexte : « Découper » marqué indisponible, la raison en infobulle', await p.getAttribute('.disc-cut-btn', 'aria-disabled') === 'true' && (await p.getAttribute('.disc-cut-btn', 'title')).includes('Renseignez d’abord le contexte'));
   await p.click('.disc-cut-btn', { force: true });
   ok('Clic sans contexte : le message explique, on reste sur Discovery avec le contexte déplié', (await p.evaluate(() => tab)) === 'discovery' && await p.evaluate(() => $('#disc-ctx').open)
     && await p.locator('#toast div:has-text("Rien à découper")').count() >= 1);
@@ -561,6 +560,30 @@ const log = readLog;
   ok('Verdict « Infirmée » : pas de proposition', await p.locator('#disc-suggest').count() === 0);
   await seed({ status: 'valid' }, { verdict: 'confirmed' }); await p.click('#disc-tab-learn');
   ok('Fiche déjà validée : pas de proposition', await p.locator('#disc-suggest').count() === 0);
+
+  // 12 ter. Dates en toutes lettres, menu « Plus… », colonnes de la Test Card
+  await seed({}, { start: '2026-11-19', end: '2026-12-03' });
+  ok('Date saisie : écrite en toutes lettres sous le champ (le natif MM/JJ/AAAA prête à confusion)', (await p.textContent('#hyp-0-end-w')) === 'jeudi 3 décembre 2026' && (await p.textContent('#hyp-0-start-w')) === 'jeudi 19 novembre 2026'
+    && (await p.getAttribute('#hyp-0-end', 'aria-describedby')) === 'hyp-0-end-w');
+  await p.fill('#hyp-0-end', '2026-12-04'); await p.locator('#hyp-0-end').blur();
+  ok('Date modifiée : la mention suit', (await p.textContent('#hyp-0-end-w')) === 'vendredi 4 décembre 2026');
+  await p.fill('#hyp-0-end', '2026-11-10'); await p.locator('#hyp-0-end').blur();
+  ok('Fin avant le début : refusée, la mention revient à la date conservée', (await p.textContent('#hyp-0-end-w')) === 'vendredi 4 décembre 2026' && (await p.inputValue('#hyp-0-end')) === '2026-12-04');
+  await p.setViewportSize({ width: 1366, height: 768 });
+  const cols = () => p.$$eval('#disc-panel-test .tc-meta > div', l => l.map(x => Math.round(x.getBoundingClientRect().top)));
+  const colsA = await cols();
+  ok('1366 px : les quatre champs de la Test Card en 2 × 2, « Nom du test » pleine largeur de sa demi-rangée', colsA[0] === colsA[1] && colsA[2] === colsA[3] && colsA[2] > colsA[0]);
+  await p.setViewportSize({ width: 1500, height: 900 });
+  const colsB = await cols();
+  ok('1500 px : les quatre champs sur une rangée', new Set(colsB).size === 1);
+  ok('Pied de la Test Card : « Supprimer l’hypothèse » et « + Autre hypothèse » dans « Plus… », fermé par défaut',
+    await p.locator('#disc-panel-test .tc-foot > [data-act="disc-hyp-del"], #disc-panel-test .tc-foot > [data-act="disc-hyp-add"]').count() === 0 && !(await p.locator('#disc-panel-test .tc-more [data-act="disc-hyp-del"]').isVisible()));
+  await p.click('#disc-panel-test .tc-more > summary');
+  ok('« Plus… » ouvert : les deux actions apparaissent', await p.locator('#disc-panel-test .tc-more [data-act="disc-hyp-del"]').isVisible() && await p.locator('#disc-panel-test .tc-more [data-act="disc-hyp-add"]').isVisible());
+  await p.click('#disc-title');
+  ok('Clic ailleurs : le menu se ferme', !(await p.locator('#disc-panel-test .tc-more [data-act="disc-hyp-del"]').isVisible()));
+  await p.click('#disc-panel-test .tc-more > summary'); await p.keyboard.press('Escape');
+  ok('Échap : le menu se ferme et le focus revient sur « Plus… »', !(await p.locator('#disc-panel-test .tc-more [data-act="disc-hyp-del"]').isVisible()) && await p.evaluate(() => document.activeElement.tagName) === 'SUMMARY');
 
   // 13. Aide : une seule fenêtre « Test Card et Learning Card »
   ok('Aide : un seul bouton « Comment ça marche ? » dans le titre, plus d’aide des hypothèses ni de mode d’emploi séparés', await p.locator('.page-head-top [data-act="disc-guide"]').count() === 1

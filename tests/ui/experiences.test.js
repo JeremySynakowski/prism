@@ -81,6 +81,25 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.setViewportSize({ width: 1500, height: 1000 });
   ok('Rien n’est enregistré par l’affichage', (await st()).discovery[0].hypotheses[0].start === undefined);
 
+  // 1 bis. Carte cliquable, badge d'échéance dépassée, colonne vide réduite, bouton d'aide
+  ok('Badge « Échéance dépassée » sur le test en retard, pas sur les autres', (await card('impayés').locator('.exp-late').textContent()).includes('Échéance dépassée') && await card('prestataire').locator('.exp-late').count() === 0
+    && await p.locator('#exp-board .exp-card .exp-late').count() === (await p.evaluate(() => expAll().filter(x => discHypLate(x.h)).length)));
+  ok('Carte présentée comme cliquable : curseur, invitation « Ouvrir … », bouton du titre conservé pour le clavier', await card('impayés').evaluate(e => getComputedStyle(e).cursor) === 'pointer'
+    && (await card('impayés').locator('.exp-go').textContent()).startsWith('Ouvrir') && await card('impayés').locator('button[data-act="exp-open"]').count() === 1);
+  await card('impayés').locator('.exp-n, .exp-t').first().click();
+  await p.waitForSelector('.disc-edit');
+  ok('Clic n’importe où sur la carte : ouvre la fiche sur la bonne hypothèse', await p.evaluate(() => tab === 'discovery' && DISC.hyp !== null && DISC.tab === 'test'));
+  await tab('experiences');
+  const widths = () => p.$$eval('#exp-board .exp-col', l => l.map(x => Math.round(x.getBoundingClientRect().width)));
+  const w0 = await widths();
+  const keep = await p.evaluate(() => JSON.stringify(S.discovery));
+  await p.evaluate(() => { S.discovery.forEach(f => discHyps(f).forEach(h => { if (discHypOpen(h) && !isDate(h.start)) h.start = addDays(todayS(), -2); })); render(); });
+  const w1 = await widths();
+  ok('Colonne « À lancer » vide : réduite (titre et « Aucune »), les autres s’élargissent', w0[0] > 200 && w1[0] < w1[1] * 0.6 && w1[1] > w0[1] && (await colTxt('todo')).includes('Aucune'), w0.join(',') + ' → ' + w1.join(','));
+  await p.evaluate(k => { S.discovery = JSON.parse(k); render(); }, keep);
+  ok('Bouton d’aide : même taille que sur Discovery', await p.evaluate(() => { const b = $('#view .page-head-top > .disc-help-btn').getBoundingClientRect(); return b.height >= 30; })
+    && await p.locator('#view .disc-help-btn.small').count() === 0);
+
   // 2. Aide : la même fenêtre que celle de la fiche
   ok('Aide : un bouton « Comment ça marche ? », celui de la fiche', await p.locator('#view [data-act="disc-guide"]', { hasText: 'Comment ça marche' }).count() === 1 && await p.locator('#view [data-act="exp-help"]').count() === 0);
   await p.locator('#view [data-act="disc-guide"]').click(); await p.waitForSelector('#disc-help');
