@@ -25,7 +25,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   const item = name => p.locator('.disc-item', { has: p.locator('.disc-t', { hasText: new RegExp('^' + name + '$') }) });
   const pill = name => item(name).locator('.disc-st.bilan');
   const row = i => p.locator('#disc-bilan .disc-bil').nth(i);
-  const openCtx = () => p.evaluate(() => { const d = $('#disc-ctx'); if (d) d.open = true; });
+  const openCtx = () => p.evaluate(() => { ['#disc-ctx', '#disc-prep'].forEach(q => { const d = $(q); if (d) d.open = true; }); });
   const key = async k => { await openCtx(); await p.fill('[data-disc="jiraKey"]', k); await p.locator('[data-disc="jiraKey"]').blur(); };
   const sync = async () => {
     const at = await p.evaluate(() => S.lastSync);
@@ -71,7 +71,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   ok('Section du bilan : ticket nommé par son type Jira, une ligne par critère', await p.locator('#disc-bilan').count() === 1
     && (await p.textContent('#disc-bilan')).includes('Feature PAY-15') && await p.locator('#disc-bilan .disc-bil').count() === 3, (await p.textContent('#disc-bilan')).replace(/\s+/g, ' ').slice(0, 200));
   ok('Critère échappé', await p.locator('#disc-bilan img').count() === 0 && !(await p.evaluate(() => window.__bil)) && (await p.textContent('#disc-bilan')).includes('<img src=x'));
-  ok('Le bilan s’affiche sous les cartes, sans barre de repères', await p.locator('.disc-nav').count() === 0 && await p.evaluate(() => !!$('#disc-bilan') && $('#disc-rev').compareDocumentPosition($('#disc-ctx')) & Node.DOCUMENT_POSITION_FOLLOWING));
+  ok('Le bilan s’affiche sous les cartes, sans barre de repères', await p.locator('.disc-nav').count() === 0 && await p.evaluate(() => !!$('#disc-bilan') && $('#disc-rev').compareDocumentPosition($('#disc-prep')) & Node.DOCUMENT_POSITION_FOLLOWING));
   await p.locator('.disc-path li').nth(4).locator('[data-act="disc-go"]').click();
   ok('Clic sur ⑤ Mesurer : défile jusqu’au bilan, visible', await p.evaluate(() => { const r = $('#disc-bilan').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
   ok('Pas encore de puce « Bilan fait »', await pill('Tableau de bord des ventes').count() === 0);

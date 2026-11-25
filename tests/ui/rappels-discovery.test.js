@@ -111,7 +111,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Fiche validée : texte, bouton, clé, rien de la raison', x.text === `Fiche « Paiement » validée le ${short(await day(-10))} : créer le ticket dans Jira, puis le lier` && x.btns[0] === 'Ouvrir'
     && x.id === `valid|f1|${await day(-10)}` && !(x.text + x.sub).includes('SECRET'), JSON.stringify(x));
   await p.click('[data-td-auto^="valid|"] button:has-text("Ouvrir")');
-  ok('« Ouvrir » ouvre la fiche sur la clé Jira (contexte déplié)', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && $('#disc-ctx').open && DISC.ctx));
+  ok('« Ouvrir » ouvre la fiche sur la clé Jira (« Préparer le ticket » déplié)', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f1' && $('#disc-prep').open && DISC.prep));
   await setup(await valid(-10, { jiraKey: key })); x = (await mine(/^valid\|/))[0];
   ok('Clé du ticket saisie : coché avec sa preuve', x.done && x.sub === `Ticket lié : ${key}` && x.btns.length === 0, JSON.stringify(x));
   await setup(await valid(-10, { status: 'test' }));

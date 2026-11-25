@@ -40,7 +40,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await tab('discovery');
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', 'Paiement fractionné');
-  await p.evaluate(() => { const d = $('#disc-ctx'); if (d) d.open = true; }); await p.fill('[data-disc="solution"]', 'Paiement en trois fois sans frais');
+  await p.evaluate(() => { const d = $('#disc-prep'); if (d) d.open = true; }); await p.fill('[data-disc="solution"]', 'Paiement en trois fois sans frais');
   await p.waitForTimeout(500);
   ok('Fiche de cadrage : plus d’atelier d’affinage (section, cartes, présentation)', !(await p.textContent('.disc-edit')).includes('Atelier d’affinage')
     && await p.locator('.disc-edit .ex-map, .disc-edit .map-card, [data-act="disc-show"], [data-act="disc-rule-add"], #disc-q-warn').count() === 0);

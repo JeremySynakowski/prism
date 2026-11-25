@@ -6,7 +6,7 @@
    ce qu'on mesurera, à quel résultat on aura raison), puis sa Learning Card (ce qu'on a observé, appris, et la suite),
    deux onglets de la fiche (modèle de Strategyzer). Le reste du cadrage (problème, persona, job, résultat visé,
    solution, comportements attendus, hors périmètre, critères de succès, clé Jira) est dans la section repliée
-   « Contexte (facultatif) » : c'est lui qui alimente « Copier pour Jira » et le texte envoyé au découpage INVEST.
+   « Cadrage du problème » (au-dessus des cartes) et « Préparer le ticket » (sous la Learning Card) : ils alimentent « Copier pour Jira » et le texte envoyé au découpage INVEST.
    Une fiche ancienne peut porter plusieurs hypothèses (f.hypotheses) : un sélecteur H1, H2… les rend toutes lisibles,
    rien n'est perdu. Le type, l'importance et la preuve des hypothèses ne s'affichent plus mais restent dans les données.
    Entretiens cités en preuve (entretiens.js), décision go/no-go, bilan après livraison (étape 5 « Mesurer »,
@@ -55,8 +55,8 @@ const DISC_FIELD_TIPS = {
   jiraKey: 'Quelle est la clé du ticket créé dans Jira à partir de cette fiche (ex. PAY-12) ?',
 };
 // fiche affichée ; fiche envoyée au découpage INVEST ; filtre de la liste (all, test, learned) ; carte affichée (test, learn) ;
-// hypothèse affichée (fiche ancienne à plusieurs hypothèses) ; section « Contexte » dépliée
-const DISC = { sel: null, cut: null, list: 'all', tab: 'test', hyp: null, ctx: false };
+// hypothèse affichée (fiche ancienne à plusieurs hypothèses) ; blocs « Cadrage du problème » (ctx) et « Préparer le ticket » (prep) dépliés
+const DISC = { sel: null, cut: null, list: 'all', tab: 'test', hyp: null, ctx: false, prep: false };   // ctx : « Cadrage du problème » ; prep : « Préparer le ticket »
 const discStatus = v => (DISC_STATUS.find(s => s[0] === v) || DISC_STATUS[0])[1];
 const discCur = () => S.discovery.find(f => f.id === DISC.sel) || S.discovery[0] || null;
 const discOf = k => S.discovery.filter(f => k && f.jiraKey === k);
@@ -109,7 +109,7 @@ const discKey = f => { const k = String(f.jiraKey || '').trim().toUpperCase(); r
 const discHeads = f => [discKey(f) ? discKey(f) + ' · ' + discHead(f) : '', discHead(f)].filter(Boolean);   // débuts possibles du texte envoyé au découpage
 function discCut() {
   const f = discCur(); if (!f) return;
-  if (!discSections(f).length) { DISC.ctx = true; render(); return toast('Rien à découper : renseignez le contexte de la fiche (au moins les comportements attendus)', 'err'); }
+  if (!discSections(f).length) { DISC.prep = true; render(); const t = $('#disc-behaviors'); if (t) t.focus(); return toast('Rien à découper : renseignez le contexte de la fiche (au moins les comportements attendus)', 'err'); }
   if (IV.running) { toast('Une analyse est déjà en cours dans le Découpage INVEST', 'err'); return go('invest'); }
   const head = discHeads(f)[0], text = head + '\n\n' + discText(f), pk = discCutKey(f), prev = pk && analysesOf(pk);
   DISC.cut = { id: f.id, head };
@@ -152,13 +152,13 @@ function discInput(el) {
   const f = discCur(), k = el.dataset.disc; if (!f || k === 'status') return;   // statut : à « change » (décision éventuelle)
   if (['when', 'want', 'so'].includes(k)) { f.job = f.job || {}; f.job[k] = el.value; const j = $('#disc-job'); if (j) j.textContent = discJob(f.job) || DISC_JOB_EMPTY; }
   else f[k] = el.value;
-  f.updated = Date.now(); saveSoon(); discCutPaint(f);
+  f.updated = Date.now(); saveSoon(); discCutPaint(f); discCtxPaint(f);
   if (k === 'title') { const t = $(`.disc-item[data-id="${CSS.escape(f.id)}"] .disc-t`); if (t) t.textContent = f.title || 'Sans titre'; }
 }
 function discChange(el) {
   const f = discCur(), k = el.dataset.disc; if (!f) return;
   if (k === 'jiraKey') {
-    f.jiraKey = el.value.trim().toUpperCase(); el.value = f.jiraKey; save();
+    f.jiraKey = el.value.trim().toUpperCase(); el.value = f.jiraKey; save(); discCtxPaint(f);
     const j = $('#disc-jira'); if (j) j.innerHTML = discJiraHTML(f);
     discRevPaint(f);
     return;
@@ -352,8 +352,7 @@ function discCardsHTML(f, h, i) {
     <div class="tc-meta tc-meta2 tc-verdict"><div>${seg('verdict', 'Votre verdict', DISC_VERDICTS.slice(1), 'v-')}</div>${meta('learnedOn', 'Date de l’apprentissage', 'date')}</div>
     ${discSuggestHTML(f, h)}
     <div id="disc-hyp-warn-wrap">${f.status === 'valid' && n ? `<div class="warnbox" id="disc-hyp-warn">Fiche « Validée » avec ${esc(discNoVerdictTxt(n))}. Rien n’est bloqué ; vérifiez qu’elles ne remettent pas la décision en cause.</div>` : ''}</div>
-    <h4 class="disc-h4">Décision</h4>${dec}
-    ${discBandHTML(f)}</section>`;
+    <h4 class="disc-h4">Décision</h4>${dec}</section>`;
   return `${tabs}${test}${learn}`;
 }
 // Verdict « Confirmée » rendu, plus aucune Test Card sans verdict, fiche ni validée ni abandonnée : proposition (non automatique) de passer la fiche à « Validée »
@@ -366,6 +365,14 @@ const DISC_CUT_TIP = 'Ouvrir le Découpage INVEST avec le texte de la fiche';
 const DISC_CUT_NO = 'Renseignez d’abord le contexte de la fiche (au moins les comportements attendus) : le découpage en a besoin';
 const discCutAttrs = f => ` title="${esc(discCanCut(f) ? DISC_CUT_TIP : DISC_CUT_NO)}"${discCanCut(f) ? '' : ' aria-disabled="true"'}`;
 function discCutPaint(f) { $$('[data-act="disc-cut"]').forEach(b => { const ok = discCanCut(f); b.title = ok ? DISC_CUT_TIP : DISC_CUT_NO; if (ok) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); }); }
+/* ---- Contexte en deux blocs : « Cadrage du problème » (avant le test) et « Préparer le ticket » (après la Learning Card, avec la copie et le découpage) ---- */
+const discFrame = f => [f.problem, f.persona, discJob(f.job || {}), f.outcome].filter(x => String(x || '').trim()).length;
+const discPrepFilled = f => [f.behaviors, f.solution, f.outOfScope, f.success, f.jiraKey].filter(x => String(x || '').trim()).length;
+const discFrameSum = f => { const n = discFrame(f), first = String(f.problem || '').trim().split(/\r?\n/)[0];
+  return n ? `<b>${n} sur 4</b> rubriques${first ? ' · ' + esc(short(first, 90)) : ''}` : 'rien de saisi : le problème, pour qui, ce qu’il cherche à faire, le résultat visé'; };
+const discPrepSum = f => { const n = discPrepFilled(f), b = String(f.behaviors || '').trim();
+  return `<b>${n} sur 5</b> rubriques · ${b ? 'prêt à découper' : 'comportements attendus à saisir : le découpage en tire les User Stories'}`; };
+function discCtxPaint(f) { const a = $('#disc-ctx-sum'), b = $('#disc-prep-sum'); if (a) a.innerHTML = discFrameSum(f); if (b) b.innerHTML = discPrepSum(f); }
 // Avertissement « pas encore validée » et bandeau d'action : « Découper (INVEST)… » et « Copier pour Jira » (sous la Learning Card, ou sous l'invitation d'une fiche sans Test Card)
 function discBandHTML(f, quiet) {
   return `${f.status !== 'valid' && !quiet ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</p>` : ''}
@@ -393,8 +400,8 @@ document.addEventListener('keydown', e => {
   const k = { ArrowRight: 'learn', ArrowLeft: 'test', Home: 'test', End: 'learn' }[e.key]; if (!k) return;
   e.preventDefault(); discTab(k, 'tab');
 });
-// La section « Contexte » garde son état (déplié ou non) d'un affichage à l'autre : « toggle » ne remonte pas, d'où la phase de capture
-document.addEventListener('toggle', e => { if (e.target && e.target.id === 'disc-ctx') DISC.ctx = e.target.open; }, true);
+// Les blocs « Cadrage du problème » et « Préparer le ticket » gardent leur état (déplié ou non) d'un affichage à l'autre : « toggle » ne remonte pas, d'où la phase de capture
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'disc-ctx') DISC.ctx = e.target.open; if (e.target && e.target.id === 'disc-prep') DISC.prep = e.target.open; }, true);
 
 /* ---- Aide « Test Card et Learning Card » : une seule fenêtre à sommaire, contenu statique (rien vers Jira ni vers l'IA) ----
    Les libellés repris ici sont ceux des cartes : les garder alignés. */
@@ -434,12 +441,12 @@ function discHelpSections() {
       <b>Donc, nous allons</b> chercher la vraie cause du peu de partage des offres : une nouvelle fiche.</div>
       <p>Si le verdict avait été « Confirmée » : « Découper (INVEST)… », ou « Copier pour Jira » puis la clé du ticket.</p>`],
     ['next', 'Après la Learning Card', `<ul class="disc-help-ul"><li><b>Statut de la fiche</b> (en haut) : « Validée » ou « Abandonnée » ouvre la fenêtre « Décision » (raison obligatoire, date). Le bloc « Décision » de la Learning Card montre la dernière.</li>
-      <li><b>Découper (INVEST)…</b> ouvre le Découpage INVEST avec le texte du <b>contexte</b> de la fiche ; le contexte est facultatif, mais sans lui il n’y a rien à découper : renseignez au moins les comportements attendus.</li>
-      <li><b>Copier pour Jira</b> copie le titre et la description du ticket ${T} (contexte, plus les hypothèses confirmées avec leur résultat et leur enseignement). Prism ne crée aucun ticket : collez dans Jira, puis saisissez la clé dans le contexte.</li>
+      <li><b>Découper (INVEST)…</b> ouvre le Découpage INVEST avec le texte du <b>contexte</b> de la fiche ; sans contexte il n’y a rien à découper : renseignez, dans « Préparer le ticket », au moins les comportements attendus.</li>
+      <li><b>Copier pour Jira</b> copie le titre et la description du ticket ${T} (contexte, plus les hypothèses confirmées avec leur résultat et leur enseignement). Prism ne crée aucun ticket : collez dans Jira, puis saisissez la clé dans « Préparer le ticket ».</li>
       <li><b>Discovery terminée</b> : fiche « Validée », clé Jira saisie et découpage terminé. La frise en haut de l’onglet suit ces étapes.</li>
       <li><b>Bilan</b> : quand le ticket est terminé dans Jira, un bilan des critères de succès apparaît sous les cartes.</li></ul>
       ${tip('<b>IA :</b> avec l’IA, le texte envoyé au découpage part chez le fournisseur d’IA configuré : n’y mettez pas de données personnelles. Le moteur local, lui, reste sur votre poste.')}`],
-    ['context', 'Contexte (facultatif)', `<p>La section repliée sous les cartes regroupe le cadrage de l’opportunité : problème, persona, « Quand… je veux… afin de… », résultat visé, solution retenue, <b>comportements attendus</b> (un par ligne, avec un acteur et une action : le découpage INVEST, même le moteur local, en tire des User Stories), hors périmètre, critères de succès, entretiens rattachés et clé Jira.</p>
+    ['context', 'Cadrage et ticket', `<p>Deux blocs repliés, avec un résumé d’une ligne. <b>Cadrage du problème</b>, au-dessus des cartes : problème, persona, « Quand… je veux… afin de… », résultat visé, entretiens rattachés. <b>Préparer le ticket</b>, sous la Learning Card, avec « Copier pour Jira » : <b>comportements attendus</b> (un par ligne, avec un acteur et une action : le découpage INVEST, même le moteur local, en tire des User Stories), solution retenue, hors périmètre, critères de succès et clé Jira.</p>
       <p>Les <b>critères de succès</b> de la fiche se mesurent après la livraison (bilan) ; le <b>critère de la Test Card</b> se vérifie pendant la Discovery, sur le test.</p>`],
     ['multi', 'Plusieurs hypothèses', `<p>Une fiche = une hypothèse. Les fiches créées avant ce modèle peuvent en porter plusieurs : un sélecteur « H1, H2… » apparaît alors au-dessus des cartes, et chacune garde sa Test Card et sa Learning Card, rien n’est perdu. « + Autre hypothèse » en ajoute une à la fiche. Le type, l’importance et la preuve de ces anciennes hypothèses ne s’affichent plus mais restent dans la fiche et dans son export.</p>`],
     ['data', 'Entretiens, export, données', `<p>« Étayée par… » sous l’hypothèse cite les entretiens (onglet Entretiens) qui la soutiennent. Un entretien ne part jamais vers Jira ni vers l’IA, ni dans l’export de la fiche.</p>
@@ -684,13 +691,13 @@ function discRevHTML(f) {
 const discItwChip = x => { const n = itwOfFiche(x).length; return n ? `<span class="chip itw-n" title="Entretiens rattachés à cette fiche">${n} entretien${n > 1 ? 's' : ''}</span>` : ''; };
 
 /* ---- Aller à une partie de la fiche (étapes de la frise, rappels de l'Accueil, onglet Expériences) ----
-   test, learn : l'une des deux cartes ; delivery : la clé Jira (dans le contexte, déplié) ; review : le bilan après livraison. */
+   test, learn : l'une des deux cartes ; delivery : la clé Jira (dans « Préparer le ticket », déplié) ; review : le bilan après livraison. */
 const discTopH = () => { const h = $('header.top'); return h ? h.getBoundingClientRect().height : 0; };
 function discGo(k) {
   if (k === 'test' || k === 'hyp' || k === 'problem') return discTab('test', 'field');
   if (k === 'learn') return discTab('learn', 'field');
   const el = k === 'review' ? $('#disc-rev') : k === 'delivery' ? $('#disc-jira-block') : null; if (!el) return;
-  if (k === 'delivery') { DISC.ctx = true; const d = $('#disc-ctx'); if (d) d.open = true; }
+  if (k === 'delivery') { DISC.prep = true; const d = $('#disc-prep'); if (d) d.open = true; }
   window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - discTopH() - 12);
 }
 const DISC_STEP_PART = ['test', 'learn', 'delivery', 'delivery', 'review'];   // 1. Tester … 5. Mesurer
@@ -718,9 +725,32 @@ function viewDiscovery() {
   const lab = (k, label) => `<div class="disc-lab"><label class="f" for="disc-${k}"${tt(k)}>${label}</label></div>`;
   const txt = (k, label, ph) => `${lab(k, esc(label))}<textarea class="f-input" rows="3" id="disc-${k}" data-disc="${k}" placeholder="${esc(ph)}"${tt(k)}>${esc(f[k] || '')}</textarea>`;
   const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}"${tt(k)}>${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"${tt(k)}></div>`;
-  const filled = [f.problem, f.persona, f.outcome, f.solution, f.behaviors, f.outOfScope, f.success, f.jiraKey].filter(x => String(x || '').trim()).length;
   const cards = h ? discCardsHTML(f, h, hs.indexOf(h))
-    : `<div class="empty" id="disc-nocard">Aucune Test Card sur cette fiche.<br><br><button class="btn primary" data-act="disc-hyp-add">+ Écrire la Test Card</button></div>${discCanCut(f) ? discBandHTML(f, true) : ''}`;   // sans Test Card : une seule invitation ; le bandeau (copie, découpage) seulement si le contexte est rempli, sans l'avertissement de validation
+    : `<div class="empty" id="disc-nocard">Aucune Test Card sur cette fiche.<br><br><button class="btn primary" data-act="disc-hyp-add">+ Écrire la Test Card</button></div>`;
+  const frame = `<details class="disc-ctx disc-frame" id="disc-ctx"${DISC.ctx ? ' open' : ''}><summary><b>Cadrage du problème</b> <span class="muted" id="disc-ctx-sum">${discFrameSum(f)}</span></summary>
+        <p class="muted" style="margin:8px 0">À remplir quand vous en savez assez ; rien n’est obligatoire pour tester une hypothèse. Ces rubriques alimentent « Copier pour Jira » et le découpage.</p>
+        ${txt(...DISC_TEXT[0])}${txt(...DISC_TEXT[1])}
+        <h4 class="disc-h4">Ce que la personne cherche à faire</h4>
+        <div class="grid3">${jobIn('when', 'Quand…', 'la situation')}${jobIn('want', 'je veux…', 'la motivation')}${jobIn('so', 'afin de…', 'le bénéfice attendu')}</div>
+        <p class="muted" style="margin:6px 0 0" id="disc-job">${esc(discJob(j) || DISC_JOB_EMPTY)}</p>
+        ${txt(...DISC_TEXT[2])}
+        <h4 class="disc-h4">Entretiens</h4>
+        ${itwFicheHTML(f)}
+      </details>`;
+  // Sous les cartes : l'état du découpage et « Copier pour Jira » restent visibles, les rubriques du ticket se déplient dessous
+  const band = h ? discBandHTML(f) : discCanCut(f) ? discBandHTML(f, true) : '';
+  const prep = `<section class="disc-prep-wrap">${band}
+      <details class="disc-ctx disc-prep" id="disc-prep"${DISC.prep ? ' open' : ''}><summary><b>Préparer le ticket ${esc(lvl1Label())}</b> <span class="muted" id="disc-prep-sum">${discPrepSum(f)}</span></summary>
+        <p class="muted" style="margin:8px 0">Ces rubriques forment la description du ticket ${esc(lvl1Label())} : « Copier pour Jira » les copie, et le Découpage INVEST en tire les User Stories. Le découpage a besoin de matière : renseignez au moins les comportements attendus.</p>
+        ${txt(...DISC_TEXT[6])}
+        <p class="muted" style="margin:4px 0 0">Un comportement par ligne, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… ») : le découpage INVEST en fait des User Stories, même sans IA.</p>
+        ${txt(...DISC_TEXT[3])}
+        <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
+        <h4 class="disc-h4" id="disc-jira-block">Clé Jira</h4>
+        <p class="muted" style="margin:0 0 8px">« Copier pour Jira » copie le titre et la description à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas) ; saisissez ensuite sa clé.</p>
+        <div class="grid2"><div><label class="f" for="disc-jiraKey"${tt('jiraKey')}>Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12"${tt('jiraKey')}></div>
+          <div id="disc-jira" style="align-self:end">${discJiraHTML(f)}</div></div>
+      </details></section>`;
   return `
   ${head}
   <div class="disc-grid">
@@ -732,25 +762,10 @@ function viewDiscovery() {
       <div class="disc-head"><div class="disc-head-t">${lab('title', 'Titre de l’opportunité')}<input type="text" class="f-input" id="disc-title" data-disc="title" value="${esc(f.title)}" placeholder="ex. Paiement fractionné"${tt('title')}></div>
         <div>${lab('status', 'Statut')}<select class="f-input" id="disc-status" data-disc="status"${tt('status')}>${DISC_STATUS.map(([v, l]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <button class="btn primary disc-cut-btn" data-act="disc-cut"${discCutAttrs(f)}>${ico('cut')} Découper</button></div>
+      ${frame}
       ${cards}
       <div id="disc-rev">${discRevHTML(f)}</div>
-      <details class="disc-ctx" id="disc-ctx"${DISC.ctx ? ' open' : ''}><summary><b>Contexte (facultatif)</b> <span class="muted">${filled ? `${filled} rubrique${filled > 1 ? 's' : ''} remplie${filled > 1 ? 's' : ''}` : 'rien de saisi'} · alimente « Copier pour Jira » et le découpage</span></summary>
-        <p class="muted" style="margin:8px 0">Ces rubriques forment la description du ticket ${esc(lvl1Label())} : « Copier pour Jira » les copie, et le Découpage INVEST en tire les User Stories. Le découpage a besoin de matière : renseignez au moins les comportements attendus.</p>
-        ${txt(...DISC_TEXT[0])}${txt(...DISC_TEXT[1])}
-        <h4 class="disc-h4">Ce que la personne cherche à faire</h4>
-        <div class="grid3">${jobIn('when', 'Quand…', 'la situation')}${jobIn('want', 'je veux…', 'la motivation')}${jobIn('so', 'afin de…', 'le bénéfice attendu')}</div>
-        <p class="muted" style="margin:6px 0 0" id="disc-job">${esc(discJob(j) || DISC_JOB_EMPTY)}</p>
-        ${txt(...DISC_TEXT[2])}${txt(...DISC_TEXT[3])}
-        ${txt(...DISC_TEXT[6])}
-        <p class="muted" style="margin:4px 0 0">Un comportement par ligne, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… ») : le découpage INVEST en fait des User Stories, même sans IA.</p>
-        <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
-        <h4 class="disc-h4">Entretiens</h4>
-        ${itwFicheHTML(f)}
-        <h4 class="disc-h4" id="disc-jira-block">Clé Jira</h4>
-        <p class="muted" style="margin:0 0 8px">« Copier pour Jira » copie le titre et la description à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas) ; saisissez ensuite sa clé.</p>
-        <div class="grid2"><div><label class="f" for="disc-jiraKey"${tt('jiraKey')}>Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12"${tt('jiraKey')}></div>
-          <div id="disc-jira" style="align-self:end">${discJiraHTML(f)}</div></div>
-      </details>
+      ${prep}
       <div class="toolbar disc-foot"><span class="grow"></span><button class="btn" data-act="disc-export" title="Télécharger la fiche (fichier .json) pour la partager ou l’importer ailleurs">Exporter la fiche</button><button class="btn danger" data-act="disc-del">Supprimer la fiche</button></div>
     </section>
   </div>`;
