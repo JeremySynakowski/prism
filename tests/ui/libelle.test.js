@@ -26,8 +26,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     return { intro, label, help, copyTip, head, miss, h2, h3, ph, warn };
   };
   const all = (l, w) => [
-    ['intro Discovery', l.intro.includes(`avant d’en faire un ticket ${w} dans Jira`)], ['clé Jira', l.label.trim() === `Clé Jira du ticket ${w}`],
-    ['passage à la Delivery', l.help.includes(`Cette fiche deviendra un ticket ${w} dans Jira`) && l.help.includes(`à coller dans un nouveau ticket ${w} (Prism ne le crée pas)`)],
+    ['intro Discovery', l.intro.includes(`préparez le ticket ${w} de Jira`)], ['clé Jira', l.label.trim() === `Clé Jira du ticket ${w}`],
+    ['contexte et clé Jira', l.help.includes(`Ces rubriques forment la description du ticket ${w}`) && l.help.includes(`à coller dans un nouveau ticket ${w} (Prism ne le crée pas)`)],
     ['info-bulle « Copier pour Jira »', l.copyTip.includes(`description de ticket ${w}`)], ['texte envoyé au découpage', l.head.startsWith(`${w} : Paiement fractionné`)],
     ['ce qui manque', l.miss.includes(`clé Jira du ticket ${w}`)], ['titre du découpage', l.h2.trim() === `Découpage INVEST d’un ticket ${w}`],
     ['panneau du découpage', l.h3.includes(`${w} à découper`)], ['aide de saisie', l.ph.includes(`décrivez votre ${w} ici`)],
@@ -39,7 +39,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('discovery');
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', 'Paiement fractionné');
-  await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier');
+  await p.evaluate(() => { const d = $('#disc-ctx'); if (d) d.open = true; }); await p.fill('[data-disc="problem"]', 'Les clients abandonnent leur panier');
   ok('Backlog pas encore lu : lvl1Label() vaut « Feature »', await p.evaluate(() => Object.keys(S.issues).length === 0 && lvl1Label() === 'Feature'));
   let l = await labels(), bad = all(l, 'Feature');
   ok('Backlog pas encore lu : « Feature » partout (Discovery et découpage INVEST)', !bad.length, bad.join(', '));
@@ -71,7 +71,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Deux niveaux : « Epic » partout (Discovery et découpage INVEST)', !bad.length, bad.join(', '));
   ok('Deux niveaux : plus aucun « Feature » dans les textes visés', !Object.values(l).some(v => /feature/i.test(v)), JSON.stringify(Object.values(l).filter(v => /feature/i.test(v))).slice(0, 200));
   await tab('discovery');
-  await p.click('[data-act="disc-cut"]'); await p.waitForSelector('[data-iv="input"]');
+  await p.click('.disc-cut-btn'); await p.waitForSelector('[data-iv="input"]');
   ok('Deux niveaux : la fiche part au découpage sous « Epic : »', (await p.inputValue('[data-iv="input"]')).startsWith('Epic : Paiement fractionné'));
   await tab('discovery');
   await p.screenshot({ path: SHOT + '/discovery-epic.png', fullPage: true });

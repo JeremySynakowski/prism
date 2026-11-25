@@ -214,7 +214,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 4 bis. En-tête commun des onglets : titre, explication, aide « Comment ça marche ? » toujours en haut à droite
   const HEADS = { wsjf: ['Priorisation WSJF', 'wsjf-help'], roadmap: [null, 'rm-help'], storymap: ['Story map', 'sm-help'], invest: ['Découpage INVEST', 'iv-help'],
     planning: ['Sprint planning', 'pl-help'], review: ['Sprint review', 'rv-help'], discovery: ['Discovery', 'disc-guide'], interviews: ['Entretiens', 'itw-help'],
-    experiences: ['Expériences', 'exp-help'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], jira: ['Jira', 'jira-help'], settings: ['Réglages', 'set-help'] };
+    experiences: ['Expériences', 'disc-guide'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], jira: ['Jira', 'jira-help'], settings: ['Réglages', 'set-help'] };
   for (const [t, [title, act]] of Object.entries(HEADS)) {
     await tab(t);
     const h = await p.evaluate(() => {

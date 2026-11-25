@@ -49,10 +49,16 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
     fin.forEach(k => { S.issues[k].cat = 'done'; });
     if (big[1]) LV(big[1].key).release = 'r-pilote';
     if (big[2]) LV(big[2].key).release = 'r-beta';
+    // Fiches : une Test Card en cours, une Learning Card tranchée (validée), une fiche à cadrer
     S.discovery = [
-      { id: 'f1', title: 'Relance des paniers abandonnés', status: 'valid', jiraKey: '', analysisKey: '' },
-      { id: 'f2', title: 'Paiement fractionné', status: 'test', jiraKey: 'PAY-10', analysisKey: '' },
-      { id: 'f3', title: 'Carte cadeau', status: 'explore', jiraKey: '', analysisKey: '' }];
+      { id: 'f2', title: 'Paiement fractionné', status: 'test', jiraKey: 'PAY-10', analysisKey: '', problem: 'Les clients abandonnent leur panier au-delà de 150 €.', behaviors: 'Le client doit pouvoir choisir de payer en 3 fois',
+        hypotheses: [{ id: 'h2', text: 'Les clients dont le panier dépasse 150 € abandonneront moins si on leur propose de payer en 3 fois.', name: 'Smoke test du bouton « Payer en 3 fois »', owner: 'Camille', method: 'Afficher un bouton factice « Payer en 3 fois » pendant deux semaines',
+          cost: 'mid', reliab: 'high', metric: 'Le taux de clics sur le bouton', criterion: 'Au moins 3 % de clics', result: '', learned: '', next: '', start: addDays(t, -6), end: addDays(t, 8), learnedOn: '', type: 'desir', importance: 'high', evidence: 'weak', verdict: 'open' }], decisions: [] },
+      { id: 'f1', title: 'Relance des paniers abandonnés', status: 'valid', jiraKey: '', analysisKey: '', problem: 'Un panier sur trois est abandonné.', behaviors: 'Le système doit envoyer un rappel au client',
+        hypotheses: [{ id: 'h1', text: 'Un e-mail de relance envoyé après 24 h ramène au moins 5 % des clients.', name: 'Relance à 24 h', owner: 'Julien', method: 'Envoyer la relance à 500 clients tirés au sort', cost: 'low', reliab: 'mid', metric: 'Le nombre de paniers finalisés après relance', criterion: 'Au moins 5 % de paniers finalisés',
+          result: '7,2 % de paniers finalisés sur 500 clients', learned: 'La relance fonctionne surtout pour les paniers de plus de 50 €', next: 'Déployer la relance, avec un seuil de 50 €', start: addDays(t, -30), end: addDays(t, -16), learnedOn: addDays(t, -15), type: 'desir', importance: 'high', evidence: 'weak', verdict: 'confirmed' }],
+        decisions: [{ id: 'd1', status: 'valid', date: addDays(t, -14), reason: 'Test concluant : 7,2 % de paniers finalisés', hyps: ['h1'], at: Date.now() }] },
+      { id: 'f3', title: 'Carte cadeau', status: 'explore', jiraKey: '', analysisKey: '', hypotheses: [] }];
     S.changes = { at: Date.now(), since: Date.now() - 3600000, added: ['PAY-100'], done: [], changed: [{ key: 'PAY-101', what: [{ f: 'status', from: 'À faire', to: 'En cours' }] }], removed: [] };
     // Liste « À faire » de l'Accueil : une tâche en retard, une du jour, une de la semaine, une faite
     S.todo.items.push({ id: 'td1', text: 'Relancer Julie sur les maquettes du paiement fractionné', due: addDays(t, -2), week: false, key: 'PAY-10', done: '', created: addDays(t, -6) },
