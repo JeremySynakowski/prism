@@ -908,16 +908,21 @@ DISCOVERY
   Jira ». Un seul bouton « Découper » existe, dans l'en-tête de la fiche
   (toujours visible, quelle que soit la carte). Le bloc « Décision »
   montre la dernière décision de la fiche. Tant que le contexte est vide,
-  « Découper » est grisé (la raison s'affiche au survol ; un clic l'explique et déplie le
-  contexte) et se réactive dès que vous saisissez le contexte.
-- Contexte (facultatif) : section repliée sous les cartes. Elle contient
-  le reste du cadrage : énoncé du problème, persona, ce que la personne
-  cherche à faire (Quand… / je veux… / afin de…), résultat visé, solution
-  retenue, comportements attendus, hors périmètre, critères de succès (un
-  par ligne), entretiens rattachés et clé Jira du ticket. C'est elle qui
-  alimente « Copier pour Jira » et le texte envoyé au découpage INVEST :
-  sans comportements attendus, il n'y a rien à découper (le message vous
-  l'explique et déplie la section).
+  « Découper » est grisé (la raison s'affiche au survol ; un clic l'explique,
+  déplie « Préparer le ticket » et place le curseur sur les comportements
+  attendus) et se réactive dès que vous saisissez du contexte.
+- Le reste de la fiche est rangé en deux blocs repliés, chacun avec un
+  résumé d'une ligne (« 2 sur 4 rubriques · … ») qui suit la saisie :
+  « Cadrage du problème », au-dessus des cartes (énoncé du problème,
+  persona, ce que la personne cherche à faire — Quand… / je veux… / afin
+  de… —, résultat visé, entretiens rattachés) ; « Préparer le ticket »,
+  sous la Learning Card et le bilan, avec l'état du découpage et « Copier
+  pour Jira » toujours visibles au-dessus (comportements attendus,
+  solution retenue, hors périmètre, critères de succès, clé Jira du
+  ticket ; « n sur 5 rubriques · prêt à découper » dès que les
+  comportements sont saisis). Ils alimentent « Copier pour Jira » et le
+  texte envoyé au découpage INVEST : sans comportements attendus, il n'y a
+  rien à découper. Un bloc déplié le reste d'une carte à l'autre.
 - Fiches créées avant ce modèle : elles peuvent porter plusieurs
   hypothèses. Un sélecteur « H1, H2… » apparaît alors au-dessus des cartes
   et chaque hypothèse garde sa Test Card et sa Learning Card : rien n'est
@@ -943,7 +948,7 @@ DISCOVERY
   vous poser.
 - Un clic sur une étape du parcours (1 Tester, 2 Valider, 3 Créer dans
   Jira, 4 Découper, 5 Mesurer) mène à la partie concernée : la Test Card,
-  la Learning Card, la clé Jira (le contexte se déplie) ou le bilan.
+  la Learning Card, la clé Jira (« Préparer le ticket » se déplie) ou le bilan.
 - Comportements attendus : ce que l'utilisateur pourra faire, un par
   ligne, avec un acteur et une action (« Le client doit pouvoir choisir le
   nombre d'échéances », « Le système doit afficher l'échéancier »). C'est
@@ -1001,7 +1006,7 @@ DISCOVERY
   attaché à la fiche par son identifiant (deux fiches ne se confondent
   jamais) : si vous la modifiez, le bouton le retrouve, avec le texte à
   jour pour le relancer.
-- « Clé Jira du ticket Feature » (section Contexte ; ex. PAY-12), une fois la Feature créée : le
+- « Clé Jira du ticket Feature » (bloc « Préparer le ticket » ; ex. PAY-12), une fois la Feature créée : le
   détail de ce ticket affiche un lien « Cadrage Discovery » vers la fiche.
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
   la partager ; « Importer une fiche » ajoute une fiche exportée depuis
