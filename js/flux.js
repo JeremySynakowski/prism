@@ -89,3 +89,43 @@ async function histSync() {
   } finally { histBusy = null; paintSync(); }
   return { read, failed };
 }
+
+/* ---------------- Mesures de flux (calculées sur les tickets lus, rien n'est stocké) ---------------- */
+const FLUX_MIN = 5, FLUX_MIN_SCOPE = 3;   // tickets au moins pour afficher un indicateur (dans un périmètre Epic ou release : 3)
+
+// Percentile au rang le plus proche (p de 0 à 100) ; null sans valeur
+function percentile(values, p) {
+  const v = values.filter(x => typeof x === 'number' && isFinite(x)).sort((a, b) => a - b);
+  return v.length ? v[Math.max(1, Math.ceil(p / 100 * v.length)) - 1] : null;
+}
+// Stories, bugs et tâches (ni sous-tâches ni Epics / Features), dans l'ordre du backlog
+const flowWork = () => ordered().filter(i => !i.subtask && (i.level || 0) === 0);
+// Tickets terminés dans les `win` derniers jours (date de résolution) ; scope : { type: 'epic' | 'release', key } pour un périmètre
+function flowIssues(win, scope) {
+  const from = addDays(todayS(), -win);
+  let list = flowWork().filter(i => i.cat === 'done' && isDate(i.resolved) && i.resolved >= from);
+  if (scope && scope.type === 'epic') { const in_ = new Set(leaves(scope.key).map(i => i.key)); list = list.filter(i => in_.has(i.key)); }
+  else if (scope && scope.type === 'release') list = list.filter(i => { const r = relModel().of.get(i.key); return r && r.id === scope.key; });
+  return list;
+}
+// { n, lead: { p50, p85, pts }, cycle: { p50, p85, pts, excluded } } ; pts : [{ key, day (résolution), days }] ; null sous le seuil
+function flowStats(win, scope) {
+  const items = flowIssues(win, scope);
+  if (items.length < (scope ? FLUX_MIN_SCOPE : FLUX_MIN)) return null;
+  const pts = f => items.map(i => ({ key: i.key, day: i.resolved, days: f(i) })).filter(x => x.days !== null);
+  const sum = l => ({ p50: percentile(l.map(x => x.days), 50), p85: percentile(l.map(x => x.days), 85), pts: l });
+  const lead = sum(pts(leadDays)), cycle = sum(pts(cycleDays));
+  return { n: items.length, lead, cycle: { ...cycle, excluded: items.length - cycle.pts.length } };
+}
+// Travail en cours : { n, ages (jours calendaires depuis le début du travail, sinon la création), p85 }
+function wipStats() {
+  const open = flowWork().filter(i => i.cat === 'indeterminate'), t = d2n(todayS());
+  const ages = open.map(i => cycleStart(i) || i.created).filter(isDate).map(d => t - d2n(d));
+  return { n: open.length, ages, p85: percentile(ages, 85) };
+}
+// Stabilité de la vélocité : coefficient de variation (écart type ÷ moyenne) des 6 derniers sprints terminés ; null sous 3 sprints
+function velocityStability() {
+  const v = fcHistory().slice(-6).map(x => x.pts), mean = v.reduce((a, x) => a + x, 0) / (v.length || 1);
+  if (v.length < 3 || !mean) return null;
+  return { cv: Math.sqrt(v.reduce((a, x) => a + (x - mean) ** 2, 0) / v.length) / mean, n: v.length };
+}
