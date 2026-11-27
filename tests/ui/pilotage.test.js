@@ -158,6 +158,90 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.fill('#pil-bug', 'bug|panne'); await p.locator('#pil-bug').blur();
   ok('Motif de bug valide enregistré', await p.evaluate(() => S.settings.pilotage.bugRe === 'bug|panne'));
 
+  // ---- Tâche 8 : indicateurs techniques
+  const card = id => p.evaluate(id => { const c = Object.values(MET_PERSP).flatMap(([k]) => metCards(k, true)).find(x => x.id === id); return c && c.res ? { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub, parts: c.res.parts } : (c ? null : undefined); }, id);
+  const world = fn => p.evaluate(fn);
+  const bugT = await p.evaluate(() => { loadState({ version: 2 }); return ['Bug', 'Anomalie', 'Défaut', 'Incident', 'bug critique', 'Story', 'Tâche', 'Epic'].map(t => isBug({ type: t })); });
+  ok('isBug : Bug, Anomalie, Défaut, Incident reconnus, Story et Tâche non', JSON.stringify(bugT) === '[true,true,true,true,true,false,false,false]', JSON.stringify(bugT));
+  await world(() => {
+    loadState({ version: 2 });
+    const types = ['Story', 'Story', 'Story', 'Story', 'Bug', 'Bug', 'Tâche', 'Tâche'];
+    types.forEach((t, k) => { const key = 'M-' + k; S.issues[key] = { key, summary: key, type: t, level: 0, subtask: false, cat: 'done', status: 'Terminé', parent: '', created: '2026-10-01', resolved: '2026-10-' + String(10 + k).padStart(2, '0') }; S.order.push(key); });
+    invalidateModel();
+  });
+  const mix = await card('mix');
+  ok('Répartition du travail : parts par type, total 100 %, part des bugs en valeur', mix && mix.v === '25 % de bugs' && mix.n === 25 && mix.parts.reduce((a, x) => a + x.pct, 0) === 100 && /Story 50 %/.test(mix.sub), JSON.stringify(mix));
+  const mix2 = await world(() => { ['M-3', 'M-4', 'M-5', 'M-6', 'M-7'].forEach(k => { delete S.issues[k]; S.order = S.order.filter(x => x !== k); }); ['Bug'].forEach((t, k) => { const key = 'N-' + k; S.issues[key] = { key, summary: key, type: t, level: 0, subtask: false, cat: 'done', status: 'Terminé', parent: '', created: '2026-10-01', resolved: '2026-10-20' }; S.order.push(key); }); invalidateModel(); return metCards('tech').find(c => c.id === 'mix').res; });
+  ok('Répartition : moins de 5 tickets, données insuffisantes', mix2 === null);
+  await world(() => {
+    loadState({ version: 2 });
+    const sp = (n, a, b) => ({ name: 'S' + n, state: 'closed', start: a, end: b });
+    S.issues['C-1'] = { key: 'C-1', summary: 'C-1', type: 'Story', level: 0, subtask: false, cat: 'done', status: 'Terminé', parent: '', created: '2026-08-20', resolved: '', sprints: [sp(1, '2026-09-01', '2026-09-14'), sp(2, '2026-09-15', '2026-09-28'), sp(3, '2026-09-29', '2026-10-12')] };
+    S.order.push('C-1');
+    const bug = (k, c, r, cat) => { const key = 'B-' + k; S.issues[key] = { key, summary: key, type: 'Bug', level: 0, subtask: false, cat: cat || 'done', status: cat === 'new' ? 'À faire' : 'Terminé', parent: '', created: c, resolved: r }; S.order.push(key); };
+    bug(1, '2026-09-02', '2026-09-03'); bug(2, '2026-09-04', '2026-09-20'); bug(3, '2026-09-16', '2026-09-17'); bug(4, '2026-09-10', '2026-10-01'); bug(5, '2026-10-05', '', 'new');
+    bug(6, '2026-10-25', '', 'new'); bug(7, '2026-10-14', '', 'new'); bug(8, '2026-11-02', '', 'indeterminate');
+    invalidateModel();
+  });
+  const bo = await card('bugs-open'), bf = await card('bugs-flow');
+  ok('Bugs ouverts : nombre, âge médian et plus ancien en jours calendaires', bo && bo.n === 4 && /âge médian 10 j/.test(bo.sub) && /plus ancien 30 j/.test(bo.sub), JSON.stringify(bo));
+  ok('Bugs créés et résolus par sprint : écart par sprint', bf && JSON.stringify(bf.s) === '[2,-1,0]' && /créés 5/.test(bf.sub) && /résolus 4/.test(bf.sub) && bf.v === '+0,3 / sprint', JSON.stringify(bf));
+  const hl = await world(() => { const c = metCards('tech').find(x => x.id === 'health'); return { n: c.res && c.res.num, real: healthReport().keys.size, badge: $('#health-badge') ? $('#health-badge').title : '' }; });
+  ok('Santé du backlog : même total que la règle de santé, sans la dupliquer', hl.n === hl.real && hl.n > 0, JSON.stringify(hl));
+  await world(() => { loadState({ version: 2 }); });
+  ok('Sans ticket : indicateurs techniques vides', await world(() => metCards('tech').every(c => c.res === null)));
+
+  // ---- Tâche 9 : prévisibilité des releases
+  const rel0 = await world(() => {
+    loadState({ version: 2 });
+    S.slices = [{ id: 'r1', name: 'R1', date: '2026-09-10', delivered: '2026-09-14' }, { id: 'r2', name: 'R2', date: '2026-09-30', delivered: '2026-09-30' }, { id: 'r3', name: 'R3', date: '2026-10-16', delivered: '2026-10-15' },
+      { id: 'r4', name: 'R4', date: '', delivered: '2026-10-20' }, { id: 'r5', name: 'R5', date: '2026-12-01', delivered: '' }];
+    return ['date-gap', 'on-time'].map(id => { const c = metCards('predict').find(x => x.id === id); return c && c.res && { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub }; });
+  });
+  ok('Écart de date : médiane en jours ouvrés, une valeur par release livrée (sans date prévue ignorée)', rel0[0] && rel0[0].v === '0 j' && JSON.stringify(rel0[0].s) === '[2,0,-1]' && /3 releases/.test(rel0[0].sub), JSON.stringify(rel0[0]));
+  ok('Livrées à l’heure : 2 sur 3, date prévue ou avant', rel0[1] && rel0[1].v === '67 %' && /2 sur 3/.test(rel0[1].sub), JSON.stringify(rel0[1]));
+  const rel1 = await world(() => { S.slices = S.slices.slice(0, 2); invalidateModel(); return metCards('predict').map(c => c.res); });
+  ok('Moins de 3 releases livrées : données insuffisantes', rel1.every(r => r === null));
+  const rel2 = await world(() => { S.slices = [{ id: 'a', name: 'A', date: '2026-09-10', delivered: '2026-09-09' }, { id: 'b', name: 'B', date: '2026-09-10', delivered: '2026-09-08' }, { id: 'c', name: 'C', date: '2026-09-10', delivered: '2026-09-10' }]; invalidateModel(); return metCards('predict').find(c => c.id === 'date-gap').res.value; });
+  ok('Avance : écart négatif sans signe plus', rel2 === '-1 j', rel2);
+
+  // ---- Tâche 10 : Discovery et valeur
+  const disc = await world(() => {
+    loadState({ version: 2 });
+    const day = d => new Date(d + 'T12:00:00').getTime();
+    const hyp = (id, text, verdict) => ({ id, text, verdict, method: '', criterion: '' });
+    const fiche = (id, status, hyps, o = {}) => ({ id, title: 'Fiche ' + id, status, hypotheses: hyps, decisions: [], created: day('2026-09-01'), updated: day('2026-09-01'), review: [], ...o });
+    S.discovery = [
+      fiche('f1', 'test', [hyp('h1', 'Nous pensons que A', 'confirmed'), hyp('h2', 'Nous pensons que B', 'refuted'), hyp('h3', 'Nous pensons que C', 'open'), hyp('h0', '', 'open')], { review: [{ crit: 'a', value: '', verdict: 'met', date: '' }, { crit: 'b', value: '', verdict: 'partial', date: '' }] }),
+      fiche('f2', 'valid', [hyp('h4', 'Nous pensons que D', 'inconclusive'), hyp('h5', 'Nous pensons que E', 'confirmed')], { decisions: [{ id: 'd1', status: 'valid', date: '2026-09-08' }], review: [{ crit: 'c', value: '', verdict: 'met', date: '' }, { crit: 'd', value: '', verdict: 'missed', date: '' }, { crit: 'e', value: '', verdict: '', date: '' }] }),
+      fiche('f3', 'drop', [hyp('h6', 'Nous pensons que F', 'refuted'), hyp('h7', 'Nous pensons que G', 'open')], { decisions: [{ id: 'd2', status: 'drop', date: '2026-09-15' }] }),
+      fiche('f4', 'valid', [], { created: day('2026-09-14'), decisions: [{ id: 'd3', status: 'valid', date: '2026-09-16' }] }),
+      fiche('f5', 'valid', [], { created: day('2026-09-20'), decisions: [{ id: 'd4', status: 'valid', date: '2026-09-10' }] }),   // décision avant la création : ignorée
+      fiche('f6', 'explore', []),
+    ];
+    const get = id => { const c = metCards('value', true).find(x => x.id === id); return c && c.res ? { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub } : null; };
+    return { hv: get('hyp-verdicts'), delay: get('idea-delay'), rev: get('reviews') };
+  });
+  ok('Hypothèses tranchées : confirmées, infirmées, non concluantes, à tester (fiche abandonnée : seulement ses verdicts)', disc.hv && disc.hv.v === '5 tranchées' && disc.hv.n === 5 && /2 confirmées/.test(disc.hv.sub) && /2 infirmées/.test(disc.hv.sub) && /1 non concluante/.test(disc.hv.sub) && /1 à tester/.test(disc.hv.sub), JSON.stringify(disc.hv));
+  ok('Délai de l’idée à la décision : médiane en jours ouvrés, décision avant création ignorée', disc.delay && disc.delay.v === '5 j' && JSON.stringify(disc.delay.s) === '[5,10,2]' && /3 fiches/.test(disc.delay.sub), JSON.stringify(disc.delay));
+  ok('Bilans après livraison : critères atteints sur critères jugés', disc.rev && disc.rev.v === '50 %' && /2 atteints/.test(disc.rev.sub) && /1 partiel/.test(disc.rev.sub) && /1 non atteint/.test(disc.rev.sub), JSON.stringify(disc.rev));
+  const discNone = await world(() => { S.discovery = []; return metCards('value').every(c => c.res === null); });
+  ok('Sans fiche : indicateurs de valeur vides', discNone);
+  const leak = await world(() => { S.interviews = [{ id: 'i1', who: 'P1', quotes: 'Citation très confidentielle de Mme Durand', fiches: [] }]; go('pilot'); return document.body.innerText; });
+  ok('Aucun contenu d’entretien dans le Pilotage', !/confidentielle|Durand/.test(leak));
+
+  // ---- Correctif de la relecture finale : le cycle time exige 5 tickets avec un début lu
+  await seed();
+  const cyc = await world(() => {
+    Object.values(S.issues).forEach(i => { delete i.hist; }); invalidateModel();
+    const none = metCards('team').find(c => c.id === 'cycle').res, leadOk = metCards('team').find(c => c.id === 'lead').res;
+    ['a', 'b', 'c'].forEach(k => { S.issues['T-' + k].hist = [[S.issues['T-' + k].created, 'indeterminate', 'En cours']]; }); invalidateModel();
+    const few = metCards('team').find(c => c.id === 'cycle').res;
+    go('pilot'); return { none, leadOk: !!leadOk, few, scatter: document.querySelectorAll('#met-scatter').length, txt: $('#met-cycle').textContent };
+  });
+  ok('Aucun début lu : le cycle time dit « Données insuffisantes », jamais « null j »', cyc.none === null && cyc.leadOk && !/null/.test(cyc.txt) && /Données insuffisantes/.test(cyc.txt), cyc.txt);
+  ok('3 tickets avec un début lu : pas de médiane sur si peu, ni de nuage', cyc.few === null && cyc.scatter === 0);
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

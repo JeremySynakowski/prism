@@ -135,6 +135,29 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   reqs.length = 0; await sync();
   ok('Statut changé : le ticket est relu', expandKeys().includes('PAY-102'), expandKeys().join(','));
 
+  // ---- Correctifs de la relecture finale
+  // Le backlog lu est enregistré avant la lecture de l'historique (fermer l'onglet pendant celle-ci ne perd rien)
+  let gate; const hold = new Promise(r => { gate = r; });
+  await p.route(u => u.pathname.endsWith('/jira/rest/api/3/status'), async route => { await hold; route.continue(); });
+  await p.evaluate(() => { S.issues['PAY-102'].histStatus = 'ancien'; });
+  const running = p.evaluate(() => jiraSync());
+  await p.waitForFunction(() => !!histBusy, null, { timeout: 15000 });
+  const mid = await p.evaluate(() => ({ dirty: jiraDirty, busy: !!jiraBusy, n: S.order.length }));
+  ok('Backlog enregistré avant la lecture de l’historique', mid.dirty === false && mid.n > 10, JSON.stringify(mid));
+  gate(); await running; await p.unroute(u => true).catch(() => {});
+  await p.waitForFunction(() => !jiraBusy && !histBusy);
+  // Un lot de recherche en échec : ses tickets sont comptés, la synchronisation se termine, pas d'erreur générale
+  await p.evaluate(() => { S.issues['PAY-102'].histStatus = 'ancien'; document.querySelector('#toast').innerHTML = ''; });
+  await p.route(u => u.pathname.endsWith('/search/jql') && u.search.includes('expand'), route => route.fulfill({ status: 500, contentType: 'application/json', body: '{"errorMessages":["panne"]}' }));
+  await sync();
+  const tt = await p.textContent('#toast');
+  ok('Lot de recherche en échec : tickets comptés « sans historique lisible », pas d’erreur générale', /tickets sans historique lisible/.test(tt) && !/Historique des statuts non lu/.test(tt), tt);
+  // Lecture automatique : pas de message répété pour des tickets qui restent illisibles
+  await p.evaluate(() => { document.querySelector('#toast').innerHTML = ''; });
+  await p.evaluate(() => jiraSync(true)); await p.waitForFunction(() => !jiraBusy && !histBusy);
+  ok('Lecture automatique : aucun message d’historique illisible', !/sans historique lisible/.test(await p.textContent('#toast')));
+  await p.unroute(() => true).catch(() => {});
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

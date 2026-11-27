@@ -182,6 +182,8 @@ async function jiraSync(auto = false) {
     S.changes = !hadSync ? null : { at: Date.now(), since: S.lastSync, ...(S.lastJql && S.lastJql !== jql ? { queryChanged: true } : diffBacklog(prev, S.issues)) };
     S.lastJql = jql; S.lastSync = Date.now();
     S.sprintVel = Object.assign({}, S.sprintVel, vels);
+    // Le backlog lu est enregistré avant la lecture, parfois longue, de l'historique des statuts (fermer la page pendant celle-ci ne perd rien)
+    save(); render();
     // Historique des statuts (cycle time) : une erreur ici n'annule pas la lecture du backlog
     let hr = { read: 0, failed: 0 };
     try { hr = await histSync(); } catch (e) { toast('Historique des statuts non lu : ' + e.message, 'err'); }
@@ -191,7 +193,7 @@ async function jiraSync(auto = false) {
     // Lecture automatique : notification seulement s'il y a du nouveau
     if (!auto) toast(`Jira synchronisé : ${plural(list.length, 'ticket')}${n ? ` · ${n} changement${n > 1 ? 's' : ''}` : ''}`, 'ok');
     else if (n) toast(`Jira relu automatiquement : ${n} changement${n > 1 ? 's' : ''}`, 'ok');
-    if (hr.failed) toast(`${plural(hr.failed, 'ticket')} sans historique lisible : le cycle time l’ignore`, 'err');
+    if (hr.failed && !auto) toast(`${plural(hr.failed, 'ticket')} sans historique lisible : le cycle time l’ignore`, 'err');
     if (raw.length >= 5000) toast('Limite de 5 000 tickets atteinte : affinez la requête JQL (onglet Jira)', 'err');
   } catch (e) { toast(e.message, 'err'); }
   finally { jiraBusy = null; paintSync(); }

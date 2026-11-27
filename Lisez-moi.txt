@@ -73,6 +73,12 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    « Masquer ». Pour l'équipe : débit par sprint, lead time et cycle time
    (médiane et 85 % des tickets, en jours ouvrés, avec un nuage ticket par
    ticket), travail en cours, stabilité de la vélocité, engagé contre livré.
+   Technique : répartition du travail par type (part des bugs), bugs ouverts
+   et leur âge, bugs créés et résolus par sprint, santé du backlog.
+   Prévisibilité : écart entre la date prévue et la livraison des releases
+   clôturées, part livrée à l'heure. Valeur : hypothèses de Discovery
+   tranchées, délai de l'idée à la décision, critères de succès atteints
+   d'après les bilans après livraison.
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
    insuffisantes » plutôt que d'afficher un chiffre fragile. Fenêtre, statuts
    de départ et noms de « Bug » se règlent dans Réglages > Pilotage. Ces

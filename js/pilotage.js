@@ -40,11 +40,16 @@ function metClosedSprints() {
 }
 const metDelay = (key, label) => c => {
   const f = flowStats(c.win); if (!f) return null;
-  const d = f[key], n = f[key].pts.length;
+  const d = f[key], n = d.pts.length;
+  if (n < FLUX_MIN) return null;   // le seuil porte sur les tickets mesurés (le cycle time exige un début de travail lu)
   return { value: d.p50 + ' j', num: d.p50, series: metWeekly(d.pts),
     sub: `85 % en ${d.p85} j · ${plural(n, 'ticket')} sur ${c.win} jours${key === 'cycle' && d.excluded ? ` · ${d.excluded} sans début lu` : ''}` };
 };
 
+// Releases clôturées avec une date prévue : { k (jours ouvrés entre la date prévue et la livraison, positif : en retard), at }, de la plus ancienne à la plus récente
+function metRelGaps() {
+  return S.slices.filter(r => relClosed(r) && isDate(relDate(r))).map(r => ({ k: workDays(relDate(r), r.delivered), at: r.delivered })).sort((a, b) => a.at.localeCompare(b.at));
+}
 /* Registre : { id (stable, jamais réutilisé), persp, label, unit, dir, question, compute(ctx, scope?) → { value, num, series, sub } | null } */
 const MET_CALC = [
   { id: 'throughput', persp: 'team', label: 'Débit par sprint', unit: 'tickets', dir: 'up', question: 'Quel volume le rythme de l’équipe permet-il de prévoir ?',
@@ -81,6 +86,77 @@ const MET_CALC = [
       if (l.length < 3) return null;
       const avg = l.reduce((a, x) => a + x.pct, 0) / l.length;
       return { value: Math.round(avg) + ' %', num: avg, series: l.map(x => x.pct), sub: `engagements terminés en fin de sprint · ${l.length} derniers sprints` };
+    } },
+  { id: 'mix', persp: 'tech', label: 'Répartition du travail', unit: '%', dir: 'down', question: 'L’équipe passe-t-elle trop de temps à corriger plutôt qu’à construire ?',
+    compute(c) {
+      const l = flowIssues(c.win); if (l.length < FLUX_MIN) return null;
+      const by = new Map(); l.forEach(i => by.set(i.type || '?', (by.get(i.type || '?') || 0) + 1));
+      const rows = [...by].map(([type, n]) => ({ type, n, raw: n / l.length * 100 })).sort((a, b) => b.n - a.n || a.type.localeCompare(b.type, 'fr'));
+      rows.forEach(r => { r.pct = Math.floor(r.raw); });
+      // plus fort reste : le total fait exactement 100 %
+      [...rows].sort((a, b) => (b.raw - b.pct) - (a.raw - a.pct)).slice(0, 100 - rows.reduce((a, r) => a + r.pct, 0)).forEach(r => { r.pct++; });
+      const bugs = rows.filter(r => isBug({ type: r.type })).reduce((a, r) => a + r.pct, 0);
+      return { value: bugs + ' % de bugs', num: bugs, series: null, parts: rows.map(r => ({ type: r.type, pct: r.pct, n: r.n })),
+        sub: `${rows.map(r => `${r.type} ${r.pct} %`).join(' · ')} · ${plural(l.length, 'ticket')} sur ${c.win} jours` };
+    } },
+  { id: 'bugs-open', persp: 'tech', label: 'Bugs ouverts', unit: 'tickets', dir: 'down', question: 'La dette de qualité s’accumule-t-elle ?',
+    compute() {
+      if (!Object.keys(S.issues).length) return null;
+      const t = d2n(todayS()), open = flowWork().filter(i => i.cat !== 'done' && isBug(i)), ages = open.map(i => i.created).filter(isDate).map(d => t - d2n(d));
+      return { value: String(open.length), num: open.length, series: null, sub: ages.length ? `âge médian ${percentile(ages, 50)} j · plus ancien ${Math.max(...ages)} j` : (open.length ? 'âge inconnu (date de création non lue)' : 'aucun bug ouvert') };
+    } },
+  { id: 'bugs-flow', persp: 'tech', label: 'Bugs créés et résolus', unit: 'tickets', dir: 'down', question: 'Corrige-t-on les bugs plus vite qu’il n’en arrive ?',
+    compute() {
+      const idx = [...sprintIndex().values()].filter(s => s.state === 'closed' && isDate(s.start) && isDate(s.end)).sort((a, b) => a.end.localeCompare(b.end)).slice(-6);
+      if (idx.length < 3) return null;
+      const bugs = flowWork().filter(isBug), within = (d, s) => isDate(d) && d >= s.start && d <= s.end;
+      const rows = idx.map(s => ({ c: bugs.filter(b => within(b.created, s)).length, r: bugs.filter(b => within(b.resolved, s)).length }));
+      const net = rows.map(x => x.c - x.r), avg = net.reduce((a, x) => a + x, 0) / net.length;
+      return { value: (avg > 0 ? '+' : '') + metFr(avg) + ' / sprint', num: avg, series: net,
+        sub: `créés ${rows.reduce((a, x) => a + x.c, 0)} · résolus ${rows.reduce((a, x) => a + x.r, 0)} sur ${idx.length} sprints (positif : le stock de bugs grossit)` };
+    } },
+  { id: 'health', persp: 'tech', label: 'Santé du backlog', unit: 'tickets', dir: 'down', question: 'Le backlog est-il assez propre pour planifier sans surprise ?',
+    compute() {
+      if (!S.order.length) return null;
+      const n = healthReport().keys.size, t = ordered().filter(i => !i.subtask).length;
+      return { value: String(n), num: n, series: null, sub: `ticket${n > 1 ? 's' : ''} à corriger sur ${t} (règles de l’onglet Réglages)` };
+    } },
+  { id: 'date-gap', persp: 'predict', label: 'Écart de date des releases', unit: 'jours ouvrés', dir: 'down', question: 'Les dates annoncées aux parties prenantes sont-elles tenables ?',
+    compute() { const g = metRelGaps(); if (g.length < 3) return null;
+      const med = percentile(g.map(x => x.k), 50);
+      return { value: (med > 0 ? '+' : '') + med + ' j', num: med, series: g.map(x => x.k), sub: `écart médian en jours ouvrés, positif : en retard · ${g.length} releases livrées` }; } },
+  { id: 'on-time', persp: 'predict', label: 'Releases livrées à l’heure', unit: '%', dir: 'up', question: 'Peut-on s’engager sur une date de release ?',
+    compute() { const g = metRelGaps(); if (g.length < 3) return null;
+      const n = g.filter(x => x.k <= 0).length, pct = Math.round(n / g.length * 100);
+      return { value: pct + ' %', num: pct, series: null, sub: `${n} sur ${g.length} releases livrées à la date prévue ou avant` }; } },
+  { id: 'hyp-verdicts', persp: 'value', label: 'Hypothèses tranchées', unit: 'hypothèses', dir: 'up', question: 'Apprend-on assez vite ce qui marche avant de construire ?',
+    compute() {
+      const all = (S.discovery || []).filter(f => f && typeof f === 'object').flatMap(f => discHyps(f).filter(h => !discHypBlank(h)).map(h => ({ f, h })));
+      const n = v => all.filter(x => x.h.verdict === v).length, open = all.filter(x => x.f.status !== 'drop' && discHypOpen(x.h)).length;
+      const c = n('confirmed'), r = n('refuted'), i = n('inconclusive'), done = c + r + i;
+      if (!done && !open) return null;
+      const s = (k, one, many) => `${k} ${k > 1 ? many : one}`;
+      return { value: `${done} ${done > 1 ? 'tranchées' : 'tranchée'}`, num: done, series: null,
+        sub: [s(c, 'confirmée', 'confirmées'), s(r, 'infirmée', 'infirmées'), s(i, 'non concluante', 'non concluantes'), `${open} à tester`].join(' · ') };
+    } },
+  { id: 'idea-delay', persp: 'value', label: 'De l’idée à la décision', unit: 'jours ouvrés', dir: 'down', question: 'La Discovery tranche-t-elle assez vite pour rester utile ?',
+    compute() {
+      const day = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      const rows = (S.discovery || []).filter(f => f && Number.isFinite(f.created)).map(f => {
+        const ds = discDecs(f).filter(d => (d.status === 'valid' || d.status === 'drop') && isDate(d.date)).map(d => d.date).sort(), a = day(f.created);
+        return ds.length && ds[0] >= a ? { at: ds[0], k: workDays(a, ds[0]) } : null;
+      }).filter(Boolean).sort((x, y) => x.at.localeCompare(y.at));
+      if (rows.length < FLUX_MIN_SCOPE) return null;
+      const med = percentile(rows.map(x => x.k), 50);
+      return { value: med + ' j', num: med, series: rows.map(x => x.k), sub: `médiane en jours ouvrés, de la création de la fiche à sa décision · ${rows.length} fiches` };
+    } },
+  { id: 'reviews', persp: 'value', label: 'Critères de succès atteints', unit: '%', dir: 'up', question: 'Les livraisons ont-elles l’effet voulu ?',
+    compute() {
+      const rows = (S.discovery || []).filter(f => f && typeof f === 'object').flatMap(f => discRev(f)).filter(r => r.verdict);
+      if (rows.length < FLUX_MIN_SCOPE) return null;
+      const n = v => rows.filter(r => r.verdict === v).length, met = n('met'), part = n('partial'), miss = n('missed'), pct = Math.round(met / rows.length * 100);
+      return { value: pct + ' %', num: pct, series: null,
+        sub: `${met} ${met > 1 ? 'atteints' : 'atteint'} · ${part} ${part > 1 ? 'partiels' : 'partiel'} · ${miss} ${miss > 1 ? 'non atteints' : 'non atteint'} · ${plural(rows.length, 'critère jugé', 'critères jugés')}` };
     } },
 ];
 // Cartes d'une perspective : { ...définition, res (résultat ou null : données insuffisantes), setting, state } ; masquées exclues sauf withHidden
@@ -130,7 +206,7 @@ function metCardHTML(c) {
 // Nuage du cycle time : un point par ticket terminé (date de fin, durée), médiane et 85e percentile ; tableau équivalent dessous
 function metScatterHTML() {
   const win = S.settings.pilotage.win, f = flowStats(win);
-  if (!f || !f.cycle.pts.length) return '';
+  if (!f || f.cycle.pts.length < FLUX_MIN) return '';
   const c = f.cycle, from = addDays(todayS(), -win), W = 640, H = 200, L = 34, R = 12, T = 10, B = 24, maxY = Math.max(...c.pts.map(x => x.days), c.p85) + 1;
   const x = d => L + Math.max(0, d2n(d) - d2n(from)) / win * (W - L - R), y = v => H - B - v / maxY * (H - T - B), n1 = v => v.toFixed(1);
   const ticks = [...new Set([0, Math.round(maxY / 2), Math.floor(maxY)])];
