@@ -162,11 +162,11 @@ const MET_CALC = [
 // Cartes d'une perspective : { ...définition, res (résultat ou null : données insuffisantes), setting, state } ; masquées exclues sauf withHidden
 function metCards(persp, withHidden = false) {
   const ctx = metCtx();
-  return MET_CALC.filter(m => m.persp === persp).map(m => {
+  return [...MET_CALC.filter(m => m.persp === persp).map(m => {
     const setting = metSetting(m.id); let res = null;
     try { res = m.compute(ctx) || null; } catch { res = null; }
     return { ...m, res, setting, num: res ? res.num : null, state: res ? metState({ dir: m.dir, num: res.num }, setting) : '' };
-  }).filter(c => withHidden || !c.setting.hidden);
+  }).filter(c => withHidden || !c.setting.hidden), ...metItemCards(persp)];   // puis les indicateurs saisis (indicateurs.js)
 }
 
 /* ---------------- Onglet Pilotage ---------------- */
@@ -187,6 +187,7 @@ function metSpark(s) {
   return `<svg class="met-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false"><polyline points="${pts.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/><circle cx="${f(last[0])}" cy="${f(last[1])}" r="2.5"/></svg>`;
 }
 function metCardHTML(c) {
+  if (c.kind === 'manual') return metItemCardHTML(c);
   const st = c.setting, u = metUnit(c), op = c.dir === 'up' ? '≥' : '≤';
   const target = st.target !== null || st.threshold !== null
     ? `<p class="met-target muted">${st.target !== null ? `Cible ${op} ${metFr(st.target)}${u}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${metFr(st.threshold)}${u}` : ''}</p>` : '';
