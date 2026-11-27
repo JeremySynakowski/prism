@@ -61,7 +61,8 @@ async function histSync() {
       do {
         const q = new URLSearchParams({ jql: `key in (${part.map(i => i.key).join(',')})`, fields: 'status', expand: 'changelog', maxResults: '50' });
         if (next) q.set('nextPageToken', next);
-        const d = await jira('/rest/api/3/search/jql?' + q.toString());
+        let d;
+        try { d = await jira('/rest/api/3/search/jql?' + q.toString()); } catch (e) { if (/Jira 401/.test(e.message)) throw e; break; }   // un lot en échec ne bloque pas les suivants (ses tickets sont comptés plus bas) ; session expirée : tout s'arrête
         for (const x of d.issues || []) {
           const i = S.issues[x.key]; if (!i) continue;
           const c = x.changelog || {};

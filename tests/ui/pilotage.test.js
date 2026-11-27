@@ -230,6 +230,18 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const leak = await world(() => { S.interviews = [{ id: 'i1', who: 'P1', quotes: 'Citation très confidentielle de Mme Durand', fiches: [] }]; go('pilot'); return document.body.innerText; });
   ok('Aucun contenu d’entretien dans le Pilotage', !/confidentielle|Durand/.test(leak));
 
+  // ---- Correctif de la relecture finale : le cycle time exige 5 tickets avec un début lu
+  await seed();
+  const cyc = await world(() => {
+    Object.values(S.issues).forEach(i => { delete i.hist; }); invalidateModel();
+    const none = metCards('team').find(c => c.id === 'cycle').res, leadOk = metCards('team').find(c => c.id === 'lead').res;
+    ['a', 'b', 'c'].forEach(k => { S.issues['T-' + k].hist = [[S.issues['T-' + k].created, 'indeterminate', 'En cours']]; }); invalidateModel();
+    const few = metCards('team').find(c => c.id === 'cycle').res;
+    go('pilot'); return { none, leadOk: !!leadOk, few, scatter: document.querySelectorAll('#met-scatter').length, txt: $('#met-cycle').textContent };
+  });
+  ok('Aucun début lu : le cycle time dit « Données insuffisantes », jamais « null j »', cyc.none === null && cyc.leadOk && !/null/.test(cyc.txt) && /Données insuffisantes/.test(cyc.txt), cyc.txt);
+  ok('3 tickets avec un début lu : pas de médiane sur si peu, ni de nuage', cyc.few === null && cyc.scatter === 0);
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

@@ -40,7 +40,8 @@ function metClosedSprints() {
 }
 const metDelay = (key, label) => c => {
   const f = flowStats(c.win); if (!f) return null;
-  const d = f[key], n = f[key].pts.length;
+  const d = f[key], n = d.pts.length;
+  if (n < FLUX_MIN) return null;   // le seuil porte sur les tickets mesurés (le cycle time exige un début de travail lu)
   return { value: d.p50 + ' j', num: d.p50, series: metWeekly(d.pts),
     sub: `85 % en ${d.p85} j · ${plural(n, 'ticket')} sur ${c.win} jours${key === 'cycle' && d.excluded ? ` · ${d.excluded} sans début lu` : ''}` };
 };
@@ -205,7 +206,7 @@ function metCardHTML(c) {
 // Nuage du cycle time : un point par ticket terminé (date de fin, durée), médiane et 85e percentile ; tableau équivalent dessous
 function metScatterHTML() {
   const win = S.settings.pilotage.win, f = flowStats(win);
-  if (!f || !f.cycle.pts.length) return '';
+  if (!f || f.cycle.pts.length < FLUX_MIN) return '';
   const c = f.cycle, from = addDays(todayS(), -win), W = 640, H = 200, L = 34, R = 12, T = 10, B = 24, maxY = Math.max(...c.pts.map(x => x.days), c.p85) + 1;
   const x = d => L + Math.max(0, d2n(d) - d2n(from)) / win * (W - L - R), y = v => H - B - v / maxY * (H - T - B), n1 = v => v.toFixed(1);
   const ticks = [...new Set([0, Math.round(maxY / 2), Math.floor(maxY)])];
