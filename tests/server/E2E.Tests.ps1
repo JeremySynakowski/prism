@@ -90,6 +90,11 @@ try {
     $r = Call GET '/jira/rest/api/3/myself'
     Assert-True 'relais GET avec la session serveur' ($r.Status -eq 200 -and $r.Data.displayName -eq 'Jérémy Test') ("-> $($r.Status) $($r.Text)")
     Assert-True 'relais : écriture refusée (405)' ((Call PUT '/jira/rest/api/3/issue/PAY-10' @{ fields = @{} }).Status -eq 405 -and (Call POST '/jira/rest/api/3/issue' @{}).Status -eq 405)
+    # Historique des statuts (cycle time) : statuts et changelog lus par le relais, en GET
+    $r = Call GET '/jira/rest/api/3/status'
+    Assert-True 'relais GET : statuts et catégories (historique)' ($r.Status -eq 200 -and $r.Data[1].statusCategory.key -eq 'indeterminate') ("-> $($r.Status) $($r.Text)")
+    $r = Call GET '/jira/rest/api/3/issue/PAY-10/changelog?startAt=0&maxResults=100'
+    Assert-True 'relais GET : changelog d''un ticket' ($r.Status -eq 200 -and $r.Data.values[0].items[0].toString -eq 'En cours') ("-> $($r.Status) $($r.Text)")
     Assert-True 'relais : chemin hors API refusé' ((Call GET '/jira/secure/Dashboard.jspa').Status -eq 400)
 
     # --- Écriture des notes WSJF : seule écriture autorisée vers Jira

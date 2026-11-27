@@ -104,6 +104,37 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('histNeeds : ticket ouvert sans historique, statut ou résolution changés', h.needs.openNoHist && h.needs.statusChanged && h.needs.resChanged);
   ok('histNeeds : à jour, ancien, sous-tâche et Epic exclus', !h.needs.upToDate && !h.needs.doneOld && !h.needs.subtask && !h.needs.epic && h.needs.doneRecent);
 
+  // ---- Tâche 3 : lecture de l'historique par le relais
+  const reqs = []; p.on('request', r => { if (/\/jira\/rest\//.test(r.url())) reqs.push({ m: r.method(), u: decodeURIComponent(r.url().replace(/\+/g, ' ')) }); });
+  const sync = async () => { await p.evaluate(() => jiraSync()); await p.waitForFunction(() => !jiraBusy && S.order.length > 0 && !histBusy, null, { timeout: 15000 }); };
+  const expandKeys = () => reqs.filter(r => r.u.includes('expand=changelog')).flatMap(r => (r.u.match(/key in \(([^)]*)\)/) || [, ''])[1].split(',')).filter(Boolean);
+  await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
+  await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
+  await p.fill('[data-j="email"]', 'po@entreprise.com');
+  await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('.okbox:has-text("Connecté à")');
+  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.fill('[data-j="project"]', 'PAY');
+  await sync();
+  const a = await p.evaluate(() => ({ h102: S.issues['PAY-102'].hist, h100: S.issues['PAY-100'].hist, h101: S.issues['PAY-101'].hist, newH: S.issues['PAY-200'].hist, epic: S.issues['PAY-1'].hist,
+    sub: S.issues['PAY-300'].hist, c102: cycleDays(S.issues['PAY-102']), st: S.issues['PAY-102'].histStatus, json: JSON.stringify(S) }));
+  ok('Historique lu : états et catégories d’un ticket terminé', a.h102 && a.h102.length === 2 && a.h102[0][1] === 'indeterminate' && a.h102[1][1] === 'done' && a.h102[1][2] === 'Terminé' && a.c102 !== null, JSON.stringify(a.h102));
+  ok('Historique tronqué : relu par le repli paginé', a.h100 && a.h100.length === 2 && reqs.some(r => /\/rest\/api\/3\/issue\/PAY-100\/changelog/.test(r.u)));
+  ok('Lecture en échec : ticket sans historique, synchronisation menée à terme', a.h101 === undefined && await p.evaluate(() => !!S.lastSync && S.order.length > 10));
+  ok('Échec signalé par un message', (await p.textContent('#toast')).includes('1 ticket sans historique lisible'), await p.textContent('#toast'));
+  ok('Tickets non démarrés, Epics et sous-tâches non lus', a.newH === undefined && a.epic === undefined && a.sub === undefined);
+  ok('histStatus mémorisé', a.st === 'Terminé');
+  ok('Aucun auteur ni assigné dans S', !/Camille|Secrète|abc123|Paul|Caché/.test(a.json));
+  ok('Lecture seule : tout est en GET', reqs.length > 0 && reqs.every(r => r.m === 'GET') && !(await readLog()).some(l => l.p === '/api/jira/wsjf' || l.p === '/api/jira/sprint'));
+  ok('Aucun champ assignee demandé', !reqs.some(r => /assignee/i.test(r.u)));
+  // Relecture : seulement ce qui manque ; un statut changé relance la lecture du ticket
+  reqs.length = 0; await sync();
+  const k2 = expandKeys();
+  ok('Relecture : seul le ticket resté sans historique est relu', k2.length === 1 && k2[0] === 'PAY-101', k2.join(','));
+  await p.evaluate(() => { S.issues['PAY-102'].histStatus = 'À faire'; jiraDirty = true; });
+  reqs.length = 0; await sync();
+  ok('Statut changé : le ticket est relu', expandKeys().includes('PAY-102'), expandKeys().join(','));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

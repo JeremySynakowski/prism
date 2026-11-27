@@ -56,6 +56,15 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    l'heure de dernière lecture à côté), le thème, ⓘ pour « À propos de Prism » (auteur, version), et ⏻ pour arrêter Prism
    (après confirmation : vos données sont enregistrées, la fenêtre noire se
    ferme ; pour reprendre, relancez « Lancer-Prism.cmd »).
+   Historique des statuts : après chaque lecture du backlog, Prism lit aussi,
+   en lecture seule, les dates de changement de statut des stories, bugs et
+   tâches en cours ou terminés depuis moins d'un an (« Lecture de
+   l'historique… n / total » dans le bandeau). Il en tire le délai entre la
+   création et la fin (lead time) et entre le début du travail et la fin
+   (cycle time), en jours ouvrés, pour l'onglet Pilotage à venir. Prism ne
+   garde que des dates et des noms de statut, jamais le nom d'une personne :
+   ces mesures sont collectives. Un ticket dont l'historique est illisible est
+   signalé (« N tickets sans historique lisible ») et la lecture continue.
    Synchronisation automatique : onglet Jira, section « Synchronisation
    avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
    15 ou 30 minutes, toutes les heures ou toutes les 2 heures) et cochez

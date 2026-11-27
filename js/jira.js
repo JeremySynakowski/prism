@@ -168,6 +168,8 @@ async function jiraSync(auto = false) {
     S.issues = {}; S.order = []; jiraDirty = true;
     list.forEach(i => {
       i.blocks = [];
+      const o = prev[i.key];   // historique des statuts déjà lu : gardé, histNeeds décide s'il faut le relire
+      if (o && Array.isArray(o.hist)) { i.hist = o.hist; i.histStatus = o.histStatus; i.histRes = o.histRes; }
       S.issues[i.key] = i; S.order.push(i.key);
       // Pré-remplit le WSJF depuis Jira si vous ne l'avez pas encore noté dans l'outil
       // (taille : seulement celle de la famille du ticket, en jours ou en Fibonacci)
@@ -180,18 +182,23 @@ async function jiraSync(auto = false) {
     S.changes = !hadSync ? null : { at: Date.now(), since: S.lastSync, ...(S.lastJql && S.lastJql !== jql ? { queryChanged: true } : diffBacklog(prev, S.issues)) };
     S.lastJql = jql; S.lastSync = Date.now();
     S.sprintVel = Object.assign({}, S.sprintVel, vels);
+    // Historique des statuts (cycle time) : une erreur ici n'annule pas la lecture du backlog
+    let hr = { read: 0, failed: 0 };
+    try { hr = await histSync(); } catch (e) { toast('Historique des statuts non lu : ' + e.message, 'err'); }
     jiraBusy = null;
     save(); render(); if (drawerKey) renderDrawer();
     const n = chgCount(S.changes);
     // Lecture automatique : notification seulement s'il y a du nouveau
     if (!auto) toast(`Jira synchronisé : ${plural(list.length, 'ticket')}${n ? ` · ${n} changement${n > 1 ? 's' : ''}` : ''}`, 'ok');
     else if (n) toast(`Jira relu automatiquement : ${n} changement${n > 1 ? 's' : ''}`, 'ok');
+    if (hr.failed) toast(`${plural(hr.failed, 'ticket')} sans historique lisible : le cycle time l’ignore`, 'err');
     if (raw.length >= 5000) toast('Limite de 5 000 tickets atteinte : affinez la requête JQL (onglet Jira)', 'err');
   } catch (e) { toast(e.message, 'err'); }
   finally { jiraBusy = null; paintSync(); }
 }
 // Bandeau du haut : lecture en cours, ou heure de la dernière lecture et changements
 function syncLabel() {
+  if (histBusy) return `Lecture de l’historique… ${histBusy.n} / ${histBusy.total}`;
   if (jiraBusy) return `Lecture de Jira…${jiraBusy.n ? ` ${plural(jiraBusy.n, 'ticket')}` : ''}`;
   if (!S.lastSync) return '';
   const d = new Date(S.lastSync), t = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });

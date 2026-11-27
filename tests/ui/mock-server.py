@@ -59,6 +59,17 @@ import copy, time, threading
 BASE = copy.deepcopy(I)
 # Valeurs écrites par « Envoyer vers Jira » : gardées quand une variante simule des changements faits par d'autres
 WRITES = {}
+# Historique des statuts, fabriqué d'après le ticket (avec l'auteur, que Prism ne doit jamais garder) ; CL_TRUNC : tickets dont la recherche
+# ne renvoie qu'une ligne d'historique ('ok' : le repli par ticket aboutit, '500' : il échoue)
+CL_TRUNC = {"PAY-100": "ok", "PAY-101": "500"}
+def changelog_of(x):
+    if not x: return []
+    cat = x["fields"]["status"]["statusCategory"]["key"]; who = {"displayName": "Camille Secrète", "accountId": "abc123"}
+    mk = lambda d, a, b: {"id": "h" + d, "created": d, "author": who, "items": [{"field": "assignee", "fromString": None, "toString": "Paul Caché"}, {"field": "status", "fromString": a, "toString": b}]}
+    if cat == "new": return []
+    hs = [mk(x["fields"]["created"], "À faire", "En cours")]
+    if cat == "done": hs.append(mk(x["fields"]["resolutiondate"], "En cours", "Terminé"))
+    return hs
 def variant(name):
     # Route de test seulement (POST /__test/jira) : simule des changements dans Jira entre deux lectures
     I[:] = copy.deepcopy(BASE)
@@ -317,11 +328,23 @@ class H(http.server.BaseHTTPRequestHandler):
             {"id": "customfield_10060", "name": "WSJF", "custom": True, "schema": {"type": "number"}},
             {"id": "customfield_10070", "name": "Effort", "custom": True, "schema": {"type": "number"}},
             {"id": "customfield_10020", "name": "Sprint", "custom": True, "schema": {"type": "array", "items": "json", "custom": "com.pyxis.greenhopper.jira:gh-sprint"}}])
+        if p == '/rest/api/3/status': return self.send(200, [{"id": str(1 + i), "name": st(c)["name"], "statusCategory": {"key": c, "name": c}} for i, c in enumerate(("new", "indeterminate", "done"))])
+        m = re.match(r'/rest/api/3/issue/([A-Z]+-\d+)/changelog$', p)
+        if m:   # historique d'un ticket, paginé par 1 pour éprouver la pagination ; CL_TRUNC[clé] == '500' : lecture en échec
+            if CL_TRUNC.get(m.group(1)) == '500': return self.send(500, {"errorMessages": ["erreur de test"]})
+            hs = changelog_of(next((x for x in I if x['key'] == m.group(1)), None)); a = int(q.get('startAt', ['0'])[0])
+            return self.send(200, {"startAt": a, "maxResults": 1, "total": len(hs), "isLast": a + 1 >= len(hs), "values": hs[a:a + 1]})
         if p == '/rest/api/3/search/jql':
             jql = q['jql'][0]; fields = q.get('fields', [''])[0].split(',')
             m = re.match(r'key in \((.*)\)', jql)
             pool = [x for x in I if x['key'] in m.group(1).split(',')] if m else I
-            pool = [{"key": x["key"], "id": x["id"], "fields": {k: v for k, v in x["fields"].items() if k in fields}} for x in pool]
+            exp = 'changelog' in q.get('expand', [''])[0]
+            def one(x):
+                o = {"key": x["key"], "id": x["id"], "fields": {k: v for k, v in x["fields"].items() if k in fields}}
+                if exp:   # historique : les clés de CL_TRUNC n'en renvoient que la première ligne (total plus grand : repli par ticket)
+                    hs = changelog_of(x); o["changelog"] = {"total": len(hs), "histories": hs[:1] if x["key"] in CL_TRUNC else hs}
+                return o
+            pool = [one(x) for x in pool]
             start = int(q.get('nextPageToken', ['0'])[0]); size = int(q['maxResults'][0])
             page = pool[start:start + size]; last = start + size >= len(pool)
             d = {"issues": page, "isLast": last}
