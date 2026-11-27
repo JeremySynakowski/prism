@@ -599,7 +599,7 @@ const log = readLog;
     && (await p.textContent('#disc-prep-sum')).includes('0 sur 5') && (await p.textContent('#disc-prep-sum')).includes('comportements attendus à saisir'));
   ok('Le bandeau « Copier pour Jira » reste visible sous « Cadrage de la solution », bloc replié', await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').isVisible() && await p.locator('#disc-behaviors').isHidden());
   ok('Les cinq rubriques du ticket sont dans « Cadrage de la solution », les quatre du cadrage dans « Cadrage du problème »',
-    JSON.stringify(await p.$$eval('#disc-prep [data-disc]', l => l.map(x => x.dataset.disc))) === JSON.stringify(['behaviors', 'solution', 'outOfScope', 'success', 'jiraKey'])
+    JSON.stringify(await p.$$eval('#disc-prep [data-disc]', l => l.map(x => x.dataset.disc))) === JSON.stringify(['solution', 'behaviors', 'outOfScope', 'success', 'jiraKey'])
     && JSON.stringify(await p.$$eval('#disc-ctx [data-disc]', l => l.map(x => x.dataset.disc))) === JSON.stringify(['problem', 'persona', 'when', 'want', 'so', 'outcome']));
   await p.focus('#disc-prep > summary'); await p.keyboard.press('Enter');
   ok('Clavier : Entrée sur le résumé déplie le bloc et l’état est mémorisé', await p.evaluate(() => $('#disc-prep').open && DISC.prep === true));

@@ -744,9 +744,9 @@ function viewDiscovery() {
   const prep = `<section class="disc-prep-wrap">
       <details class="disc-ctx disc-prep" id="disc-prep"${DISC.prep ? ' open' : ''}><summary><b>Cadrage de la solution</b> <span class="muted" id="disc-prep-sum">${discPrepSum(f)}</span></summary>
         <p class="muted" style="margin:8px 0">Ces rubriques forment la description du ticket ${esc(lvl1Label())} : « Copier pour Jira » les copie, et le Découpage INVEST en tire les User Stories. Le découpage a besoin de matière : renseignez au moins les comportements attendus.</p>
+        ${txt(...DISC_TEXT[3])}
         ${txt(...DISC_TEXT[6])}
         <p class="muted" style="margin:4px 0 0">Un comportement par ligne, avec un acteur et une action (« Le client doit pouvoir… », « Le système doit… ») : le découpage INVEST en fait des User Stories, même sans IA.</p>
-        ${txt(...DISC_TEXT[3])}
         <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
         <h4 class="disc-h4" id="disc-jira-block">Clé Jira</h4>
         <p class="muted" style="margin:0 0 8px">« Copier pour Jira » copie le titre et la description à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas) ; saisissez ensuite sa clé.</p>

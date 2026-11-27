@@ -917,8 +917,8 @@ DISCOVERY
   persona, ce que la personne cherche à faire — Quand… / je veux… / afin
   de… —, résultat visé, entretiens rattachés) ; « Cadrage de la solution »,
   sous la Learning Card et le bilan, suivi de « Copier pour Jira »,
-  toujours visible dessous (comportements attendus,
-  solution retenue, hors périmètre, critères de succès, clé Jira du
+  toujours visible dessous (solution retenue,
+  comportements attendus, hors périmètre, critères de succès, clé Jira du
   ticket ; « n sur 5 rubriques · prêt à découper » dès que les
   comportements sont saisis). Ils alimentent « Copier pour Jira » et le
   texte envoyé au découpage INVEST : sans comportements attendus, il n'y a
