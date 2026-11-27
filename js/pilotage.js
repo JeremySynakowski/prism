@@ -128,6 +128,35 @@ const MET_CALC = [
     compute() { const g = metRelGaps(); if (g.length < 3) return null;
       const n = g.filter(x => x.k <= 0).length, pct = Math.round(n / g.length * 100);
       return { value: pct + ' %', num: pct, series: null, sub: `${n} sur ${g.length} releases livrées à la date prévue ou avant` }; } },
+  { id: 'hyp-verdicts', persp: 'value', label: 'Hypothèses tranchées', unit: 'hypothèses', dir: 'up', question: 'Apprend-on assez vite ce qui marche avant de construire ?',
+    compute() {
+      const all = (S.discovery || []).filter(f => f && typeof f === 'object').flatMap(f => discHyps(f).filter(h => !discHypBlank(h)).map(h => ({ f, h })));
+      const n = v => all.filter(x => x.h.verdict === v).length, open = all.filter(x => x.f.status !== 'drop' && discHypOpen(x.h)).length;
+      const c = n('confirmed'), r = n('refuted'), i = n('inconclusive'), done = c + r + i;
+      if (!done && !open) return null;
+      const s = (k, one, many) => `${k} ${k > 1 ? many : one}`;
+      return { value: `${done} ${done > 1 ? 'tranchées' : 'tranchée'}`, num: done, series: null,
+        sub: [s(c, 'confirmée', 'confirmées'), s(r, 'infirmée', 'infirmées'), s(i, 'non concluante', 'non concluantes'), `${open} à tester`].join(' · ') };
+    } },
+  { id: 'idea-delay', persp: 'value', label: 'De l’idée à la décision', unit: 'jours ouvrés', dir: 'down', question: 'La Discovery tranche-t-elle assez vite pour rester utile ?',
+    compute() {
+      const day = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      const rows = (S.discovery || []).filter(f => f && Number.isFinite(f.created)).map(f => {
+        const ds = discDecs(f).filter(d => (d.status === 'valid' || d.status === 'drop') && isDate(d.date)).map(d => d.date).sort(), a = day(f.created);
+        return ds.length && ds[0] >= a ? { at: ds[0], k: workDays(a, ds[0]) } : null;
+      }).filter(Boolean).sort((x, y) => x.at.localeCompare(y.at));
+      if (rows.length < FLUX_MIN_SCOPE) return null;
+      const med = percentile(rows.map(x => x.k), 50);
+      return { value: med + ' j', num: med, series: rows.map(x => x.k), sub: `médiane en jours ouvrés, de la création de la fiche à sa décision · ${rows.length} fiches` };
+    } },
+  { id: 'reviews', persp: 'value', label: 'Critères de succès atteints', unit: '%', dir: 'up', question: 'Les livraisons ont-elles l’effet voulu ?',
+    compute() {
+      const rows = (S.discovery || []).filter(f => f && typeof f === 'object').flatMap(f => discRev(f)).filter(r => r.verdict);
+      if (rows.length < FLUX_MIN_SCOPE) return null;
+      const n = v => rows.filter(r => r.verdict === v).length, met = n('met'), part = n('partial'), miss = n('missed'), pct = Math.round(met / rows.length * 100);
+      return { value: pct + ' %', num: pct, series: null,
+        sub: `${met} ${met > 1 ? 'atteints' : 'atteint'} · ${part} ${part > 1 ? 'partiels' : 'partiel'} · ${miss} ${miss > 1 ? 'non atteints' : 'non atteint'} · ${plural(rows.length, 'critère jugé', 'critères jugés')}` };
+    } },
 ];
 // Cartes d'une perspective : { ...définition, res (résultat ou null : données insuffisantes), setting, state } ; masquées exclues sauf withHidden
 function metCards(persp, withHidden = false) {

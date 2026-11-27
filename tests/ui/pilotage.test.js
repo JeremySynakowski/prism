@@ -205,6 +205,31 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const rel2 = await world(() => { S.slices = [{ id: 'a', name: 'A', date: '2026-09-10', delivered: '2026-09-09' }, { id: 'b', name: 'B', date: '2026-09-10', delivered: '2026-09-08' }, { id: 'c', name: 'C', date: '2026-09-10', delivered: '2026-09-10' }]; invalidateModel(); return metCards('predict').find(c => c.id === 'date-gap').res.value; });
   ok('Avance : écart négatif sans signe plus', rel2 === '-1 j', rel2);
 
+  // ---- Tâche 10 : Discovery et valeur
+  const disc = await world(() => {
+    loadState({ version: 2 });
+    const day = d => new Date(d + 'T12:00:00').getTime();
+    const hyp = (id, text, verdict) => ({ id, text, verdict, method: '', criterion: '' });
+    const fiche = (id, status, hyps, o = {}) => ({ id, title: 'Fiche ' + id, status, hypotheses: hyps, decisions: [], created: day('2026-09-01'), updated: day('2026-09-01'), review: [], ...o });
+    S.discovery = [
+      fiche('f1', 'test', [hyp('h1', 'Nous pensons que A', 'confirmed'), hyp('h2', 'Nous pensons que B', 'refuted'), hyp('h3', 'Nous pensons que C', 'open'), hyp('h0', '', 'open')], { review: [{ crit: 'a', value: '', verdict: 'met', date: '' }, { crit: 'b', value: '', verdict: 'partial', date: '' }] }),
+      fiche('f2', 'valid', [hyp('h4', 'Nous pensons que D', 'inconclusive'), hyp('h5', 'Nous pensons que E', 'confirmed')], { decisions: [{ id: 'd1', status: 'valid', date: '2026-09-08' }], review: [{ crit: 'c', value: '', verdict: 'met', date: '' }, { crit: 'd', value: '', verdict: 'missed', date: '' }, { crit: 'e', value: '', verdict: '', date: '' }] }),
+      fiche('f3', 'drop', [hyp('h6', 'Nous pensons que F', 'refuted'), hyp('h7', 'Nous pensons que G', 'open')], { decisions: [{ id: 'd2', status: 'drop', date: '2026-09-15' }] }),
+      fiche('f4', 'valid', [], { created: day('2026-09-14'), decisions: [{ id: 'd3', status: 'valid', date: '2026-09-16' }] }),
+      fiche('f5', 'valid', [], { created: day('2026-09-20'), decisions: [{ id: 'd4', status: 'valid', date: '2026-09-10' }] }),   // décision avant la création : ignorée
+      fiche('f6', 'explore', []),
+    ];
+    const get = id => { const c = metCards('value', true).find(x => x.id === id); return c && c.res ? { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub } : null; };
+    return { hv: get('hyp-verdicts'), delay: get('idea-delay'), rev: get('reviews') };
+  });
+  ok('Hypothèses tranchées : confirmées, infirmées, non concluantes, à tester (fiche abandonnée : seulement ses verdicts)', disc.hv && disc.hv.v === '5 tranchées' && disc.hv.n === 5 && /2 confirmées/.test(disc.hv.sub) && /2 infirmées/.test(disc.hv.sub) && /1 non concluante/.test(disc.hv.sub) && /1 à tester/.test(disc.hv.sub), JSON.stringify(disc.hv));
+  ok('Délai de l’idée à la décision : médiane en jours ouvrés, décision avant création ignorée', disc.delay && disc.delay.v === '5 j' && JSON.stringify(disc.delay.s) === '[5,10,2]' && /3 fiches/.test(disc.delay.sub), JSON.stringify(disc.delay));
+  ok('Bilans après livraison : critères atteints sur critères jugés', disc.rev && disc.rev.v === '50 %' && /2 atteints/.test(disc.rev.sub) && /1 partiel/.test(disc.rev.sub) && /1 non atteint/.test(disc.rev.sub), JSON.stringify(disc.rev));
+  const discNone = await world(() => { S.discovery = []; return metCards('value').every(c => c.res === null); });
+  ok('Sans fiche : indicateurs de valeur vides', discNone);
+  const leak = await world(() => { S.interviews = [{ id: 'i1', who: 'P1', quotes: 'Citation très confidentielle de Mme Durand', fiches: [] }]; go('pilot'); return document.body.innerText; });
+  ok('Aucun contenu d’entretien dans le Pilotage', !/confidentielle|Durand/.test(leak));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
