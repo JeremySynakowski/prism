@@ -68,7 +68,7 @@ const log = readLog;
   let s = await st();
   ok('Nouvelle fiche créée, statut « À explorer »', s.discovery.length === 1 && s.discovery[0].status === 'explore' && await p.locator('[data-disc="title"]').count() === 1);
   ok('Nouvelle fiche : étape ① Tester en évidence', (await pathOn()).includes('Tester'), await pathOn());
-  ok('Préparer le ticket : la clé Jira du ticket Feature s’y trouve', (await p.textContent('#disc-prep')).includes('Clé Jira du ticket Feature') && !(await p.textContent('#disc-ctx')).includes('Clé Jira'));
+  ok('Cadrage de la solution : la clé Jira du ticket Feature s’y trouve', (await p.textContent('#disc-prep')).includes('Clé Jira du ticket Feature') && !(await p.textContent('#disc-ctx')).includes('Clé Jira'));
 
   // 2. Saisie de la fiche
   ok('Nouvelle fiche : contexte replié, invitation à écrire la Test Card', await p.evaluate(() => !$('#disc-ctx').open) && (await pathOn()).includes('Tester') && await p.locator('#disc-nocard').isVisible());
@@ -110,7 +110,7 @@ const log = readLog;
   await p.evaluate(() => { const d = $('#disc-prep'); d.open = false; });
   await p.waitForFunction(() => DISC.prep === false);
   await p.locator('.disc-path li').nth(2).locator('[data-act="disc-go"]').click();
-  ok('Clic sur ③ Créer dans Jira : « Préparer le ticket » se déplie sur la clé Jira, visible', await p.evaluate(() => $('#disc-prep').open) && await p.locator('#disc-jiraKey').isVisible()
+  ok('Clic sur ③ Créer dans Jira : « Cadrage de la solution » se déplie sur la clé Jira, visible', await p.evaluate(() => $('#disc-prep').open) && await p.locator('#disc-jiraKey').isVisible()
     && await p.evaluate(() => { const r = $('#disc-jira-block').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
   await openCtx();
   await p.evaluate(() => scrollTo(0, 0));
@@ -293,7 +293,7 @@ const log = readLog;
   ok('Test Card : nom du test, échéance, responsable (et début du test)', metaLab.join('|') === 'Nom du test|Échéance|Responsable|Début du test', metaLab.join('|'));
   const dis = await p.textContent('.disc-edit');
   ok('Type, importance, preuve et matrice ne s’affichent plus', !/Importance|Preuve actuelle|Désirabilité|Viabilité/.test(dis) && await p.locator('.disc-mx, [data-hyp="type"], [data-hyp="importance"], [data-hyp="evidence"]').count() === 0);
-  ok('Deux blocs : « Cadrage du problème » au-dessus des cartes, « Préparer le ticket » dessous (plus de « facultatif »)', (await p.textContent('#disc-ctx > summary')).includes('Cadrage du problème') && (await p.textContent('#disc-prep > summary')).includes('Préparer le ticket')
+  ok('Deux blocs : « Cadrage du problème » au-dessus des cartes, « Cadrage de la solution » dessous (plus de « facultatif »)', (await p.textContent('#disc-ctx > summary')).includes('Cadrage du problème') && (await p.textContent('#disc-prep > summary')).includes('Cadrage de la solution')
     && !(await p.textContent('.disc-edit')).includes('facultatif') && await p.evaluate(() => { const y = q => $(q).getBoundingClientRect().top; return y('#disc-ctx') < y('#disc-panel-test') && y('#disc-panel-test') < y('#disc-prep'); }));
   await p.fill('[data-hyp="name"]', 'Test du badge');
   await p.fill('[data-hyp="end"]', '2026-12-12');
@@ -349,15 +349,16 @@ const log = readLog;
   ok('Verdict rendu : puce « Appris », une seule puce d’état', (await p.textContent('.disc-item.on .chips')).includes('Appris') && await p.locator('.disc-item.on .disc-st').count() === 1 && (await p.getAttribute('[data-k="verdict"][data-v="refuted"]', 'aria-pressed')) === 'true');
   await p.fill('[data-hyp="learnedOn"]', '2026-12-14'); await p.locator('[data-hyp="learnedOn"]').blur();
   ok('Date de l’apprentissage modifiable', (await fiche()).hypotheses[0].learnedOn === '2026-12-14');
-  ok('Un seul bouton « Découper » dans la fiche (en-tête) ; le bandeau de la Learning Card garde l’état du découpage et « Copier pour Jira »', await p.locator('[data-act="disc-cut"]').count() === 1
-    && await p.locator('.tc-cta [data-act="disc-cut"]').count() === 0 && await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').count() === 1 && (await p.textContent('#disc-cutinfo')).includes('découp'));
+  ok('Un seul bouton « Découper » dans la fiche (en-tête) ; « Copier pour Jira » est sous « Cadrage de la solution »', await p.locator('[data-act="disc-cut"]').count() === 1
+    && await p.locator('.tc-cta [data-act="disc-cut"]').count() === 0 && await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').count() === 1 && (await p.textContent('#disc-copyinfo')).includes('Description') && !(await p.textContent('#view')).includes('Pas encore découpée en User Stories')
+    && await p.evaluate(() => { const d = $('#disc-prep'), c = $('.disc-prep-wrap .tc-cta'); return !!(d.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); }));
   ok('En-tête de fiche : bouton « Découper » plein, jamais abrégé', (await p.textContent('.disc-head .disc-cut-btn')).trim() === 'Découper' && (await p.getAttribute('.disc-head .disc-cut-btn', 'class')).includes('primary'));
   // Fiche sans contexte : rien à découper, mais la fiche l'explique et déplie le contexte
   await p.evaluate(() => { $('#disc-prep').open = false; });
   await p.waitForFunction(() => DISC.prep === false);
   await p.click('.disc-cut-btn', { force: true });
   await p.waitForSelector('#toast .err:has-text("Rien à découper")');
-  ok('Découper sans contexte : message précis, « Préparer le ticket » déplié et comportements attendus au curseur, on reste sur la fiche', await p.evaluate(() => $('#disc-prep').open && document.activeElement.id === 'disc-behaviors') && await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1);
+  ok('Découper sans contexte : message précis, « Cadrage de la solution » déplié et comportements attendus au curseur, on reste sur la fiche', await p.evaluate(() => $('#disc-prep').open && document.activeElement.id === 'disc-behaviors') && await p.locator('nav.tabs button.on[data-tab="discovery"]').count() === 1);
   await p.evaluate(() => { $('#toast').innerHTML = ''; });
   await p.screenshot({ path: SHOT + '/07-learning-card.png', fullPage: true });
   await p.click('#disc-tab-test');
@@ -596,9 +597,9 @@ const log = readLog;
   ok('Deux blocs repliés par défaut, chacun avec son résumé en une ligne', await p.evaluate(() => !$('#disc-ctx').open && !$('#disc-prep').open)
     && (await p.textContent('#disc-ctx-sum')).includes('2 sur 4') && (await p.textContent('#disc-ctx-sum')).includes('Un panier sur trois est abandonné.') && !(await p.textContent('#disc-ctx-sum')).includes('Suite de l’énoncé')
     && (await p.textContent('#disc-prep-sum')).includes('0 sur 5') && (await p.textContent('#disc-prep-sum')).includes('comportements attendus à saisir'));
-  ok('Le bandeau (état du découpage, Copier pour Jira) reste visible sous la Test Card, bloc replié', await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').isVisible() && await p.locator('#disc-behaviors').isHidden());
-  ok('Les cinq rubriques du ticket sont dans « Préparer le ticket », les quatre du cadrage dans « Cadrage du problème »',
-    JSON.stringify(await p.$$eval('#disc-prep [data-disc]', l => l.map(x => x.dataset.disc))) === JSON.stringify(['behaviors', 'solution', 'outOfScope', 'success', 'jiraKey'])
+  ok('Le bandeau « Copier pour Jira » reste visible sous « Cadrage de la solution », bloc replié', await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').isVisible() && await p.locator('#disc-behaviors').isHidden());
+  ok('Les cinq rubriques du ticket sont dans « Cadrage de la solution », les quatre du cadrage dans « Cadrage du problème »',
+    JSON.stringify(await p.$$eval('#disc-prep [data-disc]', l => l.map(x => x.dataset.disc))) === JSON.stringify(['solution', 'behaviors', 'outOfScope', 'success', 'jiraKey'])
     && JSON.stringify(await p.$$eval('#disc-ctx [data-disc]', l => l.map(x => x.dataset.disc))) === JSON.stringify(['problem', 'persona', 'when', 'want', 'so', 'outcome']));
   await p.focus('#disc-prep > summary'); await p.keyboard.press('Enter');
   ok('Clavier : Entrée sur le résumé déplie le bloc et l’état est mémorisé', await p.evaluate(() => $('#disc-prep').open && DISC.prep === true));
@@ -612,19 +613,23 @@ const log = readLog;
     && DISC_FIELDS.join() === 'title,problem,persona,outcome,solution,behaviors,outOfScope,success'));
   await p.evaluate(() => { DISC.prep = false; render(); });
   await p.locator('.disc-path li').nth(2).locator('[data-act="disc-go"]').click();
-  ok('Frise : ③ Créer dans Jira déplie « Préparer le ticket » sur la clé Jira', await p.evaluate(() => $('#disc-prep').open) && await p.locator('#disc-jiraKey').isVisible());
+  ok('Frise : ③ Créer dans Jira déplie « Cadrage de la solution » sur la clé Jira', await p.evaluate(() => $('#disc-prep').open) && await p.locator('#disc-jiraKey').isVisible());
   await p.evaluate(() => { DISC.prep = false; todoDisc('fz', 'delivery'); });
   ok('Rappel Discovery (td-disc, delivery) : même renvoi', await p.evaluate(() => $('#disc-prep').open) && await p.locator('#disc-jiraKey').isVisible());
   await p.evaluate(() => { S.discovery = [Object.assign(S.discovery[0], { problem: '', persona: '', behaviors: '', success: '' })]; DISC.prep = false; render(); });
   await p.click('.disc-cut-btn', { force: true });
-  ok('Découper sans rien : « Préparer le ticket » s’ouvre, curseur sur les comportements attendus', await p.evaluate(() => $('#disc-prep').open && document.activeElement.id === 'disc-behaviors'));
+  ok('Découper sans rien : « Cadrage de la solution » s’ouvre, curseur sur les comportements attendus', await p.evaluate(() => $('#disc-prep').open && document.activeElement.id === 'disc-behaviors'));
 
   // 13. Aide : une seule fenêtre « Test Card et Learning Card"
   ok('Aide : un seul bouton « Comment ça marche ? » dans le titre, plus d’aide des hypothèses ni de mode d’emploi séparés', await p.locator('.page-head-top [data-act="disc-guide"]').count() === 1
     && await p.locator('[data-act="disc-hyp-help"], [data-act="exp-help"], .disc-qm').count() === 0);
   await p.locator('.page-head-top [data-act="disc-guide"]').click(); await p.waitForSelector('#disc-help');
   const hTabs = (await p.locator('#disc-help [role="tab"]').allTextContents()).map(t => t.trim());
-  ok('Aide : fenêtre « Test Card et Learning Card » à sommaire', (await p.textContent('.modal-back .modal')).includes('Test Card et Learning Card') && ['Pourquoi', 'Test Card', 'Learning Card', 'Exemple'].every((t, i) => hTabs[i] === t) && await p.locator('.modal-back').count() === 1, hTabs.join('|'));
+  ok('Aide : fenêtre « Test Card et Learning Card » à sommaire', (await p.textContent('.modal-back .modal')).includes('Test Card et Learning Card') && ['Pourquoi', 'Parcours complet', 'Test Card', 'Learning Card', 'Exemple'].every((t, i) => hTabs[i] === t) && await p.locator('.modal-back').count() === 1, hTabs.join('|'));
+  await p.locator('#disc-help [role="tab"]', { hasText: 'Parcours complet' }).click();
+  const hPath = await p.textContent('#disc-help [data-sec="path"][role="tabpanel"]');
+  ok('Aide : parcours complet, de l’opportunité au bilan, dans l’ordre', ['Repérer l’opportunité', 'Cadrer le problème', 'Tester', 'Valider', 'Cadrer la solution', 'Créer dans Jira', 'Découper', 'Mesurer'].map(t => hPath.indexOf(t)).every((x, i, l) => x >= 0 && (i === 0 || x > l[i - 1]))
+    && hPath.includes('Prism n’en crée aucun') && await p.locator('#disc-help [data-sec="path"] .step-no').count() === 5);
   await p.locator('#disc-help [role="tab"]', { hasText: 'Exemple' }).click();
   const hEx = await p.textContent('#disc-help [data-sec="example"][role="tabpanel"]');
   ok('Aide : exemple « badge vérifié », Test Card puis Learning Card', ['Badge vérifié', 'Nous pensons que', 'Pour le vérifier, nous allons', 'Et nous mesurerons', 'Nous aurons raison si', 'Nous avons observé', 'Nous en avons appris que', 'Donc, nous allons'].every(t => hEx.includes(t)));
