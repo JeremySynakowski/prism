@@ -903,9 +903,9 @@ DISCOVERY
   « Validée »… » : la décision habituelle s'ouvre (raison demandée), rien
   n'est validé tout seul. Les deux onglets se parcourent aussi aux flèches gauche et
   droite du clavier (Début et Fin y vont directement).
-- En bas de la Learning Card : l'état du découpage (« Pas encore
-  découpée en User Stories », ou date et nombre d'US) et « Copier pour
-  Jira ». Un seul bouton « Découper » existe, dans l'en-tête de la fiche
+- « Copier pour Jira » se trouve sous « Préparer le ticket », une fois la
+  préparation faite, avec le nombre de rubriques de la description
+  renseignées. Un seul bouton « Découper » existe, dans l'en-tête de la fiche
   (toujours visible, quelle que soit la carte). Le bloc « Décision »
   montre la dernière décision de la fiche. Tant que le contexte est vide,
   « Découper » est grisé (la raison s'affiche au survol ; un clic l'explique,
@@ -916,8 +916,8 @@ DISCOVERY
   « Cadrage du problème », au-dessus des cartes (énoncé du problème,
   persona, ce que la personne cherche à faire — Quand… / je veux… / afin
   de… —, résultat visé, entretiens rattachés) ; « Préparer le ticket »,
-  sous la Learning Card et le bilan, avec l'état du découpage et « Copier
-  pour Jira » toujours visibles au-dessus (comportements attendus,
+  sous la Learning Card et le bilan, suivi de « Copier pour Jira »,
+  toujours visible dessous (comportements attendus,
   solution retenue, hors périmètre, critères de succès, clé Jira du
   ticket ; « n sur 5 rubriques · prêt à découper » dès que les
   comportements sont saisis). Ils alimentent « Copier pour Jira » et le
@@ -992,7 +992,7 @@ DISCOVERY
   fiche n'affiche que la dernière décision ; les précédentes sont
   conservées (et exportées). Une fiche à plusieurs hypothèses demande en
   plus quelles hypothèses justifient la décision.
-- « Copier pour Jira » (bas de la Learning Card) : copie le titre de la fiche (première ligne, pour
+- « Copier pour Jira » (sous « Préparer le ticket ») : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
   à coller dans Jira, avec les hypothèses confirmées, leur résultat et
   leur enseignement (« Appris : … — Suite : … »).

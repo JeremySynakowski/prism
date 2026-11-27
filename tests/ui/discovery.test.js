@@ -349,8 +349,9 @@ const log = readLog;
   ok('Verdict rendu : puce « Appris », une seule puce d’état', (await p.textContent('.disc-item.on .chips')).includes('Appris') && await p.locator('.disc-item.on .disc-st').count() === 1 && (await p.getAttribute('[data-k="verdict"][data-v="refuted"]', 'aria-pressed')) === 'true');
   await p.fill('[data-hyp="learnedOn"]', '2026-12-14'); await p.locator('[data-hyp="learnedOn"]').blur();
   ok('Date de l’apprentissage modifiable', (await fiche()).hypotheses[0].learnedOn === '2026-12-14');
-  ok('Un seul bouton « Découper » dans la fiche (en-tête) ; le bandeau de la Learning Card garde l’état du découpage et « Copier pour Jira »', await p.locator('[data-act="disc-cut"]').count() === 1
-    && await p.locator('.tc-cta [data-act="disc-cut"]').count() === 0 && await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').count() === 1 && (await p.textContent('#disc-cutinfo')).includes('découp'));
+  ok('Un seul bouton « Découper » dans la fiche (en-tête) ; « Copier pour Jira » est sous « Préparer le ticket »', await p.locator('[data-act="disc-cut"]').count() === 1
+    && await p.locator('.tc-cta [data-act="disc-cut"]').count() === 0 && await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').count() === 1 && (await p.textContent('#disc-copyinfo')).includes('Description') && !(await p.textContent('#view')).includes('Pas encore découpée en User Stories')
+    && await p.evaluate(() => { const d = $('#disc-prep'), c = $('.disc-prep-wrap .tc-cta'); return !!(d.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING); }));
   ok('En-tête de fiche : bouton « Découper » plein, jamais abrégé', (await p.textContent('.disc-head .disc-cut-btn')).trim() === 'Découper' && (await p.getAttribute('.disc-head .disc-cut-btn', 'class')).includes('primary'));
   // Fiche sans contexte : rien à découper, mais la fiche l'explique et déplie le contexte
   await p.evaluate(() => { $('#disc-prep').open = false; });
@@ -596,7 +597,7 @@ const log = readLog;
   ok('Deux blocs repliés par défaut, chacun avec son résumé en une ligne', await p.evaluate(() => !$('#disc-ctx').open && !$('#disc-prep').open)
     && (await p.textContent('#disc-ctx-sum')).includes('2 sur 4') && (await p.textContent('#disc-ctx-sum')).includes('Un panier sur trois est abandonné.') && !(await p.textContent('#disc-ctx-sum')).includes('Suite de l’énoncé')
     && (await p.textContent('#disc-prep-sum')).includes('0 sur 5') && (await p.textContent('#disc-prep-sum')).includes('comportements attendus à saisir'));
-  ok('Le bandeau (état du découpage, Copier pour Jira) reste visible sous la Test Card, bloc replié', await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').isVisible() && await p.locator('#disc-behaviors').isHidden());
+  ok('Le bandeau « Copier pour Jira » reste visible sous « Préparer le ticket », bloc replié', await p.locator('.disc-prep-wrap .tc-cta [data-act="disc-copy"]').isVisible() && await p.locator('#disc-behaviors').isHidden());
   ok('Les cinq rubriques du ticket sont dans « Préparer le ticket », les quatre du cadrage dans « Cadrage du problème »',
     JSON.stringify(await p.$$eval('#disc-prep [data-disc]', l => l.map(x => x.dataset.disc))) === JSON.stringify(['behaviors', 'solution', 'outOfScope', 'success', 'jiraKey'])
     && JSON.stringify(await p.$$eval('#disc-ctx [data-disc]', l => l.map(x => x.dataset.disc))) === JSON.stringify(['problem', 'persona', 'when', 'want', 'so', 'outcome']));

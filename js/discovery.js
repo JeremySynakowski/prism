@@ -364,22 +364,25 @@ const DISC_CUT_TIP = 'Ouvrir le Découpage INVEST avec le texte de la fiche';
 const DISC_CUT_NO = 'Renseignez d’abord le contexte de la fiche (au moins les comportements attendus) : le découpage en a besoin';
 const discCutAttrs = f => ` title="${esc(discCanCut(f) ? DISC_CUT_TIP : DISC_CUT_NO)}"${discCanCut(f) ? '' : ' aria-disabled="true"'}`;
 function discCutPaint(f) { $$('[data-act="disc-cut"]').forEach(b => { const ok = discCanCut(f); b.title = ok ? DISC_CUT_TIP : DISC_CUT_NO; if (ok) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); }); }
-/* ---- Contexte en deux blocs : « Cadrage du problème » (avant le test) et « Préparer le ticket » (après la Learning Card, avec la copie et le découpage) ---- */
+/* ---- Contexte en deux blocs : « Cadrage du problème » (avant le test) et « Préparer le ticket » (après la Learning Card, suivi de « Copier pour Jira ») ---- */
 const discFrame = f => [f.problem, f.persona, discJob(f.job || {}), f.outcome].filter(x => String(x || '').trim()).length;
 const discPrepFilled = f => [f.behaviors, f.solution, f.outOfScope, f.success, f.jiraKey].filter(x => String(x || '').trim()).length;
 const discFrameSum = f => { const n = discFrame(f), first = String(f.problem || '').trim().split(/\r?\n/)[0];
   return n ? `<b>${n} sur 4</b> rubriques${first ? ' · ' + esc(short(first, 90)) : ''}` : 'rien de saisi : le problème, pour qui, ce qu’il cherche à faire, le résultat visé'; };
 const discPrepSum = f => { const n = discPrepFilled(f), b = String(f.behaviors || '').trim();
   return `<b>${n} sur 5</b> rubriques · ${b ? 'prêt à découper' : 'comportements attendus à saisir : le découpage en tire les User Stories'}`; };
-function discCtxPaint(f) { const a = $('#disc-ctx-sum'), b = $('#disc-prep-sum'); if (a) a.innerHTML = discFrameSum(f); if (b) b.innerHTML = discPrepSum(f); }
+function discCtxPaint(f) { const a = $('#disc-ctx-sum'), b = $('#disc-prep-sum'); if (a) a.innerHTML = discFrameSum(f); if (b) b.innerHTML = discPrepSum(f); const c = $('#disc-copyinfo'); if (c) c.innerHTML = discCopyInfo(f); }
 // Avertissement « pas encore validée » et bandeau d'action : « Découper (INVEST)… » et « Copier pour Jira » (sous la Learning Card, ou sous l'invitation d'une fiche sans Test Card)
 function discBandHTML(f, quiet) {
   return `${f.status !== 'valid' && !quiet ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</p>` : ''}
-    <div class="tc-cta"><p id="disc-cutinfo">${discCutInfo(f)}</p><button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button></div>`;
+    <div class="tc-cta"><p id="disc-copyinfo">${discCopyInfo(f)}</p><button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button></div>`;
 }
-function discCutInfo(f) {
+// Sous « Préparer le ticket » : ce que contiendra la copie (les quatre rubriques de la description ; la clé Jira n'en fait pas partie)
+function discCopyInfo(f) {
+  const n = [f.behaviors, f.solution, f.outOfScope, f.success].filter(x => String(x || '').trim()).length;
   const an = discCutKey(f) && analysesOf(discCutKey(f));
-  return an ? `Découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${plural(an.stories.filter(x => x.reviewStatus === 'accepted').length, 'acceptée')}` : 'Pas encore découpée en User Stories';
+  const cut = an ? ` · Découpage du ${new Date(an.savedAt).toLocaleDateString('fr-FR')} : ${an.stories.length} US, dont ${plural(an.stories.filter(x => x.reviewStatus === 'accepted').length, 'acceptée')}` : '';   // rien à dire tant qu'il n'y a pas de découpage
+  return (n ? `Description du ticket : <b>${n} sur 4</b> rubriques renseignées` : 'Description encore vide : renseignez d’abord « Préparer le ticket »') + cut;
 }
 // Changement de carte : les deux sont dans la page (rien n'est redessiné, la saisie reste en place)
 function discTab(k, how) {
@@ -736,9 +739,9 @@ function viewDiscovery() {
         <h4 class="disc-h4">Entretiens</h4>
         ${itwFicheHTML(f)}
       </details>`;
-  // Sous les cartes : l'état du découpage et « Copier pour Jira » restent visibles, les rubriques du ticket se déplient dessous
+  // Sous la Learning Card : les rubriques du ticket (repliées), puis « Copier pour Jira » une fois la préparation faite
   const band = h ? discBandHTML(f) : discCanCut(f) ? discBandHTML(f, true) : '';
-  const prep = `<section class="disc-prep-wrap">${band}
+  const prep = `<section class="disc-prep-wrap">
       <details class="disc-ctx disc-prep" id="disc-prep"${DISC.prep ? ' open' : ''}><summary><b>Préparer le ticket ${esc(lvl1Label())}</b> <span class="muted" id="disc-prep-sum">${discPrepSum(f)}</span></summary>
         <p class="muted" style="margin:8px 0">Ces rubriques forment la description du ticket ${esc(lvl1Label())} : « Copier pour Jira » les copie, et le Découpage INVEST en tire les User Stories. Le découpage a besoin de matière : renseignez au moins les comportements attendus.</p>
         ${txt(...DISC_TEXT[6])}
@@ -749,7 +752,7 @@ function viewDiscovery() {
         <p class="muted" style="margin:0 0 8px">« Copier pour Jira » copie le titre et la description à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas) ; saisissez ensuite sa clé.</p>
         <div class="grid2"><div><label class="f" for="disc-jiraKey"${tt('jiraKey')}>Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12"${tt('jiraKey')}></div>
           <div id="disc-jira" style="align-self:end">${discJiraHTML(f)}</div></div>
-      </details></section>`;
+      </details>${band}</section>`;
   return `
   ${head}
   <div class="disc-grid">
