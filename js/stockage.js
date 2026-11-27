@@ -155,8 +155,10 @@ function scrumClean(v) {
    calc : réglages des indicateurs calculés { identifiant: { target, threshold, hidden } } (les valeurs ne sont jamais stockées). */
 function metClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
-  const seen = new Set();
-  const items = (o(v) && Array.isArray(v.items) ? v.items : []).filter(x => o(x) && typeof x.id === 'string' && x.id && !seen.has(x.id) && seen.add(x.id));
+  const seen = new Set(), impactOf = new Set();
+  const items = (o(v) && Array.isArray(v.items) ? v.items : []).filter(x => o(x) && typeof x.id === 'string' && x.id && !seen.has(x.id) && seen.add(x.id))
+    .map(metItemClean).filter(Boolean).slice(0, 100)
+    .map(it => { if (it.impact) { const k = it.scope.key; if (impactOf.has(k)) it.impact = false; else impactOf.add(k); } return it; });
   const seenD = new Set();
   const decisions = (o(v) && Array.isArray(v.decisions) ? v.decisions : []).filter(d => o(d) && typeof d.id === 'string' && d.id && typeof d.metricId === 'string' && d.metricId
     && ['persist', 'pivot', 'stop'].includes(d.verdict) && !seenD.has(d.id) && seenD.add(d.id))
@@ -168,6 +170,23 @@ function metClean(v) {
     calc[k.slice(0, 64)] = { target: num(c.target), threshold: num(c.threshold), hidden: c.hidden === true };
   });
   return { items, decisions, calc };
+}
+/* Indicateur saisi (étape 2 du Pilotage) : forme contrôlée, ou null s'il n'a pas de nom ni d'identifiant.
+   { id, name, persp, unit, dir, question, target, threshold, scope: { type: product | epic | release, key }, impact (Epic seulement),
+   readings: [{ date, value, note }] triés par date, un par jour (le dernier saisi l'emporte), archived, created } */
+function metItemClean(x) {
+  const str = (t, n) => typeof t === 'string' ? t.trim().slice(0, n) : '', nv = t => num(typeof t === 'string' ? t.trim().replace(',', '.') : t);
+  const name = str(x.name, 80); if (!name || typeof x.id !== 'string' || !x.id) return null;
+  const sc = x.scope && typeof x.scope === 'object' ? x.scope : {}, type = ['product', 'epic', 'release'].includes(sc.type) ? sc.type : 'product';
+  const byDay = new Map();
+  (Array.isArray(x.readings) ? x.readings : []).forEach(r => {
+    const val = r && nv(r.value);
+    if (r && isDate(r.date) && val !== null && isFinite(val)) byDay.set(r.date, { date: r.date, value: val, note: str(r.note, 300) });
+  });
+  return { id: x.id.slice(0, 64), name, persp: ['value', 'tech', 'team', 'predict'].includes(x.persp) ? x.persp : 'value', unit: str(x.unit, 20), dir: x.dir === 'down' ? 'down' : 'up',
+    question: str(x.question, 200), target: nv(x.target), threshold: nv(x.threshold), scope: { type, key: type === 'product' ? '' : str(sc.key, 64) },
+    impact: x.impact === true && type === 'epic' && !!str(sc.key, 64),
+    readings: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-500), archived: x.archived === true, created: isDate(x.created) ? x.created : '' };
 }
 // Réglages du pilotage : fenêtre 30 à 365 jours, 20 statuts de départ de 80 caractères au plus, motif de « Bug » (expression régulière valide)
 function pilotClean(v) {
