@@ -62,6 +62,31 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   });
   ok('velocityStability : null sous 3 sprints, sinon coefficient de variation', vs.one === null && vs.two === null && vs.three && vs.three.n === 3 && Math.abs(vs.three.cv - 0.408) < 0.01, JSON.stringify(vs));
 
+  // ---- Tâche 5 : registre d'indicateurs de flux
+  const ids = await p.evaluate(() => MET_CALC.filter(m => m.persp === 'team').map(m => m.id));
+  ok('Registre : identifiants stables de l’équipe / flux', ['throughput', 'lead', 'cycle', 'wip', 'wip-age', 'vel-stab', 'commit-done'].every(k => ids.includes(k)), ids.join(','));
+  ok('Registre : chaque indicateur a une question de décision', await p.evaluate(() => MET_CALC.every(m => m.question && m.label && ['value', 'tech', 'team', 'predict'].includes(m.persp) && ['up', 'down'].includes(m.dir))));
+  const stt = await p.evaluate(() => { const c = n => ({ dir: 'down', num: n }), s = { target: 5, threshold: 8 }; return [metState(c(4), s), metState(c(6), s), metState(c(9), s), metState(c(4), {}), metState({ dir: 'up', num: 12 }, { target: 10, threshold: 6 }), metState({ dir: 'up', num: 7 }, { target: 10, threshold: 6 }), metState({ dir: 'up', num: 3 }, { target: 10, threshold: 6 }), metState({ dir: 'down', num: null }, s)]; });
+  ok('metState : ok / alerte / mauvais selon la cible et le seuil, vide sans seuil ni mesure', JSON.stringify(stt) === '["ok","warn","bad","","ok","warn","bad",""]', JSON.stringify(stt));
+  const empty = await p.evaluate(() => { loadState({ version: 2 }); return metCards('team').map(c => c.res === null); });
+  ok('Sans ticket : chaque carte est vide (jamais un zéro)', empty.length >= 7 && empty.every(Boolean));
+  await seed();
+  await p.evaluate(() => {
+    ['1', '2', '3'].forEach((n, k) => { S.issues['V-' + n] = { key: 'V-' + n, level: 0, subtask: false, cat: 'done', status: 'Terminé', sp: [10, 20, 30][k], resolved: '', sprints: [{ name: 'S' + n, state: 'closed', start: `2026-0${n}-01`, end: `2026-0${n}-14` }] }; S.order.push('V-' + n); });
+    invalidateModel();
+  });
+  const cards = await p.evaluate(() => Object.fromEntries(metCards('team').map(c => [c.id, c.res && { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub }])));
+  ok('Carte lead time : médiane en jours ouvrés, 85e percentile en sous-texte', cards.lead && cards.lead.v === '3 j' && cards.lead.n === 3 && /85 %/.test(cards.lead.sub) && /6 j/.test(cards.lead.sub), JSON.stringify(cards.lead));
+  ok('Carte cycle time : médiane, tickets sans début signalés', cards.cycle && cards.cycle.v === '4 j' && /1 sans début/.test(cards.cycle.sub), JSON.stringify(cards.cycle));
+  ok('Cartes lead et cycle : série hebdomadaire', cards.lead.s.length >= 3 && cards.lead.s.every(x => typeof x === 'number'));
+  ok('Carte travail en cours : 2 tickets', cards.wip && cards.wip.v === '2' && cards.wip.n === 2, JSON.stringify(cards.wip));
+  ok('Carte âge du travail en cours : sous 3 tickets, pas assez de données', cards['wip-age'] === null);
+  ok('Carte stabilité de la vélocité : 41 % sur 3 sprints', cards['vel-stab'] && cards['vel-stab'].v === '41 %' && cards['vel-stab'].s.length === 3, JSON.stringify(cards['vel-stab']));
+  ok('Carte débit : 1 ticket par sprint sur 3 sprints', cards.throughput && cards.throughput.n === 1 && cards.throughput.s.length === 3, JSON.stringify(cards.throughput));
+  ok('Carte engagé contre livré : sans engagement figé, pas assez de données', cards['commit-done'] === null);
+  const hid = await p.evaluate(() => { S.metrics.calc.lead = { target: null, threshold: null, hidden: true }; S.metrics.calc.inconnu = { target: 1, threshold: 2, hidden: false }; invalidateModel(); return [metCards('team').some(c => c.id === 'lead'), metCards('team', true).some(c => c.id === 'lead'), metSetting('inconnu').target]; });
+  ok('Carte masquée retirée (sauf demande), réglage d’un identifiant inconnu inoffensif', JSON.stringify(hid) === '[false,true,1]', JSON.stringify(hid));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
