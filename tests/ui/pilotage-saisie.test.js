@@ -144,6 +144,44 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.click('#modal-root >> text=Confirmer');
   ok('Supprimer : après confirmation', await world(() => !S.metrics.items.some(x => x.name === 'NPS clients')));
 
+  // ---- Tâche 4 : import et export CSV
+  await world(() => {
+    const it = (o) => ({ name: 'X', persp: 'value', unit: '', dir: 'up', question: '', target: null, threshold: null, scope: { type: 'product', key: '' }, impact: false, readings: [], archived: false, created: '2026-09-01', ...o });
+    S.metrics.items = [it({ id: 'ad', name: 'Adoption', unit: '%', readings: [{ date: '2026-10-05', value: 40, note: '' }, { date: '2026-10-20', value: 45, note: '' }] }), it({ id: 'in', name: 'Incidents', persp: 'tech', dir: 'down' }), it({ id: 'vi', name: 'Vieux', archived: true })];
+    go('pilot');
+  });
+  const csv = '﻿indicateur;date;valeur;note\r\nAdoption;2026-11-03;52,5;campagne\r\nadoption;04/11/2026;"55";"note; avec point-virgule"\r\nIncidents;2026-11-01;3;\r\nInconnu <b>;2026-11-01;1;\r\nAdoption;2026-12-25;60;\r\nAdoption;2026-11-02;abc;\r\nAdoption;31/02/2026;5;\r\nIncidents;2026-10-01;2;\r\nAdoption;2026-10-05;41;\r\n';
+  const plan = await p.evaluate(t => { const r = metCsvPlan(t); return { add: r.add.map(x => [x.id, x.date, x.value, x.note, x.replace]), skipped: r.skipped.map(x => x.reason) }; }, csv);
+  ok('CSV : BOM, fins de ligne Windows, guillemets, dates JJ/MM/AAAA, virgule décimale, nom sans tenir compte de la casse',
+    plan.add.length === 5 && JSON.stringify(plan.add.find(x => x[1] === '2026-11-04')) === '["ad","2026-11-04",55,"note; avec point-virgule",false]' && plan.add.find(x => x[1] === '2026-11-03')[2] === 52.5, JSON.stringify(plan.add));
+  ok('CSV : relevé d’une date déjà relevée marqué « remplacé »', JSON.stringify(plan.add.find(x => x[1] === '2026-10-05')) === '["ad","2026-10-05",41,"",true]');
+  ok('CSV : lignes ignorées avec la raison (inconnu, futur, valeur, date)', plan.skipped.length === 4 && plan.skipped.some(r => /inconnu/.test(r)) && plan.skipped.some(r => /futur/.test(r)) && plan.skipped.some(r => /valeur/.test(r)) && plan.skipped.some(r => /date/.test(r)), JSON.stringify(plan.skipped));
+  const comma = await p.evaluate(() => { const r = metCsvPlan('indicateur,date,valeur,note\nIncidents,2026-11-02,"4,5","a, b"\nIncidents;x'); return { add: r.add.map(x => [x.value, x.note]), n: r.skipped.length }; });
+  ok('CSV : séparateur virgule détecté, ligne incomplète ignorée', JSON.stringify(comma.add) === '[[4.5,"a, b"]]' && comma.n === 1, JSON.stringify(comma));
+  ok('CSV vide ou sans en-tête exploitable : aucun relevé', await p.evaluate(() => metCsvPlan('').add.length === 0 && metCsvPlan('n\'importe quoi').add.length === 0));
+  // Import par l'interface : aperçu puis confirmation
+  await p.setInputFiles('#file-met', { name: 'releves.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
+  await p.waitForSelector('#modal-root .modal');
+  const prev = (await p.textContent('#modal-root .modal')).replace(/\s+/g, ' ');
+  ok('Aperçu : relevés ajoutés, remplacés et lignes ignorées, nom inconnu échappé', /4 relevés ajoutés/.test(prev) && /1 relevé remplacé/.test(prev) && /4 lignes ignorées/.test(prev) && (await p.innerHTML('#modal-root .modal')).includes('&lt;b&gt;'), prev);
+  ok('Aperçu : rien n’est écrit avant la confirmation', await world(() => S.metrics.items[0].readings.length === 2));
+  await p.click('#modal-root .btn.primary');
+  const after = await world(() => ({ ad: S.metrics.items[0].readings.map(r => [r.date, r.value]), inc: S.metrics.items[1].readings.length, n: S.metrics.items.length }));
+  ok('Import confirmé : relevés ajoutés et remplacés, aucun indicateur créé', JSON.stringify(after.ad) === '[["2026-10-05",41],["2026-10-20",45],["2026-11-03",52.5],["2026-11-04",55]]' && after.inc === 2 && after.n === 3, JSON.stringify(after));
+  await p.setInputFiles('#file-met', { name: 'vide.csv', mimeType: 'text/csv', buffer: Buffer.from('indicateur;date;valeur\nZzz;2026-11-01;1\n', 'utf8') });
+  await p.waitForSelector('#modal-root .modal');
+  ok('Aperçu sans relevé valide : pas de bouton Importer', await p.locator('#modal-root .btn.primary').count() === 0);
+  await p.click('#modal-root .btn');
+  // Export puis réimport identique
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="met-csv-export"]')]);
+  const exp = require('fs').readFileSync(await dl.path(), 'utf8');
+  ok('Export : en-tête, séparateur ;, virgule décimale, notes entre guillemets si besoin', exp.startsWith('﻿indicateur;date;valeur;note') && /Adoption;2026-11-03;52,5;/.test(exp) && /^Incidents;2026-10-01;2;$/m.test(exp.replace(/\r/g, '')), exp.slice(0, 200));
+  const before = await world(() => JSON.stringify(S.metrics.items.map(x => x.readings)));
+  await p.setInputFiles('#file-met', { name: 'r.csv', mimeType: 'text/csv', buffer: Buffer.from(exp, 'utf8') });
+  await p.waitForSelector('#modal-root .modal'); await p.click('#modal-root .btn.primary');
+  ok('Export puis réimport : mêmes relevés', await world(() => JSON.stringify(S.metrics.items.map(x => x.readings))) === before);
+  ok('Aucun appel Jira ni IA', !(await readLog()).some(l => l.p.startsWith('/jira/') || l.p.startsWith('/api/invest')));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

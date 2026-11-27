@@ -252,7 +252,7 @@ function viewPilotage() {
   const hidden = MET_CALC.filter(m => metSetting(m.id).hidden);
   const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
   const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
-  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${back}${metArchivedHTML()}</div>`;
+  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${back}${metArchivedHTML()}${metCsvHTML()}</div>`;
 }
 /* Actions (appelées par ACT, app.js) */
 function metSet(id, patch) { S.metrics.calc[id] = { ...metSetting(id), ...patch }; save(); render(); }

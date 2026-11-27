@@ -67,6 +67,8 @@ const ACT = {
   'met-set': a => metEdit(a.dataset.id),
   'met-cancel': () => { MET_UI.edit = null; MET_UI.read = null; render(); },
   'met-read': a => { MET_UI.read = a.dataset.id; MET_UI.edit = null; render(); const v = $('#mr-v-' + a.dataset.id); if (v) v.focus(); },
+  'met-csv-import': () => $('#file-met').click(),
+  'met-csv-export': () => metCsvExport(),
   'met-new': () => metItemOpen(),
   'met-edit-item': a => metItemOpen(a.dataset.id),
   'met-arch': a => metArchive(a.dataset.id, true),
@@ -384,6 +386,7 @@ document.addEventListener('change', async e => {
   }
   if (el.id === 'file-docs') { await addFiles([...el.files]); el.value = ''; return; }
   if (el.id === 'file-attach') { await addFiles([...el.files], drawerKey); el.value = ''; return; }
+  if (el.id === 'file-met') { if (el.files[0]) await metCsvImport(el.files[0]); el.value = ''; return; }
   if (el.id === 'file-disc') { if (el.files[0]) await discImport(el.files[0]); el.value = ''; return; }
   if (el.id === 'file-backup') { if (el.files[0]) await restoreBackup(el.files[0]); el.value = ''; return; }
 });

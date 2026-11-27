@@ -148,3 +148,70 @@ function metArchivedHTML() {
   const a = S.metrics.items.filter(x => x.archived);
   return a.length ? `<p class="muted met-hidden">${plural(a.length, 'indicateur archivé', 'indicateurs archivés')} : ${a.map(x => `<button type="button" class="link" data-act="met-unarch" data-id="${esc(x.id)}">Rétablir « ${esc(x.name)} »</button>`).join(' · ')}</p>` : '';
 }
+
+/* ---------------- Relevés par CSV (lu dans la page : aucun envoi) ---------------- */
+// Format : indicateur;date;valeur;note (séparateur ; , ou tabulation détecté sur la première ligne, BOM et fins de ligne Windows admis,
+// dates AAAA-MM-JJ ou JJ/MM/AAAA, virgule décimale, guillemets). Un indicateur inconnu est ignoré, jamais créé.
+function metCsvRows(text) {
+  const t = String(text || '').replace(/^\uFEFF/, ''), first = t.split(/\r?\n/).find(l => l.trim()) || '';
+  const sep = [';', '\t', ','].map(c => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"' && !cell) q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function metCsvDate(s) {
+  s = String(s || '').trim();
+  const m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/), iso = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : s;
+  return isDate(iso) && new Date(iso + 'T12:00:00').toISOString().slice(0, 10) === iso ? iso : '';
+}
+// Plan d'import : { add: [{ id, name, date, value, note, replace }], skipped: [{ line, reason }] }, sans rien écrire
+function metCsvPlan(text) {
+  const out = { add: [], skipped: [] }, byName = new Map(S.metrics.items.map(x => [x.name.trim().toLowerCase(), x])), at = new Map();
+  metCsvRows(text).forEach((r, k) => {
+    if (r.every(c => !String(c).trim())) return;
+    const line = k + 1;
+    if (k === 0 && /^indicateur$/i.test(String(r[0]).trim()) && !metCsvDate(r[1])) return;
+    if (r.length < 3) return out.skipped.push({ line, reason: 'ligne incomplète (indicateur, date et valeur attendus)' });
+    const it = byName.get(String(r[0]).trim().toLowerCase()), date = metCsvDate(r[1]), raw = String(r[2]).replace(/[\s\u00a0]/g, '').replace(',', '.');
+    if (!it) return out.skipped.push({ line, reason: `indicateur inconnu « ${String(r[0]).trim()} »` });
+    if (!date) return out.skipped.push({ line, reason: 'date illisible' });
+    if (date > todayS()) return out.skipped.push({ line, reason: 'date dans le futur' });
+    if (!/^-?\d+(\.\d+)?$/.test(raw)) return out.skipped.push({ line, reason: 'valeur illisible' });
+    const row = { id: it.id, name: it.name, date, value: +raw, note: String(r[3] || '').trim().slice(0, 300), replace: it.readings.some(x => x.date === date) }, key = it.id + '|' + date;
+    if (at.has(key)) out.add[at.get(key)] = row; else { at.set(key, out.add.length); out.add.push(row); }   // même jour deux fois dans le fichier : le dernier l'emporte
+  });
+  return out;
+}
+function metCsvApply(plan) {
+  plan.add.forEach(a => {
+    const it = metItem(a.id); if (!it) return;
+    it.readings = it.readings.filter(r => r.date !== a.date).concat([{ date: a.date, value: a.value, note: a.note }]).sort((x, y) => x.date.localeCompare(y.date)).slice(-500);
+  });
+  save(); render();
+}
+async function metCsvImport(file) {
+  const plan = metCsvPlan(await file.text()), news = plan.add.filter(x => !x.replace).length, reps = plan.add.length - news;
+  const list = plan.skipped.length ? `<details open><summary>${plural(plan.skipped.length, 'ligne ignorée', 'lignes ignorées')}</summary><ul>${plan.skipped.slice(0, 15).map(x => `<li>Ligne ${x.line} : ${esc(x.reason)}</li>`).join('')}${plan.skipped.length > 15 ? `<li>… et ${plan.skipped.length - 15} autres</li>` : ''}</ul></details>` : '';
+  const body = plan.add.length ? `<p><b>${plural(news, 'relevé ajouté', 'relevés ajoutés')}</b>${reps ? ` · ${plural(reps, 'relevé remplacé', 'relevés remplacés')} (même indicateur, même jour)` : ''}.</p>${list}<p class="muted">Aucun indicateur n’est créé par l’import ; rien n’est écrit avant « Importer ».</p>`
+    : `<p><b>Aucun relevé à importer.</b></p>${list}<p class="muted">Format attendu : indicateur;date;valeur;note (le nom doit être celui d’un indicateur existant).</p>`;
+  const buttons = [{ label: plan.add.length ? 'Annuler' : 'Fermer' }];
+  if (plan.add.length) buttons.push({ label: 'Importer', cls: 'primary', act: () => { metCsvApply(plan); toast(`${plural(plan.add.length, 'relevé')} importé${plan.add.length > 1 ? 's' : ''}`, 'ok'); } });
+  modal('Importer des relevés', body, buttons);
+}
+const metCsvQuote = v => /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+function metCsvExport() {
+  const rows = [['indicateur', 'date', 'valeur', 'note']];
+  S.metrics.items.forEach(it => it.readings.forEach(r => rows.push([it.name, r.date, String(r.value).replace('.', ','), r.note])));
+  download(new Blob(['\uFEFF' + rows.map(r => r.map(metCsvQuote).join(';')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), `prism-releves-${todayS()}.csv`);
+}
+const metCsvHTML = () => `<section class="panel met-csv"><h3>Relevés en lot</h3>
+  <p class="muted">Importez des relevés depuis un tableur (CSV : indicateur;date;valeur;note) ou exportez ceux de Prism, par exemple pour les relire dans un tableur. Le fichier est lu dans cette page : rien n’est envoyé.</p>
+  <button type="button" class="btn small" data-act="met-csv-import">Importer un CSV…</button> <button type="button" class="btn small" data-act="met-csv-export">Exporter les relevés (CSV)</button></section>`;
