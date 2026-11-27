@@ -182,6 +182,43 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Export puis réimport : mêmes relevés', await world(() => JSON.stringify(S.metrics.items.map(x => x.readings))) === before);
   ok('Aucun appel Jira ni IA', !(await readLog()).some(l => l.p.startsWith('/jira/') || l.p.startsWith('/api/invest')));
 
+  // ---- Tâche 5 : comparaison de deux Epics et impact des Epics livrées
+  await world(() => {
+    loadState({ version: 2 });
+    const mk = (key, o) => { S.issues[key] = { key, summary: key, type: 'Story', level: 0, subtask: false, cat: 'new', status: 'À faire', parent: '', created: '2026-10-01', resolved: '', ...o }; S.order.push(key); };
+    mk('E-1', { type: 'Epic', level: 1, summary: 'Payer avec son mobile', cat: 'done', status: 'Terminé' });
+    mk('E-2', { type: 'Epic', level: 1, summary: '<img src=x onerror="window.__xss3=1">', cat: 'indeterminate', status: 'En cours' });
+    mk('E-3', { type: 'Epic', level: 1, summary: 'Gérer ses litiges', cat: 'done', status: 'Terminé' });
+    [['2026-10-01', '2026-10-05', '2026-10-09'], ['2026-10-05', '2026-10-06', '2026-10-08'], ['2026-10-12', '2026-10-12', '2026-10-16'], ['2026-10-12', '2026-10-13', '2026-10-14']].forEach(([c, st, r], k) =>
+      mk('S-' + k, { parent: 'E-1', cat: 'done', status: 'Terminé', sp: 3, created: c, resolved: r, hist: [[st, 'indeterminate', 'En cours'], [r, 'done', 'Terminé']] }));
+    mk('S-4', { parent: 'E-1', sp: 5 });
+    mk('S-5', { parent: 'E-2', cat: 'done', status: 'Terminé', sp: 2, created: '2026-10-01', resolved: '2026-10-05', hist: [['2026-10-02', 'indeterminate', 'En cours']] });
+    mk('S-6', { parent: 'E-2' });
+    S.local['E-1'] = { bv: 8, tc: 3, rr: 2, jd: 5 }; S.local['E-2'] = { bv: 5, tc: 1, rr: 1, jd: 7 };
+    const it = (o) => ({ persp: 'value', unit: '', dir: 'up', question: '', target: null, threshold: null, readings: [], archived: false, created: '2026-09-01', impact: false, ...o });
+    S.metrics.items = [it({ id: 'ad', name: 'Adoption', unit: '%', target: 60, threshold: 30, scope: { type: 'epic', key: 'E-1' }, impact: true, readings: [{ date: '2026-10-20', value: 45, note: '' }] }),
+      it({ id: 'sa', name: 'Satisfaction', unit: '/5', scope: { type: 'epic', key: 'E-1' }, readings: [{ date: '2026-10-21', value: 4, note: '' }] })];
+    invalidateModel(); go('pilot');
+  });
+  ok('Comparaison : sans choix, une invitation', /Choisissez deux Epics/.test(await p.textContent('#met-compare')));
+  await p.selectOption('#met-cmp-a', 'E-1'); await p.selectOption('#met-cmp-b', 'E-1');
+  ok('Même Epic deux fois : message, pas de tableau', /deux Epics différentes/.test(await p.textContent('#met-compare')) && await p.locator('#met-compare table').count() === 0);
+  await p.selectOption('#met-cmp-b', 'E-2');
+  const cmp = (await p.textContent('#met-compare')).replace(/\s+/g, ' ');
+  const sc = await world(() => [scoreText('E-1'), scoreText('E-2')]);
+  ok('Comparaison : WSJF prévu des deux Epics', cmp.includes(sc[0]) && cmp.includes(sc[1]) && sc[0] !== '', cmp.slice(0, 300));
+  ok('Comparaison : avancement en tickets et points', /4 \/ 5 tickets/.test(cmp) && /12 \/ 17 pts/.test(cmp) && /1 \/ 2 tickets/.test(cmp), cmp);
+  ok('Comparaison : lead time et cycle time du périmètre, « Données insuffisantes » sous 3 tickets', /3 j/.test(cmp) && /2 j/.test(cmp) && /Données insuffisantes/.test(cmp), cmp);
+  ok('Comparaison : indicateurs rattachés avec valeur et état, indicateur d’impact repéré', /Adoption : 45 %/.test(cmp) && /À surveiller/.test(cmp) && /Satisfaction : 4\/5/.test(cmp) && /impact/.test(cmp) && /Aucun indicateur rattaché/.test(cmp), cmp);
+  ok('Comparaison : titre d’Epic échappé', await world(() => window.__xss3 === undefined) && (await p.innerHTML('#met-compare')).includes('&lt;img'));
+  // Epics livrées : WSJF prévu et impact constaté
+  const del = (await p.textContent('#met-impact')).replace(/\s+/g, ' ');
+  ok('Epics livrées : WSJF prévu et dernier relevé de l’indicateur d’impact face à sa cible', /Payer avec son mobile/.test(del) && /45 %/.test(del) && /À surveiller/.test(del) && /20\/10\/2026/.test(del), del);
+  ok('Epic livrée sans indicateur d’impact : dit qu’il faut le désigner ; Epic non livrée absente', /Gérer ses litiges/.test(del) && /Pas d’indicateur d’impact désigné/.test(del) && !/E-2/.test(del));
+  ok('Résumé factuel des impacts mesurés', /1 Epic livrée avec impact mesuré/.test(del) && /0 dans la cible/.test(del) && /1 à surveiller/.test(del) && /0 hors seuil/.test(del), del);
+  const noDone = await world(() => { S.issues['E-1'].cat = 'new'; S.issues['E-3'].cat = 'new'; invalidateModel(); go('pilot'); return document.querySelector('#met-impact').textContent; });
+  ok('Aucune Epic livrée : état vide explicite', /Aucune Epic ou Feature livrée/.test(noDone));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

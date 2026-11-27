@@ -5,7 +5,7 @@
 
 MET_UI.read = null;   // indicateur dont le formulaire de relevé est ouvert
 const metItem = id => S.metrics.items.find(x => x.id === id);
-const metFmtVal = (v, unit) => metFr(v) + (unit ? (/^[%°]/.test(unit) ? ' ' : ' ') + unit : '');
+const metFmtVal = (v, unit) => metFr(v) + (unit ? (unit[0] === '/' ? '' : ' ') + unit : '');   // « 45 % », « 4/5 », « 12 pts »
 // Portée d'un indicateur, en clair (Epic absente du backlog lu et release supprimée signalées, jamais perdues)
 function metScopeTxt(it) {
   if (it.scope.type === 'epic') { const i = iss(it.scope.key); return i ? `${it.scope.key} · ${i.summary}` : `${it.scope.key} (absente du backlog lu)`; }
@@ -215,3 +215,55 @@ function metCsvExport() {
 const metCsvHTML = () => `<section class="panel met-csv"><h3>Relevés en lot</h3>
   <p class="muted">Importez des relevés depuis un tableur (CSV : indicateur;date;valeur;note) ou exportez ceux de Prism, par exemple pour les relire dans un tableur. Le fichier est lu dans cette page : rien n’est envoyé.</p>
   <button type="button" class="btn small" data-act="met-csv-import">Importer un CSV…</button> <button type="button" class="btn small" data-act="met-csv-export">Exporter les relevés (CSV)</button></section>`;
+
+/* ---------------- Comparer deux Epics, impact des Epics livrées ---------------- */
+MET_UI.cmp = ['', ''];
+// Faits d'une Epic / Feature : WSJF prévu, avancement, délais du périmètre (3 tickets terminés au moins), indicateurs rattachés
+function metEpicFacts(key) {
+  const i = iss(key); if (!i) return null;
+  const lv = leaves(key), done = lv.filter(x => x.cat === 'done'), pts = l => l.reduce((a, x) => a + (num(x.sp) || 0), 0);
+  const f = flowStats(S.settings.pilotage.win, { type: 'epic', key }), rel = relModel().of.get(key);
+  const delay = d => d && d.pts.length >= FLUX_MIN_SCOPE ? `${d.p50} j (85 % en ${d.p85} j) · ${plural(d.pts.length, 'ticket')}` : '';
+  const inds = S.metrics.items.filter(x => !x.archived && x.scope.type === 'epic' && x.scope.key === key).map(metItemCard);
+  return { i, wsjf: scoreText(key), tickets: `${done.length} / ${lv.length} tickets`, pts: `${pts(done)} / ${pts(lv)} pts`, lead: f ? delay(f.lead) : '', cycle: f ? delay(f.cycle) : '',
+    release: rel && relById(rel.id) ? relById(rel.id).name : '', inds };
+}
+const metIndTxt = c => `${esc(c.label)} : ${c.res ? esc(c.res.value) : 'aucun relevé'}${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}${c.item.impact ? ' <span class="muted">(impact)</span>' : ''}`;
+function metCompareHTML() {
+  const [a, b] = MET_UI.cmp, opts = cur => `<option value="">Choisir une Epic ou une Feature…</option>${metBigItems().map(i => `<option value="${esc(i.key)}"${i.key === cur ? ' selected' : ''}>${esc(i.key + ' · ' + i.summary)}</option>`).join('')}`;
+  const sel = `<div class="met-cmp-pick"><label>Epic A <select id="met-cmp-a" data-mc="a">${opts(a)}</select></label><label>Epic B <select id="met-cmp-b" data-mc="b">${opts(b)}</select></label></div>`;
+  let body = '<p class="muted">Choisissez deux Epics ou Features pour les comparer sur les mêmes critères.</p>';
+  if (a && a === b) body = '<p class="muted">Choisissez deux Epics différentes.</p>';
+  else if (a && b) {
+    const A = metEpicFacts(a), B = metEpicFacts(b);
+    if (A && B) {
+      const none = '<span class="muted">Données insuffisantes</span>', row = (t, x, y) => `<tr><th scope="row">${t}</th><td>${x}</td><td>${y}</td></tr>`;
+      body = `<table class="bd-table met-cmp"><thead><tr><th scope="col"><span class="sr-only">Critère</span></th><th scope="col">${esc(A.i.key)} · ${esc(A.i.summary)}</th><th scope="col">${esc(B.i.key)} · ${esc(B.i.summary)}</th></tr></thead><tbody>
+        ${row('Statut', esc(A.i.status), esc(B.i.status))}${row('Release', esc(A.release) || '—', esc(B.release) || '—')}
+        ${row('WSJF prévu', esc(A.wsjf) || 'non noté', esc(B.wsjf) || 'non noté')}${row('Avancement', `${esc(A.tickets)}<br>${esc(A.pts)}`, `${esc(B.tickets)}<br>${esc(B.pts)}`)}
+        ${row('Lead time', esc(A.lead) || none, esc(B.lead) || none)}${row('Cycle time', esc(A.cycle) || none, esc(B.cycle) || none)}
+        ${row('Indicateurs rattachés', A.inds.map(metIndTxt).join('<br>') || '<span class="muted">Aucun indicateur rattaché</span>', B.inds.map(metIndTxt).join('<br>') || '<span class="muted">Aucun indicateur rattaché</span>')}</tbody></table>
+        <p class="muted met-hint">Lead time et cycle time : jours ouvrés, tickets terminés dans la fenêtre des Réglages (3 tickets au moins). Aucun classement automatique : la décision reste la vôtre.</p>`;
+    }
+  }
+  return `<section class="panel" id="met-compare"><h3>Comparer deux Epics</h3><p class="muted">Pour arbitrer : le WSJF prévu, l’avancement, les délais et les indicateurs rattachés, côte à côte.</p>${sel}${body}</section>`;
+}
+// Epics / Features livrées : WSJF prévu face au dernier relevé de leur indicateur d'impact (celui désigné « d'impact » dans l'indicateur)
+function metImpactHTML() {
+  const done = metBigItems().filter(relItemDone);
+  if (!done.length) return '<section class="panel" id="met-impact"><h3>Epics livrées : WSJF prévu et impact constaté</h3><p class="muted">Aucune Epic ou Feature livrée dans le backlog lu.</p></section>';
+  const rows = done.map(i => ({ i, w: wsjf(i.key), imp: S.metrics.items.find(x => x.impact && !x.archived && x.scope.type === 'epic' && x.scope.key === i.key) }))
+    .sort((x, y) => (y.w === null ? -1 : y.w) - (x.w === null ? -1 : x.w));
+  const cards = rows.map(r => r.imp && r.imp.readings.length ? metItemCard(r.imp) : null);
+  const st = k => cards.filter(c => c && c.state === k).length, measured = cards.filter(Boolean).length, nogoal = cards.filter(c => c && !c.state).length;
+  const tr = rows.map((r, k) => {
+    const c = cards[k], last = c && r.imp.readings[r.imp.readings.length - 1];
+    const imp = !r.imp ? '<span class="muted">Pas d’indicateur d’impact désigné (« Modifier » un indicateur de cette Epic)</span>'
+      : !c ? `${esc(r.imp.name)} : <span class="muted">aucun relevé</span>`
+      : `${esc(r.imp.name)} : ${esc(c.res.value)}${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''} <span class="muted">· relevé du ${esc(frDate(last.date))}</span>`;
+    return `<tr><th scope="row">${esc(r.i.key)} · ${esc(r.i.summary)}</th><td>${esc(scoreText(r.i.key)) || '<span class="muted">non noté</span>'}</td><td>${imp}</td></tr>`;
+  }).join('');
+  const sum = measured ? `<p>${plural(measured, 'Epic livrée', 'Epics livrées')} avec impact mesuré : ${st('ok')} dans la cible · ${st('warn')} à surveiller · ${st('bad')} hors seuil${nogoal ? ` · ${nogoal} sans cible` : ''}.</p>` : '<p class="muted">Aucun impact mesuré pour l’instant : désignez un indicateur d’impact par Epic et saisissez ses relevés.</p>';
+  return `<section class="panel" id="met-impact"><h3>Epics livrées : WSJF prévu et impact constaté</h3><p class="muted">Le WSJF était-il un bon pari ? Chaque Epic livrée avec le dernier relevé de son indicateur d’impact.</p>${sum}
+    <table class="bd-table met-cmp"><thead><tr><th scope="col">Epic livrée</th><th scope="col">WSJF prévu</th><th scope="col">Impact constaté</th></tr></thead><tbody>${tr}</tbody></table></section>`;
+}
