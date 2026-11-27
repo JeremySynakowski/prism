@@ -129,3 +129,9 @@ function velocityStability() {
   if (v.length < 3 || !mean) return null;
   return { cv: Math.sqrt(v.reduce((a, x) => a + (x - mean) ** 2, 0) / v.length) / mean, n: v.length };
 }
+
+// Type « Bug » : nom de type reconnu par le motif des Réglages (S.settings.pilotage.bugRe, sans tenir compte de la casse)
+function isBug(i) {
+  let re; try { re = new RegExp(S.settings.pilotage.bugRe, 'i'); } catch { return false; }
+  return re.test(String((i && i.type) || ''));
+}

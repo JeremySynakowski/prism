@@ -82,6 +82,40 @@ const MET_CALC = [
       const avg = l.reduce((a, x) => a + x.pct, 0) / l.length;
       return { value: Math.round(avg) + ' %', num: avg, series: l.map(x => x.pct), sub: `engagements terminés en fin de sprint · ${l.length} derniers sprints` };
     } },
+  { id: 'mix', persp: 'tech', label: 'Répartition du travail', unit: '%', dir: 'down', question: 'L’équipe passe-t-elle trop de temps à corriger plutôt qu’à construire ?',
+    compute(c) {
+      const l = flowIssues(c.win); if (l.length < FLUX_MIN) return null;
+      const by = new Map(); l.forEach(i => by.set(i.type || '?', (by.get(i.type || '?') || 0) + 1));
+      const rows = [...by].map(([type, n]) => ({ type, n, raw: n / l.length * 100 })).sort((a, b) => b.n - a.n || a.type.localeCompare(b.type, 'fr'));
+      rows.forEach(r => { r.pct = Math.floor(r.raw); });
+      // plus fort reste : le total fait exactement 100 %
+      [...rows].sort((a, b) => (b.raw - b.pct) - (a.raw - a.pct)).slice(0, 100 - rows.reduce((a, r) => a + r.pct, 0)).forEach(r => { r.pct++; });
+      const bugs = rows.filter(r => isBug({ type: r.type })).reduce((a, r) => a + r.pct, 0);
+      return { value: bugs + ' % de bugs', num: bugs, series: null, parts: rows.map(r => ({ type: r.type, pct: r.pct, n: r.n })),
+        sub: `${rows.map(r => `${r.type} ${r.pct} %`).join(' · ')} · ${plural(l.length, 'ticket')} sur ${c.win} jours` };
+    } },
+  { id: 'bugs-open', persp: 'tech', label: 'Bugs ouverts', unit: 'tickets', dir: 'down', question: 'La dette de qualité s’accumule-t-elle ?',
+    compute() {
+      if (!Object.keys(S.issues).length) return null;
+      const t = d2n(todayS()), open = flowWork().filter(i => i.cat !== 'done' && isBug(i)), ages = open.map(i => i.created).filter(isDate).map(d => t - d2n(d));
+      return { value: String(open.length), num: open.length, series: null, sub: ages.length ? `âge médian ${percentile(ages, 50)} j · plus ancien ${Math.max(...ages)} j` : (open.length ? 'âge inconnu (date de création non lue)' : 'aucun bug ouvert') };
+    } },
+  { id: 'bugs-flow', persp: 'tech', label: 'Bugs créés et résolus', unit: 'tickets', dir: 'down', question: 'Corrige-t-on les bugs plus vite qu’il n’en arrive ?',
+    compute() {
+      const idx = [...sprintIndex().values()].filter(s => s.state === 'closed' && isDate(s.start) && isDate(s.end)).sort((a, b) => a.end.localeCompare(b.end)).slice(-6);
+      if (idx.length < 3) return null;
+      const bugs = flowWork().filter(isBug), within = (d, s) => isDate(d) && d >= s.start && d <= s.end;
+      const rows = idx.map(s => ({ c: bugs.filter(b => within(b.created, s)).length, r: bugs.filter(b => within(b.resolved, s)).length }));
+      const net = rows.map(x => x.c - x.r), avg = net.reduce((a, x) => a + x, 0) / net.length;
+      return { value: (avg > 0 ? '+' : '') + metFr(avg) + ' / sprint', num: avg, series: net,
+        sub: `créés ${rows.reduce((a, x) => a + x.c, 0)} · résolus ${rows.reduce((a, x) => a + x.r, 0)} sur ${idx.length} sprints (positif : le stock de bugs grossit)` };
+    } },
+  { id: 'health', persp: 'tech', label: 'Santé du backlog', unit: 'tickets', dir: 'down', question: 'Le backlog est-il assez propre pour planifier sans surprise ?',
+    compute() {
+      if (!S.order.length) return null;
+      const n = healthReport().keys.size, t = ordered().filter(i => !i.subtask).length;
+      return { value: String(n), num: n, series: null, sub: `ticket${n > 1 ? 's' : ''} à corriger sur ${t} (règles de l’onglet Réglages)` };
+    } },
 ];
 // Cartes d'une perspective : { ...définition, res (résultat ou null : données insuffisantes), setting, state } ; masquées exclues sauf withHidden
 function metCards(persp, withHidden = false) {

@@ -158,6 +158,39 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.fill('#pil-bug', 'bug|panne'); await p.locator('#pil-bug').blur();
   ok('Motif de bug valide enregistré', await p.evaluate(() => S.settings.pilotage.bugRe === 'bug|panne'));
 
+  // ---- Tâche 8 : indicateurs techniques
+  const card = id => p.evaluate(id => { const c = Object.values(MET_PERSP).flatMap(([k]) => metCards(k, true)).find(x => x.id === id); return c && c.res ? { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub, parts: c.res.parts } : (c ? null : undefined); }, id);
+  const world = fn => p.evaluate(fn);
+  const bugT = await p.evaluate(() => { loadState({ version: 2 }); return ['Bug', 'Anomalie', 'Défaut', 'Incident', 'bug critique', 'Story', 'Tâche', 'Epic'].map(t => isBug({ type: t })); });
+  ok('isBug : Bug, Anomalie, Défaut, Incident reconnus, Story et Tâche non', JSON.stringify(bugT) === '[true,true,true,true,true,false,false,false]', JSON.stringify(bugT));
+  await world(() => {
+    loadState({ version: 2 });
+    const types = ['Story', 'Story', 'Story', 'Story', 'Bug', 'Bug', 'Tâche', 'Tâche'];
+    types.forEach((t, k) => { const key = 'M-' + k; S.issues[key] = { key, summary: key, type: t, level: 0, subtask: false, cat: 'done', status: 'Terminé', parent: '', created: '2026-10-01', resolved: '2026-10-' + String(10 + k).padStart(2, '0') }; S.order.push(key); });
+    invalidateModel();
+  });
+  const mix = await card('mix');
+  ok('Répartition du travail : parts par type, total 100 %, part des bugs en valeur', mix && mix.v === '25 % de bugs' && mix.n === 25 && mix.parts.reduce((a, x) => a + x.pct, 0) === 100 && /Story 50 %/.test(mix.sub), JSON.stringify(mix));
+  const mix2 = await world(() => { ['M-3', 'M-4', 'M-5', 'M-6', 'M-7'].forEach(k => { delete S.issues[k]; S.order = S.order.filter(x => x !== k); }); ['Bug'].forEach((t, k) => { const key = 'N-' + k; S.issues[key] = { key, summary: key, type: t, level: 0, subtask: false, cat: 'done', status: 'Terminé', parent: '', created: '2026-10-01', resolved: '2026-10-20' }; S.order.push(key); }); invalidateModel(); return metCards('tech').find(c => c.id === 'mix').res; });
+  ok('Répartition : moins de 5 tickets, données insuffisantes', mix2 === null);
+  await world(() => {
+    loadState({ version: 2 });
+    const sp = (n, a, b) => ({ name: 'S' + n, state: 'closed', start: a, end: b });
+    S.issues['C-1'] = { key: 'C-1', summary: 'C-1', type: 'Story', level: 0, subtask: false, cat: 'done', status: 'Terminé', parent: '', created: '2026-08-20', resolved: '', sprints: [sp(1, '2026-09-01', '2026-09-14'), sp(2, '2026-09-15', '2026-09-28'), sp(3, '2026-09-29', '2026-10-12')] };
+    S.order.push('C-1');
+    const bug = (k, c, r, cat) => { const key = 'B-' + k; S.issues[key] = { key, summary: key, type: 'Bug', level: 0, subtask: false, cat: cat || 'done', status: cat === 'new' ? 'À faire' : 'Terminé', parent: '', created: c, resolved: r }; S.order.push(key); };
+    bug(1, '2026-09-02', '2026-09-03'); bug(2, '2026-09-04', '2026-09-20'); bug(3, '2026-09-16', '2026-09-17'); bug(4, '2026-09-10', '2026-10-01'); bug(5, '2026-10-05', '', 'new');
+    bug(6, '2026-10-25', '', 'new'); bug(7, '2026-10-14', '', 'new'); bug(8, '2026-11-02', '', 'indeterminate');
+    invalidateModel();
+  });
+  const bo = await card('bugs-open'), bf = await card('bugs-flow');
+  ok('Bugs ouverts : nombre, âge médian et plus ancien en jours calendaires', bo && bo.n === 4 && /âge médian 10 j/.test(bo.sub) && /plus ancien 30 j/.test(bo.sub), JSON.stringify(bo));
+  ok('Bugs créés et résolus par sprint : écart par sprint', bf && JSON.stringify(bf.s) === '[2,-1,0]' && /créés 5/.test(bf.sub) && /résolus 4/.test(bf.sub) && bf.v === '+0,3 / sprint', JSON.stringify(bf));
+  const hl = await world(() => { const c = metCards('tech').find(x => x.id === 'health'); return { n: c.res && c.res.num, real: healthReport().keys.size, badge: $('#health-badge') ? $('#health-badge').title : '' }; });
+  ok('Santé du backlog : même total que la règle de santé, sans la dupliquer', hl.n === hl.real && hl.n > 0, JSON.stringify(hl));
+  await world(() => { loadState({ version: 2 }); });
+  ok('Sans ticket : indicateurs techniques vides', await world(() => metCards('tech').every(c => c.res === null)));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
