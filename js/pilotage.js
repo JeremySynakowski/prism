@@ -241,6 +241,13 @@ function metHelpSections() {
       <li><b>Cible et seuil</b> (« Régler ») : la cible est la valeur visée, le seuil la limite à ne pas franchir. La carte indique alors « Dans la cible », « À surveiller » ou « Hors seuil », en texte et en couleur.</li>
       <li><b>Données insuffisantes</b> : moins de 5 tickets (3 dans un périmètre) ou de 3 sprints dans la fenêtre. Prism ne montre pas un chiffre qui ne tiendrait pas.</li>
       <li>La fenêtre (30 à 365 jours), le statut de départ du cycle time et les noms de « Bug » se règlent dans Réglages.</li></ul>`],
+    ['saisis', 'Vos propres indicateurs', `<p>« + Indicateur » crée un indicateur que Prism ne peut pas calculer : adoption, usage, satisfaction (NPS, CSAT), rétention, valeur métier, incidents, disponibilité… Partez d’un modèle ou d’un indicateur libre, avec son unité, son sens (plus haut ou plus bas est mieux), sa question de décision, une cible et un seuil facultatifs.</p>
+      <ul class="disc-help-ul"><li><b>Portée</b> : le produit, une Epic / Feature du backlog lu ou une release.</li>
+      <li><b>Relever</b> : une date, une valeur, une note. Un relevé par jour : saisir une date déjà relevée remplace la valeur.</li>
+      <li><b>CSV</b> : « Importer un CSV… » lit un fichier indicateur;date;valeur;note (aperçu avant import, aucun indicateur créé) ; « Exporter les relevés » donne le même format. Le fichier reste dans cette page.</li>
+      <li><b>Archiver</b> garde les relevés sans afficher la carte ; « Modifier » permet aussi de supprimer.</li></ul>`],
+    ['comparer', 'Comparer deux Epics et mesurer l’impact', `<p><b>Comparer deux Epics</b> met côte à côte le WSJF prévu, l’avancement, les délais du périmètre (3 tickets terminés au moins) et les indicateurs rattachés. Aucun classement automatique : vous décidez.</p>
+      <p><b>Impact des Epics livrées</b> : pour une Epic, cochez « Indicateur d’impact » dans un indicateur qui lui est rattaché (un seul par Epic). Une fois l’Epic livrée, le tableau montre son WSJF prévu face au dernier relevé de cet indicateur et son état : le pari était-il bon ?</p>`],
     ['equipe', 'Équipe : mesures collectives', `<p>Ces mesures décrivent le <b>système</b> de l’équipe, jamais ses <b>personnes</b>. Prism ne lit ni l’assigné ni l’auteur d’un changement de statut. Ne comparez pas des personnes avec ces chiffres, et ne transformez pas la vélocité ou le débit en objectifs à atteindre : ils servent à prévoir et à améliorer.</p>
       <p>Rien n’est écrit dans Jira, rien n’est envoyé à l’IA.</p>`],
   ];

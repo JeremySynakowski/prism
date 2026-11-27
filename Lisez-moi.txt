@@ -61,7 +61,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    tâches en cours ou terminés depuis moins d'un an (« Lecture de
    l'historique… n / total » dans le bandeau). Il en tire le délai entre la
    création et la fin (lead time) et entre le début du travail et la fin
-   (cycle time), en jours ouvrés, pour l'onglet Pilotage à venir. Prism ne
+   (cycle time), en jours ouvrés, pour l'onglet Pilotage. Prism ne
    garde que des dates et des noms de statut, jamais le nom d'une personne :
    ces mesures sont collectives. Un ticket dont l'historique est illisible est
    signalé (« N tickets sans historique lisible ») et la lecture continue.
@@ -79,6 +79,16 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    clôturées, part livrée à l'heure. Valeur : hypothèses de Discovery
    tranchées, délai de l'idée à la décision, critères de succès atteints
    d'après les bilans après livraison.
+   Vos propres indicateurs : « + Indicateur » crée un indicateur saisi
+   (adoption, usage, satisfaction, incidents, disponibilité, moral de l'équipe…,
+   à partir d'un modèle ou libre) avec son unité, sa question de décision, une
+   cible et un seuil, rattaché au produit, à une Epic ou Feature, ou à une
+   release. « Relever » ajoute un relevé daté (un par jour) ; « Importer un
+   CSV… » lit un fichier indicateur;date;valeur;note (aperçu puis
+   confirmation, aucun indicateur créé) et « Exporter les relevés » donne le
+   même format. « Comparer deux Epics » met côte à côte WSJF prévu, avancement,
+   délais et indicateurs rattachés ; le tableau « Epics livrées » compare le
+   WSJF prévu au dernier relevé de l'indicateur d'impact de chaque Epic.
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
    insuffisantes » plutôt que d'afficher un chiffre fragile. Fenêtre, statuts
    de départ et noms de « Bug » se règlent dans Réglages > Pilotage. Ces
