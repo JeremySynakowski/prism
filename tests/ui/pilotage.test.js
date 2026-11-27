@@ -87,6 +87,56 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const hid = await p.evaluate(() => { S.metrics.calc.lead = { target: null, threshold: null, hidden: true }; S.metrics.calc.inconnu = { target: 1, threshold: 2, hidden: false }; invalidateModel(); return [metCards('team').some(c => c.id === 'lead'), metCards('team', true).some(c => c.id === 'lead'), metSetting('inconnu').target]; });
   ok('Carte masquée retirée (sauf demande), réglage d’un identifiant inconnu inoffensif', JSON.stringify(hid) === '[false,true,1]', JSON.stringify(hid));
 
+  // ---- Tâche 6 : l'onglet Pilotage
+  await seed();
+  await p.evaluate(() => {
+    S.issues['T-a'].summary = '<img src=x onerror="window.__xss=1">';
+    ['1', '2', '3'].forEach((n, k) => { S.issues['V-' + n] = { key: 'V-' + n, summary: 'V-' + n, type: 'Story', parent: '', created: '', level: 0, subtask: false, cat: 'done', status: 'Terminé', sp: [10, 20, 30][k], resolved: '', sprints: [{ name: 'S' + n, state: 'closed', start: `2026-0${n}-01`, end: `2026-0${n}-14` }] }; S.order.push('V-' + n); });
+    S.metrics.calc = {}; invalidateModel(); try { localStorage.setItem('opo-pilot-open', '{}'); } catch {}
+    go('pilot');
+  });
+  ok('Bouton Pilotage dans le bandeau, après les menus', await p.locator('nav.tabs > button[data-tab="pilot"]').count() === 1);
+  ok('Onglet Pilotage : quatre zones par perspective', JSON.stringify(await p.$$eval('#pilot .met-zone', l => l.map(z => z.dataset.persp))) === '["value","tech","team","predict"]');
+  const lead = (await p.textContent('#met-lead')).replace(/\s+/g, ' ');
+  ok('Carte : titre, valeur, sous-texte, question de décision', /Lead time/.test(lead) && /3 j/.test(lead) && /85 %/.test(lead) && /En combien de temps livre-t-on/.test(lead), lead);
+  ok('Carte : mini-graphique SVG de la tendance', await p.locator('#met-lead svg.met-spark').count() === 1 && await p.locator('#met-wip svg.met-spark').count() === 0);
+  ok('Carte sans données : « Données insuffisantes » (âge du travail en cours)', (await p.textContent('#met-wip-age')).includes('Données insuffisantes'));
+  // Régler la cible et le seuil
+  await p.click('#met-lead [data-act="met-set"]');
+  await p.fill('#met-t-lead', '3'); await p.fill('#met-h-lead', '5');
+  await p.click('#met-lead [data-act="met-save"]');
+  const setL = await p.evaluate(() => ({ c: S.metrics.calc.lead, cls: $('#met-lead').className, txt: $('#met-lead').textContent.replace(/\s+/g, ' ') }));
+  ok('Régler : cible et seuil enregistrés dans S.metrics.calc', setL.c && setL.c.target === 3 && setL.c.threshold === 5);
+  ok('Régler : état « dans la cible » en texte et en classe, cible rappelée', /ok/.test(setL.cls) && /Dans la cible/.test(setL.txt) && /3 j/.test(setL.txt) && /5 j/.test(setL.txt), setL.txt);
+  await p.click('#met-lead [data-act="met-set"]'); await p.fill('#met-t-lead', '9'); await p.fill('#met-h-lead', '5');
+  await p.click('#met-lead [data-act="met-save"]');
+  ok('Régler : cible moins bonne que le seuil refusée', await p.evaluate(() => S.metrics.calc.lead.target === 3 && S.metrics.calc.lead.threshold === 5) && (await p.textContent('#toast')).includes('meilleure'));
+  await p.click('#met-lead [data-act="met-cancel"]');
+  // Masquer / rétablir
+  await p.click('#met-wip [data-act="met-hide"]');
+  ok('Masquer : la carte disparaît, la liste des cartes masquées apparaît', await p.locator('#met-wip').count() === 0 && (await p.textContent('#pilot')).includes('1 carte masquée'));
+  await p.click('#pilot [data-act="met-unhide"][data-id="wip"]');
+  ok('Rétablir : la carte revient', await p.locator('#met-wip').count() === 1 && await p.evaluate(() => S.metrics.calc.wip.hidden === false));
+  // Nuage de points du cycle time
+  const sc = await p.evaluate(() => ({ dots: $$('#met-scatter circle.met-dot').length, lines: $$('#met-scatter .met-line').length, label: $('#met-scatter svg').getAttribute('aria-label'), table: $$('#met-scatter table tbody tr').length }));
+  ok('Nuage du cycle time : un point par ticket, médiane et 85e percentile, alternative en tableau', sc.dots === 7 && sc.lines === 2 && /7 tickets/.test(sc.label) && sc.table === 7, JSON.stringify(sc));
+  ok('Texte de ticket échappé (aucune exécution de HTML)', await p.evaluate(() => window.__xss === undefined) && (await p.innerHTML('#met-scatter')).includes('&lt;img'));
+  // Repli d'une zone, mémorisé dans le localStorage
+  await p.click('#pilot [data-act="met-persp"][data-persp="tech"]');
+  ok('Zone repliée : contenu masqué, état mémorisé hors de S', await p.getAttribute('#pilot [data-act="met-persp"][data-persp="tech"]', 'aria-expanded') === 'false'
+    && await p.evaluate(() => JSON.parse(localStorage.getItem('opo-pilot-open') || '{}').tech === false && !JSON.stringify(S).includes('opo-pilot-open')));
+  // Aide
+  await p.click('#view .page-head-top > .disc-help-btn');
+  await p.waitForSelector('#modal-root .disc-help-root');
+  const help = await p.textContent('#modal-root .disc-help-root');
+  ok('Aide : mesures collectives, jamais pour comparer des personnes', /collectives/.test(help) && /personnes/.test(help));
+  await p.keyboard.press('Escape');
+  // Sans backlog : cartes vides, pas d'erreur
+  await p.evaluate(() => { loadState({ version: 2 }); go('pilot'); });
+  ok('Sans backlog : les cartes disent « Données insuffisantes »', (await p.textContent('#met-lead')).includes('Données insuffisantes'));
+  ok('Aucun débordement horizontal à 1366 px', await (async () => { await p.setViewportSize({ width: 1366, height: 900 }); return p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth); })());
+  ok('Aucune requête Jira ni IA depuis l’onglet', !(await readLog()).some(l => l.p.startsWith('/jira/') || l.p.startsWith('/api/invest') || l.p === '/api/jira/wsjf'));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

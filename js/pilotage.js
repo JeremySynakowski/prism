@@ -92,3 +92,100 @@ function metCards(persp, withHidden = false) {
     return { ...m, res, setting, num: res ? res.num : null, state: res ? metState({ dir: m.dir, num: res.num }, setting) : '' };
   }).filter(c => withHidden || !c.setting.hidden);
 }
+
+/* ---------------- Onglet Pilotage ---------------- */
+const MET_UI = { edit: null };   // carte dont le réglage (cible, seuil) est ouvert
+const MET_STATE = { ok: 'Dans la cible', warn: 'À surveiller', bad: 'Hors seuil' };
+// Zones repliées : mémorisées dans le localStorage (jamais dans S), { perspective: false } quand repliée
+const metFold = () => { try { return JSON.parse(localStorage.getItem('opo-pilot-open') || '{}') || {}; } catch { return {}; } };
+const metIsOpen = id => metFold()[id] !== false;
+function metFoldSet(id, open) { try { const f = metFold(); f[id] = open; localStorage.setItem('opo-pilot-open', JSON.stringify(f)); } catch { /* stockage indisponible : la zone reste telle quelle */ } }
+const metUnit = c => ({ 'jours ouvrés': ' j', jours: ' j', '%': ' %' }[c.unit] || '');
+
+// Mini-graphique de tendance (SVG, décoratif : la valeur et le sous-texte portent le sens)
+function metSpark(s) {
+  if (!Array.isArray(s) || s.length < 2) return '';
+  const w = 120, h = 28, pad = 3, mn = Math.min(...s), r = (Math.max(...s) - mn) || 1;
+  const pts = s.map((v, i) => [pad + i * (w - 2 * pad) / (s.length - 1), h - pad - (v - mn) / r * (h - 2 * pad)]);
+  const f = n => n.toFixed(1), last = pts[pts.length - 1];
+  return `<svg class="met-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false"><polyline points="${pts.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/><circle cx="${f(last[0])}" cy="${f(last[1])}" r="2.5"/></svg>`;
+}
+function metCardHTML(c) {
+  const st = c.setting, u = metUnit(c), op = c.dir === 'up' ? '≥' : '≤';
+  const target = st.target !== null || st.threshold !== null
+    ? `<p class="met-target muted">${st.target !== null ? `Cible ${op} ${metFr(st.target)}${u}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${metFr(st.threshold)}${u}` : ''}</p>` : '';
+  const body = c.res
+    ? `<div class="met-v">${esc(c.res.value)}</div>${metSpark(c.res.series)}<p class="met-sub muted">${esc(c.res.sub)}</p>`
+    : '<div class="met-v met-none muted">Données insuffisantes</div><p class="met-sub muted">Pas assez de tickets ou de sprints lus pour une mesure fiable.</p>';
+  const form = MET_UI.edit === c.id ? `<div class="met-form">
+      <label>Cible <input id="met-t-${esc(c.id)}" type="text" inputmode="decimal" value="${st.target === null ? '' : esc(String(st.target).replace('.', ','))}"></label>
+      <label>Seuil <input id="met-h-${esc(c.id)}" type="text" inputmode="decimal" value="${st.threshold === null ? '' : esc(String(st.threshold).replace('.', ','))}"></label>
+      <p class="muted met-hint">${c.dir === 'up' ? 'Plus haut est mieux : la cible est la valeur visée, le seuil le plancher à ne pas franchir.' : 'Plus bas est mieux : la cible est la valeur visée, le seuil le plafond à ne pas dépasser.'}</p>
+      <button type="button" class="btn small primary" data-act="met-save" data-id="${esc(c.id)}">Enregistrer</button> <button type="button" class="btn small" data-act="met-cancel" data-id="${esc(c.id)}">Annuler</button></div>` : '';
+  return `<article class="met-card ${c.state}" id="met-${esc(c.id)}">
+    <header><h4>${esc(c.label)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</header>
+    ${body}${target}<p class="met-q"><span class="muted">Pour décider :</span> ${esc(c.question)}</p>
+    <footer><button type="button" class="link" data-act="met-set" data-id="${esc(c.id)}">Régler</button> <button type="button" class="link" data-act="met-hide" data-id="${esc(c.id)}">Masquer</button></footer>${form}</article>`;
+}
+// Nuage du cycle time : un point par ticket terminé (date de fin, durée), médiane et 85e percentile ; tableau équivalent dessous
+function metScatterHTML() {
+  const win = S.settings.pilotage.win, f = flowStats(win);
+  if (!f || !f.cycle.pts.length) return '';
+  const c = f.cycle, from = addDays(todayS(), -win), W = 640, H = 200, L = 34, R = 12, T = 10, B = 24, maxY = Math.max(...c.pts.map(x => x.days), c.p85) + 1;
+  const x = d => L + Math.max(0, d2n(d) - d2n(from)) / win * (W - L - R), y = v => H - B - v / maxY * (H - T - B), n1 = v => v.toFixed(1);
+  const ticks = [...new Set([0, Math.round(maxY / 2), Math.floor(maxY)])];
+  const sum = i => (S.issues[i.key] || {}).summary || '';
+  const dots = c.pts.map(pt => `<circle class="met-dot" cx="${n1(x(pt.day))}" cy="${n1(y(pt.days))}" r="4"><title>${esc(`${pt.key} ${sum(pt)} · terminé le ${frDate(pt.day)} · ${pt.days} j`)}</title></circle>`).join('');
+  const rows = c.pts.slice().sort((a, b) => a.day.localeCompare(b.day)).map(pt => `<tr><th scope="row">${esc(pt.key)} <span class="muted">${esc(sum(pt))}</span></th><td>${esc(frDate(pt.day))}</td><td>${pt.days}</td></tr>`).join('');
+  const label = `Nuage du cycle time : ${plural(c.pts.length, 'ticket')}, médiane ${c.p50} j, 85 % en ${c.p85} j ou moins`;
+  return `<div id="met-scatter" class="met-scatter"><h4>Cycle time, ticket par ticket</h4>
+    <svg class="bd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+      ${ticks.map(t => `<line class="bd-grid" x1="${L}" x2="${W - R}" y1="${n1(y(t))}" y2="${n1(y(t))}"/><text class="bd-t" x="${L - 6}" y="${n1(y(t) + 4)}" text-anchor="end">${t}</text>`).join('')}
+      <line class="met-line met-p50" x1="${L}" x2="${W - R}" y1="${n1(y(c.p50))}" y2="${n1(y(c.p50))}"/><text class="bd-t" x="${W - R}" y="${n1(y(c.p50) + 13)}" text-anchor="end">médiane ${c.p50} j</text>
+      <line class="met-line met-p85" x1="${L}" x2="${W - R}" y1="${n1(y(c.p85))}" y2="${n1(y(c.p85))}"/><text class="bd-t" x="${W - R}" y="${n1(y(c.p85) - 4)}" text-anchor="end">85 % : ${c.p85} j</text>
+      ${dots}
+      <text class="bd-t" x="${L}" y="${H - 6}">${esc(frDate(from))}</text><text class="bd-t" x="${W - R}" y="${H - 6}" text-anchor="end">aujourd’hui</text></svg>
+    <details class="bd-details"><summary>Valeurs ticket par ticket</summary><table class="bd-table"><caption class="muted">Jours ouvrés entre le début du travail et la fin, ${esc(plural(c.pts.length, 'ticket'))} terminés ces ${win} derniers jours</caption>
+      <thead><tr><th scope="col">Ticket</th><th scope="col">Terminé le</th><th scope="col">Cycle time (j)</th></tr></thead><tbody>${rows}</tbody></table></details></div>`;
+}
+function metZoneHTML([persp, title]) {
+  const cards = metCards(persp), open = metIsOpen(persp);
+  const body = cards.length ? `<div class="met-grid">${cards.map(metCardHTML).join('')}</div>` : '<p class="muted met-empty">Pas encore d’indicateur calculé dans cette zone.</p>';
+  return `<section class="panel met-zone" data-persp="${persp}">
+    <h3><button type="button" class="met-zone-h" data-act="met-persp" data-persp="${persp}" aria-expanded="${open}" aria-controls="met-z-${persp}">${ico('right')} ${esc(title)} <span class="muted">(${cards.length})</span></button></h3>
+    <div id="met-z-${persp}"${open ? '' : ' hidden'}>${body}${persp === 'team' ? metScatterHTML() : ''}</div></section>`;
+}
+function metHelpSections() {
+  return [
+    ['but', 'À quoi ça sert', `<p>Pilotage réunit des mesures de <b>flux</b>, de <b>qualité</b>, de <b>prévisibilité</b> et de <b>valeur</b> pour éclairer vos décisions de Product Owner : arbitrer entre deux Epics, annoncer des dates fiables, voir si une livraison a eu l’effet voulu, justifier d’arrêter une fonctionnalité.</p>
+      <p>Chaque carte porte la question à laquelle elle sert. Une mesure sans décision derrière n’a pas sa place ici.</p>`],
+    ['lire', 'Lire un indicateur', `<ul class="disc-help-ul"><li><b>Lead time</b> : jours ouvrés de la création d’un ticket à sa fin. <b>Cycle time</b> : du début du travail à sa fin (lu dans l’historique des statuts de Jira, en lecture seule).</li>
+      <li>La médiane dit « la moitié des tickets va plus vite » ; le <b>85e percentile</b> dit « 85 % des tickets vont au moins aussi vite », plus utile pour annoncer une date.</li>
+      <li><b>Cible et seuil</b> (« Régler ») : la cible est la valeur visée, le seuil la limite à ne pas franchir. La carte indique alors « Dans la cible », « À surveiller » ou « Hors seuil », en texte et en couleur.</li>
+      <li><b>Données insuffisantes</b> : moins de 5 tickets (3 dans un périmètre) ou de 3 sprints dans la fenêtre. Prism ne montre pas un chiffre qui ne tiendrait pas.</li>
+      <li>La fenêtre (30 à 365 jours), le statut de départ du cycle time et les noms de « Bug » se règlent dans Réglages.</li></ul>`],
+    ['equipe', 'Équipe : mesures collectives', `<p>Ces mesures décrivent le <b>système</b> de l’équipe, jamais ses <b>personnes</b>. Prism ne lit ni l’assigné ni l’auteur d’un changement de statut. Ne comparez pas des personnes avec ces chiffres, et ne transformez pas la vélocité ou le débit en objectifs à atteindre : ils servent à prévoir et à améliorer.</p>
+      <p>Rien n’est écrit dans Jira, rien n’est envoyé à l’IA.</p>`],
+  ];
+}
+const MET_HELP_BTN = '<button class="btn disc-help-btn" data-act="met-help" title="À quoi servent ces mesures et comment les lire">Comment ça marche ?</button>';
+function metHelp(start) { helpModal('met-help', 'Pilotage : comment ça marche', metHelpSections(), start, [{ label: 'Fermer' }]); }
+function viewPilotage() {
+  const head = pageHead({ title: 'Pilotage', help: MET_HELP_BTN, sub: 'Où en est le produit ? Flux, qualité, prévisibilité et valeur, avec la décision que chaque mesure éclaire. Mesures collectives, jamais par personne.' });
+  const hidden = MET_CALC.filter(m => metSetting(m.id).hidden);
+  const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
+  const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
+  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${back}</div>`;
+}
+/* Actions (appelées par ACT, app.js) */
+function metSet(id, patch) { S.metrics.calc[id] = { ...metSetting(id), ...patch }; save(); render(); }
+function metEdit(id) { MET_UI.edit = id; render(); const t = $('#met-t-' + id); if (t) t.focus(); }
+function metSave(id) {
+  const m = MET_CALC.find(x => x.id === id); if (!m) return;
+  const read = k => { const v = String($('#met-' + k + '-' + id).value).trim().replace(',', '.'); return v === '' ? null : num(v); };
+  const raw = k => String($('#met-' + k + '-' + id).value).trim();
+  const t = read('t'), h = read('h');
+  if ((raw('t') && t === null) || (raw('h') && h === null)) return toast('Saisissez un nombre (ex. 5 ou 4,5)', 'err');
+  if (t !== null && h !== null && (m.dir === 'down' ? t > h : t < h)) return toast(m.dir === 'down' ? 'La cible doit être meilleure que le seuil : elle ne peut pas dépasser le plafond.' : 'La cible doit être meilleure que le seuil : elle ne peut pas être sous le plancher.', 'err');
+  MET_UI.edit = null; metSet(id, { target: t, threshold: h });
+}

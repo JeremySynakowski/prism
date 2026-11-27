@@ -34,8 +34,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Menu « Backlog » : Préparation, WSJF, INVEST, Refinement', await grp('backlog') === 'prep,wsjf,invest,refinement', await grp('backlog'));
   ok('Menu « Roadmap & releases » : Roadmap, Releases, Story map', await grp('roadmap') === 'roadmap,releases,storymap', await grp('roadmap'));
   ok('Menu « Configuration » : Jira, Réglages', await grp('config') === 'jira,settings', await grp('config'));
-  ok('Bandeau : Accueil, cinq menus et Documents, dans l’ordre', JSON.stringify(await p.$$eval('nav.tabs > button, nav.tabs > .tab-group', l => l.map(x => x.matches('button') ? x.dataset.tab : x.dataset.group)))
-    === '["home","discovery","backlog","roadmap","sprint","docs","config"]');
+  ok('Bandeau : Accueil, quatre menus, Pilotage, Documents et Configuration, dans l’ordre', JSON.stringify(await p.$$eval('nav.tabs > button, nav.tabs > .tab-group', l => l.map(x => x.matches('button') ? x.dataset.tab : x.dataset.group)))
+    === '["home","discovery","backlog","roadmap","sprint","pilot","docs","config"]');
   ok('Titres de menu : Discovery, Backlog, Roadmap & releases, Sprint, Configuration', JSON.stringify(await p.$$eval('nav.tabs .tab-group-btn', l => l.map(b => { const c = b.cloneNode(true); c.querySelector('.cur').remove(); return c.textContent.trim(); })))
     === '["Discovery","Backlog","Roadmap & releases","Sprint","Configuration"]');
   ok('Chaque onglet du menu a un libellé court distinct du titre du menu', await p.$$eval('nav.tabs .tab-menu button[data-tab]', l => l.every(b => b.dataset.short && (() => { const c = b.closest('.tab-group').querySelector('.tab-group-btn').cloneNode(true); c.querySelector('.cur').remove(); return b.dataset.short !== c.textContent.trim(); })())));
@@ -214,7 +214,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 4 bis. En-tête commun des onglets : titre, explication, aide « Comment ça marche ? » toujours en haut à droite
   const HEADS = { wsjf: ['Priorisation WSJF', 'wsjf-help'], roadmap: [null, 'rm-help'], storymap: ['Story map', 'sm-help'], invest: ['Découpage INVEST', 'iv-help'],
     planning: ['Sprint planning', 'pl-help'], review: ['Sprint review', 'rv-help'], discovery: ['Discovery', 'disc-guide'], interviews: ['Entretiens', 'itw-help'],
-    experiences: ['Expériences', 'disc-guide'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], jira: ['Jira', 'jira-help'], settings: ['Réglages', 'set-help'] };
+    experiences: ['Expériences', 'disc-guide'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], pilot: ['Pilotage', 'met-help'], jira: ['Jira', 'jira-help'], settings: ['Réglages', 'set-help'] };
   for (const [t, [title, act]] of Object.entries(HEADS)) {
     await tab(t);
     const h = await p.evaluate(() => {
