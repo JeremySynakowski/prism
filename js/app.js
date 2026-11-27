@@ -63,6 +63,13 @@ const ACT = {
   'rv-reopen': () => rvReopen(),
   'rv-unit': a => rvUnit(a.dataset.u),
   'su-unit': a => suUnit(a.dataset.u),
+  'met-help': a => metHelp(a.dataset.sec),
+  'met-set': a => metEdit(a.dataset.id),
+  'met-cancel': () => { MET_UI.edit = null; render(); },
+  'met-save': a => metSave(a.dataset.id),
+  'met-hide': a => metSet(a.dataset.id, { hidden: true }),
+  'met-unhide': a => metSet(a.dataset.id, { hidden: false }),
+  'met-persp': a => { metFoldSet(a.dataset.persp, !metIsOpen(a.dataset.persp)); render(); },
   'rv-help': a => rvHelp(a.dataset.sec),
   'td-open': () => todoToggleForm(),
   'td-add': () => todoAdd(),
@@ -310,6 +317,7 @@ document.addEventListener('change', async e => {
   }
   if (d.hdays) { S.settings.health.oldDays = Math.max(1, Math.round(+el.value) || 90); save(); render(); return; }
   if (d.prep) { const v = +String(el.value).replace(',', '.'); S.settings.prep = prepClean(Object.assign({}, S.settings.prep, { [d.prep]: v })); save(); render(); return; }
+  if (d.pil || d.pilst !== undefined) { pilChange(el); return; }
   if (d.hsprints) { S.settings.health.sprints = Math.max(1, Math.round(+el.value) || 2); save(); render(); return; }
   if (d.syncevery) { S.settings.sync.every = +el.value; save(); paintSync(); toast('Réglage enregistré', 'ok'); return; }
   if (d.wsjfopt) { S.settings.wsjf[d.wsjfopt] = el.checked; save(); render(); return; }
@@ -416,7 +424,7 @@ let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings };
+const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings, pilot: viewPilotage };
 const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Thème clair / sombre ------------------------------ */

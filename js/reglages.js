@@ -8,6 +8,7 @@ const SET_HELP = () => [
   ['save', 'Enregistrement', `<p>Tout réglage est enregistré dès que vous le modifiez, dans le navigateur de ce poste : pas de bouton « Enregistrer ».</p>`],
   ['sections', 'Les sections', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », releases.</dd>
     <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille de santé du bandeau ; décochez celles qui ne vous concernent pas.</dd>
+    <dt>Pilotage</dt><dd>La fenêtre des mesures de flux, les noms des types « Bug » et le statut de départ du cycle time.</dd>
     <dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>
     <dt>Synchronisation entre postes</dt><dd>Vos données recopiées dans un dossier OneDrive, pour travailler sur plusieurs postes.</dd></dl>`],
   ['data', 'Vos données', `<p>« Exporter une sauvegarde » crée un fichier .json de toutes vos données, documents compris ; « Restaurer une sauvegarde » le recharge, y compris sur un autre poste.</p>
@@ -19,7 +20,7 @@ function setHelp() { helpModal('set-help', 'Réglages : comment ça marche', SET
 function viewSettings() {
   const s = S.settings;
   return `${pageHead({ title: 'Réglages', help: SET_HELP_BTN,
-    sub: 'Les réglages de Prism sur ce poste : roadmap et story map, santé du backlog, prévision de release, synchronisation entre postes et données.' })}
+    sub: 'Les réglages de Prism sur ce poste : roadmap et story map, santé du backlog, pilotage, prévision de release, synchronisation entre postes et données.' })}
   <section class="panel">
     <h2>Roadmap et story map</h2>
     <p class="sub">Cadence des PI, colonnes de la vue « Maintenant / Ensuite / Plus tard » et releases de la story map.</p>
@@ -50,6 +51,7 @@ function viewSettings() {
       <div><label class="f" for="prep-min">Autonomie minimale du backlog (sprints de travail prêt)</label>
       <input type="number" min="0" step="0.5" class="f-input" id="prep-min" data-prep="minAutonomy" value="${esc(s.prep.minAutonomy)}"></div></div>
   </section>
+  ${pilotSettingsHTML()}
   ${fcSettingsHTML()}
   ${viewPostes()}
   <section class="panel">
