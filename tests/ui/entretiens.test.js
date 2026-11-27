@@ -48,6 +48,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await tab('discovery');
   await p.locator('[data-act="disc-new"]').first().click(); await p.fill('[data-disc="title"]', 'Relances de paiement');
   await p.locator('[data-act="disc-new"]').first().click(); await p.fill('[data-disc="title"]', 'Paiement fractionné');
+  await p.locator('[data-act="disc-hyp-add"]').click();
   await p.fill('[data-hyp="text"]', 'Nous pensons que les clients veulent étaler leurs gros achats');
   ok('Fiche sans entretien : section « Entretiens » vide', (await txt('#disc-itws')).includes('Aucun entretien'), await txt('#disc-itws'));
 
@@ -229,7 +230,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Fiche : section Entretiens avec P2, P3, P5', ['P2', 'P3', 'P5'].every(w => secT.includes(w)) && (await txt('.disc-item.on .chips')).includes('3 entretiens'), secT);
   const words = ['panier', 'Étaler', 'paie', 'trois fois', 'Citation secrète', 'Frais cachés', 'Particulier', 'Professionnel'];
   const blob = JSON.stringify(Object.assign({}, nf, { id: '', created: 0, updated: 0 }));
-  ok('Fiche : aucun texte d’entretien recopié', !words.some(w => blob.includes(w)) && !nf.problem && !nf.persona && nf.hypotheses.length === 1 && !nf.hypotheses[0].text, blob);
+  ok('Fiche : aucun texte d’entretien recopié', !words.some(w => blob.includes(w)) && !nf.problem && !nf.persona && nf.hypotheses.length === 0, blob);
   const [ex] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="disc-export"]')]);
   const exT = fs.readFileSync(await ex.path(), 'utf8');
   ok('Export de la fiche : aucun propos de participant', exT.includes('Paiement trop lourd') && !words.some(w => exT.includes(w)));

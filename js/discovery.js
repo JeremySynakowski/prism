@@ -63,10 +63,9 @@ const discOf = k => S.discovery.filter(f => k && f.jiraKey === k);
 const discLines = s => String(s || '').split(/\r?\n/).map(x => x.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
 
 function discNew() {
-  const h = discHypNew();
   const f = { id: uid(), title: '', problem: '', persona: '', job: { when: '', want: '', so: '' }, outcome: '', solution: '', behaviors: '', outOfScope: '', success: '',
-    hypotheses: [h], decisions: [], status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
-  S.discovery.unshift(f); DISC.sel = f.id; DISC.hyp = h.id; DISC.tab = 'test'; save(); render();
+    hypotheses: [], decisions: [], status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
+  S.discovery.unshift(f); DISC.sel = f.id; DISC.hyp = null; DISC.tab = 'test'; save(); render();
   const t = $('[data-disc="title"]'); if (t) t.focus();
 }
 // « Quand…, je veux…, afin de… » : les mots déjà tapés par l'utilisateur ne sont pas doublés
