@@ -903,19 +903,19 @@ DISCOVERY
   « Validée »… » : la décision habituelle s'ouvre (raison demandée), rien
   n'est validé tout seul. Les deux onglets se parcourent aussi aux flèches gauche et
   droite du clavier (Début et Fin y vont directement).
-- « Copier pour Jira » se trouve sous « Préparer le ticket », une fois la
-  préparation faite, avec le nombre de rubriques de la description
+- « Copier pour Jira » se trouve sous « Cadrage de la solution », une fois la
+  solution cadrée, avec le nombre de rubriques de la description
   renseignées. Un seul bouton « Découper » existe, dans l'en-tête de la fiche
   (toujours visible, quelle que soit la carte). Le bloc « Décision »
   montre la dernière décision de la fiche. Tant que le contexte est vide,
   « Découper » est grisé (la raison s'affiche au survol ; un clic l'explique,
-  déplie « Préparer le ticket » et place le curseur sur les comportements
+  déplie « Cadrage de la solution » et place le curseur sur les comportements
   attendus) et se réactive dès que vous saisissez du contexte.
 - Le reste de la fiche est rangé en deux blocs repliés, chacun avec un
   résumé d'une ligne (« 2 sur 4 rubriques · … ») qui suit la saisie :
   « Cadrage du problème », au-dessus des cartes (énoncé du problème,
   persona, ce que la personne cherche à faire — Quand… / je veux… / afin
-  de… —, résultat visé, entretiens rattachés) ; « Préparer le ticket »,
+  de… —, résultat visé, entretiens rattachés) ; « Cadrage de la solution »,
   sous la Learning Card et le bilan, suivi de « Copier pour Jira »,
   toujours visible dessous (comportements attendus,
   solution retenue, hors périmètre, critères de succès, clé Jira du
@@ -948,7 +948,7 @@ DISCOVERY
   vous poser.
 - Un clic sur une étape du parcours (1 Tester, 2 Valider, 3 Créer dans
   Jira, 4 Découper, 5 Mesurer) mène à la partie concernée : la Test Card,
-  la Learning Card, la clé Jira (« Préparer le ticket » se déplie) ou le bilan.
+  la Learning Card, la clé Jira (« Cadrage de la solution » se déplie) ou le bilan.
 - Comportements attendus : ce que l'utilisateur pourra faire, un par
   ligne, avec un acteur et une action (« Le client doit pouvoir choisir le
   nombre d'échéances », « Le système doit afficher l'échéancier »). C'est
@@ -992,7 +992,7 @@ DISCOVERY
   fiche n'affiche que la dernière décision ; les précédentes sont
   conservées (et exportées). Une fiche à plusieurs hypothèses demande en
   plus quelles hypothèses justifient la décision.
-- « Copier pour Jira » (sous « Préparer le ticket ») : copie le titre de la fiche (première ligne, pour
+- « Copier pour Jira » (sous « Cadrage de la solution ») : copie le titre de la fiche (première ligne, pour
   le résumé de la Feature) puis une description de Feature mise en forme,
   à coller dans Jira, avec les hypothèses confirmées, leur résultat et
   leur enseignement (« Appris : … — Suite : … »).
@@ -1006,7 +1006,7 @@ DISCOVERY
   attaché à la fiche par son identifiant (deux fiches ne se confondent
   jamais) : si vous la modifiez, le bouton le retrouve, avec le texte à
   jour pour le relancer.
-- « Clé Jira du ticket Feature » (bloc « Préparer le ticket » ; ex. PAY-12), une fois la Feature créée : le
+- « Clé Jira du ticket Feature » (bloc « Cadrage de la solution » ; ex. PAY-12), une fois la Feature créée : le
   détail de ce ticket affiche un lien « Cadrage Discovery » vers la fiche.
 - « Exporter la fiche » télécharge la fiche affichée (fichier .json) pour
   la partager ; « Importer une fiche » ajoute une fiche exportée depuis
