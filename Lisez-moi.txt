@@ -941,7 +941,8 @@ DISCOVERY
   le nombre d'entretiens sont du texte discret.
 - Aide : « Comment ça marche ? », en haut de l'onglet (et de l'onglet
   Expériences), ouvre une seule fenêtre « Test Card et Learning Card » :
-  pourquoi, la Test Card, la Learning Card, un exemple (le badge
+  pourquoi, le parcours complet (de l'opportunité au bilan après
+  livraison), la Test Card, la Learning Card, un exemple (le badge
   « vérifié »), l'après (statut, découpage, Copier pour Jira), le contexte,
   plusieurs hypothèses, entretiens et export, erreurs courantes. Échap
   ferme la fenêtre. Laissez la souris sur un champ pour voir la question à
