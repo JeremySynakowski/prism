@@ -248,11 +248,11 @@ function metHelpSections() {
 const MET_HELP_BTN = '<button class="btn disc-help-btn" data-act="met-help" title="À quoi servent ces mesures et comment les lire">Comment ça marche ?</button>';
 function metHelp(start) { helpModal('met-help', 'Pilotage : comment ça marche', metHelpSections(), start, [{ label: 'Fermer' }]); }
 function viewPilotage() {
-  const head = pageHead({ title: 'Pilotage', help: MET_HELP_BTN, sub: 'Où en est le produit ? Flux, qualité, prévisibilité et valeur, avec la décision que chaque mesure éclaire. Mesures collectives, jamais par personne.' });
+  const head = pageHead({ title: 'Pilotage', actions: '<button class="btn small primary" data-act="met-new">+ Indicateur</button>', help: MET_HELP_BTN, sub: 'Où en est le produit ? Flux, qualité, prévisibilité et valeur, avec la décision que chaque mesure éclaire. Mesures collectives, jamais par personne.' });
   const hidden = MET_CALC.filter(m => metSetting(m.id).hidden);
   const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
   const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
-  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${back}</div>`;
+  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${back}${metArchivedHTML()}</div>`;
 }
 /* Actions (appelées par ACT, app.js) */
 function metSet(id, patch) { S.metrics.calc[id] = { ...metSetting(id), ...patch }; save(); render(); }

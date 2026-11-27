@@ -42,7 +42,7 @@ function metItemCardHTML(c) {
   return `<article class="met-card manual ${c.state}" id="met-${esc(it.id)}">
     <header><h4>${esc(it.name)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</header>
     ${scope ? `<p class="met-scope muted">${esc(scope)}</p>` : ''}${body}${target}${it.question ? `<p class="met-q"><span class="muted">Pour décider :</span> ${esc(it.question)}</p>` : ''}${list}
-    <footer><button type="button" class="link" data-act="met-read" data-id="${esc(it.id)}">Relever</button></footer>${form}</article>`;
+    <footer><button type="button" class="link" data-act="met-read" data-id="${esc(it.id)}">Relever</button> <button type="button" class="link" data-act="met-edit-item" data-id="${esc(it.id)}">Modifier</button> <button type="button" class="link" data-act="met-arch" data-id="${esc(it.id)}">Archiver</button></footer>${form}</article>`;
 }
 /* Actions */
 function metReadSave(id) {
@@ -59,4 +59,92 @@ async function metReadDel(id, date) {
   const it = metItem(id); if (!it) return;
   if (!await confirmBox(`Supprimer le relevé du ${frDate(date)} de « ${it.name} » ?`)) return;
   it.readings = it.readings.filter(r => r.date !== date); save(); render();
+}
+
+/* ---------------- Création et modification ---------------- */
+// Catalogue de modèles : [id, nom, zone, unité, sens, question de décision]
+const MET_MODELS = [
+  ['adoption', 'Adoption', 'value', '%', 'up', 'Les clients utilisent-ils ce qui a été livré ?'],
+  ['usage', 'Usage', 'value', 'sessions/semaine', 'up', 'À quelle fréquence l’utilise-t-on ?'],
+  ['nps', 'Satisfaction (NPS)', 'value', 'pts', 'up', 'Les utilisateurs recommanderaient-ils le produit ?'],
+  ['csat', 'Satisfaction (CSAT)', 'value', '/5', 'up', 'Les utilisateurs sont-ils satisfaits de cette fonction ?'],
+  ['retention', 'Rétention', 'value', '%', 'up', 'Les utilisateurs reviennent-ils ?'],
+  ['valeur', 'Valeur métier', 'value', '€', 'up', 'La livraison crée-t-elle la valeur attendue ?'],
+  ['incidents', 'Incidents', 'tech', 'incidents', 'down', 'La production est-elle stable ?'],
+  ['dispo', 'Disponibilité', 'tech', '%', 'up', 'Le service est-il disponible quand on en a besoin ?'],
+  ['tests', 'Couverture de tests', 'tech', '%', 'up', 'Peut-on changer le code sans le casser ?'],
+  ['moral', 'Moral de l’équipe', 'team', '/5', 'up', 'L’équipe est-elle en état de tenir son rythme ? (mesure collective, jamais par personne)'],
+  ['absences', 'Absences', 'team', 'jours', 'down', 'La capacité de l’équipe est-elle entamée ? (total de l’équipe, jamais par personne)'],
+];
+const metBigItems = () => ordered().filter(i => !i.subtask && i.level >= 1);
+let MI_EDIT = null;   // indicateur en cours de modification (id) ; null : création
+// Options de la portée : Epics / Features du backlog lu (plus celle de l'indicateur si elle a disparu) ou releases
+function miKeyOptions(type, cur) {
+  if (type === 'epic') {
+    const l = metBigItems().map(i => [i.key, `${i.key} · ${i.summary}`]);
+    if (cur && !l.some(x => x[0] === cur)) l.unshift([cur, `${cur} (absente du backlog lu)`]);
+    return [['', 'Choisir une Epic ou une Feature…'], ...l];
+  }
+  return [['', 'Choisir une release…'], ...S.slices.map(r => [r.id, r.name])];
+}
+const miOpts = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
+function miFormHTML(it) {
+  const v = it || { name: '', persp: 'value', unit: '', dir: 'up', question: '', target: null, threshold: null, scope: { type: 'product', key: '' }, impact: false };
+  const num = x => x === null ? '' : String(x).replace('.', ',');
+  return `<div class="met-new">
+    ${it ? '' : `<label class="f" for="mi-model">Partir d’un modèle</label><select id="mi-model" class="f-input" data-mi="model">
+      <option value="">Indicateur libre</option>${MET_MODELS.map(m => `<option value="${m[0]}">${esc(m[1])}</option>`).join('')}</select>`}
+    <label class="f" for="mi-name">Nom</label><input id="mi-name" class="f-input" maxlength="80" value="${esc(v.name)}">
+    <div class="grid2"><div><label class="f" for="mi-persp">Zone</label><select id="mi-persp" class="f-input">${miOpts(MET_PERSP, v.persp)}</select></div>
+      <div><label class="f" for="mi-unit">Unité</label><input id="mi-unit" class="f-input" maxlength="20" value="${esc(v.unit)}" placeholder="%, €, pts…"></div></div>
+    <label class="f" for="mi-dir">Sens</label><select id="mi-dir" class="f-input">${miOpts([['up', 'Plus haut est mieux'], ['down', 'Plus bas est mieux']], v.dir)}</select>
+    <label class="f" for="mi-question">Question de décision (à quoi sert cet indicateur ?)</label><input id="mi-question" class="f-input" maxlength="200" value="${esc(v.question)}">
+    <div class="grid2"><div><label class="f" for="mi-target">Cible (facultatif)</label><input id="mi-target" class="f-input" inputmode="decimal" value="${esc(num(v.target))}"></div>
+      <div><label class="f" for="mi-threshold">Seuil (facultatif)</label><input id="mi-threshold" class="f-input" inputmode="decimal" value="${esc(num(v.threshold))}"></div></div>
+    <label class="f" for="mi-scope">Portée</label><select id="mi-scope" class="f-input" data-mi="scope">${miOpts([['product', 'Le produit'], ['epic', 'Une Epic ou une Feature'], ['release', 'Une release']], v.scope.type)}</select>
+    <div id="mi-keyrow"${v.scope.type === 'product' ? ' hidden' : ''}><label class="f" for="mi-key">${v.scope.type === 'release' ? 'Release' : 'Epic ou Feature'}</label><select id="mi-key" class="f-input">${miOpts(miKeyOptions(v.scope.type, v.scope.key), v.scope.key)}</select></div>
+    <label class="chk" id="mi-impactrow"${v.scope.type === 'epic' ? '' : ' hidden'}><input type="checkbox" id="mi-impact"${v.impact ? ' checked' : ''}> Indicateur d’impact de cette Epic (comparé à son WSJF prévu une fois livrée)</label>
+    <p class="muted met-hint">Mesure collective : jamais par personne. Les relevés se saisissent ensuite sur la carte.</p></div>`;
+}
+function miChange(el) {
+  if (el.dataset.mi === 'model') {
+    const m = MET_MODELS.find(x => x[0] === el.value); if (!m) return;
+    $('#mi-name').value = m[1]; $('#mi-persp').value = m[2]; $('#mi-unit').value = m[3]; $('#mi-dir').value = m[4]; $('#mi-question').value = m[5];
+  } else if (el.dataset.mi === 'scope') {
+    const t = el.value, row = $('#mi-keyrow');
+    row.hidden = t === 'product'; $('#mi-impactrow').hidden = t !== 'epic';
+    if (t !== 'product') { $('label', row).textContent = t === 'release' ? 'Release' : 'Epic ou Feature'; $('#mi-key').innerHTML = miOpts(miKeyOptions(t, ''), ''); }
+  }
+}
+function miSave() {
+  const read = id => String($(id).value).trim(), nv = id => { const t = read(id).replace(',', '.'); return t === '' ? null : num(t); };
+  const name = read('#mi-name'), dir = $('#mi-dir').value, t = nv('#mi-target'), h = nv('#mi-threshold'), type = $('#mi-scope').value, key = type === 'product' ? '' : $('#mi-key').value;
+  if (!name) { toast('Donnez un nom à l’indicateur', 'err'); return false; }
+  if (S.metrics.items.some(x => x.id !== MI_EDIT && x.name.toLowerCase() === name.toLowerCase())) { toast('Un indicateur de ce nom existe déjà', 'err'); return false; }
+  if ((read('#mi-target') && t === null) || (read('#mi-threshold') && h === null)) { toast('Cible et seuil sont des nombres (ex. 5 ou 4,5)', 'err'); return false; }
+  if (t !== null && h !== null && (dir === 'down' ? t > h : t < h)) { toast('La cible doit être meilleure que le seuil', 'err'); return false; }
+  if (type !== 'product' && !key) { toast(type === 'epic' ? 'Choisissez l’Epic ou la Feature concernée' : 'Choisissez la release concernée', 'err'); return false; }
+  const impact = type === 'epic' && $('#mi-impact').checked;
+  let it = MI_EDIT && metItem(MI_EDIT);
+  if (!it) { if (S.metrics.items.length >= 100) { toast('100 indicateurs au plus : archivez ou supprimez-en', 'err'); return false; } it = { id: uid(), readings: [], archived: false, created: todayS() }; S.metrics.items.push(it); }
+  Object.assign(it, { name, persp: $('#mi-persp').value, unit: read('#mi-unit'), dir, question: read('#mi-question'), target: t, threshold: h, scope: { type, key }, impact });
+  if (impact) S.metrics.items.forEach(x => { if (x !== it && x.scope.type === 'epic' && x.scope.key === key) x.impact = false; });
+  save(); render();
+}
+function metItemOpen(id) {
+  MI_EDIT = id || null; const it = id && metItem(id); if (id && !it) return;
+  const buttons = [{ label: 'Annuler' }];
+  if (it) buttons.unshift({ label: 'Supprimer', cls: 'danger', act: async () => {
+    if (!await confirmBox(`Supprimer l’indicateur « ${it.name} » et ses ${plural(it.readings.length, 'relevé')} ?\n\nLes décisions déjà prises à son sujet restent dans le journal.`)) return false;
+    S.metrics.items = S.metrics.items.filter(x => x.id !== it.id); save(); render();
+  } });
+  buttons.push({ label: 'Enregistrer', cls: 'primary', act: miSave });
+  modal(it ? 'Modifier l’indicateur' : 'Nouvel indicateur', miFormHTML(it), buttons);
+  const n = $('#mi-name'); if (n) n.focus();
+}
+function metArchive(id, on) { const it = metItem(id); if (!it) return; it.archived = on; save(); render(); }
+// Indicateurs archivés : liste de rétablissement sous les zones
+function metArchivedHTML() {
+  const a = S.metrics.items.filter(x => x.archived);
+  return a.length ? `<p class="muted met-hidden">${plural(a.length, 'indicateur archivé', 'indicateurs archivés')} : ${a.map(x => `<button type="button" class="link" data-act="met-unarch" data-id="${esc(x.id)}">Rétablir « ${esc(x.name)} »</button>`).join(' · ')}</p>` : '';
 }

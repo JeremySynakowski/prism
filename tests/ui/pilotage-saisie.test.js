@@ -87,6 +87,63 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Supprimer un relevé : après confirmation', await world(() => S.metrics.items[0].readings.length === 3 && !S.metrics.items[0].readings.some(r => r.date === '2026-09-05')));
   ok('Aucun appel Jira ni IA', !(await readLog()).some(l => l.p.startsWith('/jira/') || l.p.startsWith('/api/invest')));
 
+  // ---- Tâche 3 : création, modification, archivage, suppression
+  await world(() => { S.metrics.items = []; go('pilot'); });
+  await p.click('[data-act="met-new"]');
+  ok('Catalogue de modèles : adoption, NPS, incidents, moral de l’équipe… et indicateur libre', await world(() => { const o = [...document.querySelectorAll('#mi-model option')].map(x => x.textContent); return ['Adoption', 'Satisfaction (NPS)', 'Incidents', 'Disponibilité', 'Moral de l’équipe', 'Absences', 'Indicateur libre'].every(t => o.some(x => x.includes(t))); }));
+  await p.selectOption('#mi-model', 'nps');
+  const pre = await world(() => ({ name: $('#mi-name').value, persp: $('#mi-persp').value, unit: $('#mi-unit').value, dir: $('#mi-dir').value, q: $('#mi-question').value }));
+  ok('Un modèle pré-remplit nom, zone, unité, sens et question', pre.name === 'Satisfaction (NPS)' && pre.persp === 'value' && pre.unit === 'pts' && pre.dir === 'up' && pre.q.length > 10, JSON.stringify(pre));
+  await p.fill('#mi-name', ''); await p.click('#modal-root .btn.primary');
+  ok('Nom obligatoire : la fenêtre reste ouverte avec un message', await p.locator('#modal-root #mi-name').count() === 1 && /nom/i.test(await p.textContent('#toast')));
+  await p.fill('#mi-name', 'NPS clients'); await p.fill('#mi-target', '30'); await p.fill('#mi-threshold', '50');
+  await p.click('#modal-root .btn.primary');
+  ok('Cible moins bonne que le seuil refusée', await p.locator('#modal-root #mi-name').count() === 1 && /meilleure/.test(await p.textContent('#toast')));
+  await p.fill('#mi-threshold', '10'); await p.click('#modal-root .btn.primary');
+  const n1 = await world(() => S.metrics.items.map(x => ({ name: x.name, persp: x.persp, t: x.target, h: x.threshold, scope: x.scope.type, created: x.created })));
+  ok('Création : indicateur enregistré, carte dans sa zone', n1.length === 1 && n1[0].name === 'NPS clients' && n1[0].t === 30 && n1[0].h === 10 && n1[0].scope === 'product' && n1[0].created === '2026-11-04' && await p.locator('.met-zone[data-persp="value"] .met-card.manual').count() === 1, JSON.stringify(n1));
+  await world(() => { document.querySelector('#toast').innerHTML = ''; });
+  await p.click('[data-act="met-new"]'); await p.fill('#mi-name', 'nps clients'); await p.click('#modal-root .btn.primary');
+  ok('Nom déjà pris refusé (sans tenir compte de la casse)', await world(() => S.metrics.items.length === 1) && /existe déjà/.test(await p.textContent('#toast')));
+  await p.click('#modal-root .btn:not(.primary)');
+  // Portée Epic et indicateur d'impact (un seul par Epic)
+  await world(() => { S.issues['E-1'] = { key: 'E-1', summary: 'Payer avec son mobile', type: 'Epic', level: 1, subtask: false, cat: 'indeterminate', status: 'En cours', parent: '', created: '2026-09-01' }; S.order.push('E-1'); go('pilot'); });
+  const mk = async (name, scope, key, impact) => {
+    await world(() => { document.querySelector('#toast').innerHTML = ''; });
+    await p.click('[data-act="met-new"]'); await p.fill('#mi-name', name); await p.selectOption('#mi-scope', scope);
+    if (key) await p.selectOption('#mi-key', key);
+    if (impact !== undefined) { if (impact) await p.check('#mi-impact'); }
+    await p.click('#modal-root .btn.primary');
+  };
+  await mk('Adoption du paiement mobile', 'epic', 'E-1', true);
+  await mk('Usage du paiement mobile', 'epic', 'E-1', true);
+  const imp = await world(() => S.metrics.items.filter(x => x.scope.key === 'E-1').map(x => [x.name, x.impact]));
+  ok('Portée Epic : options issues du backlog lu, un seul indicateur d’impact par Epic (le dernier désigné)', JSON.stringify(imp) === '[["Adoption du paiement mobile",false],["Usage du paiement mobile",true]]', JSON.stringify(imp));
+  await world(() => { S.slices = [{ id: 'r1', name: 'MVP', date: '', delivered: '' }]; go('pilot'); });
+  await mk('Incidents du MVP', 'release', 'r1');
+  ok('Portée release : enregistrée, nom de la release affiché', await world(() => S.metrics.items.some(x => x.scope.type === 'release' && x.scope.key === 'r1')) && /Release MVP/.test(await p.textContent('#pilot')));
+  await world(() => { document.querySelector('#toast').innerHTML = ''; });
+  await p.click('[data-act="met-new"]'); await p.fill('#mi-name', 'Sans Epic'); await p.selectOption('#mi-scope', 'epic'); await p.selectOption('#mi-key', '');
+  await p.click('#modal-root .btn.primary');
+  ok('Portée Epic sans Epic choisie refusée', await world(() => !S.metrics.items.some(x => x.name === 'Sans Epic')) && /Epic|portée/i.test(await p.textContent('#toast')));
+  await p.click('#modal-root .btn:not(.primary)');
+  // Modifier : les relevés sont conservés
+  await world(() => { const it = S.metrics.items.find(x => x.name === 'NPS clients'); it.readings = [{ date: '2026-10-01', value: 12, note: '' }]; go('pilot'); });
+  const id0 = await world(() => S.metrics.items.find(x => x.name === 'NPS clients').id);
+  await p.click(`#met-${id0} [data-act="met-edit-item"]`);
+  ok('Modifier : le formulaire reprend les valeurs', await world(() => $('#mi-name').value === 'NPS clients' && $('#mi-threshold').value === '10'));
+  await p.fill('#mi-threshold', '5'); await p.click('#modal-root .btn.primary');
+  ok('Modifier : changement enregistré, relevés conservés', await world(() => { const it = S.metrics.items.find(x => x.name === 'NPS clients'); return it.threshold === 5 && it.readings.length === 1; }));
+  // Archiver / rétablir
+  await p.click(`#met-${id0} [data-act="met-arch"]`);
+  ok('Archiver : la carte disparaît, la liste des archivés propose de la rétablir', await p.locator(`#met-${id0}`).count() === 0 && /1 indicateur archivé/.test(await p.textContent('#pilot')));
+  await p.click(`#pilot [data-act="met-unarch"][data-id="${id0}"]`);
+  ok('Rétablir : la carte revient', await p.locator(`#met-${id0}`).count() === 1 && await world(() => S.metrics.items.find(x => x.name === 'NPS clients').archived === false));
+  // Supprimer
+  await p.click(`#met-${id0} [data-act="met-edit-item"]`); await p.click('#modal-root .btn.danger');
+  await p.click('#modal-root >> text=Confirmer');
+  ok('Supprimer : après confirmation', await world(() => !S.metrics.items.some(x => x.name === 'NPS clients')));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

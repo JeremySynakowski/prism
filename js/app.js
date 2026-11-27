@@ -67,6 +67,10 @@ const ACT = {
   'met-set': a => metEdit(a.dataset.id),
   'met-cancel': () => { MET_UI.edit = null; MET_UI.read = null; render(); },
   'met-read': a => { MET_UI.read = a.dataset.id; MET_UI.edit = null; render(); const v = $('#mr-v-' + a.dataset.id); if (v) v.focus(); },
+  'met-new': () => metItemOpen(),
+  'met-edit-item': a => metItemOpen(a.dataset.id),
+  'met-arch': a => metArchive(a.dataset.id, true),
+  'met-unarch': a => metArchive(a.dataset.id, false),
   'met-read-save': a => metReadSave(a.dataset.id),
   'met-read-del': a => metReadDel(a.dataset.id, a.dataset.date),
   'met-save': a => metSave(a.dataset.id),
@@ -320,6 +324,7 @@ document.addEventListener('change', async e => {
   }
   if (d.hdays) { S.settings.health.oldDays = Math.max(1, Math.round(+el.value) || 90); save(); render(); return; }
   if (d.prep) { const v = +String(el.value).replace(',', '.'); S.settings.prep = prepClean(Object.assign({}, S.settings.prep, { [d.prep]: v })); save(); render(); return; }
+  if (d.mi) { miChange(el); return; }
   if (d.pil || d.pilst !== undefined) { pilChange(el); return; }
   if (d.hsprints) { S.settings.health.sprints = Math.max(1, Math.round(+el.value) || 2); save(); render(); return; }
   if (d.syncevery) { S.settings.sync.every = +el.value; save(); paintSync(); toast('Réglage enregistré', 'ok'); return; }
