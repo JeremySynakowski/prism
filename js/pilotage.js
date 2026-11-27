@@ -162,11 +162,11 @@ const MET_CALC = [
 // Cartes d'une perspective : { ...définition, res (résultat ou null : données insuffisantes), setting, state } ; masquées exclues sauf withHidden
 function metCards(persp, withHidden = false) {
   const ctx = metCtx();
-  return MET_CALC.filter(m => m.persp === persp).map(m => {
+  return [...MET_CALC.filter(m => m.persp === persp).map(m => {
     const setting = metSetting(m.id); let res = null;
     try { res = m.compute(ctx) || null; } catch { res = null; }
     return { ...m, res, setting, num: res ? res.num : null, state: res ? metState({ dir: m.dir, num: res.num }, setting) : '' };
-  }).filter(c => withHidden || !c.setting.hidden);
+  }).filter(c => withHidden || !c.setting.hidden), ...metItemCards(persp)];   // puis les indicateurs saisis (indicateurs.js)
 }
 
 /* ---------------- Onglet Pilotage ---------------- */
@@ -187,6 +187,7 @@ function metSpark(s) {
   return `<svg class="met-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false"><polyline points="${pts.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/><circle cx="${f(last[0])}" cy="${f(last[1])}" r="2.5"/></svg>`;
 }
 function metCardHTML(c) {
+  if (c.kind === 'manual') return metItemCardHTML(c);
   const st = c.setting, u = metUnit(c), op = c.dir === 'up' ? '≥' : '≤';
   const target = st.target !== null || st.threshold !== null
     ? `<p class="met-target muted">${st.target !== null ? `Cible ${op} ${metFr(st.target)}${u}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${metFr(st.threshold)}${u}` : ''}</p>` : '';
@@ -240,6 +241,13 @@ function metHelpSections() {
       <li><b>Cible et seuil</b> (« Régler ») : la cible est la valeur visée, le seuil la limite à ne pas franchir. La carte indique alors « Dans la cible », « À surveiller » ou « Hors seuil », en texte et en couleur.</li>
       <li><b>Données insuffisantes</b> : moins de 5 tickets (3 dans un périmètre) ou de 3 sprints dans la fenêtre. Prism ne montre pas un chiffre qui ne tiendrait pas.</li>
       <li>La fenêtre (30 à 365 jours), le statut de départ du cycle time et les noms de « Bug » se règlent dans Réglages.</li></ul>`],
+    ['saisis', 'Vos propres indicateurs', `<p>« + Indicateur » crée un indicateur que Prism ne peut pas calculer : adoption, usage, satisfaction (NPS, CSAT), rétention, valeur métier, incidents, disponibilité… Partez d’un modèle ou d’un indicateur libre, avec son unité, son sens (plus haut ou plus bas est mieux), sa question de décision, une cible et un seuil facultatifs.</p>
+      <ul class="disc-help-ul"><li><b>Portée</b> : le produit, une Epic / Feature du backlog lu ou une release.</li>
+      <li><b>Relever</b> : une date, une valeur, une note. Un relevé par jour : saisir une date déjà relevée remplace la valeur.</li>
+      <li><b>CSV</b> : « Importer un CSV… » lit un fichier indicateur;date;valeur;note (aperçu avant import, aucun indicateur créé) ; « Exporter les relevés » donne le même format. Le fichier reste dans cette page.</li>
+      <li><b>Archiver</b> garde les relevés sans afficher la carte ; « Modifier » permet aussi de supprimer.</li></ul>`],
+    ['comparer', 'Comparer deux Epics et mesurer l’impact', `<p><b>Comparer deux Epics</b> met côte à côte le WSJF prévu, l’avancement, les délais du périmètre (3 tickets terminés au moins) et les indicateurs rattachés. Aucun classement automatique : vous décidez.</p>
+      <p><b>Impact des Epics livrées</b> : pour une Epic, cochez « Indicateur d’impact » dans un indicateur qui lui est rattaché (un seul par Epic). Une fois l’Epic livrée, le tableau montre son WSJF prévu face au dernier relevé de cet indicateur et son état : le pari était-il bon ?</p>`],
     ['equipe', 'Équipe : mesures collectives', `<p>Ces mesures décrivent le <b>système</b> de l’équipe, jamais ses <b>personnes</b>. Prism ne lit ni l’assigné ni l’auteur d’un changement de statut. Ne comparez pas des personnes avec ces chiffres, et ne transformez pas la vélocité ou le débit en objectifs à atteindre : ils servent à prévoir et à améliorer.</p>
       <p>Rien n’est écrit dans Jira, rien n’est envoyé à l’IA.</p>`],
   ];
@@ -247,11 +255,11 @@ function metHelpSections() {
 const MET_HELP_BTN = '<button class="btn disc-help-btn" data-act="met-help" title="À quoi servent ces mesures et comment les lire">Comment ça marche ?</button>';
 function metHelp(start) { helpModal('met-help', 'Pilotage : comment ça marche', metHelpSections(), start, [{ label: 'Fermer' }]); }
 function viewPilotage() {
-  const head = pageHead({ title: 'Pilotage', help: MET_HELP_BTN, sub: 'Où en est le produit ? Flux, qualité, prévisibilité et valeur, avec la décision que chaque mesure éclaire. Mesures collectives, jamais par personne.' });
+  const head = pageHead({ title: 'Pilotage', actions: '<button class="btn small primary" data-act="met-new">+ Indicateur</button>', help: MET_HELP_BTN, sub: 'Où en est le produit ? Flux, qualité, prévisibilité et valeur, avec la décision que chaque mesure éclaire. Mesures collectives, jamais par personne.' });
   const hidden = MET_CALC.filter(m => metSetting(m.id).hidden);
   const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
   const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
-  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${back}</div>`;
+  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${metCompareHTML()}${metImpactHTML()}${back}${metArchivedHTML()}${metCsvHTML()}</div>`;
 }
 /* Actions (appelées par ACT, app.js) */
 function metSet(id, patch) { S.metrics.calc[id] = { ...metSetting(id), ...patch }; save(); render(); }

@@ -1111,3 +1111,8 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .met-scatter { margin-top: 16px; } .met-scatter h4 { margin: 0 0 4px; } .met-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 1; }
 .met-line { stroke-width: 2; fill: none; } .met-p50 { stroke: var(--muted); stroke-dasharray: 6 4; } .met-p85 { stroke: var(--warn); stroke-dasharray: 2 4; }
 .met-note, .met-hidden, .met-empty { margin: 8px 0; }
+.met-scope { margin: 0; font-size: var(--t-sm); overflow-wrap: anywhere; } .met-readings { min-width: 0; overflow-x: auto; } .met-readings summary { cursor: pointer; font-size: var(--t-sm); }
+.met-readings .bd-table { margin: 6px 0; width: 100%; } .met-readings .bd-table th, .met-readings .bd-table td { padding: 3px 6px; text-align: left; overflow-wrap: anywhere; }
+.met-cmp-pick { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0; } .met-cmp-pick label { display: grid; gap: 2px; font-size: var(--t-sm); min-width: 0; flex: 1 1 260px; } .met-cmp-pick select { width: 100%; }
+.met-cmp { width: 100%; } .met-cmp th, .met-cmp td { text-align: left; vertical-align: top; padding: 6px 10px; overflow-wrap: anywhere; } .met-cmp thead th { font-weight: 600; }
+#mi-impactrow[hidden], #mi-keyrow[hidden] { display: none; }
