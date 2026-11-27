@@ -1,0 +1,742 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index d6d970e..d3e3fc9 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -26,7 +26,7 @@ Prism est le compagnon du Product Owner pour **Jira Cloud, en lecture seule sauf
+ - Découpages terminés (`invest-termine.js`, onglet Découpage INVEST) : `S.invClosed = [{ id, featureKey, ficheId, title, at, stories, rejectedByQuality, requirements, coverage: [{ n, text, by }], reopenedAt }]` (enregistré sous `main`, dans `pcEmpty()` / `pcDiff()` et les sauvegardes), forme contrôlée au chargement par `ivcClean()` (`stockage.js`). « Terminer le découpage » (`ivFinish`, après confirmation) prend l'instantané ; un découpage est figé tant qu'une entrée de sa Feature n'a pas de `reopenedAt` (`ivcOpenFor(clé)`, `ivLocked()` pour l'analyse affichée) : boutons masqués ET gardes dans `ivStoryOp`, `ivAccNext`, `ivCover`, `ivSetReason`, `qrejRestore`, `ivAnalyze`, clavier, `iv-del`. Toute nouvelle action qui modifie une analyse doit appeler `ivLocked()`. Pas de réouverture silencieuse : `ivReopen` (confirmation) pose `reopenedAt`, l'entrée reste en historique. L'étape 4 de la fiche Discovery est dérivée : `discCutDone(f)` = `discClosedFor(f)` (entrée non rouverte dont `ivFicheOf(featureKey, ficheId)` est la fiche). Le lien est l'identifiant de la fiche `ficheId` (sur l'entrée figée et sur l'analyse, posé par `discLinkAnalysis` quand « Découper » part d'une fiche, qui reprend sa clé Jira dans la saisie, `discHeads`, sinon le titre de la fiche remplace « Feature saisie libre ») ; sans identifiant (données anciennes), `ivFicheOf` essaie la clé d'analyse mémorisée sur la fiche, la clé Jira, puis le texte envoyé, seulement s'il n'y a qu'une fiche candidate ; sinon rien n'est deviné et la liste propose « Rattacher à une fiche… » (`ivLink`, choix explicite). `ivLabel` donne clé et titre affichés des listes ; `discCutKey` = clé du découpage terminé de la fiche, sinon de l'analyse qui porte son identifiant, sinon `f.analysisKey` (`discFacts`, `discMissing` : « découpage à terminer ») ; rien n'est écrit sur la fiche. Jamais envoyé à Jira ni à l'IA, aucune écriture Jira.
+ - Entretiens (`entretiens.js`, menu Discovery) : `S.interviews` (enregistré sous `main`), synthèses sous pseudonyme rattachées aux fiches par `fiches: [id]` ; une hypothèse cite ses preuves par `h.interviews: [id]`. Synthèse par thème : `x.themes = { 'champ|ligne normalisée': libellé }` (absent sans thème ; la clé suit le texte de la ligne, pas son rang) ; une fiche créée depuis un thème ne reprend que son libellé et les liens. Liens vers une fiche ou un entretien disparus ignorés à l'affichage ; forme contrôlée au chargement par `itwClean()` (`stockage.js`). Jamais envoyés à l'IA ni à Jira, et pas dans l'export d'une fiche.
+ - Événements de sprint : `S.scrum` (enregistré sous `main`), forme contrôlée au chargement par `scrumClean()` (`stockage.js`). `plans: [{ sprint, goal, avail, keys, committed, validatedAt, reopenedAt }]`, un par nom de sprint (Sprint planning, `planning.js`) ; `committed = { at, goal, items: [{ key, sp }] }` est l'engagement figé à la fin du planning (« Valider la séance », `plCommit`), que la Sprint review (`review.js`) compare à ce qui est terminé. Validation de la séance (précédent : `ivFinish` / `ivReopen`) : `validatedAt` / `reopenedAt` (ISO, 40 caractères au plus, absents des données anciennes), `plLocked(p)` = validée et pas rouverte ; aucun verrou rétroactif (un `committed` sans `validatedAt` n'est pas validé). Verrouillés : objectif, disponibilité, `keys` ; boutons retirés ET gardes dans chaque action (`plToggle`, `plAdd`, `plFromJira`, `plGoalJira`, `plChange`, `plInput`, `plDelete`, `plCommit`) ; toute nouvelle action qui modifie un plan doit appeler `plLocked`. `plReopen` (confirmation) garde `committed` et `validatedAt` jusqu'à la nouvelle validation ; `plSyncNow` (« Mettre à jour Jira… ») relance `plSync` sans nouvelle écriture. Bandeau commun `scrBannerHTML(kind, o, actReopen, detail, extra)` et `scrDate` (`sprint.js`). `reviews: [{ sprint, verdict, note, feedback: [{ id, text, kind, key }], validatedAt, reopenedAt }]`, une par nom de sprint ; même validation que le planning pour la review : `rvLocked(r)`, `rvValidate` (verdict obligatoire, confirmation), `rvReopen`, gardes dans `rvVerdict`, `rvFbAdd`, `rvFbDel`, `rvInput` / `rvChange` (toute nouvelle action qui modifie une review doit appeler `rvLocked`), bandeau `scrBannerHTML` ; seule la saisie du PO est figée, les chiffres restent calculés en direct. Sprints connus par les tickets lus : `sprintIndex()` (`sprint.js`) ; l'objectif saisi dans Jira et l'identifiant du sprint (`id`, absent des tickets lus avant sa prise en compte) sont lus dans le champ Sprint (`goal`, `id`, `sprintList`). Le planning accepte des tickets hors candidats (clé ou recherche, `plAdd`) ; après « Valider la séance », `plSync()` propose de mettre le sprint Jira à jour (`toAdd` / `notProposed` du modèle) et `plSend()` met à jour la copie locale `S.issues[k].sprints` des tickets déplacés.
+-- Pilotage (onglet direct du bandeau `data-tab="pilot"`, entre le menu Sprint et Documents ; `flux.js`, `pilotage.js`, chargés après `jira.js` et avant `accueil.js`) : mesures du produit, collectives, **jamais par personne** (ne jamais lire ni stocker l'assigné ou l'auteur d'un changement). `flux.js` : historique des statuts d'un ticket, `i.hist = [[date, catégorie, statut]]` (20 entrées au plus, `i.histStatus`, `i.histRes`), lu en GET seulement par `histSync()` après chaque `jiraSync` (`/rest/api/3/status`, recherche avec `expand=changelog`, repli `/rest/api/3/issue/{clé}/changelog` ; échec d'un ticket isolé, jamais bloquant ; seulement les stories, bugs et tâches en cours ou terminées depuis moins d'un an ; propre à chaque poste comme `issues`) ; `cycleStart` / `cycleDays` / `leadDays` (jours ouvrés), `flowStats(win, scope?)` (seuil `FLUX_MIN` = 5 tickets, 3 dans un périmètre Epic ou release), `wipStats`, `velocityStability`, `isBug`. `S.metrics = { items, decisions, calc }` (sous `main`, `pcEmpty` / `pcDiff`, forme contrôlée par `metClean()` ; `items` et `decisions` sont réservés aux étapes suivantes : indicateurs saisis, journal des décisions) et `S.settings.pilotage = { win, startStatuses, bugRe }` (`pilotClean()`). Les indicateurs calculés ne sont **jamais stockés** : registre `MET_CALC` de `pilotage.js` (`{ id stable, persp: 'value' | 'tech' | 'team' | 'predict', label, unit, dir, question, compute(ctx) → { value, num, series, sub } | null }`), `metCards(persp)`, `metState` (cible et seuil de `S.metrics.calc[id]`), « Données insuffisantes » sous le seuil d'échantillon. Un nouvel indicateur s'ajoute à `MET_CALC` avec une question de décision ; son identifiant ne change jamais. Repli des zones dans le localStorage `opo-pilot-open`. Jamais d'envoi à Jira ni à l'IA.
++- Pilotage (onglet direct du bandeau `data-tab="pilot"`, entre le menu Sprint et Documents ; `flux.js`, `pilotage.js`, chargés après `jira.js` et avant `accueil.js`) : mesures du produit, collectives, **jamais par personne** (ne jamais lire ni stocker l'assigné ou l'auteur d'un changement). `flux.js` : historique des statuts d'un ticket, `i.hist = [[date, catégorie, statut]]` (20 entrées au plus, `i.histStatus`, `i.histRes`), lu en GET seulement par `histSync()` après chaque `jiraSync` (`/rest/api/3/status`, recherche avec `expand=changelog`, repli `/rest/api/3/issue/{clé}/changelog` ; échec d'un ticket isolé, jamais bloquant ; seulement les stories, bugs et tâches en cours ou terminées depuis moins d'un an ; propre à chaque poste comme `issues`) ; `cycleStart` / `cycleDays` / `leadDays` (jours ouvrés), `flowStats(win, scope?)` (seuil `FLUX_MIN` = 5 tickets, 3 dans un périmètre Epic ou release), `wipStats`, `velocityStability`, `isBug`. `S.metrics = { items, decisions, calc }` (sous `main`, `pcEmpty` / `pcDiff`, forme contrôlée par `metClean()` ; `items` : indicateurs saisis (`indicateurs.js`, voir ci-dessous) ; `decisions` : réservé à l'étape suivante, journal des décisions) et `S.settings.pilotage = { win, startStatuses, bugRe }` (`pilotClean()`). Les indicateurs calculés ne sont **jamais stockés** : registre `MET_CALC` de `pilotage.js` (`{ id stable, persp: 'value' | 'tech' | 'team' | 'predict', label, unit, dir, question, compute(ctx) → { value, num, series, sub } | null }`), `metCards(persp)`, `metState` (cible et seuil de `S.metrics.calc[id]`), « Données insuffisantes » sous le seuil d'échantillon. Un nouvel indicateur s'ajoute à `MET_CALC` avec une question de décision ; son identifiant ne change jamais. Indicateurs saisis (`js/indicateurs.js`, après `pilotage.js`) : `S.metrics.items = [{ id, name, persp, unit, dir, question, target, threshold, scope: { type: 'product' | 'epic' | 'release', key }, impact, readings: [{ date, value, note }], archived, created }]`, forme contrôlée par `metItemClean()` (100 au plus, noms uniques, un relevé par jour, un seul `impact` par Epic) ; `metCards(persp)` y ajoute les cartes `kind: 'manual'` (`metItemCard`) ; une Epic absente du backlog lu est signalée, jamais perdue ; toute nouvelle action qui modifie un indicateur appelle `save()` puis `render()`. CSV lu dans la page (`metCsvPlan` / `metCsvApply`), jamais d'indicateur créé par l'import. Comparaison de deux Epics (`metEpicFacts`) et impact des Epics livrées (`metImpactHTML`, `relItemDone`). Repli des zones dans le localStorage `opo-pilot-open`. Jamais d'envoi à Jira ni à l'IA.
+ - Jours ouvrés (`commun.js`) : `isWorkDay` (seul endroit qui décide : les jours fériés s'y ajouteraient), `workDays(a, b)`, `addWorkDays(s, k)`, `daysUntil(d, t)` ; un week-end compte comme le vendredi, jamais de date calculée un week-end. Utilisés pour la durée d'un sprint (`fcDays`, réglage en semaines × 5), `fcDates`, `relEstimates`, `sprTime` (donc Suivi, Accueil, review), `sprWhen`, `homeKpiNext`, les rappels, `tl-place` (40 jours). Restent calendaires : ancienneté d'un ticket (`sante.js`), âge de la lecture Jira, géométrie de la frise, durée d'un PI, purges. Les tests figent la date du jour (`PRISM_TEST_TODAY`, un mercredi, dans `run-tests.sh` ; le faux serveur décale `Date` de la page et ses dates).
+ - `children()` et `progress()` sont mis en cache jusqu'au prochain `render()` (`invalidateModel()`).
+ - À propos (icône ⓘ du bandeau, `aboutPrism()` dans `app.js`) : le numéro de version vient de `js/version.js` (`PRISM_VERSION`, départ 2.0.0), incrémenté seul par `.github/workflows/version.yml` à chaque fusion sur `main` (correctif si le titre commence par « Correctif », « Correction » ou « Fix », sinon ajout) : ne pas le modifier à la main.
+diff --git a/Lisez-moi.txt b/Lisez-moi.txt
+index 0d94452..c8bcbd6 100644
+--- a/Lisez-moi.txt
++++ b/Lisez-moi.txt
+@@ -61,7 +61,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
+    tâches en cours ou terminés depuis moins d'un an (« Lecture de
+    l'historique… n / total » dans le bandeau). Il en tire le délai entre la
+    création et la fin (lead time) et entre le début du travail et la fin
+-   (cycle time), en jours ouvrés, pour l'onglet Pilotage à venir. Prism ne
++   (cycle time), en jours ouvrés, pour l'onglet Pilotage. Prism ne
+    garde que des dates et des noms de statut, jamais le nom d'une personne :
+    ces mesures sont collectives. Un ticket dont l'historique est illisible est
+    signalé (« N tickets sans historique lisible ») et la lecture continue.
+@@ -79,6 +79,16 @@ PREMIÈRE CONNEXION À JIRA CLOUD
+    clôturées, part livrée à l'heure. Valeur : hypothèses de Discovery
+    tranchées, délai de l'idée à la décision, critères de succès atteints
+    d'après les bilans après livraison.
++   Vos propres indicateurs : « + Indicateur » crée un indicateur saisi
++   (adoption, usage, satisfaction, incidents, disponibilité, moral de l'équipe…,
++   à partir d'un modèle ou libre) avec son unité, sa question de décision, une
++   cible et un seuil, rattaché au produit, à une Epic ou Feature, ou à une
++   release. « Relever » ajoute un relevé daté (un par jour) ; « Importer un
++   CSV… » lit un fichier indicateur;date;valeur;note (aperçu puis
++   confirmation, aucun indicateur créé) et « Exporter les relevés » donne le
++   même format. « Comparer deux Epics » met côte à côte WSJF prévu, avancement,
++   délais et indicateurs rattachés ; le tableau « Epics livrées » compare le
++   WSJF prévu au dernier relevé de l'indicateur d'impact de chaque Epic.
+    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
+    insuffisantes » plutôt que d'afficher un chiffre fragile. Fenêtre, statuts
+    de départ et noms de « Bug » se règlent dans Réglages > Pilotage. Ces
+diff --git a/README.md b/README.md
+index c68e4e6..ff1c95d 100644
+--- a/README.md
++++ b/README.md
+@@ -13,7 +13,7 @@ Il lit le backlog Jira pour vous aider à :
+ - **Préparation** (menu « Backlog », première entrée, avant Priorisation WSJF ; libellé court « Préparation », `data-tab="prep"`, `preparation.js`) : « le backlog est-il prêt pour les prochains sprints ? ». Les stories, bugs et tâches ouverts déjà lus dans Jira (ni sous-tâches, ni Epics / Features, ni tickets d’un sprint en cours ; ceux d’un sprint à venir restent, avec la pastille de leur sprint) sont rangés dans l’ordre du backlog en quatre colonnes, chaque colonne avec son nombre de tickets et ses points ; un ticket n’est que dans une colonne, la première dont le critère est vrai : **À cadrer** (sans parent dans Jira), **Trop gros** (au-dessus de 13 points par défaut, « strictement supérieur » au seuil réglable dans Réglages, ou reporté : encore ouvert après le nombre de sprints terminés de la santé du backlog), **À affiner** (sans story points, dernière séance de refinement « À affiner », « À revoir » ou « Reportée », séance passée sans critère d’acceptation dans l’Example Mapping, bloqué par un ticket ouvert, WSJF non noté dès qu’une Story / Tâche l’est) et **Prêt** (Definition of Ready remplie : mêmes règles que « Prochain sprint », règles désactivées dans Réglages ignorées ; « validée en séance » si la dernière séance l’a marquée prête). Chaque carte porte la clé (ouvre le tiroir du ticket), le titre, la raison en une ligne, les points, le sprint à venir et la release, et les pastilles « bloqué » et « jamais présenté » (jamais à l’ordre du jour d’une séance, indicative, seulement quand des séances existent). Au-delà de 15 cartes, « Voir les N suivantes ». En tête, l’**autonomie du backlog** : points des tickets prêts ÷ vélocité moyenne de la prévision de release, en sprints (une décimale), avec une barre et une alerte sous l’autonomie minimale réglable (2 sprints par défaut) ; sans vélocité, les points prêts seuls et un message ; les tickets prêts non estimés sont comptés. Sans backlog lu, invitation à connecter Jira ; champ « Sprint » non associé : bandeau d’invitation. Réglages : `S.settings.prep = { maxSp, minAutonomy }` (forme contrôlée au chargement par `prepClean`, dans les sauvegardes). Lecture seule : aucun calcul n’appelle ni n’écrit dans Jira.
+ - **Prioriser** : tuiles « Tickets affichés » et « Notés » (barre « n sur N », même ossature que les tuiles de l’Accueil, aussi dans le Découpage INVEST) ; aide « Comment ça marche ? » (principe et formule, familles, Fibonacci, taille, ordre Jira / WSJF, envoi vers Jira, export CSV, exemple, erreurs courantes) et infobulle sur chaque en-tête du tableau (nom complet et question à se poser) ; notation WSJF en deux familles, chacune avec son classement : Epics / Features (taille en jours) et Stories / Tâches (taille en Fibonacci, classées à l'intérieur de leur parent). Famille réglable par type de ticket (onglet Jira), comparaison rang Jira / rang WSJF, couleurs relatives à la famille, export CSV, envoi des notes et du score WSJF dans les champs Jira (après aperçu ; chaque taille dans le champ de sa famille, par exemple « Story point estimate » et « Effort »).
+ - **Historique des statuts** (`flux.js`, préparation de l’onglet Pilotage) : après chaque lecture du backlog, Prism lit en lecture seule (GET : `/rest/api/3/status`, la recherche avec `expand=changelog`, repli `/rest/api/3/issue/{clé}/changelog`) l’historique des changements de statut des stories, bugs et tâches en cours ou terminés depuis moins d’un an, pour calculer le **lead time** (création → résolution) et le **cycle time** (début du travail → résolution, en jours ouvrés). Le ticket garde `hist` : `[[date, catégorie, statut]]`, 20 entrées au plus, **jamais d’auteur ni d’assigné** ; relu seulement si son statut ou sa résolution a changé (`histStatus`, `histRes`). Un ticket illisible est signalé (« N tickets sans historique lisible ») et n’arrête pas la lecture ; les tickets restent propres à chaque poste (hors sauvegardes et synchronisation). Réglages du pilotage : `S.settings.pilotage = { win, startStatuses, bugRe }` et indicateurs `S.metrics = { items, decisions, calc }` (forme contrôlée par `pilotClean` / `metClean`, dans les sauvegardes et la synchronisation entre postes).
+-- **Pilotage** (onglet direct du bandeau, entre les menus et Documents ; `data-tab="pilot"`, `pilotage.js`, calculs dans `flux.js`) : « où en est le produit ? » en quatre zones repliables (Fonctionnel / valeur, Technique / qualité, Équipe / flux, Prévisibilité ; repli mémorisé dans le localStorage `opo-pilot-open`). Chaque **carte** donne une valeur, une tendance (mini-graphique SVG), un sous-texte, la **question de décision** qu’elle éclaire, et « Régler » (cible et seuil : « Dans la cible » / « À surveiller » / « Hors seuil », en texte et en couleur ; une cible moins bonne que le seuil est refusée) et « Masquer » / « Rétablir ». Réglages enregistrés dans `S.metrics.calc` ; **les valeurs ne sont jamais stockées** (recalculées à chaque affichage, registre `MET_CALC`). Sous 5 tickets (3 dans un périmètre Epic ou release) ou 3 sprints, la carte dit « Données insuffisantes ». Équipe / flux : débit par sprint, **lead time** et **cycle time** (médiane, 85e percentile, série hebdomadaire, jours ouvrés), travail en cours et son âge, stabilité de la vélocité, engagé contre livré ; **nuage du cycle time** ticket par ticket (SVG avec tableau équivalent). Technique / qualité : répartition du travail par type (part des bugs ; total 100 %), bugs ouverts (âge médian et plus ancien), bugs créés et résolus par sprint (écart par sprint), santé du backlog (même total que le badge, règles de `sante.js` réutilisées). Prévisibilité : écart médian entre la date prévue et la livraison des releases clôturées (jours ouvrés, positif : en retard) et part livrée à l’heure (3 releases livrées au moins). Fonctionnel / valeur : hypothèses tranchées (confirmées, infirmées, non concluantes, à tester), délai de la création d’une fiche à sa décision (3 fiches au moins), critères de succès atteints d’après les bilans après livraison (3 critères jugés au moins) ; jamais de contenu d’entretien. Réglages (onglet Réglages, section Pilotage) : fenêtre (30 à 365 jours), statuts de départ du cycle time, motif des types « Bug ». Mesures collectives, jamais par personne ; rien vers Jira ni l’IA.
++- **Pilotage** (onglet direct du bandeau, entre les menus et Documents ; `data-tab="pilot"`, `pilotage.js`, calculs dans `flux.js`) : « où en est le produit ? » en quatre zones repliables (Fonctionnel / valeur, Technique / qualité, Équipe / flux, Prévisibilité ; repli mémorisé dans le localStorage `opo-pilot-open`). Chaque **carte** donne une valeur, une tendance (mini-graphique SVG), un sous-texte, la **question de décision** qu’elle éclaire, et « Régler » (cible et seuil : « Dans la cible » / « À surveiller » / « Hors seuil », en texte et en couleur ; une cible moins bonne que le seuil est refusée) et « Masquer » / « Rétablir ». Réglages enregistrés dans `S.metrics.calc` ; **les valeurs ne sont jamais stockées** (recalculées à chaque affichage, registre `MET_CALC`). Sous 5 tickets (3 dans un périmètre Epic ou release) ou 3 sprints, la carte dit « Données insuffisantes ». Équipe / flux : débit par sprint, **lead time** et **cycle time** (médiane, 85e percentile, série hebdomadaire, jours ouvrés), travail en cours et son âge, stabilité de la vélocité, engagé contre livré ; **nuage du cycle time** ticket par ticket (SVG avec tableau équivalent). Technique / qualité : répartition du travail par type (part des bugs ; total 100 %), bugs ouverts (âge médian et plus ancien), bugs créés et résolus par sprint (écart par sprint), santé du backlog (même total que le badge, règles de `sante.js` réutilisées). Prévisibilité : écart médian entre la date prévue et la livraison des releases clôturées (jours ouvrés, positif : en retard) et part livrée à l’heure (3 releases livrées au moins). Fonctionnel / valeur : hypothèses tranchées (confirmées, infirmées, non concluantes, à tester), délai de la création d’une fiche à sa décision (3 fiches au moins), critères de succès atteints d’après les bilans après livraison (3 critères jugés au moins) ; jamais de contenu d’entretien. **Indicateurs saisis** (étape 2, `indicateurs.js`, `S.metrics.items`, forme contrôlée par `metItemClean`) : « + Indicateur » (catalogue `MET_MODELS` : adoption, usage, NPS, CSAT, rétention, valeur métier, incidents, disponibilité, couverture de tests, moral de l’équipe, absences, ou libre), nom unique, zone, unité, sens, question de décision, cible et seuil cohérents, portée produit / Epic ou Feature / release (`scope`), « indicateur d’impact » d’une Epic (un seul par Epic), relevés `{ date, value, note }` (un par jour, la date future refusée), archivage, suppression après confirmation ; les cartes sont mêlées aux indicateurs calculés de leur zone. Import / export CSV `indicateur;date;valeur;note` (`metCsvPlan` : séparateur détecté, BOM, guillemets, dates AAAA-MM-JJ ou JJ/MM/AAAA, virgule décimale ; aperçu puis confirmation ; indicateur inconnu ignoré, jamais créé). Panneau « Comparer deux Epics » (`metEpicFacts` : WSJF prévu, avancement, lead et cycle time du périmètre dès 3 tickets, indicateurs rattachés) et tableau « Epics livrées : WSJF prévu et impact constaté » (`metImpactHTML`). Rien vers Jira ni l’IA, mesures collectives. Réglages (onglet Réglages, section Pilotage) : fenêtre (30 à 365 jours), statuts de départ du cycle time, motif des types « Bug ». Mesures collectives, jamais par personne ; rien vers Jira ni l’IA.
+ - **Jours ouvrés** : les durées et dates calculées comptent du lundi au vendredi (`isWorkDay`, `workDays`, `addWorkDays`, `daysUntil` dans `commun.js` ; jours fériés non pris en compte, un seul `isWorkDay` à étendre). Concerne la date probable des releases et les barres estimées, la durée d'un sprint (2 semaines = 10 jours, réglage en semaines × 5, dates Jira : jours ouvrés du premier au dernier jour inclus, du lundi 2 au lundi 9 = 6 jours), le temps du sprint (jour k sur N, jours restants, rythme), « dans N j », « J-k » et les délais des rappels « À faire ». Un week-end compte comme le vendredi : une date probable tombe toujours un jour ouvré, une échéance saisie un week-end n'est pas déplacée. Restent calendaires : ancienneté des tickets, âge de la lecture Jira, axe de la frise, durée d'un PI, purges. Aucune donnée enregistrée ne change.
+ - **Planifier** : roadmap chronologique (mois, trimestres, PI ; la frise remplit toute la largeur de son cadre, recalculée quand la fenêtre change de taille, et ne défile que si la période l’exige, chaque échelle gardant une largeur minimale lisible), barres déplaçables (fin reprise de la « Date d’échéance » Jira, sinon de la version ; début jamais lu dans Jira, placé sur la roadmap : sans lui, un repère ◆ à l’échéance, à tirer vers la gauche pour placer le début), avancement calculé, jalons (dont versions Jira), dépendances « bloque », regroupements par release, epic, équipe, composant…, vue parties prenantes, vue *Maintenant / Ensuite / Plus tard*, export HTML et impression PDF. L’en-tête porte le titre modifiable de la roadmap et les actions (« + Jalon », dont le ▾ propose « Versions Jira → jalons », « Releases » (vers l’onglet Releases), « Classement », menu « Exporter ▾ » : « Exporter en HTML » et « Imprimer / PDF ») ; la roadmap commence par la rangée d’affichage (vue, échelle, « Regrouper par », menu « Affichage ▾ » : période, dépendances, terminés, vue parties prenantes et types affichés, avec le nombre de réglages modifiés). « Comment ça marche ? » ouvre une aide à sommaire (les deux vues, dates Jira et dates Prism, barres estimées, dépendances, regroupements, déplacer et étirer, « Sans dates », releases et jalons, prévision de release (renvoi vers l’aide de l’onglet Releases), vue parties prenantes, export et impression, erreurs courantes) ; le « ? » de « Sans dates » l’ouvre sur sa section. Dans la colonne de gauche de la frise, la clé n’est jamais coupée et le titre complet s’affiche au survol. Un panneau « Classement », à côté de la frise, range les epics, features ou stories (dans leur parent) dans l’ordre Jira ou WSJF sans quitter l’onglet. **Releases** : le PO rattache ses Epics / Features à une release (MVP, Release 2… de « Gérer les releases », une release par ticket), depuis le tableau de l’onglet Releases, le détail du ticket (champ « Release ») ou la frise (menu « Release » au bout de chaque ligne) ; une Epic rattachée emmène ses Features, sauf celles rattachées ailleurs (le rattachement le plus précis l’emporte), et une story compte dans la release de son Epic / Feature rattachée la plus proche, en SAFe (Epic → Feature → Story) comme dans un Jira à deux niveaux (Epic → Story). Chaque release a une date prévue (saisie, sinon celle de la version Jira du même nom), affichée en jalon sur la frise, qui est regroupée par release (un bandeau par release, lignes rangées par date de début, puis « Sans release ») ; une Epic / Feature sans dates Jira mais rattachée à une release y reçoit une barre estimée (hachurée), placée d’après la vélocité et les points restants, release après release, dès qu’une de ses stories est en cours ou terminée (sinon, sa ligne garde la mention « Travaux non démarrés »). L’onglet **Releases** (menu « Roadmap & releases », juste après « Roadmap » ; autrefois panneau « Prévision de release » ouvert sous la roadmap, même contenu et même fonctionnement) porte le tableau « Prévision de release » ; son en-tête propose « Voir sur la frise » (vers la Roadmap) et sa propre aide « Comment ça marche ? » (lire la prévision, rattacher, clôturer une release, vélocité et calcul), et il invite à connecter Jira tant que le backlog n’a pas été lu. Le tableau répond à « tient-on la release ? » : une ligne par release (toutes, même vides), sans avancement chiffré (tickets et points sont propres aux Epics / Features) : dans « Avancement », une barre seule, moyenne de l’avancement de ses Epics / Features (une terminée compte pour 100 % ; barre pleine une fois la release clôturée, pas de barre sans Epic / Feature rattachée ; valeur dans l’infobulle et le libellé accessible), puis sa date probable (libellé « dans ce sprint » si elle tombe avant la fin du sprint Jira en cours, sinon « dans N sprints » après lui, `fcSprintRank` ; une seule date, au rythme moyen de l’équipe, celle de l’écart « +N jours ouvrés » ; il n’y a plus de rythme haut ni bas : une seule vélocité moyenne ; fin de tout son travail réuni : elle peut être en retard alors que chacune de ses Epics / Features, comptée seule, est en avance, ce que rappelle l’infobulle), sa date prévue et son voyant, et une sous-ligne par Epic / Feature rattachée, rangées par date prévue. Six colonnes, chaque chiffre avec son unité (« 1 ticket ouvert », « 19 pts ») et chaque en-tête expliqué en infobulle, en-têtes collés sous le bandeau au défilement : Périmètre ; Avancement (tickets terminés — stories, bugs, tâches — sur le total, barre, points terminés) ; Reste (points restants, tickets ouverts, dont sans estimation ; vide pour une release et pour une Epic / Feature terminée) ; Fin probable (une seule date, au rythme moyen de l’équipe, à partir d’aujourd’hui, et sprints restants ; sinon un tiret expliqué au survol) ; Date prévue (source en infobulle) ; Voyant, comparée à sa date prévue (son champ « Date d’échéance » lu dans Jira ; s’il est vide, la sous-ligne affiche « Échéance à renseigner dans Jira », un encadré au-dessus du tableau liste ces Epics / Features, et la date prévue de sa release sert au voyant en attendant), avec un voyant décidé par l’écart en jours ouvrés entre cette fin probable et la date prévue : « En retard » (rouge) à 2 jours ouvrés ou plus après, « À risque » (orange) à 1 jour ouvré après, « Dans les temps » (vert) pile à la date, « En avance » (vert plein) à 1 jour ouvré ou plus avant (« À risque » et « En retard » ajoutent l’écart, « +3 jours ouvrés après l’échéance », sans chiffre de tickets ni de points ; légende au-dessus du tableau, dans un bloc repliable « Légende des voyants » : ouvert à la première visite sur ce navigateur, replié ensuite, clé `opo-fc-legend`). La date probable n’apparaît qu’une fois les travaux démarrés (au moins une story de sa ligne en cours ou terminée), sinon « Travaux non démarrés » ; une release n’en a pas tant qu’une de ses Epics / Features n’a pas démarré. La ligne de la release est sur fond coloré. **Burnup** : la flèche devant le nom de la release (ou sa barre d’avancement, `aria-expanded`, utilisable au clavier) déplie sous sa ligne un graphique SVG en escalier (`relBurnModel()` pour le calcul, `relBurnSVG()` / `relBurnHTML()` pour l’affichage, dans `prevision.js`) : périmètre (nombre d’Epics / Features rattachées) et terminé (nombre d’Epics / Features terminées), avec la date prévue (ou « Livrée ») et aujourd’hui en repères, et un tableau des valeurs dans un `<details>` ; jamais de tickets, de stories ni de points. Le périmètre monte au jour du rattachement : `relSet` enregistre `S.local[clé].releaseAt` (date du jour, effacée au détachement, contrôlée par `relLoad`) ; le graphique démarre au début des travaux de la première Epic / Feature (date de début placée sur la roadmap, jamais lue dans Jira ; sans elle, 14 jours avant la fin, avec une note), à moins d’une date plus ancienne ; un rattachement sans date (données anciennes) compte dès le début du graphique ; une Epic / Feature terminée monte à sa date de clôture Jira (`resolved`), même antérieure à son rattachement (le périmètre monte alors à cette date), et à aujourd’hui si seules ses stories sont terminées. Limite : une Epic / Feature retirée de la release ne laisse pas de trace. **Clôture** : une release n’est jamais terminée toute seule ; toutes ses Epics / Features terminées, son voyant passe à « Prête à clôturer », et le PO la clôture en saisissant sa date de livraison (`S.slices[i].delivered`) : bouton « Clôturer » de sa ligne (date du jour proposée), champ « Date de livraison » de « Gérer les releases » ou de la fenêtre de son jalon ; la clôture est refusée tant qu’une de ses Epics / Features est ouverte (« Clôturer » inactif, saisie refusée en citant les clés) et pour une release sans Epic / Feature rattachée (« Clôturer » inactif, infobulle « Aucune Epic / Feature rattachée » ; une release vide déjà clôturée le reste). Clôturée, elle affiche « Livrée le … » et « Terminée », n’accepte plus que des Epics / Features terminées (« + Ajouter » et menus « Release », où elle est marquée « (livrée) », après confirmation : pour corriger une fausse manipulation) et son jalon passe à la date de livraison ; un ticket rouvert dans Jira après la clôture est signalé (« Rouverte après livraison »), la release restant clôturée et ce travail ne retardant pas les releases suivantes ; effacer la date de livraison la rouvre, après un avertissement. Le nom d’une release clôturée est figé (champ inactif dans la fenêtre du jalon, « Gérer les releases » et refus dans `relRename` / `sliceRename`, message « Rouvrez-la d’abord (videz sa date de livraison) pour la renommer ») : il la relie à la version Jira du même nom. Une Epic / Feature terminée (statut Jira « terminé », ou toutes ses stories terminées, même si son statut Jira est encore en cours ; sur la frise : barre ou repère en vert et coche ✓ ; sous son titre, dans le détail du ticket et sous « Terminée » dans la prévision : « Clôturée le … », date du champ Jira « Résolu », ou « À clôturer dans Jira » si seules ses stories sont terminées) rattachée à une release a sa ligne sur fond vert et son rattachement figé (menus inactifs dans le tableau, sur la frise et dans le détail, pas de « Retirer », action refusée). Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent, même non démarré ; dans une release, les Epics / Features sont indépendantes (chacune part du début de sa release avec son seul travail), la release finissant avec tout son travail ; un seul calcul sert au tableau et aux barres estimées. Les versions Jira (fixVersion) suivent, à part, pour information. La vélocité vient de l’historique des sprints lu dans Jira ou, à défaut ou au choix, d’une vélocité moyenne saisie dans Réglages (`S.settings.forecast.vel`, un seul champ ; les anciennes saisies basse / haute `low` / `high` sont reprises au chargement par `fcClean` : moyenne des deux, ou la seule qui existe) ; sa source est toujours indiquée. Pour chacun des N derniers sprints terminés, la lecture du backlog relit les tickets du sprint (`GET /rest/agile/1.0/sprint/{id}/issue`, lecture seule, `sprintVelocities` dans `jira.js`, résultat dans `S.sprintVel`) et additionne les points des stories, bugs et tâches terminés, résolus entre le début et la clôture du sprint (à l’heure près : `GET /rest/agile/1.0/sprint/{id}` donne ses heures exactes ; un ticket résolu le jour de la clôture mais après elle n’était pas terminé à la clôture ; sans date de résolution, un ticket reporté sur un sprint suivant ne compte que dans le dernier ; un ticket déjà terminé avant le sprint est « terminé en dehors du sprint » dans Jira), comme le rapport de vélocité de Jira (qui n’a pas d’API publique) ; un ticket terminé après la clôture, sur un sprint suivant, ne compte pas. Sprint illisible (droits, identifiant inconnu) : repli sur le calcul d’après l’historique des tickets (dernier sprint de chaque ticket terminé). Durée des sprints d’après leurs dates. L’onglet Releases affiche « Vélocité moyenne N points par sprint » (une seule valeur, plus de fourchette basse / haute) ; le sprint planning et « Prochain sprint » prennent cette moyenne comme capacité.
+ - **Visualiser** : story map à 2 ou 3 niveaux (*Epics → Features → stories*, ou *Epics → stories* ; sans niveau Feature dans Jira, étapes propres à Prism) avec ses releases (MVP, R2… : les mêmes que celles de la roadmap ; une release sans story se réduit à une bande basse « glissez des stories ici » ; un clic sur le nom d'une release, ou du backlog, la plie ou la déplie : réglage `S.settings.storymap.folded`, écran seulement, l'export et l'impression montrent tout), export HTML. Une Feature terminée (`relItemDone` ; en 2 niveaux ou avec des étapes Prism, l'Epic terminée) sort de la grille : un bandeau vert par release la résume au-dessus (`smFinished`, release rattachée à elle ou à son Epic, sinon celle de la plupart de ses stories, sinon « Sans release »), seules les Epics / Features terminées y figurent, nom cliquable et stories dessous. Une release livrée (date de livraison saisie) sort de la grille de travail : un bandeau vert replié la résume au-dessus (« ✓ MVP · livrée le … · n stories », stories pas terminées signalées), dépliable en lecture seule ; ses stories (de sa release, ou sans release sous une Epic / Feature rattachée à elle) ne sont plus à placer, et plus rien ne la modifie depuis la story map (glisser-déposer, release du détail du ticket, nom, date prévue, place, suppression, « Releases depuis les versions Jira » : refus dans le modèle, `smMoveBlock` / `slice*`). Effacer sa date de livraison la rouvre et la remet dans la grille ; les données (`S.slices`, release de chaque story) ne changent pas. Releases livrées : une release clôturée passe dans la section « Livrées (n) » de l’onglet Releases, repliée par défaut (choix mémorisé sur le poste, clé `opo-rel-hist`) ; une ligne compacte par livrée (date de livraison, écart avec la date prévue en jours ouvrés d’après la date saisie, nombre d’Epics / Features), « Rouvrir… » avec confirmation, menus de rattachement sans les releases livrées ; la story map les replie de la même façon.
+diff --git a/css/prism.css b/css/prism.css
+index 49909db..c1dec92 100644
+--- a/css/prism.css
++++ b/css/prism.css
+@@ -1111,3 +1111,7 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
+ .met-scatter { margin-top: 16px; } .met-scatter h4 { margin: 0 0 4px; } .met-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 1; }
+ .met-line { stroke-width: 2; fill: none; } .met-p50 { stroke: var(--muted); stroke-dasharray: 6 4; } .met-p85 { stroke: var(--warn); stroke-dasharray: 2 4; }
+ .met-note, .met-hidden, .met-empty { margin: 8px 0; }
++.met-scope { margin: 0; font-size: var(--t-sm); overflow-wrap: anywhere; } .met-readings { min-width: 0; overflow-x: auto; } .met-readings summary { cursor: pointer; font-size: var(--t-sm); }
++.met-readings .bd-table { margin: 6px 0; width: 100%; } .met-readings .bd-table th, .met-readings .bd-table td { padding: 3px 6px; text-align: left; overflow-wrap: anywhere; }
++.met-cmp-pick { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0; } .met-cmp-pick label { display: grid; gap: 2px; font-size: var(--t-sm); min-width: 0; flex: 1 1 260px; } .met-cmp-pick select { width: 100%; }
++.met-cmp { width: 100%; } .met-cmp th, .met-cmp td { text-align: left; vertical-align: top; padding: 6px 10px; overflow-wrap: anywhere; } .met-cmp thead th { font-weight: 600; }
+diff --git a/js/app.js b/js/app.js
+index 99fdcff..73b72dd 100644
+--- a/js/app.js
++++ b/js/app.js
+@@ -65,7 +65,16 @@ const ACT = {
+   'su-unit': a => suUnit(a.dataset.u),
+   'met-help': a => metHelp(a.dataset.sec),
+   'met-set': a => metEdit(a.dataset.id),
+-  'met-cancel': () => { MET_UI.edit = null; render(); },
++  'met-cancel': () => { MET_UI.edit = null; MET_UI.read = null; render(); },
++  'met-read': a => { MET_UI.read = a.dataset.id; MET_UI.edit = null; render(); const v = $('#mr-v-' + a.dataset.id); if (v) v.focus(); },
++  'met-csv-import': () => $('#file-met').click(),
++  'met-csv-export': () => metCsvExport(),
++  'met-new': () => metItemOpen(),
++  'met-edit-item': a => metItemOpen(a.dataset.id),
++  'met-arch': a => metArchive(a.dataset.id, true),
++  'met-unarch': a => metArchive(a.dataset.id, false),
++  'met-read-save': a => metReadSave(a.dataset.id),
++  'met-read-del': a => metReadDel(a.dataset.id, a.dataset.date),
+   'met-save': a => metSave(a.dataset.id),
+   'met-hide': a => metSet(a.dataset.id, { hidden: true }),
+   'met-unhide': a => metSet(a.dataset.id, { hidden: false }),
+@@ -317,6 +326,8 @@ document.addEventListener('change', async e => {
+   }
+   if (d.hdays) { S.settings.health.oldDays = Math.max(1, Math.round(+el.value) || 90); save(); render(); return; }
+   if (d.prep) { const v = +String(el.value).replace(',', '.'); S.settings.prep = prepClean(Object.assign({}, S.settings.prep, { [d.prep]: v })); save(); render(); return; }
++  if (d.mi) { miChange(el); return; }
++  if (d.mc) { MET_UI.cmp[d.mc === 'a' ? 0 : 1] = el.value; render(); return; }
+   if (d.pil || d.pilst !== undefined) { pilChange(el); return; }
+   if (d.hsprints) { S.settings.health.sprints = Math.max(1, Math.round(+el.value) || 2); save(); render(); return; }
+   if (d.syncevery) { S.settings.sync.every = +el.value; save(); paintSync(); toast('Réglage enregistré', 'ok'); return; }
+@@ -376,6 +387,7 @@ document.addEventListener('change', async e => {
+   }
+   if (el.id === 'file-docs') { await addFiles([...el.files]); el.value = ''; return; }
+   if (el.id === 'file-attach') { await addFiles([...el.files], drawerKey); el.value = ''; return; }
++  if (el.id === 'file-met') { if (el.files[0]) await metCsvImport(el.files[0]); el.value = ''; return; }
+   if (el.id === 'file-disc') { if (el.files[0]) await discImport(el.files[0]); el.value = ''; return; }
+   if (el.id === 'file-backup') { if (el.files[0]) await restoreBackup(el.files[0]); el.value = ''; return; }
+ });
+diff --git a/js/indicateurs.js b/js/indicateurs.js
+new file mode 100644
+index 0000000..51d5d99
+--- /dev/null
++++ b/js/indicateurs.js
+@@ -0,0 +1,269 @@
++/* Prism — Indicateurs saisis du Pilotage (étape 2) : indicateurs créés par le PO, relevés datés, portée (produit, Epic / Feature, release).
++   S.metrics.items (forme contrôlée par metItemClean, stockage.js) ; mêmes cartes que les indicateurs calculés, dans leur perspective.
++   Saisie à la main ou par CSV lu dans la page : rien n'est envoyé à Jira ni à l'IA, aucune source externe. Mesures collectives. */
++'use strict';
++
++MET_UI.read = null;   // indicateur dont le formulaire de relevé est ouvert
++const metItem = id => S.metrics.items.find(x => x.id === id);
++const metFmtVal = (v, unit) => metFr(v) + (unit ? (unit[0] === '/' ? '' : ' ') + unit : '');   // « 45 % », « 4/5 », « 12 pts »
++// Portée d'un indicateur, en clair (Epic absente du backlog lu et release supprimée signalées, jamais perdues)
++function metScopeTxt(it) {
++  if (it.scope.type === 'epic') { const i = iss(it.scope.key); return i ? `${it.scope.key} · ${i.summary}` : `${it.scope.key} (absente du backlog lu)`; }
++  if (it.scope.type === 'release') { const r = relById(it.scope.key); return r ? `Release ${r.name}` : 'Release supprimée'; }
++  return '';
++}
++// Carte d'un indicateur saisi : même forme que celles du registre, plus kind 'manual' et l'indicateur
++function metItemCard(it) {
++  const last = it.readings[it.readings.length - 1];
++  const res = last ? { value: metFmtVal(last.value, it.unit), num: last.value, series: it.readings.slice(-12).map(r => r.value),
++    sub: `relevé du ${frDate(last.date)} · ${plural(it.readings.length, 'relevé')}` } : null;
++  const setting = { target: it.target, threshold: it.threshold, hidden: false };
++  return { id: it.id, kind: 'manual', item: it, persp: it.persp, label: it.name, unit: it.unit, dir: it.dir, question: it.question, res, setting, num: res ? res.num : null,
++    state: res ? metState({ dir: it.dir, num: res.num }, setting) : '' };
++}
++const metItemCards = persp => S.metrics.items.filter(x => x.persp === persp && !x.archived).map(metItemCard);
++
++function metItemCardHTML(c) {
++  const it = c.item, st = c.setting, op = c.dir === 'up' ? '≥' : '≤', fmt = v => metFmtVal(v, it.unit);
++  const scope = metScopeTxt(it);
++  const target = st.target !== null || st.threshold !== null
++    ? `<p class="met-target muted">${st.target !== null ? `Cible ${op} ${esc(fmt(st.target))}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${esc(fmt(st.threshold))}` : ''}</p>` : '';
++  const body = c.res
++    ? `<div class="met-v">${esc(c.res.value)}</div>${metSpark(c.res.series)}<p class="met-sub muted">${esc(c.res.sub)}</p>`
++    : '<div class="met-v met-none muted">Aucun relevé</div><p class="met-sub muted">Saisissez un premier relevé pour suivre cet indicateur.</p>';
++  const form = MET_UI.read === it.id ? `<div class="met-form">
++      <label>Date <input id="mr-d-${esc(it.id)}" type="date" value="${esc(todayS())}" max="${esc(todayS())}"></label>
++      <label>Valeur${it.unit ? ` (${esc(it.unit)})` : ''} <input id="mr-v-${esc(it.id)}" type="text" inputmode="decimal"></label>
++      <label>Note (facultatif) <input id="mr-n-${esc(it.id)}" type="text" maxlength="300"></label>
++      <p class="muted met-hint">Un relevé par jour : saisir une date déjà relevée remplace la valeur.</p>
++      <button type="button" class="btn small primary" data-act="met-read-save" data-id="${esc(it.id)}">Enregistrer le relevé</button> <button type="button" class="btn small" data-act="met-cancel">Annuler</button></div>` : '';
++  const list = it.readings.length ? `<details class="met-readings"><summary>Relevés (${it.readings.length})</summary><table class="bd-table"><thead><tr><th scope="col">Date</th><th scope="col">Valeur</th><th scope="col">Note</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
++      ${it.readings.slice().reverse().map(r => `<tr><td>${esc(frDate(r.date))}</td><td>${esc(fmt(r.value))}</td><td>${esc(r.note)}</td><td><button type="button" class="link" data-act="met-read-del" data-id="${esc(it.id)}" data-date="${esc(r.date)}" aria-label="${esc('Supprimer le relevé du ' + frDate(r.date))}">Supprimer</button></td></tr>`).join('')}</tbody></table></details>` : '';
++  return `<article class="met-card manual ${c.state}" id="met-${esc(it.id)}">
++    <header><h4>${esc(it.name)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</header>
++    ${scope ? `<p class="met-scope muted">${esc(scope)}</p>` : ''}${body}${target}${it.question ? `<p class="met-q"><span class="muted">Pour décider :</span> ${esc(it.question)}</p>` : ''}${list}
++    <footer><button type="button" class="link" data-act="met-read" data-id="${esc(it.id)}">Relever</button> <button type="button" class="link" data-act="met-edit-item" data-id="${esc(it.id)}">Modifier</button> <button type="button" class="link" data-act="met-arch" data-id="${esc(it.id)}">Archiver</button></footer>${form}</article>`;
++}
++/* Actions */
++function metReadSave(id) {
++  const it = metItem(id); if (!it) return;
++  const d = String($('#mr-d-' + id).value).trim(), raw = String($('#mr-v-' + id).value).trim().replace(',', '.'), v = raw === '' ? null : num(raw);
++  if (!isDate(d) || d > todayS()) return toast('Date invalide ou dans le futur : choisissez un jour jusqu’à aujourd’hui', 'err');
++  if (v === null || !isFinite(v)) return toast('Saisissez un nombre (ex. 45 ou 52,5)', 'err');
++  const had = it.readings.some(r => r.date === d);
++  it.readings = it.readings.filter(r => r.date !== d).concat([{ date: d, value: v, note: String($('#mr-n-' + id).value).trim().slice(0, 300) }]).sort((a, b) => a.date.localeCompare(b.date)).slice(-500);
++  MET_UI.read = null; save(); render();
++  if (had) toast(`Relevé du ${frDate(d)} remplacé`, 'ok');
++}
++async function metReadDel(id, date) {
++  const it = metItem(id); if (!it) return;
++  if (!await confirmBox(`Supprimer le relevé du ${frDate(date)} de « ${it.name} » ?`)) return;
++  it.readings = it.readings.filter(r => r.date !== date); save(); render();
++}
++
++/* ---------------- Création et modification ---------------- */
++// Catalogue de modèles : [id, nom, zone, unité, sens, question de décision]
++const MET_MODELS = [
++  ['adoption', 'Adoption', 'value', '%', 'up', 'Les clients utilisent-ils ce qui a été livré ?'],
++  ['usage', 'Usage', 'value', 'sessions/semaine', 'up', 'À quelle fréquence l’utilise-t-on ?'],
++  ['nps', 'Satisfaction (NPS)', 'value', 'pts', 'up', 'Les utilisateurs recommanderaient-ils le produit ?'],
++  ['csat', 'Satisfaction (CSAT)', 'value', '/5', 'up', 'Les utilisateurs sont-ils satisfaits de cette fonction ?'],
++  ['retention', 'Rétention', 'value', '%', 'up', 'Les utilisateurs reviennent-ils ?'],
++  ['valeur', 'Valeur métier', 'value', '€', 'up', 'La livraison crée-t-elle la valeur attendue ?'],
++  ['incidents', 'Incidents', 'tech', 'incidents', 'down', 'La production est-elle stable ?'],
++  ['dispo', 'Disponibilité', 'tech', '%', 'up', 'Le service est-il disponible quand on en a besoin ?'],
++  ['tests', 'Couverture de tests', 'tech', '%', 'up', 'Peut-on changer le code sans le casser ?'],
++  ['moral', 'Moral de l’équipe', 'team', '/5', 'up', 'L’équipe est-elle en état de tenir son rythme ? (mesure collective, jamais par personne)'],
++  ['absences', 'Absences', 'team', 'jours', 'down', 'La capacité de l’équipe est-elle entamée ? (total de l’équipe, jamais par personne)'],
++];
++const metBigItems = () => ordered().filter(i => !i.subtask && i.level >= 1);
++let MI_EDIT = null;   // indicateur en cours de modification (id) ; null : création
++// Options de la portée : Epics / Features du backlog lu (plus celle de l'indicateur si elle a disparu) ou releases
++function miKeyOptions(type, cur) {
++  if (type === 'epic') {
++    const l = metBigItems().map(i => [i.key, `${i.key} · ${i.summary}`]);
++    if (cur && !l.some(x => x[0] === cur)) l.unshift([cur, `${cur} (absente du backlog lu)`]);
++    return [['', 'Choisir une Epic ou une Feature…'], ...l];
++  }
++  return [['', 'Choisir une release…'], ...S.slices.map(r => [r.id, r.name])];
++}
++const miOpts = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
++function miFormHTML(it) {
++  const v = it || { name: '', persp: 'value', unit: '', dir: 'up', question: '', target: null, threshold: null, scope: { type: 'product', key: '' }, impact: false };
++  const num = x => x === null ? '' : String(x).replace('.', ',');
++  return `<div class="met-new">
++    ${it ? '' : `<label class="f" for="mi-model">Partir d’un modèle</label><select id="mi-model" class="f-input" data-mi="model">
++      <option value="">Indicateur libre</option>${MET_MODELS.map(m => `<option value="${m[0]}">${esc(m[1])}</option>`).join('')}</select>`}
++    <label class="f" for="mi-name">Nom</label><input id="mi-name" class="f-input" maxlength="80" value="${esc(v.name)}">
++    <div class="grid2"><div><label class="f" for="mi-persp">Zone</label><select id="mi-persp" class="f-input">${miOpts(MET_PERSP, v.persp)}</select></div>
++      <div><label class="f" for="mi-unit">Unité</label><input id="mi-unit" class="f-input" maxlength="20" value="${esc(v.unit)}" placeholder="%, €, pts…"></div></div>
++    <label class="f" for="mi-dir">Sens</label><select id="mi-dir" class="f-input">${miOpts([['up', 'Plus haut est mieux'], ['down', 'Plus bas est mieux']], v.dir)}</select>
++    <label class="f" for="mi-question">Question de décision (à quoi sert cet indicateur ?)</label><input id="mi-question" class="f-input" maxlength="200" value="${esc(v.question)}">
++    <div class="grid2"><div><label class="f" for="mi-target">Cible (facultatif)</label><input id="mi-target" class="f-input" inputmode="decimal" value="${esc(num(v.target))}"></div>
++      <div><label class="f" for="mi-threshold">Seuil (facultatif)</label><input id="mi-threshold" class="f-input" inputmode="decimal" value="${esc(num(v.threshold))}"></div></div>
++    <label class="f" for="mi-scope">Portée</label><select id="mi-scope" class="f-input" data-mi="scope">${miOpts([['product', 'Le produit'], ['epic', 'Une Epic ou une Feature'], ['release', 'Une release']], v.scope.type)}</select>
++    <div id="mi-keyrow"${v.scope.type === 'product' ? ' hidden' : ''}><label class="f" for="mi-key">${v.scope.type === 'release' ? 'Release' : 'Epic ou Feature'}</label><select id="mi-key" class="f-input">${miOpts(miKeyOptions(v.scope.type, v.scope.key), v.scope.key)}</select></div>
++    <label class="chk" id="mi-impactrow"${v.scope.type === 'epic' ? '' : ' hidden'}><input type="checkbox" id="mi-impact"${v.impact ? ' checked' : ''}> Indicateur d’impact de cette Epic (comparé à son WSJF prévu une fois livrée)</label>
++    <p class="muted met-hint">Mesure collective : jamais par personne. Les relevés se saisissent ensuite sur la carte.</p></div>`;
++}
++function miChange(el) {
++  if (el.dataset.mi === 'model') {
++    const m = MET_MODELS.find(x => x[0] === el.value); if (!m) return;
++    $('#mi-name').value = m[1]; $('#mi-persp').value = m[2]; $('#mi-unit').value = m[3]; $('#mi-dir').value = m[4]; $('#mi-question').value = m[5];
++  } else if (el.dataset.mi === 'scope') {
++    const t = el.value, row = $('#mi-keyrow');
++    row.hidden = t === 'product'; $('#mi-impactrow').hidden = t !== 'epic';
++    if (t !== 'product') { $('label', row).textContent = t === 'release' ? 'Release' : 'Epic ou Feature'; $('#mi-key').innerHTML = miOpts(miKeyOptions(t, ''), ''); }
++  }
++}
++function miSave() {
++  const read = id => String($(id).value).trim(), nv = id => { const t = read(id).replace(',', '.'); return t === '' ? null : num(t); };
++  const name = read('#mi-name'), dir = $('#mi-dir').value, t = nv('#mi-target'), h = nv('#mi-threshold'), type = $('#mi-scope').value, key = type === 'product' ? '' : $('#mi-key').value;
++  if (!name) { toast('Donnez un nom à l’indicateur', 'err'); return false; }
++  if (S.metrics.items.some(x => x.id !== MI_EDIT && x.name.toLowerCase() === name.toLowerCase())) { toast('Un indicateur de ce nom existe déjà', 'err'); return false; }
++  if ((read('#mi-target') && t === null) || (read('#mi-threshold') && h === null)) { toast('Cible et seuil sont des nombres (ex. 5 ou 4,5)', 'err'); return false; }
++  if (t !== null && h !== null && (dir === 'down' ? t > h : t < h)) { toast('La cible doit être meilleure que le seuil', 'err'); return false; }
++  if (type !== 'product' && !key) { toast(type === 'epic' ? 'Choisissez l’Epic ou la Feature concernée' : 'Choisissez la release concernée', 'err'); return false; }
++  const impact = type === 'epic' && $('#mi-impact').checked;
++  let it = MI_EDIT && metItem(MI_EDIT);
++  if (!it) { if (S.metrics.items.length >= 100) { toast('100 indicateurs au plus : archivez ou supprimez-en', 'err'); return false; } it = { id: uid(), readings: [], archived: false, created: todayS() }; S.metrics.items.push(it); }
++  Object.assign(it, { name, persp: $('#mi-persp').value, unit: read('#mi-unit'), dir, question: read('#mi-question'), target: t, threshold: h, scope: { type, key }, impact });
++  if (impact) S.metrics.items.forEach(x => { if (x !== it && x.scope.type === 'epic' && x.scope.key === key) x.impact = false; });
++  save(); render();
++}
++function metItemOpen(id) {
++  MI_EDIT = id || null; const it = id && metItem(id); if (id && !it) return;
++  const buttons = [{ label: 'Annuler' }];
++  if (it) buttons.unshift({ label: 'Supprimer', cls: 'danger', act: async () => {
++    if (!await confirmBox(`Supprimer l’indicateur « ${it.name} » et ses ${plural(it.readings.length, 'relevé')} ?\n\nLes décisions déjà prises à son sujet restent dans le journal.`)) return false;
++    S.metrics.items = S.metrics.items.filter(x => x.id !== it.id); save(); render();
++  } });
++  buttons.push({ label: 'Enregistrer', cls: 'primary', act: miSave });
++  modal(it ? 'Modifier l’indicateur' : 'Nouvel indicateur', miFormHTML(it), buttons);
++  const n = $('#mi-name'); if (n) n.focus();
++}
++function metArchive(id, on) { const it = metItem(id); if (!it) return; it.archived = on; save(); render(); }
++// Indicateurs archivés : liste de rétablissement sous les zones
++function metArchivedHTML() {
++  const a = S.metrics.items.filter(x => x.archived);
++  return a.length ? `<p class="muted met-hidden">${plural(a.length, 'indicateur archivé', 'indicateurs archivés')} : ${a.map(x => `<button type="button" class="link" data-act="met-unarch" data-id="${esc(x.id)}">Rétablir « ${esc(x.name)} »</button>`).join(' · ')}</p>` : '';
++}
++
++/* ---------------- Relevés par CSV (lu dans la page : aucun envoi) ---------------- */
++// Format : indicateur;date;valeur;note (séparateur ; , ou tabulation détecté sur la première ligne, BOM et fins de ligne Windows admis,
++// dates AAAA-MM-JJ ou JJ/MM/AAAA, virgule décimale, guillemets). Un indicateur inconnu est ignoré, jamais créé.
++function metCsvRows(text) {
++  const t = String(text || '').replace(/^\uFEFF/, ''), first = t.split(/\r?\n/).find(l => l.trim()) || '';
++  const sep = [';', '\t', ','].map(c => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
++  const rows = []; let row = [], cell = '', q = false;
++  for (let i = 0; i < t.length; i++) {
++    const c = t[i];
++    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
++    else if (c === '"' && !cell) q = true;
++    else if (c === sep) { row.push(cell); cell = ''; }
++    else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
++    else cell += c;
++  }
++  if (cell || row.length) { row.push(cell); rows.push(row); }
++  return rows;
++}
++function metCsvDate(s) {
++  s = String(s || '').trim();
++  const m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/), iso = m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : s;
++  return isDate(iso) && new Date(iso + 'T12:00:00').toISOString().slice(0, 10) === iso ? iso : '';
++}
++// Plan d'import : { add: [{ id, name, date, value, note, replace }], skipped: [{ line, reason }] }, sans rien écrire
++function metCsvPlan(text) {
++  const out = { add: [], skipped: [] }, byName = new Map(S.metrics.items.map(x => [x.name.trim().toLowerCase(), x])), at = new Map();
++  metCsvRows(text).forEach((r, k) => {
++    if (r.every(c => !String(c).trim())) return;
++    const line = k + 1;
++    if (k === 0 && /^indicateur$/i.test(String(r[0]).trim()) && !metCsvDate(r[1])) return;
++    if (r.length < 3) return out.skipped.push({ line, reason: 'ligne incomplète (indicateur, date et valeur attendus)' });
++    const it = byName.get(String(r[0]).trim().toLowerCase()), date = metCsvDate(r[1]), raw = String(r[2]).replace(/[\s\u00a0]/g, '').replace(',', '.');
++    if (!it) return out.skipped.push({ line, reason: `indicateur inconnu « ${String(r[0]).trim()} »` });
++    if (!date) return out.skipped.push({ line, reason: 'date illisible' });
++    if (date > todayS()) return out.skipped.push({ line, reason: 'date dans le futur' });
++    if (!/^-?\d+(\.\d+)?$/.test(raw)) return out.skipped.push({ line, reason: 'valeur illisible' });
++    const row = { id: it.id, name: it.name, date, value: +raw, note: String(r[3] || '').trim().slice(0, 300), replace: it.readings.some(x => x.date === date) }, key = it.id + '|' + date;
++    if (at.has(key)) out.add[at.get(key)] = row; else { at.set(key, out.add.length); out.add.push(row); }   // même jour deux fois dans le fichier : le dernier l'emporte
++  });
++  return out;
++}
++function metCsvApply(plan) {
++  plan.add.forEach(a => {
++    const it = metItem(a.id); if (!it) return;
++    it.readings = it.readings.filter(r => r.date !== a.date).concat([{ date: a.date, value: a.value, note: a.note }]).sort((x, y) => x.date.localeCompare(y.date)).slice(-500);
++  });
++  save(); render();
++}
++async function metCsvImport(file) {
++  const plan = metCsvPlan(await file.text()), news = plan.add.filter(x => !x.replace).length, reps = plan.add.length - news;
++  const list = plan.skipped.length ? `<details open><summary>${plural(plan.skipped.length, 'ligne ignorée', 'lignes ignorées')}</summary><ul>${plan.skipped.slice(0, 15).map(x => `<li>Ligne ${x.line} : ${esc(x.reason)}</li>`).join('')}${plan.skipped.length > 15 ? `<li>… et ${plan.skipped.length - 15} autres</li>` : ''}</ul></details>` : '';
++  const body = plan.add.length ? `<p><b>${plural(news, 'relevé ajouté', 'relevés ajoutés')}</b>${reps ? ` · ${plural(reps, 'relevé remplacé', 'relevés remplacés')} (même indicateur, même jour)` : ''}.</p>${list}<p class="muted">Aucun indicateur n’est créé par l’import ; rien n’est écrit avant « Importer ».</p>`
++    : `<p><b>Aucun relevé à importer.</b></p>${list}<p class="muted">Format attendu : indicateur;date;valeur;note (le nom doit être celui d’un indicateur existant).</p>`;
++  const buttons = [{ label: plan.add.length ? 'Annuler' : 'Fermer' }];
++  if (plan.add.length) buttons.push({ label: 'Importer', cls: 'primary', act: () => { metCsvApply(plan); toast(`${plural(plan.add.length, 'relevé')} importé${plan.add.length > 1 ? 's' : ''}`, 'ok'); } });
++  modal('Importer des relevés', body, buttons);
++}
++const metCsvQuote = v => /[;"\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
++function metCsvExport() {
++  const rows = [['indicateur', 'date', 'valeur', 'note']];
++  S.metrics.items.forEach(it => it.readings.forEach(r => rows.push([it.name, r.date, String(r.value).replace('.', ','), r.note])));
++  download(new Blob(['\uFEFF' + rows.map(r => r.map(metCsvQuote).join(';')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), `prism-releves-${todayS()}.csv`);
++}
++const metCsvHTML = () => `<section class="panel met-csv"><h3>Relevés en lot</h3>
++  <p class="muted">Importez des relevés depuis un tableur (CSV : indicateur;date;valeur;note) ou exportez ceux de Prism, par exemple pour les relire dans un tableur. Le fichier est lu dans cette page : rien n’est envoyé.</p>
++  <button type="button" class="btn small" data-act="met-csv-import">Importer un CSV…</button> <button type="button" class="btn small" data-act="met-csv-export">Exporter les relevés (CSV)</button></section>`;
++
++/* ---------------- Comparer deux Epics, impact des Epics livrées ---------------- */
++MET_UI.cmp = ['', ''];
++// Faits d'une Epic / Feature : WSJF prévu, avancement, délais du périmètre (3 tickets terminés au moins), indicateurs rattachés
++function metEpicFacts(key) {
++  const i = iss(key); if (!i) return null;
++  const lv = leaves(key), done = lv.filter(x => x.cat === 'done'), pts = l => l.reduce((a, x) => a + (num(x.sp) || 0), 0);
++  const f = flowStats(S.settings.pilotage.win, { type: 'epic', key }), rel = relModel().of.get(key);
++  const delay = d => d && d.pts.length >= FLUX_MIN_SCOPE ? `${d.p50} j (85 % en ${d.p85} j) · ${plural(d.pts.length, 'ticket')}` : '';
++  const inds = S.metrics.items.filter(x => !x.archived && x.scope.type === 'epic' && x.scope.key === key).map(metItemCard);
++  return { i, wsjf: scoreText(key), tickets: `${done.length} / ${lv.length} tickets`, pts: `${pts(done)} / ${pts(lv)} pts`, lead: f ? delay(f.lead) : '', cycle: f ? delay(f.cycle) : '',
++    release: rel && relById(rel.id) ? relById(rel.id).name : '', inds };
++}
++const metIndTxt = c => `${esc(c.label)} : ${c.res ? esc(c.res.value) : 'aucun relevé'}${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}${c.item.impact ? ' <span class="muted">(impact)</span>' : ''}`;
++function metCompareHTML() {
++  const [a, b] = MET_UI.cmp, opts = cur => `<option value="">Choisir une Epic ou une Feature…</option>${metBigItems().map(i => `<option value="${esc(i.key)}"${i.key === cur ? ' selected' : ''}>${esc(i.key + ' · ' + i.summary)}</option>`).join('')}`;
++  const sel = `<div class="met-cmp-pick"><label>Epic A <select id="met-cmp-a" data-mc="a">${opts(a)}</select></label><label>Epic B <select id="met-cmp-b" data-mc="b">${opts(b)}</select></label></div>`;
++  let body = '<p class="muted">Choisissez deux Epics ou Features pour les comparer sur les mêmes critères.</p>';
++  if (a && a === b) body = '<p class="muted">Choisissez deux Epics différentes.</p>';
++  else if (a && b) {
++    const A = metEpicFacts(a), B = metEpicFacts(b);
++    if (A && B) {
++      const none = '<span class="muted">Données insuffisantes</span>', row = (t, x, y) => `<tr><th scope="row">${t}</th><td>${x}</td><td>${y}</td></tr>`;
++      body = `<table class="bd-table met-cmp"><thead><tr><th scope="col"><span class="sr-only">Critère</span></th><th scope="col">${esc(A.i.key)} · ${esc(A.i.summary)}</th><th scope="col">${esc(B.i.key)} · ${esc(B.i.summary)}</th></tr></thead><tbody>
++        ${row('Statut', esc(A.i.status), esc(B.i.status))}${row('Release', esc(A.release) || '—', esc(B.release) || '—')}
++        ${row('WSJF prévu', esc(A.wsjf) || 'non noté', esc(B.wsjf) || 'non noté')}${row('Avancement', `${esc(A.tickets)}<br>${esc(A.pts)}`, `${esc(B.tickets)}<br>${esc(B.pts)}`)}
++        ${row('Lead time', esc(A.lead) || none, esc(B.lead) || none)}${row('Cycle time', esc(A.cycle) || none, esc(B.cycle) || none)}
++        ${row('Indicateurs rattachés', A.inds.map(metIndTxt).join('<br>') || '<span class="muted">Aucun indicateur rattaché</span>', B.inds.map(metIndTxt).join('<br>') || '<span class="muted">Aucun indicateur rattaché</span>')}</tbody></table>
++        <p class="muted met-hint">Lead time et cycle time : jours ouvrés, tickets terminés dans la fenêtre des Réglages (3 tickets au moins). Aucun classement automatique : la décision reste la vôtre.</p>`;
++    }
++  }
++  return `<section class="panel" id="met-compare"><h3>Comparer deux Epics</h3><p class="muted">Pour arbitrer : le WSJF prévu, l’avancement, les délais et les indicateurs rattachés, côte à côte.</p>${sel}${body}</section>`;
++}
++// Epics / Features livrées : WSJF prévu face au dernier relevé de leur indicateur d'impact (celui désigné « d'impact » dans l'indicateur)
++function metImpactHTML() {
++  const done = metBigItems().filter(relItemDone);
++  if (!done.length) return '<section class="panel" id="met-impact"><h3>Epics livrées : WSJF prévu et impact constaté</h3><p class="muted">Aucune Epic ou Feature livrée dans le backlog lu.</p></section>';
++  const rows = done.map(i => ({ i, w: wsjf(i.key), imp: S.metrics.items.find(x => x.impact && !x.archived && x.scope.type === 'epic' && x.scope.key === i.key) }))
++    .sort((x, y) => (y.w === null ? -1 : y.w) - (x.w === null ? -1 : x.w));
++  const cards = rows.map(r => r.imp && r.imp.readings.length ? metItemCard(r.imp) : null);
++  const st = k => cards.filter(c => c && c.state === k).length, measured = cards.filter(Boolean).length, nogoal = cards.filter(c => c && !c.state).length;
++  const tr = rows.map((r, k) => {
++    const c = cards[k], last = c && r.imp.readings[r.imp.readings.length - 1];
++    const imp = !r.imp ? '<span class="muted">Pas d’indicateur d’impact désigné (« Modifier » un indicateur de cette Epic)</span>'
++      : !c ? `${esc(r.imp.name)} : <span class="muted">aucun relevé</span>`
++      : `${esc(r.imp.name)} : ${esc(c.res.value)}${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''} <span class="muted">· relevé du ${esc(frDate(last.date))}</span>`;
++    return `<tr><th scope="row">${esc(r.i.key)} · ${esc(r.i.summary)}</th><td>${esc(scoreText(r.i.key)) || '<span class="muted">non noté</span>'}</td><td>${imp}</td></tr>`;
++  }).join('');
++  const sum = measured ? `<p>${plural(measured, 'Epic livrée', 'Epics livrées')} avec impact mesuré : ${st('ok')} dans la cible · ${st('warn')} à surveiller · ${st('bad')} hors seuil${nogoal ? ` · ${nogoal} sans cible` : ''}.</p>` : '<p class="muted">Aucun impact mesuré pour l’instant : désignez un indicateur d’impact par Epic et saisissez ses relevés.</p>';
++  return `<section class="panel" id="met-impact"><h3>Epics livrées : WSJF prévu et impact constaté</h3><p class="muted">Le WSJF était-il un bon pari ? Chaque Epic livrée avec le dernier relevé de son indicateur d’impact.</p>${sum}
++    <table class="bd-table met-cmp"><thead><tr><th scope="col">Epic livrée</th><th scope="col">WSJF prévu</th><th scope="col">Impact constaté</th></tr></thead><tbody>${tr}</tbody></table></section>`;
++}
+diff --git a/js/pilotage.js b/js/pilotage.js
+index 69e0857..43b3dc8 100644
+--- a/js/pilotage.js
++++ b/js/pilotage.js
+@@ -162,11 +162,11 @@ const MET_CALC = [
+ // Cartes d'une perspective : { ...définition, res (résultat ou null : données insuffisantes), setting, state } ; masquées exclues sauf withHidden
+ function metCards(persp, withHidden = false) {
+   const ctx = metCtx();
+-  return MET_CALC.filter(m => m.persp === persp).map(m => {
++  return [...MET_CALC.filter(m => m.persp === persp).map(m => {
+     const setting = metSetting(m.id); let res = null;
+     try { res = m.compute(ctx) || null; } catch { res = null; }
+     return { ...m, res, setting, num: res ? res.num : null, state: res ? metState({ dir: m.dir, num: res.num }, setting) : '' };
+-  }).filter(c => withHidden || !c.setting.hidden);
++  }).filter(c => withHidden || !c.setting.hidden), ...metItemCards(persp)];   // puis les indicateurs saisis (indicateurs.js)
+ }
+ 
+ /* ---------------- Onglet Pilotage ---------------- */
+@@ -187,6 +187,7 @@ function metSpark(s) {
+   return `<svg class="met-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false"><polyline points="${pts.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/><circle cx="${f(last[0])}" cy="${f(last[1])}" r="2.5"/></svg>`;
+ }
+ function metCardHTML(c) {
++  if (c.kind === 'manual') return metItemCardHTML(c);
+   const st = c.setting, u = metUnit(c), op = c.dir === 'up' ? '≥' : '≤';
+   const target = st.target !== null || st.threshold !== null
+     ? `<p class="met-target muted">${st.target !== null ? `Cible ${op} ${metFr(st.target)}${u}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${metFr(st.threshold)}${u}` : ''}</p>` : '';
+@@ -240,6 +241,13 @@ function metHelpSections() {
+       <li><b>Cible et seuil</b> (« Régler ») : la cible est la valeur visée, le seuil la limite à ne pas franchir. La carte indique alors « Dans la cible », « À surveiller » ou « Hors seuil », en texte et en couleur.</li>
+       <li><b>Données insuffisantes</b> : moins de 5 tickets (3 dans un périmètre) ou de 3 sprints dans la fenêtre. Prism ne montre pas un chiffre qui ne tiendrait pas.</li>
+       <li>La fenêtre (30 à 365 jours), le statut de départ du cycle time et les noms de « Bug » se règlent dans Réglages.</li></ul>`],
++    ['saisis', 'Vos propres indicateurs', `<p>« + Indicateur » crée un indicateur que Prism ne peut pas calculer : adoption, usage, satisfaction (NPS, CSAT), rétention, valeur métier, incidents, disponibilité… Partez d’un modèle ou d’un indicateur libre, avec son unité, son sens (plus haut ou plus bas est mieux), sa question de décision, une cible et un seuil facultatifs.</p>
++      <ul class="disc-help-ul"><li><b>Portée</b> : le produit, une Epic / Feature du backlog lu ou une release.</li>
++      <li><b>Relever</b> : une date, une valeur, une note. Un relevé par jour : saisir une date déjà relevée remplace la valeur.</li>
++      <li><b>CSV</b> : « Importer un CSV… » lit un fichier indicateur;date;valeur;note (aperçu avant import, aucun indicateur créé) ; « Exporter les relevés » donne le même format. Le fichier reste dans cette page.</li>
++      <li><b>Archiver</b> garde les relevés sans afficher la carte ; « Modifier » permet aussi de supprimer.</li></ul>`],
++    ['comparer', 'Comparer deux Epics et mesurer l’impact', `<p><b>Comparer deux Epics</b> met côte à côte le WSJF prévu, l’avancement, les délais du périmètre (3 tickets terminés au moins) et les indicateurs rattachés. Aucun classement automatique : vous décidez.</p>
++      <p><b>Impact des Epics livrées</b> : pour une Epic, cochez « Indicateur d’impact » dans un indicateur qui lui est rattaché (un seul par Epic). Une fois l’Epic livrée, le tableau montre son WSJF prévu face au dernier relevé de cet indicateur et son état : le pari était-il bon ?</p>`],
+     ['equipe', 'Équipe : mesures collectives', `<p>Ces mesures décrivent le <b>système</b> de l’équipe, jamais ses <b>personnes</b>. Prism ne lit ni l’assigné ni l’auteur d’un changement de statut. Ne comparez pas des personnes avec ces chiffres, et ne transformez pas la vélocité ou le débit en objectifs à atteindre : ils servent à prévoir et à améliorer.</p>
+       <p>Rien n’est écrit dans Jira, rien n’est envoyé à l’IA.</p>`],
+   ];
+@@ -247,11 +255,11 @@ function metHelpSections() {
+ const MET_HELP_BTN = '<button class="btn disc-help-btn" data-act="met-help" title="À quoi servent ces mesures et comment les lire">Comment ça marche ?</button>';
+ function metHelp(start) { helpModal('met-help', 'Pilotage : comment ça marche', metHelpSections(), start, [{ label: 'Fermer' }]); }
+ function viewPilotage() {
+-  const head = pageHead({ title: 'Pilotage', help: MET_HELP_BTN, sub: 'Où en est le produit ? Flux, qualité, prévisibilité et valeur, avec la décision que chaque mesure éclaire. Mesures collectives, jamais par personne.' });
++  const head = pageHead({ title: 'Pilotage', actions: '<button class="btn small primary" data-act="met-new">+ Indicateur</button>', help: MET_HELP_BTN, sub: 'Où en est le produit ? Flux, qualité, prévisibilité et valeur, avec la décision que chaque mesure éclaire. Mesures collectives, jamais par personne.' });
+   const hidden = MET_CALC.filter(m => metSetting(m.id).hidden);
+   const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
+   const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
+-  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${back}</div>`;
++  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${metCompareHTML()}${metImpactHTML()}${back}${metArchivedHTML()}${metCsvHTML()}</div>`;
+ }
+ /* Actions (appelées par ACT, app.js) */
+ function metSet(id, patch) { S.metrics.calc[id] = { ...metSetting(id), ...patch }; save(); render(); }
+diff --git a/js/stockage.js b/js/stockage.js
+index 6e925af..de5adb7 100644
+--- a/js/stockage.js
++++ b/js/stockage.js
+@@ -155,8 +155,10 @@ function scrumClean(v) {
+    calc : réglages des indicateurs calculés { identifiant: { target, threshold, hidden } } (les valeurs ne sont jamais stockées). */
+ function metClean(v) {
+   const o = x => x && typeof x === 'object' && !Array.isArray(x), str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+-  const seen = new Set();
+-  const items = (o(v) && Array.isArray(v.items) ? v.items : []).filter(x => o(x) && typeof x.id === 'string' && x.id && !seen.has(x.id) && seen.add(x.id));
++  const seen = new Set(), impactOf = new Set();
++  const items = (o(v) && Array.isArray(v.items) ? v.items : []).filter(x => o(x) && typeof x.id === 'string' && x.id && !seen.has(x.id) && seen.add(x.id))
++    .map(metItemClean).filter(Boolean).slice(0, 100)
++    .map(it => { if (it.impact) { const k = it.scope.key; if (impactOf.has(k)) it.impact = false; else impactOf.add(k); } return it; });
+   const seenD = new Set();
+   const decisions = (o(v) && Array.isArray(v.decisions) ? v.decisions : []).filter(d => o(d) && typeof d.id === 'string' && d.id && typeof d.metricId === 'string' && d.metricId
+     && ['persist', 'pivot', 'stop'].includes(d.verdict) && !seenD.has(d.id) && seenD.add(d.id))
+@@ -169,6 +171,23 @@ function metClean(v) {
+   });
+   return { items, decisions, calc };
+ }
++/* Indicateur saisi (étape 2 du Pilotage) : forme contrôlée, ou null s'il n'a pas de nom ni d'identifiant.
++   { id, name, persp, unit, dir, question, target, threshold, scope: { type: product | epic | release, key }, impact (Epic seulement),
++   readings: [{ date, value, note }] triés par date, un par jour (le dernier saisi l'emporte), archived, created } */
++function metItemClean(x) {
++  const str = (t, n) => typeof t === 'string' ? t.trim().slice(0, n) : '', nv = t => num(typeof t === 'string' ? t.trim().replace(',', '.') : t);
++  const name = str(x.name, 80); if (!name || typeof x.id !== 'string' || !x.id) return null;
++  const sc = x.scope && typeof x.scope === 'object' ? x.scope : {}, type = ['product', 'epic', 'release'].includes(sc.type) ? sc.type : 'product';
++  const byDay = new Map();
++  (Array.isArray(x.readings) ? x.readings : []).forEach(r => {
++    const val = r && nv(r.value);
++    if (r && isDate(r.date) && val !== null && isFinite(val)) byDay.set(r.date, { date: r.date, value: val, note: str(r.note, 300) });
++  });
++  return { id: x.id.slice(0, 64), name, persp: ['value', 'tech', 'team', 'predict'].includes(x.persp) ? x.persp : 'value', unit: str(x.unit, 20), dir: x.dir === 'down' ? 'down' : 'up',
++    question: str(x.question, 200), target: nv(x.target), threshold: nv(x.threshold), scope: { type, key: type === 'product' ? '' : str(sc.key, 64) },
++    impact: x.impact === true && type === 'epic' && !!str(sc.key, 64),
++    readings: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-500), archived: x.archived === true, created: isDate(x.created) ? x.created : '' };
++}
+ // Réglages du pilotage : fenêtre 30 à 365 jours, 20 statuts de départ de 80 caractères au plus, motif de « Bug » (expression régulière valide)
+ function pilotClean(v) {
+   const d = DEFAULT_SETTINGS.pilotage, o = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+diff --git a/prism.html b/prism.html
+index 0b78e49..cf22b61 100644
+--- a/prism.html
++++ b/prism.html
+@@ -84,6 +84,7 @@
+ <input type="file" id="file-docs" multiple hidden>
+ <input type="file" id="file-backup" hidden accept=".json">
+ <input type="file" id="file-disc" hidden accept=".json">
++<input type="file" id="file-met" hidden accept=".csv,.txt,text/csv">
+ <input type="file" id="file-attach" multiple hidden>
+ <input type="file" id="file-ivdocs" multiple hidden accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.xml,.html,.htm,.log,.yaml,.yml,.sql,.feature,.gherkin,.js,.ts,.css,.rtf,.png,.jpg,.jpeg,.webp">
+ 
+@@ -116,6 +117,7 @@
+ <script src="js/reglages.js"></script>
+ <script src="js/afaire.js"></script>
+ <script src="js/pilotage.js"></script>
++<script src="js/indicateurs.js"></script>
+ <script src="js/accueil.js"></script>
+ <script src="js/synchro.js"></script>
+ <script src="js/app.js"></script>
+diff --git a/tests/run-all.sh b/tests/run-all.sh
+index 03ab319..194420f 100755
+--- a/tests/run-all.sh
++++ b/tests/run-all.sh
+@@ -19,7 +19,7 @@ status=0
+ T0=$SECONDS
+ 
+ # Suites d'interface (tests/ui/<nom>.test.js) et groupes de suites
+-UI_SUITES=(po invest discovery refinement preparation entretiens libelle synchro prevision releases onglet-releases releases-livrees bilan sprint planning review ergonomie experiences cloture smlivree smplier smterminee theme frise doublons afaire rappels rappels-discovery suivi jours-ouvres burndown burnup velocite-jira decoupage-termine decoupage-fiche apropos pilotage-historique pilotage)
++UI_SUITES=(po invest discovery refinement preparation entretiens libelle synchro prevision releases onglet-releases releases-livrees bilan sprint planning review ergonomie experiences cloture smlivree smplier smterminee theme frise doublons afaire rappels rappels-discovery suivi jours-ouvres burndown burnup velocite-jira decoupage-termine decoupage-fiche apropos pilotage-historique pilotage pilotage-saisie)
+ GROUPE_DISCOVERY=(discovery bilan experiences entretiens rappels-discovery decoupage-fiche frise ergonomie)
+ 
+ secs() { awk -v s="$1" 'BEGIN { printf "%.1f", s }' | tr . ,; }   # durée en secondes, virgule décimale
+diff --git a/tests/ui/pilotage-saisie.test.js b/tests/ui/pilotage-saisie.test.js
+new file mode 100644
+index 0000000..9f418a2
+--- /dev/null
++++ b/tests/ui/pilotage-saisie.test.js
+@@ -0,0 +1,226 @@
++// Pilotage, étape 2 : indicateurs saisis (modèle, relevés, création, CSV, comparaison d'Epics, impact des Epics livrées).
++// Rien vers Jira ni l'IA ; mesures collectives ; la date du jour est figée par le faux serveur (mercredi 2026-11-04).
++const { chromium } = require('playwright');
++const ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
++const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
++const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
++(async () => {
++  const b = await chromium.launch();
++  const ctx = await b.newContext({ viewport: { width: 1500, height: 1000 }, acceptDownloads: true });
++  const p = await ctx.newPage();
++  const errors = [];
++  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
++  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
++  p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
++  await p.goto(URL0); await p.waitForSelector('nav.tabs');
++  const world = fn => p.evaluate(fn);
++
++  // ---- Tâche 1 : modèle des indicateurs saisis
++  const m1 = await world(() => {
++    loadState({ version: 2, metrics: { items: [
++      { id: 'a', name: '  Adoption  ', persp: 'value', unit: '%', dir: 'up', question: 'Q', target: 60, threshold: 30, scope: { type: 'product', key: '' }, impact: true,
++        readings: [{ date: '2026-10-05', value: 40, note: 'n' }, { date: '2026-09-05', value: '35,5', note: '' }, { date: '2026-10-05', value: 45, note: 'remplace' }, { date: 'xx', value: 1 }, { date: '2026-10-06', value: 'abc' }, { date: '2026-10-07', value: 50, note: 'y'.repeat(400) }],
++        archived: true, created: '2026-09-01' },
++      { id: 'b', name: 'Incidents', persp: 'nimporte', unit: 'u'.repeat(50), dir: 'sideways', scope: { type: 'epic', key: 'PAY-1' }, impact: true, readings: 'non' },
++      { id: 'c', name: '', persp: 'tech' }, { id: 'a', name: 'Doublon', persp: 'tech' }, 'x', null,
++      { id: 'd', name: 'Release', persp: 'predict', scope: { type: 'planete', key: 'z' }, impact: true }],
++      decisions: [], calc: {} } });
++    return S.metrics.items;
++  });
++  const [ia, ib, id] = m1;
++  ok('metClean : indicateurs sans nom, doublons et formes invalides écartés', m1.length === 3 && ia.id === 'a' && ib.id === 'b' && id.id === 'd', JSON.stringify(m1.map(x => x.id)));
++  ok('metClean : nom nettoyé, cible et seuil numériques, archivé conservé', ia.name === 'Adoption' && ia.target === 60 && ia.threshold === 30 && ia.archived === true && ia.created === '2026-09-01');
++  ok('metClean : relevés triés par date, un par jour (le dernier gagne), valeur décimale à virgule, invalides écartés, note limitée à 300',
++    JSON.stringify(ia.readings.map(r => [r.date, r.value])) === '[["2026-09-05",35.5],["2026-10-05",45],["2026-10-07",50]]' && ia.readings[1].note === 'remplace' && ia.readings[2].note.length === 300, JSON.stringify(ia.readings));
++  ok('metClean : perspective, sens, unité et relevés par défaut', ib.persp === 'value' && ib.dir === 'up' && ib.unit.length === 20 && Array.isArray(ib.readings) && ib.readings.length === 0);
++  ok('metClean : impact seulement pour une Epic ; portée inconnue ramenée au produit', ia.impact === false && ib.impact === true && ib.scope.key === 'PAY-1' && id.scope.type === 'product' && id.impact === false);
++  const m2 = await world(() => { loadState({ version: 2, metrics: { items: Array.from({ length: 130 }, (_, k) => ({ id: 'i' + k, name: 'N' + k, persp: 'tech' })), decisions: [], calc: {} } }); return S.metrics.items.length; });
++  ok('metClean : 100 indicateurs au plus', m2 === 100);
++  const m3 = await world(() => { loadState({ version: 2, metrics: { items: [{ id: 'e1', name: 'A', persp: 'value', scope: { type: 'epic', key: 'E-1' }, impact: true }, { id: 'e2', name: 'B', persp: 'value', scope: { type: 'epic', key: 'E-1' }, impact: true }], decisions: [], calc: {} } }); return S.metrics.items.map(x => x.impact); });
++  ok('metClean : un seul indicateur d’impact par Epic', JSON.stringify(m3) === '[true,false]', JSON.stringify(m3));
++  const rt = await world(() => { const part = JSON.parse(JSON.stringify(pcPart())); loadState({ version: 2, ...part }); return JSON.stringify(S.metrics.items.map(x => x.id)); });
++  ok('Sauvegarde puis restauration des indicateurs', rt === '["e1","e2"]');
++
++  // ---- Tâche 2 : cartes et relevés
++  await world(() => {
++    loadState({ version: 2 });
++    S.issues['E-1'] = { key: 'E-1', summary: 'Payer avec son mobile', type: 'Epic', level: 1, subtask: false, cat: 'indeterminate', status: 'En cours', parent: '', created: '2026-09-01' }; S.order.push('E-1');
++    const it = (o) => ({ name: 'X', persp: 'value', unit: '', dir: 'up', question: '', target: null, threshold: null, scope: { type: 'product', key: '' }, impact: false, readings: [], archived: false, created: '2026-09-01', ...o });
++    S.metrics.items = [
++      it({ id: 'ad', name: 'Adoption', unit: '%', question: 'Les clients utilisent-ils la fonction ?', target: 60, threshold: 30, readings: [{ date: '2026-09-05', value: 35, note: '' }, { date: '2026-10-05', value: 40, note: 'sondage' }, { date: '2026-10-20', value: 45, note: '' }] }),
++      it({ id: 'nr', name: 'Satisfaction', persp: 'value', unit: '/10' }),
++      it({ id: 'ep', name: 'Paiements mobiles', persp: 'value', scope: { type: 'epic', key: 'E-1' } }),
++      it({ id: 'ab', name: 'Autre Epic', persp: 'tech', dir: 'down', scope: { type: 'epic', key: 'PAY-999' } }),
++      it({ id: 'xs', name: '<img src=x onerror="window.__xss2=1">', persp: 'tech', note: '' }),
++    ];
++    go('pilot');
++  });
++  const c1 = (await p.textContent('#met-ad')).replace(/\s+/g, ' ');
++  ok('Carte saisie : dernier relevé, date, nombre de relevés, question', /45 %/.test(c1) && /20\/10\/2026/.test(c1) && /3 relevés/.test(c1) && /Les clients utilisent-ils/.test(c1), c1);
++  ok('Carte saisie : état d’après la cible et le seuil, tendance', /À surveiller/.test(c1) && await p.locator('#met-ad svg.met-spark').count() === 1 && /Cible ≥ 60 %/.test(c1));
++  ok('Carte sans relevé : « Aucun relevé », jamais « Données insuffisantes »', /Aucun relevé/.test(await p.textContent('#met-nr')) && !/Données insuffisantes/.test(await p.textContent('#met-nr')));
++  ok('Portée Epic : titre de l’Epic ; Epic absente du backlog lu signalée', /Payer avec son mobile/.test(await p.textContent('#met-ep')) && /absente du backlog lu/.test(await p.textContent('#met-ab')));
++  ok('Nom saisi échappé', await world(() => window.__xss2 === undefined) && (await p.innerHTML('#pilot')).includes('&lt;img'));
++  ok('Les indicateurs saisis sont dans leur zone (valeur, technique)', await p.locator('.met-zone[data-persp="value"] #met-ad').count() === 1 && await p.locator('.met-zone[data-persp="tech"] #met-ab').count() === 1);
++  // Relever
++  await p.click('#met-ad [data-act="met-read"]');
++  await p.fill('#mr-d-ad', '2026-11-03'); await p.fill('#mr-v-ad', '52,5'); await p.fill('#mr-n-ad', 'après la campagne');
++  await p.click('#met-ad [data-act="met-read-save"]');
++  const r1 = await world(() => S.metrics.items[0].readings);
++  ok('Relever : enregistré, trié, valeur à virgule', r1.length === 4 && r1[3].date === '2026-11-03' && r1[3].value === 52.5 && r1[3].note === 'après la campagne');
++  ok('Relever : la carte montre le nouveau relevé', /52,5 %/.test(await p.textContent('#met-ad')) && /4 relevés/.test(await p.textContent('#met-ad')));
++  await p.click('#met-ad [data-act="met-read"]'); await p.fill('#mr-d-ad', '2026-11-03'); await p.fill('#mr-v-ad', '55');
++  await p.click('#met-ad [data-act="met-read-save"]');
++  ok('Relever le même jour : remplace, ne double pas', await world(() => S.metrics.items[0].readings.length === 4 && S.metrics.items[0].readings[3].value === 55) && /remplacé/.test(await p.textContent('#toast')));
++  await p.click('#met-ad [data-act="met-read"]'); await p.fill('#mr-d-ad', '2026-12-25'); await p.fill('#mr-v-ad', '60');
++  await p.click('#met-ad [data-act="met-read-save"]');
++  ok('Relever : date future refusée', await world(() => S.metrics.items[0].readings.length === 4) && /future|invalide/i.test(await p.textContent('#toast')));
++  await p.fill('#mr-d-ad', '2026-11-04'); await p.fill('#mr-v-ad', 'abc');
++  await p.click('#met-ad [data-act="met-read-save"]');
++  ok('Relever : valeur non numérique refusée', await world(() => S.metrics.items[0].readings.length === 4) && /nombre/i.test(await p.textContent('#toast')));
++  await p.click('#met-ad [data-act="met-cancel"]');
++  // Supprimer un relevé
++  await p.click('#met-ad summary'); 
++  await world(() => { document.querySelector('#toast').innerHTML = ''; });   // les messages d'erreur restent affichés et couvriraient le bouton
++  await p.click('#met-ad [data-act="met-read-del"][data-date="2026-09-05"]');
++  await p.click('#modal-root .btn.primary');
++  ok('Supprimer un relevé : après confirmation', await world(() => S.metrics.items[0].readings.length === 3 && !S.metrics.items[0].readings.some(r => r.date === '2026-09-05')));
++  ok('Aucun appel Jira ni IA', !(await readLog()).some(l => l.p.startsWith('/jira/') || l.p.startsWith('/api/invest')));
++
++  // ---- Tâche 3 : création, modification, archivage, suppression
++  await world(() => { S.metrics.items = []; go('pilot'); });
++  await p.click('[data-act="met-new"]');
++  ok('Catalogue de modèles : adoption, NPS, incidents, moral de l’équipe… et indicateur libre', await world(() => { const o = [...document.querySelectorAll('#mi-model option')].map(x => x.textContent); return ['Adoption', 'Satisfaction (NPS)', 'Incidents', 'Disponibilité', 'Moral de l’équipe', 'Absences', 'Indicateur libre'].every(t => o.some(x => x.includes(t))); }));
++  await p.selectOption('#mi-model', 'nps');
++  const pre = await world(() => ({ name: $('#mi-name').value, persp: $('#mi-persp').value, unit: $('#mi-unit').value, dir: $('#mi-dir').value, q: $('#mi-question').value }));
++  ok('Un modèle pré-remplit nom, zone, unité, sens et question', pre.name === 'Satisfaction (NPS)' && pre.persp === 'value' && pre.unit === 'pts' && pre.dir === 'up' && pre.q.length > 10, JSON.stringify(pre));
++  await p.fill('#mi-name', ''); await p.click('#modal-root .btn.primary');
++  ok('Nom obligatoire : la fenêtre reste ouverte avec un message', await p.locator('#modal-root #mi-name').count() === 1 && /nom/i.test(await p.textContent('#toast')));
++  await p.fill('#mi-name', 'NPS clients'); await p.fill('#mi-target', '30'); await p.fill('#mi-threshold', '50');
++  await p.click('#modal-root .btn.primary');
++  ok('Cible moins bonne que le seuil refusée', await p.locator('#modal-root #mi-name').count() === 1 && /meilleure/.test(await p.textContent('#toast')));
++  await p.fill('#mi-threshold', '10'); await p.click('#modal-root .btn.primary');
++  const n1 = await world(() => S.metrics.items.map(x => ({ name: x.name, persp: x.persp, t: x.target, h: x.threshold, scope: x.scope.type, created: x.created })));
++  ok('Création : indicateur enregistré, carte dans sa zone', n1.length === 1 && n1[0].name === 'NPS clients' && n1[0].t === 30 && n1[0].h === 10 && n1[0].scope === 'product' && n1[0].created === '2026-11-04' && await p.locator('.met-zone[data-persp="value"] .met-card.manual').count() === 1, JSON.stringify(n1));
++  await world(() => { document.querySelector('#toast').innerHTML = ''; });
++  await p.click('[data-act="met-new"]'); await p.fill('#mi-name', 'nps clients'); await p.click('#modal-root .btn.primary');
++  ok('Nom déjà pris refusé (sans tenir compte de la casse)', await world(() => S.metrics.items.length === 1) && /existe déjà/.test(await p.textContent('#toast')));
++  await p.click('#modal-root .btn:not(.primary)');
++  // Portée Epic et indicateur d'impact (un seul par Epic)
++  await world(() => { S.issues['E-1'] = { key: 'E-1', summary: 'Payer avec son mobile', type: 'Epic', level: 1, subtask: false, cat: 'indeterminate', status: 'En cours', parent: '', created: '2026-09-01' }; S.order.push('E-1'); go('pilot'); });
++  const mk = async (name, scope, key, impact) => {
++    await world(() => { document.querySelector('#toast').innerHTML = ''; });
++    await p.click('[data-act="met-new"]'); await p.fill('#mi-name', name); await p.selectOption('#mi-scope', scope);
++    if (key) await p.selectOption('#mi-key', key);
++    if (impact !== undefined) { if (impact) await p.check('#mi-impact'); }
++    await p.click('#modal-root .btn.primary');
++  };
++  await mk('Adoption du paiement mobile', 'epic', 'E-1', true);
++  await mk('Usage du paiement mobile', 'epic', 'E-1', true);
++  const imp = await world(() => S.metrics.items.filter(x => x.scope.key === 'E-1').map(x => [x.name, x.impact]));
++  ok('Portée Epic : options issues du backlog lu, un seul indicateur d’impact par Epic (le dernier désigné)', JSON.stringify(imp) === '[["Adoption du paiement mobile",false],["Usage du paiement mobile",true]]', JSON.stringify(imp));
++  await world(() => { S.slices = [{ id: 'r1', name: 'MVP', date: '', delivered: '' }]; go('pilot'); });
++  await mk('Incidents du MVP', 'release', 'r1');
++  ok('Portée release : enregistrée, nom de la release affiché', await world(() => S.metrics.items.some(x => x.scope.type === 'release' && x.scope.key === 'r1')) && /Release MVP/.test(await p.textContent('#pilot')));
++  await world(() => { document.querySelector('#toast').innerHTML = ''; });
++  await p.click('[data-act="met-new"]'); await p.fill('#mi-name', 'Sans Epic'); await p.selectOption('#mi-scope', 'epic'); await p.selectOption('#mi-key', '');
++  await p.click('#modal-root .btn.primary');
++  ok('Portée Epic sans Epic choisie refusée', await world(() => !S.metrics.items.some(x => x.name === 'Sans Epic')) && /Epic|portée/i.test(await p.textContent('#toast')));
++  await p.click('#modal-root .btn:not(.primary)');
++  // Modifier : les relevés sont conservés
++  await world(() => { const it = S.metrics.items.find(x => x.name === 'NPS clients'); it.readings = [{ date: '2026-10-01', value: 12, note: '' }]; go('pilot'); });
++  const id0 = await world(() => S.metrics.items.find(x => x.name === 'NPS clients').id);
++  await p.click(`#met-${id0} [data-act="met-edit-item"]`);
++  ok('Modifier : le formulaire reprend les valeurs', await world(() => $('#mi-name').value === 'NPS clients' && $('#mi-threshold').value === '10'));
++  await p.fill('#mi-threshold', '5'); await p.click('#modal-root .btn.primary');
++  ok('Modifier : changement enregistré, relevés conservés', await world(() => { const it = S.metrics.items.find(x => x.name === 'NPS clients'); return it.threshold === 5 && it.readings.length === 1; }));
++  // Archiver / rétablir
++  await p.click(`#met-${id0} [data-act="met-arch"]`);
++  ok('Archiver : la carte disparaît, la liste des archivés propose de la rétablir', await p.locator(`#met-${id0}`).count() === 0 && /1 indicateur archivé/.test(await p.textContent('#pilot')));
++  await p.click(`#pilot [data-act="met-unarch"][data-id="${id0}"]`);
++  ok('Rétablir : la carte revient', await p.locator(`#met-${id0}`).count() === 1 && await world(() => S.metrics.items.find(x => x.name === 'NPS clients').archived === false));
++  // Supprimer
++  await p.click(`#met-${id0} [data-act="met-edit-item"]`); await p.click('#modal-root .btn.danger');
++  await p.click('#modal-root >> text=Confirmer');
++  ok('Supprimer : après confirmation', await world(() => !S.metrics.items.some(x => x.name === 'NPS clients')));
++
++  // ---- Tâche 4 : import et export CSV
++  await world(() => {
++    const it = (o) => ({ name: 'X', persp: 'value', unit: '', dir: 'up', question: '', target: null, threshold: null, scope: { type: 'product', key: '' }, impact: false, readings: [], archived: false, created: '2026-09-01', ...o });
++    S.metrics.items = [it({ id: 'ad', name: 'Adoption', unit: '%', readings: [{ date: '2026-10-05', value: 40, note: '' }, { date: '2026-10-20', value: 45, note: '' }] }), it({ id: 'in', name: 'Incidents', persp: 'tech', dir: 'down' }), it({ id: 'vi', name: 'Vieux', archived: true })];
++    go('pilot');
++  });
++  const csv = '﻿indicateur;date;valeur;note\r\nAdoption;2026-11-03;52,5;campagne\r\nadoption;04/11/2026;"55";"note; avec point-virgule"\r\nIncidents;2026-11-01;3;\r\nInconnu <b>;2026-11-01;1;\r\nAdoption;2026-12-25;60;\r\nAdoption;2026-11-02;abc;\r\nAdoption;31/02/2026;5;\r\nIncidents;2026-10-01;2;\r\nAdoption;2026-10-05;41;\r\n';
++  const plan = await p.evaluate(t => { const r = metCsvPlan(t); return { add: r.add.map(x => [x.id, x.date, x.value, x.note, x.replace]), skipped: r.skipped.map(x => x.reason) }; }, csv);
++  ok('CSV : BOM, fins de ligne Windows, guillemets, dates JJ/MM/AAAA, virgule décimale, nom sans tenir compte de la casse',
++    plan.add.length === 5 && JSON.stringify(plan.add.find(x => x[1] === '2026-11-04')) === '["ad","2026-11-04",55,"note; avec point-virgule",false]' && plan.add.find(x => x[1] === '2026-11-03')[2] === 52.5, JSON.stringify(plan.add));
++  ok('CSV : relevé d’une date déjà relevée marqué « remplacé »', JSON.stringify(plan.add.find(x => x[1] === '2026-10-05')) === '["ad","2026-10-05",41,"",true]');
++  ok('CSV : lignes ignorées avec la raison (inconnu, futur, valeur, date)', plan.skipped.length === 4 && plan.skipped.some(r => /inconnu/.test(r)) && plan.skipped.some(r => /futur/.test(r)) && plan.skipped.some(r => /valeur/.test(r)) && plan.skipped.some(r => /date/.test(r)), JSON.stringify(plan.skipped));
++  const comma = await p.evaluate(() => { const r = metCsvPlan('indicateur,date,valeur,note\nIncidents,2026-11-02,"4,5","a, b"\nIncidents;x'); return { add: r.add.map(x => [x.value, x.note]), n: r.skipped.length }; });
++  ok('CSV : séparateur virgule détecté, ligne incomplète ignorée', JSON.stringify(comma.add) === '[[4.5,"a, b"]]' && comma.n === 1, JSON.stringify(comma));
++  ok('CSV vide ou sans en-tête exploitable : aucun relevé', await p.evaluate(() => metCsvPlan('').add.length === 0 && metCsvPlan('n\'importe quoi').add.length === 0));
++  // Import par l'interface : aperçu puis confirmation
++  await p.setInputFiles('#file-met', { name: 'releves.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
++  await p.waitForSelector('#modal-root .modal');
++  const prev = (await p.textContent('#modal-root .modal')).replace(/\s+/g, ' ');
++  ok('Aperçu : relevés ajoutés, remplacés et lignes ignorées, nom inconnu échappé', /4 relevés ajoutés/.test(prev) && /1 relevé remplacé/.test(prev) && /4 lignes ignorées/.test(prev) && (await p.innerHTML('#modal-root .modal')).includes('&lt;b&gt;'), prev);
++  ok('Aperçu : rien n’est écrit avant la confirmation', await world(() => S.metrics.items[0].readings.length === 2));
++  await p.click('#modal-root .btn.primary');
++  const after = await world(() => ({ ad: S.metrics.items[0].readings.map(r => [r.date, r.value]), inc: S.metrics.items[1].readings.length, n: S.metrics.items.length }));
++  ok('Import confirmé : relevés ajoutés et remplacés, aucun indicateur créé', JSON.stringify(after.ad) === '[["2026-10-05",41],["2026-10-20",45],["2026-11-03",52.5],["2026-11-04",55]]' && after.inc === 2 && after.n === 3, JSON.stringify(after));
++  await p.setInputFiles('#file-met', { name: 'vide.csv', mimeType: 'text/csv', buffer: Buffer.from('indicateur;date;valeur\nZzz;2026-11-01;1\n', 'utf8') });
++  await p.waitForSelector('#modal-root .modal');
++  ok('Aperçu sans relevé valide : pas de bouton Importer', await p.locator('#modal-root .btn.primary').count() === 0);
++  await p.click('#modal-root .btn');
++  // Export puis réimport identique
++  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="met-csv-export"]')]);
++  const exp = require('fs').readFileSync(await dl.path(), 'utf8');
++  ok('Export : en-tête, séparateur ;, virgule décimale, notes entre guillemets si besoin', exp.startsWith('﻿indicateur;date;valeur;note') && /Adoption;2026-11-03;52,5;/.test(exp) && /^Incidents;2026-10-01;2;$/m.test(exp.replace(/\r/g, '')), exp.slice(0, 200));
++  const before = await world(() => JSON.stringify(S.metrics.items.map(x => x.readings)));
++  await p.setInputFiles('#file-met', { name: 'r.csv', mimeType: 'text/csv', buffer: Buffer.from(exp, 'utf8') });
++  await p.waitForSelector('#modal-root .modal'); await p.click('#modal-root .btn.primary');
++  ok('Export puis réimport : mêmes relevés', await world(() => JSON.stringify(S.metrics.items.map(x => x.readings))) === before);
++  ok('Aucun appel Jira ni IA', !(await readLog()).some(l => l.p.startsWith('/jira/') || l.p.startsWith('/api/invest')));
++
++  // ---- Tâche 5 : comparaison de deux Epics et impact des Epics livrées
++  await world(() => {
++    loadState({ version: 2 });
++    const mk = (key, o) => { S.issues[key] = { key, summary: key, type: 'Story', level: 0, subtask: false, cat: 'new', status: 'À faire', parent: '', created: '2026-10-01', resolved: '', ...o }; S.order.push(key); };
++    mk('E-1', { type: 'Epic', level: 1, summary: 'Payer avec son mobile', cat: 'done', status: 'Terminé' });
++    mk('E-2', { type: 'Epic', level: 1, summary: '<img src=x onerror="window.__xss3=1">', cat: 'indeterminate', status: 'En cours' });
++    mk('E-3', { type: 'Epic', level: 1, summary: 'Gérer ses litiges', cat: 'done', status: 'Terminé' });
++    [['2026-10-01', '2026-10-05', '2026-10-09'], ['2026-10-05', '2026-10-06', '2026-10-08'], ['2026-10-12', '2026-10-12', '2026-10-16'], ['2026-10-12', '2026-10-13', '2026-10-14']].forEach(([c, st, r], k) =>
++      mk('S-' + k, { parent: 'E-1', cat: 'done', status: 'Terminé', sp: 3, created: c, resolved: r, hist: [[st, 'indeterminate', 'En cours'], [r, 'done', 'Terminé']] }));
++    mk('S-4', { parent: 'E-1', sp: 5 });
++    mk('S-5', { parent: 'E-2', cat: 'done', status: 'Terminé', sp: 2, created: '2026-10-01', resolved: '2026-10-05', hist: [['2026-10-02', 'indeterminate', 'En cours']] });
++    mk('S-6', { parent: 'E-2' });
++    S.local['E-1'] = { bv: 8, tc: 3, rr: 2, jd: 5 }; S.local['E-2'] = { bv: 5, tc: 1, rr: 1, jd: 7 };
++    const it = (o) => ({ persp: 'value', unit: '', dir: 'up', question: '', target: null, threshold: null, readings: [], archived: false, created: '2026-09-01', impact: false, ...o });
++    S.metrics.items = [it({ id: 'ad', name: 'Adoption', unit: '%', target: 60, threshold: 30, scope: { type: 'epic', key: 'E-1' }, impact: true, readings: [{ date: '2026-10-20', value: 45, note: '' }] }),
++      it({ id: 'sa', name: 'Satisfaction', unit: '/5', scope: { type: 'epic', key: 'E-1' }, readings: [{ date: '2026-10-21', value: 4, note: '' }] })];
++    invalidateModel(); go('pilot');
++  });
++  ok('Comparaison : sans choix, une invitation', /Choisissez deux Epics/.test(await p.textContent('#met-compare')));
++  await p.selectOption('#met-cmp-a', 'E-1'); await p.selectOption('#met-cmp-b', 'E-1');
++  ok('Même Epic deux fois : message, pas de tableau', /deux Epics différentes/.test(await p.textContent('#met-compare')) && await p.locator('#met-compare table').count() === 0);
++  await p.selectOption('#met-cmp-b', 'E-2');
++  const cmp = (await p.textContent('#met-compare')).replace(/\s+/g, ' ');
++  const sc = await world(() => [scoreText('E-1'), scoreText('E-2')]);
++  ok('Comparaison : WSJF prévu des deux Epics', cmp.includes(sc[0]) && cmp.includes(sc[1]) && sc[0] !== '', cmp.slice(0, 300));
++  ok('Comparaison : avancement en tickets et points', /4 \/ 5 tickets/.test(cmp) && /12 \/ 17 pts/.test(cmp) && /1 \/ 2 tickets/.test(cmp), cmp);
++  ok('Comparaison : lead time et cycle time du périmètre, « Données insuffisantes » sous 3 tickets', /3 j/.test(cmp) && /2 j/.test(cmp) && /Données insuffisantes/.test(cmp), cmp);
++  ok('Comparaison : indicateurs rattachés avec valeur et état, indicateur d’impact repéré', /Adoption : 45 %/.test(cmp) && /À surveiller/.test(cmp) && /Satisfaction : 4\/5/.test(cmp) && /impact/.test(cmp) && /Aucun indicateur rattaché/.test(cmp), cmp);
++  ok('Comparaison : titre d’Epic échappé', await world(() => window.__xss3 === undefined) && (await p.innerHTML('#met-compare')).includes('&lt;img'));
++  // Epics livrées : WSJF prévu et impact constaté
++  const del = (await p.textContent('#met-impact')).replace(/\s+/g, ' ');
++  ok('Epics livrées : WSJF prévu et dernier relevé de l’indicateur d’impact face à sa cible', /Payer avec son mobile/.test(del) && /45 %/.test(del) && /À surveiller/.test(del) && /20\/10\/2026/.test(del), del);
++  ok('Epic livrée sans indicateur d’impact : dit qu’il faut le désigner ; Epic non livrée absente', /Gérer ses litiges/.test(del) && /Pas d’indicateur d’impact désigné/.test(del) && !/E-2/.test(del));
++  ok('Résumé factuel des impacts mesurés', /1 Epic livrée avec impact mesuré/.test(del) && /0 dans la cible/.test(del) && /1 à surveiller/.test(del) && /0 hors seuil/.test(del), del);
++  const noDone = await world(() => { S.issues['E-1'].cat = 'new'; S.issues['E-3'].cat = 'new'; invalidateModel(); go('pilot'); return document.querySelector('#met-impact').textContent; });
++  ok('Aucune Epic livrée : état vide explicite', /Aucune Epic ou Feature livrée/.test(noDone));
++
++  ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
++  await b.close();
++  console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
++  if (R.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
++})().catch(e => { console.log(R.join('\n')); console.error('CRASH', e.message.slice(0, 700)); process.exit(1); });

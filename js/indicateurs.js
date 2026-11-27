@@ -51,7 +51,8 @@ function metReadSave(id) {
   if (!isDate(d) || d > todayS()) return toast('Date invalide ou dans le futur : choisissez un jour jusqu’à aujourd’hui', 'err');
   if (v === null || !isFinite(v)) return toast('Saisissez un nombre (ex. 45 ou 52,5)', 'err');
   const had = it.readings.some(r => r.date === d);
-  it.readings = it.readings.filter(r => r.date !== d).concat([{ date: d, value: v, note: String($('#mr-n-' + id).value).trim().slice(0, 300) }]).sort((a, b) => a.date.localeCompare(b.date)).slice(-500);
+  if (!had && it.readings.length >= MET_MAX_READ) return toast(`Limite de ${MET_MAX_READ.toLocaleString('fr-FR')} relevés atteinte pour cet indicateur : archivez-le ou supprimez d’anciens relevés`, 'err');
+  it.readings = it.readings.filter(r => r.date !== d).concat([{ date: d, value: v, note: String($('#mr-n-' + id).value).trim().slice(0, 300) }]).sort((a, b) => a.date.localeCompare(b.date)).slice(-MET_MAX_READ);
   MET_UI.read = null; save(); render();
   if (had) toast(`Relevé du ${frDate(d)} remplacé`, 'ok');
 }
@@ -85,7 +86,9 @@ function miKeyOptions(type, cur) {
     if (cur && !l.some(x => x[0] === cur)) l.unshift([cur, `${cur} (absente du backlog lu)`]);
     return [['', 'Choisir une Epic ou une Feature…'], ...l];
   }
-  return [['', 'Choisir une release…'], ...S.slices.map(r => [r.id, r.name])];
+  const l = S.slices.map(r => [r.id, r.name]);
+  if (cur && !l.some(x => x[0] === cur)) l.unshift([cur, 'Release supprimée']);
+  return [['', 'Choisir une release…'], ...l];
 }
 const miOpts = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('');
 function miFormHTML(it) {
@@ -121,7 +124,7 @@ function miSave() {
   const name = read('#mi-name'), dir = $('#mi-dir').value, t = nv('#mi-target'), h = nv('#mi-threshold'), type = $('#mi-scope').value, key = type === 'product' ? '' : $('#mi-key').value;
   if (!name) { toast('Donnez un nom à l’indicateur', 'err'); return false; }
   if (S.metrics.items.some(x => x.id !== MI_EDIT && x.name.toLowerCase() === name.toLowerCase())) { toast('Un indicateur de ce nom existe déjà', 'err'); return false; }
-  if ((read('#mi-target') && t === null) || (read('#mi-threshold') && h === null)) { toast('Cible et seuil sont des nombres (ex. 5 ou 4,5)', 'err'); return false; }
+  if ((read('#mi-target') && (t === null || !isFinite(t))) || (read('#mi-threshold') && (h === null || !isFinite(h)))) { toast('Cible et seuil sont des nombres (ex. 5 ou 4,5)', 'err'); return false; }
   if (t !== null && h !== null && (dir === 'down' ? t > h : t < h)) { toast('La cible doit être meilleure que le seuil', 'err'); return false; }
   if (type !== 'product' && !key) { toast(type === 'epic' ? 'Choisissez l’Epic ou la Feature concernée' : 'Choisissez la release concernée', 'err'); return false; }
   const impact = type === 'epic' && $('#mi-impact').checked;
@@ -165,6 +168,7 @@ function metCsvRows(text) {
     else cell += c;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
+  rows.unclosed = q;   // guillemet ouvert jamais fermé : la dernière ligne a avalé la fin du fichier
   return rows;
 }
 function metCsvDate(s) {
@@ -175,9 +179,11 @@ function metCsvDate(s) {
 // Plan d'import : { add: [{ id, name, date, value, note, replace }], skipped: [{ line, reason }] }, sans rien écrire
 function metCsvPlan(text) {
   const out = { add: [], skipped: [] }, byName = new Map(S.metrics.items.map(x => [x.name.trim().toLowerCase(), x])), at = new Map();
-  metCsvRows(text).forEach((r, k) => {
+  const all = metCsvRows(text);
+  all.forEach((r, k) => {
     if (r.every(c => !String(c).trim())) return;
     const line = k + 1;
+    if (all.unclosed && k === all.length - 1) return out.skipped.push({ line, reason: 'guillemet non fermé : cette ligne et la fin du fichier sont ignorées' });
     if (k === 0 && /^indicateur$/i.test(String(r[0]).trim()) && !metCsvDate(r[1])) return;
     if (r.length < 3) return out.skipped.push({ line, reason: 'ligne incomplète (indicateur, date et valeur attendus)' });
     const it = byName.get(String(r[0]).trim().toLowerCase()), date = metCsvDate(r[1]), raw = String(r[2]).replace(/[\s\u00a0]/g, '').replace(',', '.');
@@ -188,18 +194,30 @@ function metCsvPlan(text) {
     const row = { id: it.id, name: it.name, date, value: +raw, note: String(r[3] || '').trim().slice(0, 300), replace: it.readings.some(x => x.date === date) }, key = it.id + '|' + date;
     if (at.has(key)) out.add[at.get(key)] = row; else { at.set(key, out.add.length); out.add.push(row); }   // même jour deux fois dans le fichier : le dernier l'emporte
   });
+  // Au-delà de MET_MAX_READ relevés, l'indicateur est écarté en entier (un relevé remplacé ne s'ajoute pas au compte)
+  const over = new Set();
+  new Set(out.add.map(x => x.id)).forEach(id => {
+    const news = out.add.filter(x => x.id === id && !x.replace).length;
+    if (metItem(id).readings.length + news > MET_MAX_READ) over.add(id);
+  });
+  over.forEach(id => out.skipped.push({ line: 0, reason: `« ${metItem(id).name} » dépasserait ${MET_MAX_READ.toLocaleString('fr-FR')} relevés : ses lignes sont ignorées` }));
+  out.add = out.add.filter(x => !over.has(x.id));
   return out;
 }
 function metCsvApply(plan) {
   plan.add.forEach(a => {
     const it = metItem(a.id); if (!it) return;
-    it.readings = it.readings.filter(r => r.date !== a.date).concat([{ date: a.date, value: a.value, note: a.note }]).sort((x, y) => x.date.localeCompare(y.date)).slice(-500);
+    it.readings = it.readings.filter(r => r.date !== a.date).concat([{ date: a.date, value: a.value, note: a.note }]).sort((x, y) => x.date.localeCompare(y.date)).slice(-MET_MAX_READ);
   });
   save(); render();
 }
+// UTF-8 (avec ou sans BOM) ; sinon Windows-1252, l'encodage que French Excel donne à « CSV (séparateur : point-virgule) »
+function metCsvDecode(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); }
+}
 async function metCsvImport(file) {
-  const plan = metCsvPlan(await file.text()), news = plan.add.filter(x => !x.replace).length, reps = plan.add.length - news;
-  const list = plan.skipped.length ? `<details open><summary>${plural(plan.skipped.length, 'ligne ignorée', 'lignes ignorées')}</summary><ul>${plan.skipped.slice(0, 15).map(x => `<li>Ligne ${x.line} : ${esc(x.reason)}</li>`).join('')}${plan.skipped.length > 15 ? `<li>… et ${plan.skipped.length - 15} autres</li>` : ''}</ul></details>` : '';
+  const plan = metCsvPlan(metCsvDecode(await file.arrayBuffer())), news = plan.add.filter(x => !x.replace).length, reps = plan.add.length - news;
+  const list = plan.skipped.length ? `<details open><summary>${plural(plan.skipped.length, 'ligne ignorée', 'lignes ignorées')}</summary><ul>${plan.skipped.slice(0, 15).map(x => `<li>${x.line ? `Ligne ${x.line} : ` : ''}${esc(x.reason)}</li>`).join('')}${plan.skipped.length > 15 ? `<li>… et ${plan.skipped.length - 15} autres</li>` : ''}</ul></details>` : '';
   const body = plan.add.length ? `<p><b>${plural(news, 'relevé ajouté', 'relevés ajoutés')}</b>${reps ? ` · ${plural(reps, 'relevé remplacé', 'relevés remplacés')} (même indicateur, même jour)` : ''}.</p>${list}<p class="muted">Aucun indicateur n’est créé par l’import ; rien n’est écrit avant « Importer ».</p>`
     : `<p><b>Aucun relevé à importer.</b></p>${list}<p class="muted">Format attendu : indicateur;date;valeur;note (le nom doit être celui d’un indicateur existant).</p>`;
   const buttons = [{ label: plan.add.length ? 'Annuler' : 'Fermer' }];

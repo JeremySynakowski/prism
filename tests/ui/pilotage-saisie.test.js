@@ -219,6 +219,50 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const noDone = await world(() => { S.issues['E-1'].cat = 'new'; S.issues['E-3'].cat = 'new'; invalidateModel(); go('pilot'); return document.querySelector('#met-impact').textContent; });
   ok('Aucune Epic livrée : état vide explicite', /Aucune Epic ou Feature livrée/.test(noDone));
 
+  // ---- Correctifs de la relecture finale
+  await world(() => { loadState({ version: 2 }); S.slices = [{ id: 'r1', name: 'MVP', date: '', delivered: '' }]; go('pilot'); });
+  await p.click('[data-act="met-new"]');
+  await p.selectOption('#mi-scope', 'product');
+  ok('Case « indicateur d’impact » masquée hors portée Epic', !(await p.locator('#mi-impactrow').isVisible()));
+  await p.selectOption('#mi-scope', 'release');
+  ok('Case « indicateur d’impact » masquée pour une release', !(await p.locator('#mi-impactrow').isVisible()));
+  await p.selectOption('#mi-scope', 'epic');
+  ok('Case « indicateur d’impact » visible pour une Epic', await p.locator('#mi-impactrow').isVisible());
+  await p.fill('#mi-name', 'Cible folle'); await p.fill('#mi-target', 'Infinity'); await p.selectOption('#mi-scope', 'product');
+  await p.click('#modal-root .btn.primary');
+  ok('Cible « Infinity » refusée', await world(() => !S.metrics.items.some(x => x.name === 'Cible folle')) && /nombres/.test(await p.textContent('#toast')));
+  await p.click('#modal-root .btn:not(.primary)');
+  // Limite de 1 000 relevés : jamais d'abandon silencieux
+  await world(() => {
+    const it = (o) => ({ persp: 'tech', unit: '', dir: 'up', question: '', target: null, threshold: null, scope: { type: 'product', key: '' }, impact: false, archived: false, created: '2026-09-01', ...o });
+    const days = Array.from({ length: 1000 }, (_, k) => new Date(Date.UTC(2023, 0, 1 + k)).toISOString().slice(0, 10));
+    S.metrics.items = [it({ id: 'full', name: 'Disponibilité', readings: days.map(d => ({ date: d, value: 99, note: '' })) }), it({ id: 'dup1', name: 'Dispo', readings: [] })];
+    document.querySelector('#toast').innerHTML = ''; go('pilot');
+  });
+  await p.click('#met-full [data-act="met-read"]'); await p.fill('#mr-d-full', '2026-11-04'); await p.fill('#mr-v-full', '98');
+  await p.click('#met-full [data-act="met-read-save"]');
+  ok('1 000 relevés : un nouveau relevé est refusé avec un message, rien n’est perdu', await world(() => S.metrics.items[0].readings.length === 1000 && S.metrics.items[0].readings[0].date === '2023-01-01') && /1\s000/.test(await p.textContent('#toast')));
+  const lim = await p.evaluate(() => { const r = metCsvPlan('indicateur;date;valeur\nDisponibilité;2026-11-04;98\nDisponibilité;2023-01-01;97\nDispo;2026-11-04;1'); return { add: r.add.map(x => [x.name, x.date]), sk: r.skipped.map(x => x.reason) }; });
+  ok('CSV : un indicateur qui dépasserait 1 000 relevés est écarté avec la raison ; un relevé remplacé ne compte pas en plus', JSON.stringify(lim.add) === '[["Dispo","2026-11-04"]]' && lim.sk.some(x => /1\s000/.test(x)), JSON.stringify(lim));
+  const lim2 = await p.evaluate(() => metCsvPlan('indicateur;date;valeur\nDisponibilité;2023-01-01;97').add.length);
+  ok('CSV : remplacer un relevé existant reste possible à 1 000', lim2 === 1);
+  // CSV enregistré par Excel en Windows-1252
+  await world(() => { S.metrics.items = [{ id: 'rt', name: 'Rétention', persp: 'value', unit: '%', dir: 'up', question: '', target: null, threshold: null, scope: { type: 'product', key: '' }, impact: false, readings: [], archived: false, created: '2026-09-01' }]; go('pilot'); });
+  await p.setInputFiles('#file-met', { name: 'excel.csv', mimeType: 'text/csv', buffer: Buffer.from('indicateur;date;valeur;note\r\nRétention;01/11/2026;41,5;après la campagne\r\n', 'latin1') });
+  await p.waitForSelector('#modal-root .modal'); await p.click('#modal-root .btn.primary');
+  ok('CSV en Windows-1252 (Excel) : accents lus correctement', await world(() => S.metrics.items[0].readings.length === 1 && S.metrics.items[0].readings[0].note === 'après la campagne' && S.metrics.items[0].readings[0].value === 41.5));
+  // Guillemet jamais fermé : la fin du fichier n'est pas avalée en silence
+  const uq = await p.evaluate(() => { const r = metCsvPlan('indicateur;date;valeur;note\nRétention;2026-11-01;3;"Lancement\nRétention;2026-11-02;4;'); return { add: r.add.length, sk: r.skipped.map(x => x.reason) }; });
+  ok('CSV : guillemet non fermé signalé, ligne concernée ignorée', uq.add === 0 && uq.sk.some(x => /guillemet/.test(x)), JSON.stringify(uq));
+  // Noms uniques au chargement, release supprimée modifiable
+  const dn = await world(() => { loadState({ version: 2, metrics: { items: [{ id: 'a', name: 'Adoption', persp: 'value' }, { id: 'b', name: 'adoption ', persp: 'tech' }, { id: 'c', name: 'Usage', persp: 'value', scope: { type: 'release', key: 'zz' } }], decisions: [], calc: {} } }); return S.metrics.items.map(x => x.id); });
+  ok('Noms uniques au chargement (sans tenir compte de la casse)', JSON.stringify(dn) === '["a","c"]', JSON.stringify(dn));
+  await world(() => { go('pilot'); });
+  await p.click('#met-c [data-act="met-edit-item"]');
+  ok('Release supprimée : l’indicateur reste modifiable sans le rattacher ailleurs', await world(() => $('#mi-key').selectedOptions[0].textContent.includes('Release supprimée')));
+  await p.fill('#mi-threshold', '5'); await p.click('#modal-root .btn.primary');
+  ok('Modifier un indicateur dont la release a disparu : enregistré', await world(() => S.metrics.items.find(x => x.id === 'c').threshold === 5 && S.metrics.items.find(x => x.id === 'c').scope.key === 'zz'));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

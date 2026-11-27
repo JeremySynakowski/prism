@@ -1115,3 +1115,4 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .met-readings .bd-table { margin: 6px 0; width: 100%; } .met-readings .bd-table th, .met-readings .bd-table td { padding: 3px 6px; text-align: left; overflow-wrap: anywhere; }
 .met-cmp-pick { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0; } .met-cmp-pick label { display: grid; gap: 2px; font-size: var(--t-sm); min-width: 0; flex: 1 1 260px; } .met-cmp-pick select { width: 100%; }
 .met-cmp { width: 100%; } .met-cmp th, .met-cmp td { text-align: left; vertical-align: top; padding: 6px 10px; overflow-wrap: anywhere; } .met-cmp thead th { font-weight: 600; }
+#mi-impactrow[hidden], #mi-keyrow[hidden] { display: none; }

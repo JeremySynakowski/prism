@@ -13,7 +13,7 @@
 - Nouveau fichier `js/indicateurs.js` après `pilotage.js` ; nouvelle suite `pilotage-saisie` dans `UI_SUITES`. `README.md`, `Lisez-moi.txt`, `CLAUDE.md` à jour.
 
 ## Modèle
-`S.metrics.items[]` : `{ id, name (≤ 80), persp ('value'|'tech'|'team'|'predict'), unit (≤ 20), dir ('up'|'down'), question (≤ 200), target, threshold (nombres ou null), scope: { type: 'product'|'epic'|'release', key }, impact (booléen, scope epic seulement : l'indicateur d'impact de cette Epic, un seul par Epic), readings: [{ date, value, note (≤ 300) }] (triés par date, une par jour, 500 au plus), archived (booléen), created (AAAA-MM-JJ) }`. 100 indicateurs au plus.
+`S.metrics.items[]` : `{ id, name (≤ 80), persp ('value'|'tech'|'team'|'predict'), unit (≤ 20), dir ('up'|'down'), question (≤ 200), target, threshold (nombres ou null), scope: { type: 'product'|'epic'|'release', key }, impact (booléen, scope epic seulement : l'indicateur d'impact de cette Epic, un seul par Epic), readings: [{ date, value, note (≤ 300) }] (triés par date, une par jour, 1 000 au plus : au-delà, saisie et import sont refusés), archived (booléen), created (AAAA-MM-JJ) }`. 100 indicateurs au plus.
 
 ## Tâches (chacune : test rouge, code, test vert, commit)
 1. **Modèle** — `metClean` contrôle les items (`metItemClean`) ; tests dans `tests/ui/pilotage-saisie.test.js`.
