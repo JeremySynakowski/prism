@@ -871,7 +871,7 @@ STORY MAP
 DISCOVERY
 - Une fiche = une hypothèse, suivie dans deux onglets de la fiche, d'après
   la Test Card et la Learning Card de Strategyzer. « + Nouvelle fiche »
-  crée une fiche avec sa Test Card vide ; la saisie est enregistrée au fil
+  crée une fiche sans Test Card (« + Écrire la Test Card » la crée) ; la saisie est enregistrée au fil
   de la frappe. Un titre (l'opportunité) et un statut (à explorer, en
   test, validée, abandonnée) sont en haut de la fiche, avec le bouton
   « Découper ».

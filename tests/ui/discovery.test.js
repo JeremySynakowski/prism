@@ -71,7 +71,8 @@ const log = readLog;
   ok('Préparer le ticket : la clé Jira du ticket Feature s’y trouve', (await p.textContent('#disc-prep')).includes('Clé Jira du ticket Feature') && !(await p.textContent('#disc-ctx')).includes('Clé Jira'));
 
   // 2. Saisie de la fiche
-  ok('Nouvelle fiche : contexte replié, Test Card ouverte', await p.evaluate(() => !$('#disc-ctx').open) && (await pathOn()).includes('Tester') && await p.locator('#disc-panel-test').isVisible());
+  ok('Nouvelle fiche : contexte replié, invitation à écrire la Test Card', await p.evaluate(() => !$('#disc-ctx').open) && (await pathOn()).includes('Tester') && await p.locator('#disc-nocard').isVisible());
+  await p.locator('[data-act="disc-hyp-add"]').click();   // la fiche neuve n'a pas de Test Card : on l'écrit
   await p.fill('[data-disc="title"]', 'Paiement fractionné');
   ok('Le titre se met à jour dans la liste pendant la frappe', (await p.textContent('.disc-list')).includes('Paiement fractionné'));
   await openCtx();
@@ -277,7 +278,10 @@ const log = readLog;
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', 'Badge vérifié');
   s = await st();
-  ok('Nouvelle fiche : une seule hypothèse, vide, prête à remplir', s.discovery[0].hypotheses.length === 1 && s.discovery[0].hypotheses[0].text === '' && s.discovery[0].hypotheses[0].verdict === 'open'
+  ok('Nouvelle fiche : aucune Test Card créée, une invitation à l’écrire', s.discovery[0].hypotheses.length === 0 && await p.locator('#disc-nocard').count() === 1 && await p.locator('.disc-tabs').count() === 0);
+  await p.locator('[data-act="disc-hyp-add"]').click();
+  s = await st();
+  ok('« Écrire la Test Card » : une seule hypothèse, vide, prête à remplir', s.discovery[0].hypotheses.length === 1 && s.discovery[0].hypotheses[0].text === '' && s.discovery[0].hypotheses[0].verdict === 'open'
     && s.discovery[0].hypotheses[0].cost === '' && s.discovery[0].hypotheses[0].name === '' && s.discovery[0].hypotheses[0].owner === '' && s.discovery[0].hypotheses[0].metric === '' && s.discovery[0].hypotheses[0].learnedOn === '');
   const tabsTxt = (await p.locator('.disc-tabs [role="tab"]').allTextContents()).map(t => t.trim());
   ok('Deux onglets « 1 · Test Card » et « 2 · Learning Card » (role tablist), ouverte sur la Test Card', tabsTxt.join('|') === '1 · Test Card|2 · Learning Card' && (await p.getAttribute('.disc-tabs', 'role')) === 'tablist'
@@ -375,6 +379,7 @@ const log = readLog;
   // Alertes d'un test : lancé sans critère, fin passée sans verdict
   await p.locator('[data-act="disc-new"]').first().click();
   await p.fill('[data-disc="title"]', 'Livraison express');
+  await p.locator('[data-act="disc-hyp-add"]').click();
   await p.fill('[data-hyp="text"]', 'les clients paieront 5 € pour être livrés le lendemain');
   await p.fill('[data-hyp="start"]', '2026-10-01'); await p.locator('[data-hyp="start"]').blur();
   ok('Test lancé sans critère de réussite : alerte', (await p.textContent('#disc-panel-test .disc-hyp-alerts')).includes('sans critère de réussite') && (await p.textContent('.disc-item.on .chips')).includes('Test en cours'));
