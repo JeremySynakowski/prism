@@ -46,6 +46,8 @@ while ($true) {
     }
     switch -Regex ($path) {
         '^/rest/api/3/myself$' { Reply $ctx 200 '{"displayName":"Jérémy Test","accountId":"acc-1"}' }
+        '^/rest/api/3/status$' { Reply $ctx 200 '[{"id":"1","name":"À faire","statusCategory":{"key":"new"}},{"id":"2","name":"En cours","statusCategory":{"key":"indeterminate"}},{"id":"3","name":"Terminé","statusCategory":{"key":"done"}}]' }
+        '^/rest/api/3/issue/PAY-10/changelog$' { Reply $ctx 200 '{"startAt":0,"maxResults":100,"total":1,"isLast":true,"values":[{"created":"2026-03-02T09:00:00.000+0100","author":{"displayName":"Camille"},"items":[{"field":"status","fromString":"À faire","toString":"En cours"}]}]}' }
         '^/rest/api/[23]/serverInfo$' { Reply $ctx 200 ('{"baseUrl":"' + $base + '","version":"1001.0.0"}') }
         '^/rest/api/[23]/issue/PAY-10$' {
             $issue = [ordered]@{ key = 'PAY-10'; fields = [ordered]@{

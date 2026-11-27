@@ -52,7 +52,7 @@ const DB = {
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], invClosed: [], scrum: { plans: [], reviews: [] }, todo: { items: [], auto: {} }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], invClosed: [], scrum: { plans: [], reviews: [] }, metrics: { items: [], decisions: [], calc: {} }, todo: { items: [], auto: {} }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -70,10 +70,12 @@ function loadState(st) {
     S.interviews = itwClean(S.interviews);
     S.invClosed = ivcClean(S.invClosed);
     S.scrum = scrumClean(S.scrum);
+    S.metrics = metClean(S.metrics);
     S.todo = todoClean(S.todo);
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     S.settings.prep = prepClean(S.settings.prep);
+    S.settings.pilotage = pilotClean(S.settings.pilotage);
     S.settings.forecast = fcClean(S.settings.forecast);   // vélocité moyenne saisie ; reprend l'ancienne fourchette basse / haute (prevision.js)
     S.relMigrated = st.relMigrated === true;
     relLoad();   // releases : forme contrôlée, reprise des anciens jalons et dates (prevision.js)
@@ -146,6 +148,35 @@ function scrumClean(v) {
         .map(f => ({ id: f.id, text: f.text.slice(0, 1000), kind: ['idea', 'prio', 'note'].includes(f.kind) ? f.kind : 'note', key: str(f.key, 40) })),
       validatedAt: str(r.validatedAt, 40), reopenedAt: str(r.reopenedAt, 40) }));
   return { plans, reviews };
+}
+/* Pilotage (onglet Pilotage) : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
+   items : indicateurs saisis (étape 2, laissés tels quels s'ils sont bien formés) ; decisions : [{ id, metricId, scope, date, verdict, note }],
+   verdict : persist (persévérer), pivot ou stop (arrêter) ; une décision dont l'indicateur n'existe plus est conservée (affichée « indicateur disparu ») ;
+   calc : réglages des indicateurs calculés { identifiant: { target, threshold, hidden } } (les valeurs ne sont jamais stockées). */
+function metClean(v) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
+  const seen = new Set();
+  const items = (o(v) && Array.isArray(v.items) ? v.items : []).filter(x => o(x) && typeof x.id === 'string' && x.id && !seen.has(x.id) && seen.add(x.id));
+  const seenD = new Set();
+  const decisions = (o(v) && Array.isArray(v.decisions) ? v.decisions : []).filter(d => o(d) && typeof d.id === 'string' && d.id && typeof d.metricId === 'string' && d.metricId
+    && ['persist', 'pivot', 'stop'].includes(d.verdict) && !seenD.has(d.id) && seenD.add(d.id))
+    .map(d => ({ id: d.id.slice(0, 64), metricId: d.metricId.slice(0, 64), scope: o(d.scope) ? { type: str(d.scope.type, 20), key: str(d.scope.key, 40) } : null,
+      date: isDate(d.date) ? d.date : '', verdict: d.verdict, note: str(d.note, 4000) }));
+  const calc = {};
+  if (o(v) && o(v.calc)) Object.keys(v.calc).slice(0, 100).forEach(k => {
+    const c = v.calc[k]; if (!o(c)) return;
+    calc[k.slice(0, 64)] = { target: num(c.target), threshold: num(c.threshold), hidden: c.hidden === true };
+  });
+  return { items, decisions, calc };
+}
+// Réglages du pilotage : fenêtre 30 à 365 jours, 20 statuts de départ de 80 caractères au plus, motif de « Bug » (expression régulière valide)
+function pilotClean(v) {
+  const d = DEFAULT_SETTINGS.pilotage, o = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const w = num(o.win);
+  let re = typeof o.bugRe === 'string' && o.bugRe.trim() ? o.bugRe.trim().slice(0, 200) : d.bugRe;
+  try { new RegExp(re, 'i'); } catch { re = d.bugRe; }
+  return { win: w === null ? d.win : Math.min(365, Math.max(30, Math.round(w))),
+    startStatuses: (Array.isArray(o.startStatuses) ? o.startStatuses : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 80)).slice(0, 20), bugRe: re };
 }
 /* Liste « À faire » de l'Accueil : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
    items : [{ id, text, due, week, key, done, created }] ; due : échéance (AAAA-MM-JJ) ou '' (sans date) ; week : échéance

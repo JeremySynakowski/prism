@@ -35,6 +35,8 @@ const DEFAULT_SETTINGS = {
   // sprints terminés pris en compte, vélocité moyenne saisie (`vel`, points par sprint ; anciennes saisies basse / haute reprises par fcClean), durée d'un sprint si Jira ne la donne pas, dates prévues saisies par périmètre
   forecast: { show: false, source: 'auto', sprints: 3, vel: null, weeks: 2, targets: {} },
   storymap: { act: null, step: null, levels: null, filter: '', showDone: true, simple: false, folded: [] },   // levels : 2 ou 3 niveaux (null = selon la hiérarchie Jira) ; folded : releases pliées ('' = backlog)
+  // Pilotage (onglet Pilotage) : fenêtre des indicateurs de flux en jours (30 à 365), statuts de départ du cycle time (vide : première entrée en cours dans Jira), motif des types « Bug »
+  pilotage: { win: 90, startStatuses: [], bugRe: 'bug|anomalie|défaut|incident' },
   ai: { enabled: false, provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free' },
 };
 const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP', date: '', delivered: '' }, { id: uid(), name: 'Release 2', date: '', delivered: '' }, { id: uid(), name: 'Release 3', date: '', delivered: '' }];
