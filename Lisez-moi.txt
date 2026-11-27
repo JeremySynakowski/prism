@@ -65,6 +65,19 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    garde que des dates et des noms de statut, jamais le nom d'une personne :
    ces mesures sont collectives. Un ticket dont l'historique est illisible est
    signalé (« N tickets sans historique lisible ») et la lecture continue.
+   Pilotage : l'onglet « Pilotage » (entre les menus et Documents) répond à
+   « où en est le produit ? » en quatre zones : valeur, technique, équipe /
+   flux, prévisibilité. Chaque carte donne une valeur, sa tendance, la question
+   à laquelle elle sert et deux liens : « Régler » (une cible et un seuil : la
+   carte dit alors « Dans la cible », « À surveiller » ou « Hors seuil ») et
+   « Masquer ». Pour l'équipe : débit par sprint, lead time et cycle time
+   (médiane et 85 % des tickets, en jours ouvrés, avec un nuage ticket par
+   ticket), travail en cours, stabilité de la vélocité, engagé contre livré.
+   Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
+   insuffisantes » plutôt que d'afficher un chiffre fragile. Fenêtre, statuts
+   de départ et noms de « Bug » se règlent dans Réglages > Pilotage. Ces
+   mesures sont collectives : n'en tirez jamais de comparaison entre
+   personnes, ni d'objectif de vélocité.
    Synchronisation automatique : onglet Jira, section « Synchronisation
    avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
    15 ou 30 minutes, toutes les heures ou toutes les 2 heures) et cochez

@@ -189,3 +189,38 @@ function metSave(id) {
   if (t !== null && h !== null && (m.dir === 'down' ? t > h : t < h)) return toast(m.dir === 'down' ? 'La cible doit être meilleure que le seuil : elle ne peut pas dépasser le plafond.' : 'La cible doit être meilleure que le seuil : elle ne peut pas être sous le plancher.', 'err');
   MET_UI.edit = null; metSet(id, { target: t, threshold: h });
 }
+
+/* ---------------- Réglages du pilotage (onglet Réglages) ---------------- */
+// Statuts proposés comme début du travail : ceux des tickets lus et de leur historique, plus ceux déjà choisis
+function pilStatuses() {
+  const set = new Set(S.settings.pilotage.startStatuses);
+  Object.values(S.issues).forEach(i => { if (i.subtask || (i.level || 0) !== 0) return; if (i.status) set.add(i.status); (Array.isArray(i.hist) ? i.hist : []).forEach(h => h[2] && set.add(h[2])); });
+  return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+function pilotSettingsHTML() {
+  const c = S.settings.pilotage, wins = [...new Set([30, 60, 90, 180, 365, c.win])].sort((a, b) => a - b), names = pilStatuses();
+  return `<section class="panel" id="pilot-settings">
+    <h2>Pilotage</h2>
+    <p class="sub">Réglages de l’onglet Pilotage : fenêtre des mesures de flux, types « Bug » et début du travail pour le cycle time.</p>
+    <div class="grid3">
+      <div><label class="f" for="pil-win">Fenêtre des indicateurs de flux</label>
+        <select id="pil-win" class="f-input" data-pil="win">${wins.map(w => `<option value="${w}"${w === c.win ? ' selected' : ''}>${w} derniers jours</option>`).join('')}</select></div>
+      <div><label class="f" for="pil-bug">Types « Bug » (noms séparés par |)</label>
+        <input id="pil-bug" class="f-input" data-pil="bugRe" value="${esc(c.bugRe)}"><p class="muted">Utile si votre Jira est en français : bug|anomalie|défaut|incident.</p></div>
+      <div><fieldset class="pil-fs"><legend class="f">Statuts de départ du cycle time (facultatif)</legend>
+        ${names.length ? names.map(n => `<label class="chk"><input type="checkbox" data-pilst="${esc(n)}"${c.startStatuses.includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('') : '<p class="muted">Les statuts apparaissent après la lecture de Jira.</p>'}
+        <p class="muted">Sans choix, le travail commence à la première entrée d’un statut « en cours » dans Jira.</p></fieldset></div>
+    </div></section>`;
+}
+function pilChange(el) {
+  const d = el.dataset, cur = S.settings.pilotage;
+  if (d.pil === 'win') S.settings.pilotage = pilotClean({ ...cur, win: +el.value });
+  else if (d.pil === 'bugRe') {
+    try { new RegExp(el.value, 'i'); } catch { toast('Motif invalide : saisissez des noms séparés par |, par exemple bug|anomalie', 'err'); render(); return; }
+    S.settings.pilotage = pilotClean({ ...cur, bugRe: el.value });
+  } else if (d.pilst !== undefined) {
+    const set = new Set(cur.startStatuses); if (el.checked) set.add(d.pilst); else set.delete(d.pilst);
+    S.settings.pilotage = pilotClean({ ...cur, startStatuses: [...set] });
+  }
+  save(); render();
+}

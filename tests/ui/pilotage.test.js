@@ -137,6 +137,27 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Aucun débordement horizontal à 1366 px', await (async () => { await p.setViewportSize({ width: 1366, height: 900 }); return p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth); })());
   ok('Aucune requête Jira ni IA depuis l’onglet', !(await readLog()).some(l => l.p.startsWith('/jira/') || l.p.startsWith('/api/invest') || l.p === '/api/jira/wsjf'));
 
+  // ---- Tâche 7 : réglages du pilotage
+  await p.setViewportSize({ width: 1500, height: 1000 });
+  await seed();
+  await p.evaluate(() => { S.issues['T-a'].hist.splice(1, 0, ['2026-10-07', 'indeterminate', 'En revue']); invalidateModel(); go('settings'); });
+  ok('Réglages : section Pilotage (fenêtre, noms de bug, statuts de départ)', await p.locator('#pilot-settings #pil-win').count() === 1 && await p.locator('#pilot-settings #pil-bug').count() === 1
+    && JSON.stringify(await p.$$eval('#pilot-settings [data-pilst]', l => l.map(x => x.dataset.pilst))) === '["En cours","En revue","Terminé"]');
+  await p.check('#pilot-settings [data-pilst="En revue"]');
+  const sr = await p.evaluate(() => ({ st: S.settings.pilotage.startStatuses, start: cycleStart(S.issues['T-a']), pts: flowStats(90).cycle.pts.length }));
+  ok('Statut de départ choisi : enregistré, le début du cycle time change', JSON.stringify(sr.st) === '["En revue"]' && sr.start === '2026-10-07' && sr.pts === 1, JSON.stringify(sr));
+  await p.uncheck('#pilot-settings [data-pilst="En revue"]');
+  ok('Statut de départ retiré : retour à la première entrée en cours', await p.evaluate(() => S.settings.pilotage.startStatuses.length === 0 && cycleStart(S.issues['T-a']) === '2026-10-05'));
+  await p.selectOption('#pil-win', '30');
+  ok('Fenêtre à 30 jours : enregistrée, utilisée par les indicateurs', await p.evaluate(() => S.settings.pilotage.win === 30 && flowIssues(S.settings.pilotage.win).length === 8));
+  await p.evaluate(() => go('pilot'));
+  ok('Carte lead time : « sur 30 jours »', (await p.textContent('#met-lead')).includes('sur 30 jours'));
+  await p.evaluate(() => go('settings'));
+  await p.fill('#pil-bug', '('); await p.locator('#pil-bug').blur();
+  ok('Motif de bug invalide refusé avec un message', await p.evaluate(() => S.settings.pilotage.bugRe === 'bug|anomalie|défaut|incident') && /invalide/i.test(await p.textContent('#toast')));
+  await p.fill('#pil-bug', 'bug|panne'); await p.locator('#pil-bug').blur();
+  ok('Motif de bug valide enregistré', await p.evaluate(() => S.settings.pilotage.bugRe === 'bug|panne'));
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

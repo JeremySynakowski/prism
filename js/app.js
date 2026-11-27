@@ -317,6 +317,7 @@ document.addEventListener('change', async e => {
   }
   if (d.hdays) { S.settings.health.oldDays = Math.max(1, Math.round(+el.value) || 90); save(); render(); return; }
   if (d.prep) { const v = +String(el.value).replace(',', '.'); S.settings.prep = prepClean(Object.assign({}, S.settings.prep, { [d.prep]: v })); save(); render(); return; }
+  if (d.pil || d.pilst !== undefined) { pilChange(el); return; }
   if (d.hsprints) { S.settings.health.sprints = Math.max(1, Math.round(+el.value) || 2); save(); render(); return; }
   if (d.syncevery) { S.settings.sync.every = +el.value; save(); paintSync(); toast('Réglage enregistré', 'ok'); return; }
   if (d.wsjfopt) { S.settings.wsjf[d.wsjfopt] = el.checked; save(); render(); return; }
