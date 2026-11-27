@@ -45,6 +45,10 @@ const metDelay = (key, label) => c => {
     sub: `85 % en ${d.p85} j · ${plural(n, 'ticket')} sur ${c.win} jours${key === 'cycle' && d.excluded ? ` · ${d.excluded} sans début lu` : ''}` };
 };
 
+// Releases clôturées avec une date prévue : { k (jours ouvrés entre la date prévue et la livraison, positif : en retard), at }, de la plus ancienne à la plus récente
+function metRelGaps() {
+  return S.slices.filter(r => relClosed(r) && isDate(relDate(r))).map(r => ({ k: workDays(relDate(r), r.delivered), at: r.delivered })).sort((a, b) => a.at.localeCompare(b.at));
+}
 /* Registre : { id (stable, jamais réutilisé), persp, label, unit, dir, question, compute(ctx, scope?) → { value, num, series, sub } | null } */
 const MET_CALC = [
   { id: 'throughput', persp: 'team', label: 'Débit par sprint', unit: 'tickets', dir: 'up', question: 'Quel volume le rythme de l’équipe permet-il de prévoir ?',
@@ -116,6 +120,14 @@ const MET_CALC = [
       const n = healthReport().keys.size, t = ordered().filter(i => !i.subtask).length;
       return { value: String(n), num: n, series: null, sub: `ticket${n > 1 ? 's' : ''} à corriger sur ${t} (règles de l’onglet Réglages)` };
     } },
+  { id: 'date-gap', persp: 'predict', label: 'Écart de date des releases', unit: 'jours ouvrés', dir: 'down', question: 'Les dates annoncées aux parties prenantes sont-elles tenables ?',
+    compute() { const g = metRelGaps(); if (g.length < 3) return null;
+      const med = percentile(g.map(x => x.k), 50);
+      return { value: (med > 0 ? '+' : '') + med + ' j', num: med, series: g.map(x => x.k), sub: `écart médian en jours ouvrés, positif : en retard · ${g.length} releases livrées` }; } },
+  { id: 'on-time', persp: 'predict', label: 'Releases livrées à l’heure', unit: '%', dir: 'up', question: 'Peut-on s’engager sur une date de release ?',
+    compute() { const g = metRelGaps(); if (g.length < 3) return null;
+      const n = g.filter(x => x.k <= 0).length, pct = Math.round(n / g.length * 100);
+      return { value: pct + ' %', num: pct, series: null, sub: `${n} sur ${g.length} releases livrées à la date prévue ou avant` }; } },
 ];
 // Cartes d'une perspective : { ...définition, res (résultat ou null : données insuffisantes), setting, state } ; masquées exclues sauf withHidden
 function metCards(persp, withHidden = false) {

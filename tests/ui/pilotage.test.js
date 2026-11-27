@@ -191,6 +191,20 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await world(() => { loadState({ version: 2 }); });
   ok('Sans ticket : indicateurs techniques vides', await world(() => metCards('tech').every(c => c.res === null)));
 
+  // ---- Tâche 9 : prévisibilité des releases
+  const rel0 = await world(() => {
+    loadState({ version: 2 });
+    S.slices = [{ id: 'r1', name: 'R1', date: '2026-09-10', delivered: '2026-09-14' }, { id: 'r2', name: 'R2', date: '2026-09-30', delivered: '2026-09-30' }, { id: 'r3', name: 'R3', date: '2026-10-16', delivered: '2026-10-15' },
+      { id: 'r4', name: 'R4', date: '', delivered: '2026-10-20' }, { id: 'r5', name: 'R5', date: '2026-12-01', delivered: '' }];
+    return ['date-gap', 'on-time'].map(id => { const c = metCards('predict').find(x => x.id === id); return c && c.res && { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub }; });
+  });
+  ok('Écart de date : médiane en jours ouvrés, une valeur par release livrée (sans date prévue ignorée)', rel0[0] && rel0[0].v === '0 j' && JSON.stringify(rel0[0].s) === '[2,0,-1]' && /3 releases/.test(rel0[0].sub), JSON.stringify(rel0[0]));
+  ok('Livrées à l’heure : 2 sur 3, date prévue ou avant', rel0[1] && rel0[1].v === '67 %' && /2 sur 3/.test(rel0[1].sub), JSON.stringify(rel0[1]));
+  const rel1 = await world(() => { S.slices = S.slices.slice(0, 2); invalidateModel(); return metCards('predict').map(c => c.res); });
+  ok('Moins de 3 releases livrées : données insuffisantes', rel1.every(r => r === null));
+  const rel2 = await world(() => { S.slices = [{ id: 'a', name: 'A', date: '2026-09-10', delivered: '2026-09-09' }, { id: 'b', name: 'B', date: '2026-09-10', delivered: '2026-09-08' }, { id: 'c', name: 'C', date: '2026-09-10', delivered: '2026-09-10' }]; invalidateModel(); return metCards('predict').find(c => c.id === 'date-gap').res.value; });
+  ok('Avance : écart négatif sans signe plus', rel2 === '-1 j', rel2);
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
