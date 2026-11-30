@@ -66,7 +66,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
 
   // ---- Tâche 5 : registre d'indicateurs de flux
   const ids = await p.evaluate(() => MET_CALC.filter(m => m.persp === 'team').map(m => m.id));
-  ok('Registre : identifiants stables de l’équipe / flux', ['throughput', 'size', 'lead', 'cycle', 'wip', 'wip-age', 'vel-stab', 'commit-done'].every(k => ids.includes(k)), ids.join(','));
+  ok('Registre : identifiants stables de l’équipe / flux', ['throughput', 'size', 'flow-time', 'lead', 'cycle', 'wip', 'wip-age', 'vel-stab', 'commit-done'].every(k => ids.includes(k)), ids.join(','));
   ok('Registre : chaque indicateur a une question de décision', await p.evaluate(() => MET_CALC.every(m => m.question && m.label && ['value', 'tech', 'team', 'predict'].includes(m.persp) && ['up', 'down'].includes(m.dir))));
   const stt = await p.evaluate(() => { const c = n => ({ dir: 'down', num: n }), s = { target: 5, threshold: 8 }; return [metState(c(4), s), metState(c(6), s), metState(c(9), s), metState(c(4), {}), metState({ dir: 'up', num: 12 }, { target: 10, threshold: 6 }), metState({ dir: 'up', num: 7 }, { target: 10, threshold: 6 }), metState({ dir: 'up', num: 3 }, { target: 10, threshold: 6 }), metState({ dir: 'down', num: null }, s)]; });
   ok('metState : ok / alerte / mauvais selon la cible et le seuil, vide sans seuil ni mesure', JSON.stringify(stt) === '["ok","warn","bad","","ok","warn","bad",""]', JSON.stringify(stt));
@@ -96,6 +96,26 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Taille moyenne : sans estimation « données insuffisantes », puis moyenne des tickets terminés estimés', sz.none === null && sz.few === '5,3 pts' && sz.v === '5,3 pts', JSON.stringify(sz));
   ok('Taille moyenne : sous-texte court sur deux lignes (85e percentile et médiane, puis backlog à faire)', sz.sub === '85 % des tickets font 8 pts ou moins (médiane 5)' && sz.sub2 === 'Backlog à faire : 5,5 pts en moyenne · 1 terminé sans estimation', sz.sub + ' / ' + sz.sub2);
   ok('Taille moyenne : cible 5 / seuil 8 → à surveiller', sz.st === 'warn', sz.st);
+  const ft = await p.evaluate(() => {
+    const mk = (key, o) => { S.issues[key] = { key, summary: key, type: 'Story', level: 0, subtask: false, cat: 'done', status: 'Terminé', parent: '', created: '2026-09-01', resolved: '', ...o }; S.order.push(key); };
+    const card = () => metCards('team').find(c => c.id === 'flow-time');
+    // 3 Features (plus l'Epic E-1 du jeu de départ) terminées : début = première story passée en cours (la plus ancienne de ses enfants), clôture Jira = résolution de la Feature
+    [['F-1', '2026-10-05', '2026-10-30'], ['F-2', '2026-10-12', '2026-10-28'], ['F-3', '2026-10-19', '2026-11-02']].forEach(([k, st, end], n) => {
+      mk(k, { level: 1, type: 'Feature', resolved: end });
+      mk('FS-' + n + 'a', { parent: k, resolved: end, hist: [[st, 'indeterminate', 'En cours'], [end, 'done', 'Terminé']] });
+      mk('FS-' + n + 'b', { parent: k, resolved: end, hist: [[addDays(st, 3), 'indeterminate', 'En cours'], [end, 'done', 'Terminé']] });
+    });
+    mk('F-4', { level: 1, type: 'Feature', resolved: '2026-11-03' }); mk('FS-4', { parent: 'F-4', resolved: '2026-11-03', hist: [] });
+    mk('F-old', { level: 1, type: 'Feature', resolved: '2026-05-01' }); mk('F-open', { level: 1, type: 'Feature', cat: 'indeterminate', resolved: '' });
+    invalidateModel();
+    const f = flowTimeStats(90), r = card().res;
+    S.issues['F-1'].resolved = '2026-10-01'; invalidateModel(); const bad = flowTimeStats(90);
+    return { n: f.n, unknown: f.unknown, days: f.pts.map(x => [x.key, x.days]), exp: [workDays('2026-10-12', '2026-10-28'), workDays('2026-10-05', '2026-10-30'), workDays('2026-10-05', '2026-10-30'), workDays('2026-10-19', '2026-11-02')], p50: f.p50, v: r.value, sub: r.sub, sub2: r.sub2, badN: bad.n, badUnknown: bad.unknown };
+  });
+  ok('Flow time : Epics / Features terminées dans la fenêtre, début = premier ticket passé en cours, sans début lisible écartée', ft.n === 4 && ft.unknown === 1 && JSON.stringify(ft.days.map(x => x[1])) === JSON.stringify(ft.exp) && ft.days.map(x => x[0]).join() === 'F-2,E-1,F-1,F-3', JSON.stringify(ft));
+  ok('Flow time : médiane en jours ouvrés, 85e percentile et Features sans début en sous-texte', ft.v === ft.p50 + ' j' && /85 % des Epics \/ Features en \d+ j ou moins · 4 terminées en 90 jours/.test(ft.sub) && ft.sub2 === '1 autre sans début lisible', ft.v + ' / ' + ft.sub + ' / ' + ft.sub2);
+  ok('Flow time : sous le minimum, la carte dit pourquoi (Features sans début lisible)', await p.evaluate(() => { S.settings.pilotage.minSmall = 5; invalidateModel(); const c = metCards('team').find(x => x.id === 'flow-time'); S.settings.pilotage.minSmall = 3; invalidateModel(); return c.res === null && /sans début de travail lisible/.test(c.why); }));
+  ok('Flow time : clôture avant le début du travail = dates contradictoires, écartée', ft.badN === 3 && ft.badUnknown === 2, JSON.stringify([ft.badN, ft.badUnknown]));
   ok('Carte débit : 1 ticket par sprint sur 3 sprints', cards.throughput && cards.throughput.n === 1 && cards.throughput.s.length === 3, JSON.stringify(cards.throughput));
   ok('Carte débit : « 1 ticket / sprint » au singulier', cards.throughput.v === '1 ticket / sprint', cards.throughput.v);
   const tp = await p.evaluate(() => {
@@ -111,7 +131,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Débit : par défaut les Stories seulement ; types choisis : sous-tâches (celle sans sprint suit son parent), puis mélange', tp.base === '1 ticket / sprint' && tp.sub === '2 tickets / sprint' && /types comptés : Sous-tâche/.test(tp.subTxt) && tp.both === '3 tickets / sprint', JSON.stringify(tp));
   await p.evaluate(() => { go('pilot'); });
   await p.click('#met-throughput [data-act="met-set"]');
-  ok('Régler le débit : liste des types de ticket lus', (await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype))).join() === 'Epic,Sous-tâche,Story', await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype).join()));
+  ok('Régler le débit : liste des types de ticket lus', (await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype))).join() === 'Epic,Feature,Sous-tâche,Story', await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype).join()));
   await p.check('#met-types-throughput [data-mtype="Sous-tâche"]'); await p.click('#met-throughput [data-act="met-save"]');
   ok('Régler le débit : types enregistrés et carte recalculée', await p.evaluate(() => JSON.stringify(S.metrics.calc.throughput.types) === '["Sous-tâche"]') && (await p.textContent('#met-throughput')).includes('2 tickets / sprint'));
   await p.evaluate(() => { S.metrics.calc.throughput.types = []; save(); render(); });
@@ -152,7 +172,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // Aide : une fiche par indicateur calculé, repères et réglage de cible / seuil ; lien « Repères » sur chaque carte
   await p.evaluate(() => { go('pilot'); });
   const hp = await p.evaluate(() => { const t = metHelpSections().map(x => x[1]).join(' | '), all = metHelpSections().map(x => x[2]).join(' '); return { t, labels: MET_CALC.map(m => [m.label, all.includes('<h4>' + m.label + ' ')]).filter(x => !x[1]).map(x => x[0]), groups: [...new Set(metHelpSections().map(x => x[3]))].join('|'), n: (all.match(/Repères habituels/g) || []).length, cs: (all.match(/Cible et seuil/g) || []).length }; });
-  ok('Aide : chaque indicateur calculé a sa fiche', hp.labels.length === 0 && hp.n === 17 && hp.cs === 17, JSON.stringify(hp.labels) + ' ' + hp.n);
+  ok('Aide : chaque indicateur calculé a sa fiche', hp.labels.length === 0 && hp.n === 18 && hp.cs === 18, JSON.stringify(hp.labels) + ' ' + hp.n);
   ok('Aide : sections regroupées, section « Fixer une cible et un seuil »', hp.groups === 'Bien démarrer|Les indicateurs calculés|Aller plus loin' && /Fixer une cible et un seuil/.test(hp.t), hp.t);
   await p.click('#met-lead [data-act="met-help"]');
   ok('Carte : « Repères » ouvre l’aide sur la zone de l’indicateur', await p.locator('#met-help-p-team:not([hidden])').count() === 1 && (await p.textContent('#met-help-p-team')).includes('Repères habituels'));

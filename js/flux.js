@@ -138,6 +138,21 @@ function wipStart(i) {
   let k = h.length; while (k > 0 && on(h[k - 1])) k--;
   return k < h.length ? h[k][0] : '';
 }
+// Début du travail d'une Epic / Feature : le premier de ses tickets (stories, bugs, tâches, à tous les niveaux sous elle) passé en cours ; '' si aucun
+// n'a d'historique lisible (l'historique des statuts n'est lu que pour les tickets, pas pour les Epics elles-mêmes)
+const featureStart = i => leaves(i.key).map(cycleStart).filter(isDate).sort()[0] || '';
+// Flow time : jours ouvrés du début du travail à la clôture Jira, des Epics / Features terminées dans les `win` derniers jours
+// { n, unknown (terminées sans début lisible ou aux dates contradictoires), p50, p85, pts: [{ key, day (clôture), days }] } trié par clôture ; null sans aucune
+function flowTimeStats(win) {
+  const from = addDays(todayS(), -win), pts = []; let unknown = 0;
+  ordered().filter(i => !i.subtask && i.level >= 1 && i.cat === 'done' && isDate(i.resolved) && i.resolved >= from).forEach(i => {
+    const a = featureStart(i);
+    if (a && i.resolved >= a) pts.push({ key: i.key, day: i.resolved, days: workDays(a, i.resolved) }); else unknown++;
+  });
+  pts.sort((x, y) => x.day.localeCompare(y.day) || x.key.localeCompare(y.key));
+  const d = pts.map(x => x.days);
+  return { n: pts.length, unknown, p50: percentile(d, 50), p85: percentile(d, 85), pts };
+}
 // Travail en cours : { n, ages (jours calendaires depuis l'entrée dans la période de travail actuelle ; jamais la création : un ticket
 // sans début lisible n'est pas compté), unknown (tickets sans début lisible), p85 }
 function wipStats() {
