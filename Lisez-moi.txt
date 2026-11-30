@@ -217,7 +217,9 @@ mode édition montre la disposition telle que vous la verrez. Ctrl + Z
 annule, Ctrl + Y rétablit (boutons « Annuler » et « Rétablir »), jusqu'à
 « Terminer ». Le menu « Préréglages » propose des dispositions prêtes à
 l'emploi (Par défaut, Pilotage d'équipe, Sprint, Discovery, Releases et
-prévisibilité), après confirmation. Un composant peut aussi passer en
+prévisibilité), après confirmation. Dans le même menu, « Mes dashboards »
+enregistre la disposition actuelle sous un nom (20 au plus) : vous
+pouvez ensuite l'appliquer, la renommer ou la supprimer. Un composant peut aussi passer en
 tuile (compacte) ou en carte (large) d'un clic, et être retiré ; un
 composant ajouté apparaît dans la fenêtre, mis en évidence.
 « Ajouter un composant » ouvre le catalogue, avec une recherche ;

@@ -360,7 +360,7 @@ function homeFlow(items) {
 const homeLayout = () => S.home.layout ? S.home.layout.map(e => ({ ...e })) : homeFlow(HOME_DEFAULT.map(id => ({ id, size: HOME_STATIC.get(id).def })));
 // Disposition telle qu'affichée (hauteurs mesurées comprises), point de départ de tout geste
 const homeBase = () => homePack(homeLayout(), null, HOME_UI.eff);
-const homeSet = layout => { S.home = layout ? { layout, u: HOME_UNIT } : { layout: null }; };
+const homeSet = layout => { const saved = S.home.saved; S.home = layout ? { layout, u: HOME_UNIT } : { layout: null }; if (saved && saved.length) S.home.saved = saved; };
 const homeLabel = id => { const w = homeWidget(id); return w ? w.label : 'Composant introuvable'; };
 const homeGeo = e => `colonne ${e.x + 1}, ligne ${(e.ly ?? e.y) + 1}, largeur ${e.w}, hauteur ${homeEh(e)}`;
 const homeCell = e => `grid-column:${e.x + 1} / span ${e.w};grid-row:${e.y + 1} / span ${homeEh(e)};--n:${homeEh(e)}`;
@@ -450,8 +450,17 @@ const homePresetLayout = p => p.items ? homeClean({ u: HOME_UNIT, layout: p.item
 function homePresetPanel() {
   const li = HOME_PRESETS.map(p => `<li><div><b>${esc(p.label)}</b><p class="muted">${esc(p.desc)}</p></div>
     <button type="button" class="btn small" data-act="hw-preset" data-id="${esc(p.id)}" aria-label="Appliquer le préréglage « ${esc(p.label)} »">Appliquer</button></li>`).join('');
+  const sv = (S.home.saved || []).map(d => `<li><div><b>${esc(d.name)}</b></div>
+    <span class="home-saved-acts"><button type="button" class="btn small" data-act="hw-saved-apply" data-id="${esc(d.id)}" aria-label="Appliquer le dashboard « ${esc(d.name)} »">Appliquer</button>
+    <button type="button" class="btn small quiet" data-act="hw-saved-ren" data-id="${esc(d.id)}" aria-label="Renommer le dashboard « ${esc(d.name)} »">Renommer</button>
+    <button type="button" class="btn small quiet" data-act="hw-saved-del" data-id="${esc(d.id)}" aria-label="Supprimer le dashboard « ${esc(d.name)} »">Supprimer</button></span></li>`).join('');
+  const full = (S.home.saved || []).length >= HOME_SAVED_MAX;
   return `<div class="home-add home-pre" id="home-presets"><p class="muted">Remplace la disposition actuelle par une disposition prête à l’emploi. Rien n’est perdu : Ctrl + Z (ou « Annuler ») revient en arrière.</p>
-    <ul class="home-add-list home-pre-list">${li}</ul></div>`;
+    <ul class="home-add-list home-pre-list">${li}</ul>
+    <h4 id="home-saved-h">Mes dashboards</h4>
+    <p class="muted">Enregistrez la disposition actuelle sous un nom pour la retrouver plus tard (elle est comprise dans les sauvegardes et la synchronisation entre postes).</p>
+    ${sv ? `<ul class="home-add-list home-pre-list" id="home-saved" aria-labelledby="home-saved-h">${sv}</ul>` : '<p class="muted" id="home-saved-none">Aucun dashboard enregistré.</p>'}
+    <button type="button" class="btn small primary" id="hw-save" data-act="hw-save"${full ? ' disabled' : ''}>Enregistrer la disposition actuelle…</button>${full ? `<p class="muted">Limite de ${HOME_SAVED_MAX} dashboards atteinte : supprimez-en un.</p>` : ''}</div>`;
 }
 function homeTools(lay) {
   if (!HOME_UI.edit) return `<div class="home-tools"><button type="button" class="btn small quiet" id="hw-edit" data-act="hw-edit">${ico('edit')} Personnaliser l’Accueil</button></div>`;
@@ -634,6 +643,53 @@ async function homePreset(id) {
   if (!await confirmBox(`Appliquer le préréglage « ${p.label} » ?\nVotre disposition actuelle (composants, places et tailles) sera remplacée. Ctrl + Z (ou « Annuler ») la rétablit.`)) return;
   homePush(); homeSet(homePresetLayout(p)); HOME_UI.pre = false; save(); render(); homeSay(`Préréglage « ${p.label} » appliqué`);
   const f = $('#hw-pre-btn') || $('#home-edit-h'); if (f) f.focus();
+}
+
+// Dashboards enregistrés (S.home.saved) : nom demandé dans une fenêtre, jamais d'appel à Jira ni à l'IA
+function homeNameBox(title, init) {
+  return new Promise(res => {
+    let done = false;
+    const m = modal(title, `<label for="hw-name">Nom du dashboard</label><input type="text" id="hw-name" maxlength="60" value="${esc(init)}" style="width:100%">`, [
+      { label: 'Annuler', act: () => { done = true; res(null); } },
+      { label: 'Enregistrer', cls: 'primary', act: () => { const v = $('#hw-name', m).value.trim(); if (!v) { $('#hw-name', m).focus(); return false; } done = true; res(v); } },
+    ], () => { if (!done) res(null); });
+    const i = $('#hw-name', m); i.focus(); i.select();
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('footer .primary', m).click(); } });
+  });
+}
+const homeSavedNameTaken = (n, but) => (S.home.saved || []).some(d => d.id !== but && d.name.toLowerCase() === n.toLowerCase());
+async function homeSave() {
+  const list = S.home.saved || [];
+  if (list.length >= HOME_SAVED_MAX) return toast(`Limite de ${HOME_SAVED_MAX} dashboards atteinte : supprimez-en un`, 'err');
+  const name = await homeNameBox('Enregistrer le dashboard', '');
+  if (!name) return;
+  if (homeSavedNameTaken(name)) return toast('Un dashboard porte déjà ce nom', 'err');
+  const id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  S.home.saved = [...list, { id, name: name.slice(0, 60), layout: S.home.layout ? S.home.layout.map(e => ({ ...e })) : null, at: new Date().toISOString() }];
+  save(); render(); homeSay(`Dashboard « ${name} » enregistré`);
+  const f = $('#hw-save'); if (f) f.focus();
+}
+async function homeSavedApply(id) {
+  const d = (S.home.saved || []).find(x => x.id === id);
+  if (!d) return;
+  if (!await confirmBox(`Appliquer le dashboard « ${d.name} » ?\nVotre disposition actuelle sera remplacée (pensez à l’enregistrer d’abord si besoin). Ctrl + Z (ou « Annuler ») la rétablit.`)) return;
+  homePush(); homeSet(d.layout ? homeClean({ u: HOME_UNIT, layout: d.layout }).layout : null); HOME_UI.pre = false; save(); render(); homeSay(`Dashboard « ${d.name} » appliqué`);
+  const f = $('#hw-pre-btn') || $('#home-edit-h'); if (f) f.focus();
+}
+async function homeSavedRename(id) {
+  const d = (S.home.saved || []).find(x => x.id === id);
+  if (!d) return;
+  const name = await homeNameBox('Renommer le dashboard', d.name);
+  if (!name || name === d.name) return;
+  if (homeSavedNameTaken(name, id)) return toast('Un dashboard porte déjà ce nom', 'err');
+  d.name = name.slice(0, 60); save(); render(); homeSay(`Dashboard renommé « ${d.name} »`);
+}
+async function homeSavedDelete(id) {
+  const d = (S.home.saved || []).find(x => x.id === id);
+  if (!d || !await confirmBox(`Supprimer le dashboard « ${d.name} » ?\nLa disposition actuelle de l’Accueil n’est pas modifiée.`)) return;
+  const rest = S.home.saved.filter(x => x.id !== id);
+  if (rest.length) S.home.saved = rest; else delete S.home.saved;
+  save(); render(); homeSay(`Dashboard « ${d.name} » supprimé`);
 }
 
 /* Clavier (équivalent du glisser-déposer) : sur un composant sélectionné en édition, les flèches le déplacent d'une case (Ctrl : 3 colonnes ou
