@@ -449,7 +449,6 @@ function metHelpSections() {
     ['saisis', 'Vos propres indicateurs', `<p>« + Indicateur » crée un indicateur que Prism ne peut pas calculer : adoption, usage, satisfaction (NPS, CSAT), rétention, valeur métier, incidents, disponibilité… Partez d’un modèle ou d’un indicateur libre, avec son unité, son sens (plus haut ou plus bas est mieux), sa question de décision, une cible et un seuil facultatifs.</p>
       <ul class="disc-help-ul"><li><b>Portée</b> : le produit, une Epic / Feature du backlog lu ou une release.</li>
       <li><b>Relever</b> : une date, une valeur, une note. Un relevé par jour : saisir une date déjà relevée remplace la valeur.</li>
-      <li><b>CSV</b> : « Importer un CSV… » lit un fichier indicateur;date;valeur;note (aperçu avant import, aucun indicateur créé) ; « Exporter les relevés » donne le même format. Le fichier reste dans cette page.</li>
       <li><b>Archiver</b> garde les relevés sans afficher la carte ; « Modifier » permet aussi de supprimer.</li>
       <li>La cible et le seuil suivent les mêmes règles que ci-dessus. Pour l’adoption ou l’usage, fixez-les d’après votre premier relevé plutôt que d’après le chiffre d’une autre entreprise.</li></ul>`, G3],
     ['comparer', 'Comparer deux Epics et mesurer l’impact', `<p><b>Comparer deux Epics</b> met côte à côte le WSJF prévu, l’avancement, les délais du périmètre (3 tickets terminés au moins) et les indicateurs rattachés. Aucun classement automatique : vous décidez.</p>
@@ -470,7 +469,7 @@ function viewPilotage() {
   const seg = metSeg(), all = metAllCards(), hidden = seg === 'tools' ? [] : MET_CALC.filter(m => metSetting(m.id).hidden && (seg === 'syn' || m.persp === seg));
   const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
   const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
-  const panel = seg === 'syn' ? metSynthHTML(all) : seg === 'tools' ? metCompareHTML() + metImpactHTML() + metCsvHTML() : metZoneHTML(MET_PERSP.find(x => x[0] === seg), all[seg]);
+  const panel = seg === 'syn' ? metSynthHTML(all) : seg === 'tools' ? metCompareHTML() + metImpactHTML() : metZoneHTML(MET_PERSP.find(x => x[0] === seg), all[seg]);
   return `${head}<div id="pilot">${metSegsHTML(all, seg)}${note}
     <div id="met-panel" role="tabpanel" aria-labelledby="met-seg-${seg}" tabindex="0">${back}${panel}${seg === 'tools' ? '' : metArchivedHTML(seg === 'syn' ? '' : seg)}</div></div>`;
 }

@@ -107,7 +107,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    prioritaire, avec son rang) au dernier relevé de l'indicateur d'impact de
    chaque Epic et en tire une lecture (« Pari gagné », « À revoir »,
    « Meilleure que prévu »…, dès 3 Epics livrées notées). Comparer deux Epics,
-   les Epics livrées et les relevés en lot sont dans le segment Outils.
+   les Epics livrées sont dans le segment Outils.
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
    insuffisantes » plutôt que d'afficher un chiffre fragile. Ces minimums, la
    fenêtre, les statuts de départ et les noms de « Bug » se règlent dans
