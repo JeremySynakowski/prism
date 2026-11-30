@@ -122,7 +122,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Très prioritaire et dans la cible : « Pari gagné »', /Pari gagné/.test(await row('Paiement mobile')) && /70 %/.test(await row('Paiement mobile')) && /cible ≥ 50 %/.test(await row('Paiement mobile')) && /28\/10\/2026/.test(await row('Paiement mobile')));
   ok('Très prioritaire et hors seuil : « À revoir : très prioritaire, peu d’effet », avec l’état en texte', /À revoir : très prioritaire, peu d’effet/.test(await row('Parrainage')) && /Hors seuil/.test(await row('Parrainage')));
   ok('Peu prioritaire et dans la cible : « Meilleure que prévu »', /Meilleure que prévu/.test(await row('Raccourcis clavier')));
-  ok('Priorité moyenne ou résultat à surveiller : « Sans écart notable »', /Sans écart notable/.test(await row('Thème sombre')));
+  ok('Résultat à surveiller (entre la cible et le seuil) : « Pas encore tranché : cible non atteinte », jamais « Sans écart notable »', /Pas encore tranché : cible non atteinte/.test(await row('Thème sombre')) && !/Sans écart notable/.test(await row('Thème sombre')));
   ok('Indicateur sans relevé : « À mesurer »', /À mesurer/.test(await row('Alertes')) && /aucun relevé/.test(await row('Alertes')));
   ok('Chaque lecture est une puce en texte (jamais la couleur seule)', await p.locator('#met-impact tbody .met-chip').count() >= 5 && (await p.$$eval('#met-impact tbody td:last-child .met-chip', l => l.every(x => x.textContent.trim().length > 3))));
   ok('Résumé : « Sur 6 Epics livrées, 4 ont un impact mesuré : 1 pari gagné, 1 à revoir, 1 meilleure que prévu, 1 sans verdict. »', /Sur 6 Epics livrées, 4 ont un impact mesuré : 1 pari gagné, 1 à revoir, 1 meilleure que prévu, 1 sans verdict\./.test(imp), imp);
