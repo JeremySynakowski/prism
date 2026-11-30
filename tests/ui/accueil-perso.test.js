@@ -184,7 +184,11 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Déposé sur un autre composant : il prend la place, l’autre est poussé vers le bas, aucun chevauchement', await geo('kpi-next') === '0,5,3,5' && parseInt((await geo('wsjf')).split(',')[1]) >= 10 && !(await overlaps()), await geo('kpi-next') + ' | ' + await geo('wsjf'));
   await dragTo('kpi-sprint', 0, 40);
   ok('Déposé loin sous le reste : il reste exactement là où on le pose (placement libre, aucun compactage)', parseInt((await geo('kpi-sprint')).split(',')[1]) >= 38 && (await geo('kpi-sprint')).startsWith('0,') && !(await overlaps()), await geo('kpi-sprint'));
-  // Redimensionnement par la poignée du coin bas droit
+  // Redimensionnement par la poignée du coin bas droit. Le dépôt à la ligne 40 a fait défiler la page : on remonte en haut avant de viser la
+  // poignée, sinon elle se trouve dans la zone de défilement automatique (près du bandeau), la page défile pendant le geste et la hauteur
+  // obtenue dépend de la vitesse de la machine (4 × 7, 4 × 8 ou 4 × 9 au lieu de 4 × 10).
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await p.waitForFunction(() => scrollY === 0 && !document.querySelector('#view .hw-drag'));
   const before = (await geo('milestones')).split(',').map(Number);
   const hr = await p.$eval('[data-hw="milestones"] .hw-rz-se', x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   const colStep = await p.evaluate(() => { const c = homeCells(); return c.cols.s[1] - c.cols.s[0]; }), rowStep = await p.evaluate(() => { const c = homeCells(); return c.rows.s[1] - c.rows.s[0]; });
