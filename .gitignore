@@ -14,3 +14,6 @@ tests/ui/.deps/
 
 # Copies de travail des agents Claude Code
 .claude/worktrees/
+
+# Fichiers de travail des assistants (journaux, diffs)
+.superpowers/
