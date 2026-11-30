@@ -328,14 +328,15 @@ function metZoneHTML([persp, title], cards) {
 // Synthèse : une ligne par perspective (compteur d'états, mesures clés, bouton pour ouvrir son tableau de bord)
 function metSynthHTML(all) {
   const row = ([persp, title]) => {
-    const cards = all[persp], k = metCounts(cards), keys = MET_KEY[persp].map(id => cards.find(c => c.id === id)).filter(Boolean);
+    const cards = all[persp], k = metCounts(cards), flag = cards.filter(c => c.res && (c.state === 'bad' || c.state === 'warn')).sort((a, b) => (a.state === 'bad' ? 0 : 1) - (b.state === 'bad' ? 0 : 1)),
+      keys = flag.length ? flag : MET_KEY[persp].map(id => cards.find(c => c.id === id)).filter(Boolean);
     const li = c => `<li><span class="met-k-l">${esc(c.label)}</span> <span>${c.res ? `<b class="met-k-v">${esc(c.res.value)}</b>${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}` : '<span class="muted">Données insuffisantes</span>'}</span></li>`;
     return `<div class="met-syn-row ${metWorst(k)}" data-persp="${persp}">
       <div class="met-syn-h"><h4>${esc(title)}</h4><p class="met-counts">${metCountHTML(k)}</p></div>
       <ul class="met-syn-k">${keys.length ? keys.map(li).join('') : '<li class="muted">Aucune mesure clé affichée</li>'}</ul>
       <button type="button" class="btn small" data-act="met-seg" data-seg="${persp}" aria-label="${esc('Ouvrir ' + title)}">Ouvrir</button></div>`;
   };
-  return `<section class="panel met-syn" id="met-syn"><h3>Vue d’ensemble</h3><p class="muted met-syn-sub">L’état de chaque perspective d’un coup d’œil, avec ses mesures clés. « Ouvrir » affiche toutes ses mesures.</p>${MET_PERSP.map(row).join('')}</section>`;
+  return `<section class="panel met-syn" id="met-syn"><h3>Vue d’ensemble</h3><p class="muted met-syn-sub">L’état de chaque perspective d’un coup d’œil, avec en priorité ses mesures hors seuil ou à surveiller, sinon ses mesures clés. « Ouvrir » affiche toutes ses mesures.</p>${MET_PERSP.map(row).join('')}</section>`;
 }
 // Barre de segments (onglets) : un seul tableau de bord visible à la fois ; flèches gauche / droite, Début et Fin les parcourent
 function metSegsHTML(all, cur) {
