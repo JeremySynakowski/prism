@@ -189,9 +189,14 @@ rangés en cascade : release, puis Epic / Feature, puis ses stories.
 Personnaliser l'Accueil : le bouton « Personnaliser l'Accueil » (sous le
 message d'accueil) ouvre un mode d'édition. Chaque composant (la liste
 « À faire », les tuiles et cartes d'origine, tous les indicateurs de
-Pilotage et vos propres indicateurs) peut être déplacé en le glissant par
-sa poignée, ou avec « Monter » / « Descendre » au clavier, affiché en
-tuile (compacte) ou en carte (large) quand les deux existent, et retiré.
+Pilotage et vos propres indicateurs) se place exactement où vous voulez
+sur une grille : glissez-le à la case de votre choix (un cadre montre où il
+arrivera) et tirez son coin en bas à droite pour le redimensionner. Au
+clavier : Tab jusqu'au composant, les flèches le déplacent d'une case,
+Maj + flèches le redimensionnent. Les autres composants s'écartent sans
+jamais se chevaucher, et il ne reste pas de ligne vide. Un composant peut
+aussi passer en tuile (compacte) ou en carte (large) d'un clic, et être
+retiré.
 « Ajouter un composant » ouvre le catalogue, avec une recherche ;
 « Rétablir l'Accueil par défaut » (après confirmation) revient à
 l'Accueil d'origine. Tout est enregistré à chaque action ; « Terminer »

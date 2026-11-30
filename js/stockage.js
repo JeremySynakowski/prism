@@ -47,7 +47,7 @@ const DB = {
     S.scrum : événements de sprint menés par le PO ; plans : préparation du sprint planning par nom de sprint (planning.js) ;
               reviews : sprint review par nom de sprint (review.js)
     S.todo : liste « À faire » de l'Accueil, personnelle (afaire.js) ; forme contrôlée par todoClean
-    S.home : disposition de l'Accueil, { layout: [{ id, size }] | null } (null : disposition par défaut) ; forme contrôlée par homeClean (accueil.js)
+    S.home : disposition de l'Accueil, { layout: [{ id, x, y, w, h }] | null } (grille de 12 colonnes ; null : disposition par défaut) ; forme contrôlée par homeClean (accueil.js)
     Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
     rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
 let S;
@@ -224,16 +224,18 @@ function todoClean(v) {
   });
   return { items, auto };
 }
-/* Disposition de l'Accueil (accueil.js) : { layout: [{ id, size }] | null }. null : disposition par défaut. id : identifiant stable
-   d'un composant (jamais renommé) ; un id inconnu (indicateur supprimé) est conservé, ignoré à l'affichage ; doublons refusés ;
-   size : 'tile' ou 'card', sinon la taille par défaut du composant ; 60 composants au plus. Aucun contenu Jira dedans. */
+/* Disposition de l'Accueil (accueil.js) : { layout: [{ id, x, y, w, h }] | null }. null : disposition par défaut. Grille de 12 colonnes :
+   x colonne de départ (0 à 11), y ligne de départ, w largeur (1 à 12), h hauteur minimale en lignes (1 à HOME_HMAX) ; valeurs hors bornes
+   recadrées, chevauchements corrigés (homePack), jamais de composant hors grille. id : identifiant stable d'un composant (jamais renommé) ;
+   un id inconnu (indicateur supprimé) est conservé, ignoré à l'affichage ; doublons refusés ; 60 composants au plus. Ancienne forme
+   { id, size: 'tile' | 'card' } (sans géométrie) : convertie en x/y/w/h en reproduisant le rangement d'alors (homeFlow). Aucun contenu Jira. */
 const HOME_MAX = 60;
 function homeClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), seen = new Set();
   if (!o(v) || !Array.isArray(v.layout)) return { layout: null };
-  const layout = v.layout.filter(x => o(x) && typeof x.id === 'string' && /^[\w:.-]{1,100}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id))
-    .slice(0, HOME_MAX).map(x => ({ id: x.id, size: homeSizeOk(x.id, x.size) }));
-  return { layout };
+  const l = v.layout.filter(x => o(x) && typeof x.id === 'string' && /^[\w:.-]{1,100}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id)).slice(0, HOME_MAX);
+  if (!l.every(x => ['x', 'y', 'w', 'h'].every(k => Number.isFinite(x[k])))) return { layout: homeFlow(l.map(x => ({ id: x.id, size: homeSizeOk(x.id, x.size) }))) };
+  return { layout: homePack(l.map(x => ({ id: x.id, x: Math.round(x.x), y: Math.round(x.y), w: Math.round(x.w), h: Math.round(x.h) }))) };
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est

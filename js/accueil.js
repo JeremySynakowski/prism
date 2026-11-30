@@ -217,8 +217,8 @@ function homeDiscovery() {
 }
 
 /* =====================================================================
-   Accueil personnalisable : le PO choisit les composants affichés, leur ordre et leur taille (S.home.layout, voir stockage.js ;
-   null : disposition par défaut, celle de HOME_DEFAULT). Registre HOME_WIDGETS : { id (stable, jamais renommé), group, label, desc,
+   Accueil personnalisable : le PO choisit les composants affichés et les place où il veut sur une grille de 12 colonnes
+   (S.home.layout = [{ id, x, y, w, h }], voir stockage.js ; null : disposition par défaut, celle de HOME_DEFAULT rangée par homeFlow). Registre HOME_WIDGETS : { id (stable, jamais renommé), group, label, desc,
    sizes ('tile' : tuile compacte, 'card' : carte large), def (taille par défaut), jira (exige le backlog lu), wide (occupe toute la
    largeur), render(size, ctx) → HTML ('' : rien à montrer) }. Un composant par indicateur calculé de Pilotage (id « met:… », généré
    depuis MET_CALC) et un par indicateur saisi non archivé (id « item:… »). Lecture seule : aucun appel à Jira.
@@ -272,14 +272,67 @@ function homeWidget(id) {
   return it ? { id, group: 'mine', label: it.name, desc: it.question || 'Indicateur saisi dans Pilotage.', sizes: ['tile', 'card'], def: 'tile', render: s => homeMet(metItemCard(it), s, id) } : null;
 }
 const homeCatalog = () => [...HOME_WIDGETS, ...S.metrics.items.filter(x => !x.archived).map(x => homeWidget('item:' + x.id))];
-// Taille valable d'un composant (sinon sa taille par défaut ; 'card' pour un composant inconnu)
+// Taille d'une ancienne disposition { id, size } (sinon la taille par défaut du composant ; 'card' pour un composant inconnu)
 function homeSizeOk(id, size) {
   const w = homeWidget(id);
   if (!w) return size === 'tile' ? 'tile' : 'card';
   return w.sizes.includes(size) ? size : w.def;
 }
-const homeLayout = () => (S.home.layout || HOME_DEFAULT.map(id => ({ id, size: HOME_STATIC.get(id).def }))).map(x => ({ id: x.id, size: x.size }));
+/* Grille de 12 colonnes pour tous les composants : { id, x, y, w, h } (colonne de départ 0 à 11, ligne de départ, largeur en colonnes,
+   hauteur en lignes). « Tuile » et « carte » ne sont que des tailles par défaut et des préréglages : un composant qui sait les deux
+   (sizes) est rendu en tuile quand il occupe 4 colonnes ou moins, en carte au-delà. Hauteur de ligne : HOME_ROW px au moins, la ligne
+   s'étire au contenu (jamais de contenu coupé) : h est donc une hauteur minimale. Aucun chevauchement (homePack). */
+const HOME_COLS = 12, HOME_ROW = 64, HOME_HMAX = 24, HOME_YMAX = 400, HOME_TILE_MAX = 4;
+const homeClamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+// Dimensions [largeur, hauteur] d'un composant à sa taille par défaut ou préréglée
+function homeDims(id, size) {
+  const w = homeWidget(id);
+  if (w && w.wide) return [HOME_COLS, 3];
+  if (size === 'tile') return [3, 2];
+  return w && w.sizes.length > 1 ? [6, 3] : [4, 4];
+}
+const homeSizeOf = (e, w) => w && w.sizes.length < 2 ? w.sizes[0] : e.w <= HOME_TILE_MAX ? 'tile' : 'card';
+const homeHit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/* Fait tenir la disposition sans chevauchement : le composant « pin » (celui qu'on vient de déplacer ou de redimensionner) garde sa
+   place, les autres sont poussés vers le bas s'ils le gênent, puis tout remonte (compactage vertical, jamais de ligne vide). Les bornes
+   sont recadrées : jamais de composant hors de la grille. Rend une nouvelle liste triée par ligne puis par colonne. */
+function homePack(lay, pin) {
+  const fit = e => { const w = homeClamp(e.w, 1, HOME_COLS), h = homeClamp(e.h, 1, HOME_HMAX); return { id: e.id, x: homeClamp(e.x, 0, HOME_COLS - w), y: homeClamp(e.y, 0, HOME_YMAX), w, h }; };
+  const all = lay.map(fit), at = new Map(all.map((e, i) => [e, i])), cmp = (a, b) => a.y - b.y || a.x - b.x || at.get(a) - at.get(b);
+  const placed = all.filter(e => e.id === pin);
+  all.filter(e => e.id !== pin).sort(cmp).forEach(e => { while (placed.some(p => homeHit(e, p))) e.y++; placed.push(e); });
+  const out = [];
+  placed.sort(cmp).forEach(e => { while (e.y > 0 && !out.some(p => homeHit({ ...e, y: e.y - 1 }, p))) e.y--; out.push(e); });
+  return out.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+/* Range des composants { id, size } à la suite, comme l'ancien Accueil : les tuiles côte à côte (3 colonnes chacune, réparties sur la
+   largeur à partir de 5), les cartes 3 par ligne (2 pour un indicateur en carte), un composant « large » (À faire) seul sur sa ligne. */
+function homeFlow(items) {
+  const out = [], kind = it => { const w = homeWidget(it.id); return w && w.wide ? 'wide' : it.size; };
+  let y = 0, i = 0;
+  while (i < items.length) {
+    const k = kind(items[i]); let j = i;
+    while (j < items.length && kind(items[j]) === k) j++;
+    const run = items.slice(i, j); i = j;
+    if (k === 'wide') run.forEach(it => { const [w, h] = homeDims(it.id, 'card'); out.push({ id: it.id, x: 0, y, w, h }); y += h; });
+    else if (k === 'tile') {
+      for (let a = 0; a < run.length; a += 6) {
+        const ch = run.slice(a, a + 6), n = ch.length; let x = 0;
+        ch.forEach((it, m) => { const w = n === 5 ? [2, 2, 3, 3, 2][m] : n > 5 ? Math.floor(HOME_COLS / n) + (m < HOME_COLS % n ? 1 : 0) : 3; out.push({ id: it.id, x, y, w, h: 2 }); x += w; });
+        y += 2;
+      }
+    } else {
+      let x = 0, rh = 0;
+      run.forEach(it => { const [w, h] = homeDims(it.id, 'card'); if (x + w > HOME_COLS) { y += rh; x = 0; rh = 0; } out.push({ id: it.id, x, y, w, h }); x += w; rh = Math.max(rh, h); });
+      y += rh;
+    }
+  }
+  return out;
+}
+const homeLayout = () => S.home.layout ? S.home.layout.map(e => ({ ...e })) : homeFlow(HOME_DEFAULT.map(id => ({ id, size: HOME_STATIC.get(id).def })));
 const homeLabel = id => { const w = homeWidget(id); return w ? w.label : 'Composant introuvable'; };
+const homeGeo = e => `colonne ${e.x + 1}, ligne ${e.y + 1}, largeur ${e.w}, hauteur ${e.h}`;
+const homeCell = e => `grid-column:${e.x + 1} / span ${e.w};grid-row:${e.y + 1} / span ${e.h}`;
 
 /* ----------------------------- Rendu ----------------------------- */
 function homeCtx(jira) {
@@ -291,39 +344,18 @@ function homeCtx(jira) {
   if (jira) { ctx.r = sprintReport(); ctx.h = healthReport(); }
   return ctx;
 }
-// Un composant en édition : poignée, monter / descendre, taille, retirer ; son contenu n'est plus actif
-function homeEditBox(e, w, html, pos, total, jira) {
-  const lbl = w ? w.label : 'Composant introuvable', both = w && w.sizes.length > 1, other = e.size === 'tile' ? 'card' : 'tile';
+
+// Un composant en édition : cadre déplaçable (souris ou flèches), poignée de redimensionnement, préréglage de taille, retrait ; son contenu n'est plus actif
+function homeEditBox(e, w, html, jira) {
+  const lbl = w ? w.label : 'Composant introuvable', size = homeSizeOf(e, w), other = size === 'tile' ? 'card' : 'tile', both = w && w.sizes.length > 1;
   const id = esc(e.id), q = esc(`« ${lbl} »`);
   const empty = !w ? '<p class="muted">Cet indicateur n’existe plus (supprimé ou archivé dans Pilotage). Retirez-le ; s’il est rétabli dans Pilotage, il reviendra ici tant que vous le gardez.</p>'
     : !jira && w.jira ? '<p class="muted">S’affichera après la lecture du backlog Jira.</p>' : '<p class="muted">Rien à montrer pour l’instant : ce composant apparaît quand il y a quelque chose à afficher.</p>';
-  return `<div class="hw hw-${e.size}${w && w.wide ? ' hw-wide' : ''}${w ? '' : ' hw-lost'}" data-hw="${id}" draggable="true" tabindex="-1" role="group" aria-label="${esc(`${lbl}, ${HOME_SIZE[e.size].toLowerCase()}, position ${pos} sur ${total}`)}">
+  return `<div class="hw hw-${size}${w && w.wide ? ' hw-wide' : ''}${w ? '' : ' hw-lost'}" data-hw="${id}" style="${homeCell(e)}" tabindex="0" role="group" aria-describedby="hw-help" aria-label="${esc(`${lbl}, ${homeGeo(e)}`)}">
     <div class="hw-bar"><span class="hw-grip" aria-hidden="true" title="Glisser pour déplacer">${ico('grip')}</span><b class="hw-name">${esc(lbl)}</b>
-      <button type="button" class="btn small quiet" data-act="hw-move" data-id="${id}" data-dir="-1" title="Monter" aria-label="Monter ${q}"${pos === 1 ? ' aria-disabled="true"' : ''}>${ico('up')}<span class="hw-t"> Monter</span></button>
-      <button type="button" class="btn small quiet" data-act="hw-move" data-id="${id}" data-dir="1" title="Descendre" aria-label="Descendre ${q}"${pos === total ? ' aria-disabled="true"' : ''}>${ico('down')}<span class="hw-t"> Descendre</span></button>
       ${both ? `<button type="button" class="btn small quiet" data-act="hw-size" data-id="${id}" aria-label="Afficher ${q} en ${HOME_SIZE[other].toLowerCase()}">En ${HOME_SIZE[other].toLowerCase()}</button>` : ''}
       <button type="button" class="btn small quiet" data-act="hw-del" data-id="${id}" title="Retirer" aria-label="Retirer ${q} de l’Accueil">${ico('x')}<span class="hw-t"> Retirer</span></button></div>
-    <div class="hw-body" inert>${html || empty}</div></div>`;
-}
-// Les composants dans l'ordre choisi ; les séquences consécutives de même taille partagent une grille (jamais de réordonnancement)
-function homeBody(lay, ctx, edit, jira, skipFirst) {
-  const runs = [];
-  lay.forEach((e, n) => {
-    if (skipFirst && n === 0) return;
-    const w = homeWidget(e.id);
-    if (!w && !edit) return;
-    let html = w && (jira || !w.jira) ? w.render(e.size, ctx) : '';
-    if (!html && !edit) return;
-    if (edit) html = homeEditBox(e, w, html, n + 1, lay.length, jira);
-    const kind = w && w.wide ? 'wide' : e.size, last = runs[runs.length - 1];
-    if (last && last.kind === kind && kind !== 'wide') last.html.push(html); else runs.push({ kind, html: [html] });
-  });
-  let tiles = 0;
-  return runs.map(r => {
-    if (r.kind === 'wide') return r.html.map(h => `<div class="home-wide">${h}</div>`).join('');
-    if (r.kind === 'tile') return `<div class="home-kpis${r.html.length < 5 ? ' few' : ''}"${tiles++ ? '' : ' id="home-kpis"'}>${r.html.join('')}</div>`;
-    return `<div class="home-grid${r.html.length < 3 ? ' few' : ''}">${r.html.join('')}</div>`;
-  }).join('');
+    <div class="hw-body" inert>${html || empty}</div><span class="hw-resize" aria-hidden="true" title="Tirer pour redimensionner"></span></div>`;
 }
 function homeAddPanel(lay) {
   const used = new Set(lay.map(e => e.id)), cat = homeCatalog(), q = HOME_UI.q.trim().toLowerCase();
@@ -354,32 +386,47 @@ function homeTools(lay) {
   if (!HOME_UI.edit) return `<div class="home-tools"><button type="button" class="btn small quiet" id="hw-edit" data-act="hw-edit">${ico('edit')} Personnaliser l’Accueil</button></div>`;
   return `<section class="panel home-edit" id="home-edit" aria-labelledby="home-edit-h">
     <div class="home-edit-top"><div><h3 id="home-edit-h" tabindex="-1">Personnaliser l’Accueil</h3>
-      <p class="muted">Glissez un composant par sa poignée, ou utilisez « Monter » et « Descendre ». Chaque modification est enregistrée aussitôt.</p></div>
+      <p class="muted" id="hw-help">Glissez un composant pour le placer où vous voulez et tirez son coin en bas à droite pour le redimensionner. Au clavier : Tab jusqu’au composant, puis les flèches pour le déplacer d’une case et Maj + flèches pour le redimensionner. Les autres composants s’écartent, sans jamais se chevaucher. Chaque modification est enregistrée aussitôt.</p></div>
       <div class="home-edit-acts"><button type="button" class="btn small primary" id="hw-add-btn" data-act="hw-add-open" aria-expanded="${HOME_UI.add}" aria-controls="home-add">Ajouter un composant</button>
         <button type="button" class="btn small" data-act="hw-reset">Rétablir l’Accueil par défaut</button>
         <button type="button" class="btn small" id="hw-done" data-act="hw-done">Terminer</button></div></div>
     ${HOME_UI.add ? homeAddPanel(lay) : ''}</section>`;
 }
+
 function viewHome() {
   const jira = S.order.length > 0, edit = HOME_UI.edit, custom = !!S.home.layout, lay = homeLayout();
-  const ctx = homeCtx(jira), inHead = !edit && lay.length > 0 && lay[0].id === 'todo';
+  const ctx = homeCtx(jira);
   // Sans backlog lu et sans personnalisation : l'Accueil d'origine (invitation à lire Jira, puis la Discovery)
   if (!jira && !custom && !edit) return `${homeHello(null)}${homeTools(lay)}<section class="panel">${needJira()}</section>${homeDiscovery()}`;
+  const rows = lay.map(e => { const w = homeWidget(e.id); return { e, w, html: w && (jira || !w.jira) ? w.render(homeSizeOf(e, w), ctx) : '' }; });
+  let shown = rows, inHead = false;
+  if (!edit) {
+    // Les composants sans contenu (pas de sprint en cours, par exemple) ne laissent pas de trou : la disposition est recalculée sans eux
+    const arrange = l => (custom ? homePack(l.map(r => r.e)) : homeFlow(l.map(r => ({ id: r.e.id, size: homeSizeOf(r.e, r.w) }))))
+      .map(e => ({ ...l.find(r => r.e.id === e.id), e }));
+    const vis = rows.filter(r => r.html), f0 = arrange(vis)[0];
+    shown = arrange(vis);
+    // « À faire » en haut à gauche sur toute la largeur : dans le bandeau d'accueil, comme avant
+    if (f0 && f0.e.id === 'todo' && f0.e.x === 0 && f0.e.y === 0 && f0.e.w === HOME_COLS) { inHead = true; shown = arrange(vis.filter(r => r.e.id !== 'todo')); }
+  }
+  const cells = shown.map(r => edit ? homeEditBox(r.e, r.w, r.html, jira) : `<div class="hc" data-hc="${esc(r.e.id)}" style="${homeCell(r.e)}">${r.html}</div>`).join('');
   const empty = !lay.length ? `<section class="panel home-empty" id="home-empty"><p>Votre Accueil est vide.</p>${edit ? '' : `<p class="muted">Ajoutez les composants dont vous avez besoin, ou rétablissez l’Accueil par défaut.</p>
     <p><button type="button" class="btn small primary" data-act="hw-edit-add">Ajouter un composant</button> <button type="button" class="btn small" data-act="hw-reset">Rétablir l’Accueil par défaut</button></p>`}</section>` : '';
-  return `${homeHello(ctx.r, inHead)}${homeTools(lay)}${jira ? '' : `<section class="panel">${needJira()}</section>`}${homeBody(lay, ctx, edit, jira, inHead)}${empty}${edit && lay.length ? '<div class="hw-end" id="hw-end">Déposer ici pour placer à la fin</div>' : ''}`;
+  return `${homeHello(ctx.r, inHead)}${homeTools(lay)}${jira ? '' : `<section class="panel">${needJira()}</section>`}${cells ? `<div class="home-board${edit ? ' editing' : ''}" id="home-board">${cells}</div>` : ''}${empty}`;
 }
 
 /* ----------------------------- Actions ----------------------------- */
-// Modifie la disposition (matérialise la disposition par défaut au premier changement), enregistre et redessine
-function homeMutate(fn, say, focus) {
+// Modifie la disposition (matérialise la disposition par défaut au premier changement), la fait tenir sans chevauchement
+// autour du composant « pin », enregistre et redessine. say : texte ou fonction appelée après l'enregistrement.
+function homeMutate(fn, say, focus, pin) {
   const lay = homeLayout(); fn(lay);
-  S.home.layout = lay; save(); render();
-  if (say) homeSay(say);
+  S.home.layout = homePack(lay, pin); save(); render();
+  if (say) homeSay(typeof say === 'function' ? say() : say);
   if (focus) focus();
 }
 const homeBox = id => $$('#view [data-hw]').find(x => x.dataset.hw === id);
-const homeFocusBtn = (id, sel) => () => { const b = homeBox(id) && $(sel, homeBox(id)); if (b) b.focus(); };
+const homeFocusBox = id => () => { const b = homeBox(id); if (b) b.focus(); };
+const homeNow = id => (S.home.layout || []).find(e => e.id === id);
 function homeEdit(add) {
   HOME_UI.edit = true; if (add) HOME_UI.add = true; render();
   const f = add ? $('#hw-q') : $('#home-edit-h'); if (f) f.focus();
@@ -390,69 +437,100 @@ function homeAddOpen() {
   const f = HOME_UI.add ? $('#hw-q') : $('#hw-add-btn'); if (f) f.focus();
 }
 function homeAdd(id) {
-  const w = homeWidget(id);
-  if (!w || homeLayout().some(e => e.id === id)) return;
-  if (homeLayout().length >= HOME_MAX) return toast(`Votre Accueil ne peut pas dépasser ${HOME_MAX} composants.`, 'err');
-  homeMutate(l => l.push({ id, size: w.def }), `« ${w.label} » ajouté à la fin de l’Accueil`, () => { const f = $('#hw-q'); if (f) f.focus(); });
+  const w = homeWidget(id), cur = homeLayout();
+  if (!w || cur.some(e => e.id === id)) return;
+  if (cur.length >= HOME_MAX) return toast(`Votre Accueil ne peut pas dépasser ${HOME_MAX} composants.`, 'err');
+  const [dw, dh] = homeDims(id, w.def), y = cur.reduce((m, e) => Math.max(m, e.y + e.h), 0);
+  homeMutate(l => l.push({ id, x: 0, y, w: dw, h: dh }), () => `« ${w.label} » ajouté : ${homeGeo(homeNow(id))}`, () => { const f = $('#hw-q'); if (f) f.focus(); }, id);
 }
 function homeDel(id) {
   const lay = homeLayout(), i = lay.findIndex(e => e.id === id);
   if (i < 0) return;
   const name = homeLabel(id);
   homeMutate(l => l.splice(i, 1), `« ${name} » retiré de l’Accueil`, () => {
-    const nxt = homeLayout()[Math.min(i, lay.length - 2)], b = nxt && homeBox(nxt.id);
+    const nxt = lay[i + 1] || lay[i - 1], b = nxt && homeBox(nxt.id);
     (b || $('#hw-add-btn') || $('#hw-edit') || document.body).focus();
   });
 }
-function homeMove(id, d) {
-  const lay = homeLayout(), i = lay.findIndex(e => e.id === id), j = i + d;
-  if (i < 0) return;
-  if (j < 0 || j >= lay.length) return homeSay(`« ${homeLabel(id)} » est déjà ${d < 0 ? 'en premier' : 'en dernier'}`);
-  homeMutate(l => { [l[i], l[j]] = [l[j], l[i]]; }, `« ${homeLabel(id)} » : position ${j + 1} sur ${lay.length}`, homeFocusBtn(id, `[data-act="hw-move"][data-dir="${d}"]`));
-}
+// Préréglage : tuile (3 × 2) ou carte (6 × 3) ; on peut ensuite ajuster la taille à la main
 function homeSize(id) {
   const w = homeWidget(id), e = homeLayout().find(x => x.id === id);
   if (!w || !e || w.sizes.length < 2) return;
-  const to = e.size === 'tile' ? 'card' : 'tile';
-  homeMutate(l => { l.find(x => x.id === id).size = to; }, `« ${w.label} » affiché en ${HOME_SIZE[to].toLowerCase()}`, homeFocusBtn(id, '[data-act="hw-size"]'));
+  const to = homeSizeOf(e, w) === 'tile' ? 'card' : 'tile', [dw, dh] = homeDims(id, to);
+  homeMutate(l => { const m = l.find(x => x.id === id); m.w = dw; m.h = dh; m.x = Math.min(m.x, HOME_COLS - dw); }, `« ${w.label} » affiché en ${HOME_SIZE[to].toLowerCase()} : ${homeGeo({ x: Math.min(e.x, HOME_COLS - dw), y: e.y, w: dw, h: dh })}`, () => { const b = homeBox(id); b && $('[data-act="hw-size"]', b).focus(); }, id);
 }
 async function homeReset() {
-  if (!await confirmBox('Rétablir l’Accueil par défaut ?\nVotre disposition (composants, ordre et tailles) sera perdue. Rien d’autre n’est modifié.')) return;
+  if (!await confirmBox('Rétablir l’Accueil par défaut ?\nVotre disposition (composants, places et tailles) sera perdue. Rien d’autre n’est modifié.')) return;
   S.home.layout = null; save(); render(); homeSay('Accueil par défaut rétabli');
   const f = $('#hw-add-btn') || $('#hw-edit'); if (f) f.focus();
 }
-// Glisser-déposer (HTML5) : jamais le seul moyen, « Monter » / « Descendre » font la même chose au clavier
-function homeDragStart(e) {
-  const w = HOME_UI.edit && e.target.closest ? e.target.closest('[data-hw]') : null;
-  if (!w) return;
-  HOME_UI.drag = w.dataset.hw; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.dataset.hw);
-  setTimeout(() => w.classList.add('hw-drag'), 0);
+
+/* Clavier (équivalent du glisser-déposer) : sur un composant sélectionné en édition, les flèches le déplacent d'une case,
+   Maj + flèches le redimensionnent ; la nouvelle place est annoncée. */
+function homeStep(id, dx, dy, size) {
+  const lay = homeLayout(), m = lay.find(x => x.id === id);
+  if (!m) return;
+  if (size) { m.w = homeClamp(m.w + dx, 1, HOME_COLS - m.x); m.h = homeClamp(m.h + dy, 1, HOME_HMAX); }
+  else { m.x = homeClamp(m.x + dx, 0, HOME_COLS - m.w); m.y = Math.max(0, m.y + dy); }
+  if (JSON.stringify(homePack(lay, id)) === JSON.stringify(homePack(homeLayout()))) return homeSay(`« ${homeLabel(id)} » ne peut pas aller plus loin dans ce sens`);
+  homeMutate(l => { Object.assign(l.find(x => x.id === id), { x: m.x, y: m.y, w: m.w, h: m.h }); }, () => `« ${homeLabel(id)} » : ${homeGeo(homeNow(id))}`, homeFocusBox(id), id);
 }
-function homeDropPos(e) {
-  const t = e.target.closest && e.target.closest('[data-hw], #hw-end');
-  if (!t || (t.dataset.hw && t.dataset.hw === HOME_UI.drag)) return null;
-  if (t.id === 'hw-end') return { t, id: null, before: false };
-  const r = t.getBoundingClientRect(), vertical = t.classList.contains('hw-wide');
-  return { t, id: t.dataset.hw, before: vertical ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2 };
+function homeKeyDown(e) {
+  const b = HOME_UI.edit && e.target.matches && e.target.matches('[data-hw]') ? e.target : null;
+  if (!b || e.ctrlKey || e.altKey || e.metaKey) return;
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d) return;
+  e.preventDefault(); homeStep(b.dataset.hw, d[0], d[1], e.shiftKey);
 }
-const HOME_DRAG_CLS = ['hw-over-b', 'hw-over-a', 'hw-end-on'];
-function homeDragClear() { $$('#view .hw-over-b, #view .hw-over-a, #view .hw-drag, #view .hw-end-on').forEach(x => x.classList.remove(...HOME_DRAG_CLS, 'hw-drag')); }
-function homeDragOver(e) {
-  if (!HOME_UI.drag) return;
-  const p = homeDropPos(e); if (!p) return;
-  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-  $$('#view .hw-over-b, #view .hw-over-a, #view .hw-end-on').forEach(x => x.classList.remove(...HOME_DRAG_CLS));
-  p.t.classList.add(p.id === null ? 'hw-end-on' : p.before ? 'hw-over-b' : 'hw-over-a');
+
+/* Souris : on saisit le cadre (déplacer) ou la poignée du coin bas droit (redimensionner) ; un cadre fantôme montre où le composant
+   atterrira vraiment (autres composants poussés et remontés compris), la dépose l'enregistre. */
+function homeCells() {
+  const b = $('#home-board');
+  if (!b) return null;
+  const cs = getComputedStyle(b), r = b.getBoundingClientRect(), px = s => s.split(' ').map(parseFloat).filter(n => !isNaN(n));
+  const gx = parseFloat(cs.columnGap) || 0, gy = parseFloat(cs.rowGap) || 0;
+  const track = (sizes, g, extra) => {
+    const s = [], e = []; let p = 0;
+    sizes.concat(Array(extra).fill(HOME_ROW)).forEach(n => { s.push(p); e.push(p + n); p += n + g; });
+    return { s, e };
+  };
+  return { x0: r.left, y0: r.top, cols: track(px(cs.gridTemplateColumns), gx, 0), rows: track(px(cs.gridTemplateRows), gy, HOME_HMAX + 20) };
 }
-function homeDrop(e) {
-  if (!HOME_UI.drag) return;
-  const p = homeDropPos(e), from = HOME_UI.drag; HOME_UI.drag = null; homeDragClear();
-  if (!p) return;
-  e.preventDefault();
-  homeMutate(l => {
-    const i = l.findIndex(x => x.id === from); if (i < 0) return;
-    const [m] = l.splice(i, 1), j = p.id === null ? l.length : l.findIndex(x => x.id === p.id) + (p.before ? 0 : 1);
-    l.splice(j < 0 ? l.length : j, 0, m);
-  }, `« ${homeLabel(from)} » déplacé`, homeFocusBtn(from, '[data-act="hw-move"][data-dir="1"]'));
+const homeNear = (a, v) => a.reduce((b, s, i) => Math.abs(s - v) < Math.abs(a[b] - v) ? i : b, 0);
+function homePtrDown(e) {
+  if (!HOME_UI.edit || e.button !== 0 || !e.target.closest) return;
+  const box = e.target.closest('[data-hw]');
+  if (!box || e.target.closest('button')) return;
+  const cur = homeLayout().find(x => x.id === box.dataset.hw);
+  if (!cur) return;
+  const r = box.getBoundingClientRect();
+  HOME_UI.drag = { id: cur.id, size: !!e.target.closest('.hw-resize'), sx: e.clientX, sy: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, r, moved: false, raw: null };
 }
-function homeDragEnd() { HOME_UI.drag = null; homeDragClear(); }
+function homePtrMove(e) {
+  const d = HOME_UI.drag;
+  if (!d || (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4)) return;
+  const c = homeCells(), lay = homeLayout(), m = lay.find(x => x.id === d.id);
+  if (!c || !m) return;
+  d.moved = true;
+  if (d.size) {
+    m.w = homeClamp(homeNear(c.cols.e, d.r.right - c.x0 + e.clientX - d.sx) + 1 - m.x, 1, HOME_COLS - m.x);
+    m.h = homeClamp(homeNear(c.rows.e, d.r.bottom - c.y0 + e.clientY - d.sy) + 1 - m.y, 1, HOME_HMAX);
+  } else {
+    m.x = homeClamp(homeNear(c.cols.s, e.clientX - d.ox - c.x0), 0, HOME_COLS - m.w);
+    m.y = homeNear(c.rows.s, e.clientY - d.oy - c.y0);
+  }
+  d.raw = { x: m.x, y: m.y, w: m.w, h: m.h };
+  const t = homePack(lay, d.id).find(x => x.id === d.id), box = homeBox(d.id);
+  let g = $('#hw-ghost');
+  if (!g) { g = document.createElement('div'); g.id = 'hw-ghost'; g.className = 'hw-ghost'; g.setAttribute('aria-hidden', 'true'); $('#home-board').appendChild(g); }
+  g.style.cssText = homeCell(t); g.textContent = `Colonne ${t.x + 1}, ligne ${t.y + 1} · ${t.w} × ${t.h}`;
+  if (box) box.classList.add('hw-drag');
+}
+function homeDragClear() { const g = $('#hw-ghost'); if (g) g.remove(); $$('#view .hw-drag').forEach(x => x.classList.remove('hw-drag')); }
+function homePtrUp() {
+  const d = HOME_UI.drag; HOME_UI.drag = null; homeDragClear();
+  if (!d || !d.moved || !d.raw) return;
+  homeMutate(l => { Object.assign(l.find(x => x.id === d.id), d.raw); }, () => `« ${homeLabel(d.id)} » : ${homeGeo(homeNow(d.id))}`, homeFocusBox(d.id), d.id);
+}
+function homePtrCancel() { HOME_UI.drag = null; homeDragClear(); }
