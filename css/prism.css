@@ -992,10 +992,21 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .hw-rz-e { top: 14px; bottom: 22px; right: -7px; width: 14px; cursor: ew-resize; }
 .hw-rz-s { left: 14px; right: 22px; bottom: -7px; height: 14px; cursor: ns-resize; }
 .hw-rz-se { right: -8px; bottom: -8px; width: 24px; height: 24px; cursor: nwse-resize; }
+.hw-rz-n { left: 24px; right: 24px; top: -7px; height: 12px; cursor: ns-resize; }   /* sur le liseré : la barre de saisie (40 px) reste utilisable en dessous */
+.hw-rz-w { top: 24px; bottom: 24px; left: -7px; width: 14px; cursor: ew-resize; }
+.hw-rz-nw { left: -8px; top: -8px; width: 16px; height: 16px; cursor: nwse-resize; }   /* 16 px : ne mord pas sur les boutons de la barre */
+.hw-rz-ne { right: -8px; top: -8px; width: 16px; height: 16px; cursor: nesw-resize; }
+.hw-rz-sw { left: -8px; bottom: -8px; width: 24px; height: 24px; cursor: nesw-resize; }
 .hw-resize::after { content: ''; position: absolute; border-radius: 3px; background: var(--accent); opacity: 0; transition: opacity .1s; }
 .hw-rz-e::after { top: 50%; left: 4px; width: 5px; height: 36px; margin-top: -18px; }
 .hw-rz-s::after { left: 50%; top: 4px; height: 5px; width: 36px; margin-left: -18px; }
 .hw-rz-se::after { right: 6px; bottom: 6px; width: 12px; height: 12px; border-radius: 3px 0 4px 0; background: linear-gradient(135deg, transparent 0 40%, var(--accent) 40% 55%, transparent 55% 70%, var(--accent) 70% 85%, transparent 85%); }
+.hw-rz-n::after { left: 50%; top: 3px; height: 5px; width: 36px; margin-left: -18px; }
+.hw-rz-w::after { top: 50%; left: 5px; width: 5px; height: 36px; margin-top: -18px; }
+.hw-rz-nw::after, .hw-rz-ne::after, .hw-rz-sw::after { width: 10px; height: 10px; border-radius: 3px; }
+.hw-rz-nw::after { left: 3px; top: 3px; background: linear-gradient(315deg, transparent 0 40%, var(--accent) 40% 55%, transparent 55% 70%, var(--accent) 70% 85%, transparent 85%); }
+.hw-rz-ne::after { right: 3px; top: 3px; background: linear-gradient(45deg, transparent 0 40%, var(--accent) 40% 55%, transparent 55% 70%, var(--accent) 70% 85%, transparent 85%); }
+.hw-rz-sw::after { left: 6px; bottom: 6px; background: linear-gradient(225deg, transparent 0 40%, var(--accent) 40% 55%, transparent 55% 70%, var(--accent) 70% 85%, transparent 85%); }
 .hw:hover .hw-resize::after, .hw:focus-within .hw-resize::after, .hw-resize:hover::after { opacity: .9; }
 .hw-rz-se::after { opacity: .55; }
 .hw-resize:hover::after { opacity: 1; }

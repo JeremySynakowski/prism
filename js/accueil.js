@@ -384,7 +384,7 @@ function homeCtx(jira) {
 }
 
 /* Un composant en édition : exactement le même cadre que hors édition (même taille, même contenu), sans rien ajouter à sa hauteur ; la barre
-   d'outils (déplacer, tuile / carte, retirer) se superpose au survol ou au focus, les poignées de taille sont sur les bords et le coin. */
+   d'outils (déplacer, tuile / carte, retirer) se superpose au survol ou au focus, les huit poignées de taille sont sur les quatre bords et les quatre coins. */
 function homeEditBox(e, w, html, jira, head) {
   const lbl = w ? w.label : 'Composant introuvable', size = homeSizeOf(e, w), other = size === 'tile' ? 'card' : 'tile', both = w && w.sizes.length > 1;
   const id = esc(e.id), q = esc(`« ${lbl} »`);
@@ -396,7 +396,7 @@ function homeEditBox(e, w, html, jira, head) {
     <div class="hw-bar"><span class="hw-grip" aria-hidden="true" title="Saisir ici ou n’importe où sur le composant pour le déplacer">${ico('grip')}</span><b class="hw-name">${esc(lbl)}</b>
       ${both ? `<button type="button" class="btn small" data-act="hw-size" data-id="${id}" aria-label="Afficher ${q} en ${HOME_SIZE[other].toLowerCase()}">En ${HOME_SIZE[other].toLowerCase()}</button>` : ''}
       <button type="button" class="btn small" data-act="hw-del" data-id="${id}" title="Retirer" aria-label="Retirer ${q} de l’Accueil">${ico('x')}<span class="hw-t"> Retirer</span></button></div>
-    ${head ? '' : ['e', 's', 'se'].map(d => `<span class="hw-resize hw-rz-${d}" data-edge="${d}" aria-hidden="true" title="Tirer pour redimensionner"></span>`).join('')}</div>`;
+    ${head ? '' : ['e', 's', 'se', 'n', 'w', 'nw', 'ne', 'sw'].map(d => `<span class="hw-resize hw-rz-${d}" data-edge="${d}" aria-hidden="true" title="Tirer pour redimensionner"></span>`).join('')}</div>`;
 }
 function homeAddPanel(lay) {
   const used = new Set(lay.map(e => e.id)), cat = homeCatalog(), q = HOME_UI.q.trim().toLowerCase();
@@ -458,7 +458,7 @@ function homeTools(lay) {
   const h = HOME_UI.hist;
   return `<section class="panel home-edit" id="home-edit" aria-labelledby="home-edit-h">
     <div class="home-edit-top"><div><h3 id="home-edit-h" tabindex="-1">Personnaliser l’Accueil</h3>
-      <p class="muted" id="hw-help">Glissez un composant par n’importe quel point (la barre qui apparaît au survol le rappelle) pour le placer à la colonne près, et tirez un bord ou un coin pour le redimensionner. Au clavier : Tab jusqu’au composant, puis les flèches pour le déplacer (Ctrl : 3 colonnes ou 4 lignes à la fois) et Maj + flèches pour le redimensionner. Règle de rangement : le composant que vous déplacez reste exactement où vous le posez ; les autres s’écartent sans jamais se chevaucher, puis remontent et se serrent vers la gauche pour ne laisser aucun trou. Une carte n’est jamais coupée : sa hauteur est un minimum, qui s’étire au contenu. Ctrl + Z annule, Ctrl + Y rétablit. Chaque modification est enregistrée aussitôt.</p></div>
+      <p class="muted" id="hw-help">Glissez un composant par n’importe quel point (la barre qui apparaît au survol le rappelle) pour le placer à la colonne près, et tirez un bord ou un coin (haut, bas, gauche, droite) pour le redimensionner de ce côté. Au clavier : Tab jusqu’au composant, puis les flèches pour le déplacer (Ctrl : 3 colonnes ou 4 lignes à la fois), Maj + flèches pour le redimensionner par le bas et la droite, Alt + Maj + flèches par le haut et la gauche (flèche haut ou gauche : agrandir, flèche bas ou droite : rétrécir). Règle de rangement : le composant que vous déplacez reste exactement où vous le posez ; les autres s’écartent sans jamais se chevaucher, puis remontent et se serrent vers la gauche pour ne laisser aucun trou. Une carte n’est jamais coupée : sa hauteur est un minimum, qui s’étire au contenu. Ctrl + Z annule, Ctrl + Y rétablit. Chaque modification est enregistrée aussitôt.</p></div>
       <div class="home-edit-acts"><button type="button" class="btn small" id="hw-undo" data-act="hw-undo" title="Annuler (Ctrl + Z)"${h.past.length ? '' : ' disabled'}>Annuler</button>
         <button type="button" class="btn small" id="hw-redo" data-act="hw-redo" title="Rétablir (Ctrl + Y)"${h.future.length ? '' : ' disabled'}>Rétablir</button>
         <button type="button" class="btn small primary" id="hw-add-btn" data-act="hw-add-open" aria-expanded="${HOME_UI.add}" aria-controls="home-add">Ajouter un composant</button>
@@ -502,6 +502,15 @@ function homeMeasure(lay = HOME_UI.src, ids = null) {
   let ch = false;
   bx.forEach((b, i) => { const id = homeBoxId(b), n = Math.max(1, Math.ceil((hs[i] + HOME_GAP - 1) / HOME_PITCH)); if (HOME_UI.eff[id] !== n) { HOME_UI.eff[id] = n; ch = true; } });
   return ch;
+}
+// Hauteur naturelle du contenu d'un composant, en lignes (mesurée à 1 ligne de hauteur minimale, puis la hauteur du cadre est rétablie) :
+// homeMeasure donne la hauteur déclarée si elle dépasse le contenu, et ne dit donc pas jusqu'où un composant agrandi peut rétrécir.
+function homeNatural(id) {
+  const b = homeBox(id);
+  if (!b) return 1;
+  const n = b.style.getPropertyValue('--n'); b.style.setProperty('--n', 1);
+  const h = b.offsetHeight; if (n) b.style.setProperty('--n', n); else b.style.removeProperty('--n');
+  return Math.max(1, Math.ceil((h + HOME_GAP - 1) / HOME_PITCH));
 }
 // Place chaque cellule selon la disposition rangée pk ; animate : les cellules qui bougent glissent vers leur nouvelle place (sauf mouvement réduit)
 function homeApply(pk, skip, animate) {
@@ -548,6 +557,7 @@ const homeRedo = () => homeHistGo('future', 'past', 'Modification rétablie', 'R
 // hauteur qu'on lui voit (redimensionnement). Rend faux, sans rien enregistrer, si la disposition ne change pas.
 function homeMutate(fn, say, focus, pin, bake) {
   const lay = homeBase(); fn(lay);
+  if (bake && pin) homeMeasure(lay, [pin]);   // la hauteur retenue suit la nouvelle taille demandée (un composant qui rétrécit ne reprend pas l'ancienne)
   let pk = homePack(lay, pin, HOME_UI.eff);
   if (bake && pin) pk = pk.map(e => e.id === pin ? { ...e, h: Math.max(e.h, HOME_UI.eff[pin] || 0) } : e);
   if (JSON.stringify(pk) === JSON.stringify(homeBase())) { homeFit(); return false; }
@@ -628,14 +638,17 @@ async function homePreset(id) {
 
 /* Clavier (équivalent du glisser-déposer) : sur un composant sélectionné en édition, les flèches le déplacent d'une case (Ctrl : 3 colonnes ou
    4 lignes), Maj + flèches le redimensionnent ; la nouvelle place est annoncée, ou la raison pour laquelle rien ne bouge. */
-function homeStep(id, dx, dy, size, big) {
+function homeStep(id, dx, dy, size, big, alt) {
   const lay = homeBase(), m = lay.find(x => x.id === id), eff = HOME_UI.eff;
   if (!m) return;
-  const [mw, mh] = homeMin(id), kx = dx * (big ? 3 : 1), ky = dy * (big ? 4 : 1), lo = Math.max(mh, eff[id] || 0);
+  const [mw, mh] = homeMin(id), kx = dx * (big ? 3 : 1), ky = dy * (big ? 4 : 1), lo = Math.max(mh, homeNatural(id));
   const mine = pk => { const e = pk.find(x => x.id === id); return `${e.x},${e.y},${e.w},${homeEh(e, eff)}`; };   // seul le composant visé compte : un simple tassement des autres n'est pas un déplacement
   const trial = c => homePack(lay.map(x => x.id === id ? { ...x, ...c } : { ...x }), id, eff), before = mine(homePack(lay, null, eff));
   let cands;
-  if (size) cands = [{ w: homeClamp(m.w + kx, mw, HOME_COLS - m.x), h: homeClamp(homeEh(m) + ky, lo, HOME_HMAX) }];
+  if (size && alt) {   // Alt + Maj : bord haut ou gauche (le bas et la droite restent fixes) ; flèche haut / gauche agrandit
+    const right = m.x + m.w, bottom = m.y + homeEh(m), nx = dx ? homeClamp(m.x + kx, 0, right - mw) : m.x, ny = dy ? homeClamp(m.y + ky, Math.max(0, bottom - HOME_HMAX), bottom - lo) : m.y;
+    cands = [{ x: nx, y: ny, w: right - nx, h: bottom - ny }];
+  } else if (size) cands = [{ w: homeClamp(m.w + kx, mw, HOME_COLS - m.x), h: homeClamp(homeEh(m) + ky, lo, HOME_HMAX) }];
   else {
     const x = homeClamp(m.x + kx, 0, HOME_COLS - m.w);
     cands = [{ x, y: Math.max(0, m.y + ky) }];
@@ -644,7 +657,8 @@ function homeStep(id, dx, dy, size, big) {
   }
   const hit = cands.find(c => mine(trial(c)) !== before);
   if (!hit) {
-    const why = size ? (dx ? (dx > 0 ? 'bord de la grille atteint, largeur maximale' : `largeur minimale atteinte (${mw} colonnes)`) : dy > 0 ? 'hauteur maximale atteinte' : `hauteur minimale atteinte (${lo} lignes, son contenu les occupe)`)
+    const why = size && alt ? (dx ? (dx < 0 ? 'bord gauche de la grille atteint ou largeur maximale' : `largeur minimale atteinte (${mw} colonnes)`) : dy < 0 ? 'tout en haut de la grille ou hauteur maximale atteinte' : `hauteur minimale atteinte (${lo} lignes, son contenu les occupe)`)
+      : size ? (dx ? (dx > 0 ? 'bord de la grille atteint, largeur maximale' : `largeur minimale atteinte (${mw} colonnes)`) : dy > 0 ? 'hauteur maximale atteinte' : `hauteur minimale atteinte (${lo} lignes, son contenu les occupe)`)
       : dx < 0 ? 'il est contre le bord gauche de la grille' : dx > 0 ? 'il est contre le bord droit de la grille' : dy < 0 ? 'il est déjà tout en haut' : 'il n’y a rien en dessous';
     return homeSay(`« ${homeLabel(id)} » ne peut pas aller plus loin dans ce sens : ${why}.`);
   }
@@ -659,13 +673,13 @@ function homeKeyDown(e) {
     return k === 'y' || e.shiftKey ? homeRedo() : homeUndo();
   }
   const b = t && t.matches && t.matches('[data-hw]') ? t : null;
-  if (!b || e.altKey || e.metaKey) return;
+  if (!b || e.metaKey || (e.altKey && !(e.shiftKey && !e.ctrlKey))) return;   // Alt seul ou AltGr (Ctrl + Alt) : rien ; Alt + Maj : bord haut / gauche
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!d) return;
-  e.preventDefault(); homeStep(b.dataset.hw, d[0], d[1], e.shiftKey, e.ctrlKey);
+  e.preventDefault(); homeStep(b.dataset.hw, d[0], d[1], e.shiftKey, e.ctrlKey, e.altKey);
 }
 
-/* Souris : on saisit le composant (déplacer) ou une poignée (redimensionner : bord droit, bord bas ou coin). Pendant le geste, tous les
+/* Souris : on saisit le composant (déplacer) ou une poignée (redimensionner : les quatre bords et les quatre coins). Pendant le geste, tous les
    composants bougent pour de bon, au fil du pointeur (autres composants poussés, remontés et serrés à gauche compris) et un cadre
    fantôme marque la place exacte ; la dépose l'enregistre. Près du haut ou du bas de la fenêtre, la page défile toute seule. */
 function homeCells() {
@@ -682,15 +696,18 @@ function homePtrDown(e) {
   const base = homeBase(), cur = base.find(x => x.id === box.dataset.hw);
   if (!cur) return;
   const hd = e.target.closest('.hw-resize'), r = box.getBoundingClientRect();
-  HOME_UI.drag = { id: cur.id, edge: hd ? hd.dataset.edge : '', base, cur, off: HOME_UI.off, sx: e.clientX, sy: e.clientY, sy0: window.scrollY, ox: e.clientX - r.left, oy: e.clientY - r.top, ex: r.right - e.clientX, ey: r.bottom - e.clientY, moved: false, raw: null, last: { x: e.clientX, y: e.clientY } };
+  HOME_UI.drag = { id: cur.id, edge: hd ? hd.dataset.edge : '', base, cur, off: HOME_UI.off, sx: e.clientX, sy: e.clientY, sy0: window.scrollY, ox: e.clientX - r.left, oy: e.clientY - r.top, ex: r.right - e.clientX, ey: r.bottom - e.clientY, right: cur.x + cur.w, bottom: cur.y + homeEh(cur), lo: Math.max(homeMin(cur.id)[1], homeNatural(cur.id)), moved: false, raw: null, last: { x: e.clientX, y: e.clientY } };
 }
 function homeDragStep() {
   const d = HOME_UI.drag, c = homeCells();
   if (!d || !c) return;
   const m = { ...d.cur }, [mw, mh] = homeMin(m.id), { x, y } = d.last, eff = HOME_UI.eff;
   if (d.edge) {
+    const { right, bottom, lo } = d;   // bord opposé fixe quand on tire le haut ou la gauche (relevés à la saisie : la hauteur mesurée change pendant le geste)
+    if (d.edge.includes('w')) { m.x = homeClamp(Math.round((x - d.ox - c.x0) / c.sx), 0, right - mw); m.w = right - m.x; }
+    if (d.edge.includes('n')) { m.y = homeClamp(Math.round((y - d.oy - c.y0) / c.sy) + d.off, Math.max(0, bottom - HOME_HMAX), bottom - lo); m.h = bottom - m.y; }
     if (d.edge.includes('e')) m.w = homeClamp(Math.round((x + d.ex - c.x0 + HOME_GAP) / c.sx) - m.x, mw, HOME_COLS - m.x);
-    if (d.edge.includes('s')) m.h = homeClamp(Math.round((y + d.ey - c.y0 + HOME_GAP) / c.sy) - (m.y - d.off), Math.max(mh, eff[m.id] || 0), HOME_HMAX);
+    if (d.edge.includes('s')) m.h = homeClamp(Math.round((y + d.ey - c.y0 + HOME_GAP) / c.sy) - (m.y - d.off), Math.max(mh, d.lo), HOME_HMAX);
   } else {
     m.x = homeClamp(Math.round((x - d.ox - c.x0) / c.sx), 0, HOME_COLS - m.w);
     m.y = Math.max(0, Math.round((y - d.oy - c.y0) / c.sy) + d.off);

@@ -54,7 +54,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Édition : panneau nommé, focus dessus, Terminer et Rétablir présents', await p.locator('#home-edit[aria-labelledby="home-edit-h"]').count() === 1 && await world(() => document.activeElement.id) === 'home-edit-h'
     && await p.locator('#hw-done').count() === 1 && await p.locator('[data-act="hw-reset"]').count() === 1);
   ok('Édition : un cadre par composant, 13 au total, contenu rendu inactif', await p.locator('.hw').count() === 13 && await p.locator('.hw .hw-body[inert]').count() === 13 && await world(() => S.home.layout === null));
-  ok('Chaque composant a Retirer, un nom accessible avec sa place, une poignée de taille, et la consigne d’aide les décrit', await p.locator('.hw [data-act="hw-del"]').count() === 13 && await p.locator('.hw .hw-resize').count() === 36 && await p.locator('.hw-head .hw-resize').count() === 0
+  ok('Chaque composant a Retirer, un nom accessible avec sa place, une poignée de taille, et la consigne d’aide les décrit', await p.locator('.hw [data-act="hw-del"]').count() === 13 && await p.locator('.hw .hw-resize').count() === 96 && await p.locator('.hw-head .hw-resize').count() === 0
     && (await p.getAttribute('[data-hw="wsjf"]', 'aria-label')).startsWith('Top 5 WSJF, colonne ') && await p.locator('.hw[tabindex="0"][aria-describedby="hw-help"]').count() === 13 && await p.locator('#hw-help').count() === 1
     && await p.locator('[data-act="hw-move"]').count() === 0);
   ok('Basculer tuile / carte seulement quand le composant sait les deux', await p.locator('[data-hw="kpi-health"] [data-act="hw-size"]').count() === 1 && await p.locator('[data-hw="wsjf"] [data-act="hw-size"]').count() === 0);
@@ -321,8 +321,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // 14e. Poignées de redimensionnement : bord droit, bord bas, coin ; tailles minimales
   await seed({ layout: [G('wsjf', 0, 0, 6, 9), G('kpi-next', 8, 0, 3, 5)] });
   await p.click('#hw-edit'); await p.waitForTimeout(150);
-  ok('Trois poignées par composant, d’au moins 12 px de zone utile', await p.locator('[data-hw="wsjf"] .hw-resize').count() === 3 && await p.$$eval('[data-hw="wsjf"] .hw-resize', l => l.every(x => { const r = x.getBoundingClientRect(); return Math.max(r.width, r.height) >= 12 && Math.min(r.width, r.height) >= 12; })));
-  ok('Curseurs adaptés aux poignées', JSON.stringify(await p.$$eval('[data-hw="wsjf"] .hw-resize', l => l.map(x => getComputedStyle(x).cursor))) === '["ew-resize","ns-resize","nwse-resize"]' && await p.$eval('[data-hw="wsjf"]', x => getComputedStyle(x).cursor) === 'grab');
+  ok('Huit poignées par composant (quatre bords, quatre coins), d’au moins 12 px de zone utile', await p.locator('[data-hw="wsjf"] .hw-resize').count() === 8 && await p.$$eval('[data-hw="wsjf"] .hw-resize', l => l.every(x => { const r = x.getBoundingClientRect(); return Math.max(r.width, r.height) >= 12 && Math.min(r.width, r.height) >= 12; })));
+  ok('Curseurs adaptés aux poignées', JSON.stringify(await p.$$eval('[data-hw="wsjf"] .hw-resize', l => l.map(x => getComputedStyle(x).cursor))) === '["ew-resize","ns-resize","nwse-resize","ns-resize","ew-resize","nwse-resize","nesw-resize","nesw-resize"]' && await p.$eval('[data-hw="wsjf"]', x => getComputedStyle(x).cursor) === 'grab');
   const handle = async (id, edge, dx, dy) => {
     const c = await p.$eval(`[data-hw="${id}"] .hw-rz-${edge}`, x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x + dx / 2, c.y + dy / 2, { steps: 4 }); await p.mouse.move(c.x + dx, c.y + dy, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(150);
@@ -337,8 +337,93 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await handle('kpi-next', 'e', -colW * 5, 0);
   ok('Largeur minimale d’une tuile : 2 colonnes', (await geo('kpi-next')).split(',')[2] === '2', await geo('kpi-next'));
   await handle('wsjf', 's', 0, -400);
-  ok('Hauteur : jamais sous le contenu, même en tirant vers le haut (la carte n’est pas coupée)', await p.evaluate(() => { const b = homeBox('wsjf'); const c = $('.hw-body > *', b); return c.scrollHeight <= c.clientHeight + 1 && b.offsetHeight >= 9 * 40 - 20 - 1; }));
+  ok('Hauteur : jamais sous le contenu, même en tirant vers le haut (la carte n’est pas coupée)', await p.evaluate(() => { const b = homeBox('wsjf'); const c = $('.hw-body > *', b); return c.scrollHeight <= c.clientHeight + 1 && b.offsetHeight >= c.scrollHeight; }));
   await p.click('#hw-done');
+
+  // 14e2. Redimensionnement depuis le haut, la gauche et les quatre coins (le bord opposé reste fixe)
+  await p.setViewportSize({ width: 1366, height: 1500 });
+  const hdl = async (id, edge, dx, dy, keep = false) => {
+    const c = await p.$eval(`[data-hw="${id}"] .hw-rz-${edge}`, x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await p.mouse.move(c.x, c.y); await p.mouse.down(); await p.mouse.move(c.x + dx / 2, c.y + dy / 2, { steps: 4 }); await p.mouse.move(c.x + dx, c.y + dy, { steps: 4 });
+    if (keep) return; await p.mouse.up(); await p.waitForTimeout(150);
+  };
+  const cs = await p.evaluate(() => homeCells()), step = { x: cs.sx, y: cs.sy };
+  const G2 = (id, x, y, w, h) => ({ id, x, y, w, h });
+  // Règle de rangement : jamais de ligne vide, le composant tiré remonte donc toujours contre ce qui est au-dessus ; un composant plein largeur au-dessus sert de « plafond »
+  const fresh = async lay => { await seed({ layout: lay || [G2('kpi-sprint', 0, 0, 12, 6), G2('wsjf', 4, 6, 6, 9)] }); await p.click('#hw-edit'); await p.waitForTimeout(150); };
+  const rightOf = async id => { const q = (await geo(id)).split(',').map(Number); return q[0] + q[2]; };
+  const gnum = async id => (await geo(id)).split(',').map(Number);
+  const undoDepth = () => p.evaluate(() => HOME_UI.hist.past.length);
+  await fresh();
+  const d0 = await undoDepth();
+  await hdl('wsjf', 'n', 0, -step.y * 2);
+  let g = await gnum('wsjf');
+  ok('Poignée du bord haut : tirer vers le haut agrandit (+2 lignes), colonnes inchangées, le composant du dessus est poussé en dessous, sans chevauchement', g[3] === 11 && g[0] === 4 && g[2] === 6 && (await gnum('kpi-sprint'))[1] === g[1] + g[3] && !(await overlaps()), await geo('wsjf') + ' | ' + await geo('kpi-sprint'));
+  ok('Un geste = une seule étape d’annulation', await undoDepth() === d0 + 1, d0 + ' -> ' + await undoDepth());
+  await hdl('wsjf', 'n', 0, step.y);
+  ok('Tirer le bord haut vers le bas rétrécit (-1 ligne), sans ligne vide laissée', (await gnum('wsjf'))[3] === 10 && (await gnum('wsjf'))[1] === 0, await geo('wsjf'));
+  await hdl('wsjf', 'n', 0, -step.y * 40);
+  ok('Bord haut : au bord de la grille (y = 0) la poignée s’arrête sans erreur', (await gnum('wsjf'))[1] === 0 && (await gnum('wsjf'))[3] >= 10 && errors.length === 0, await geo('wsjf') + ' ' + errors.join(';'));
+  await hdl('wsjf', 'n', 0, step.y * 80);
+  ok('Bord haut : jamais sous la hauteur minimale', await p.evaluate(() => { const e = S.home.layout.find(x => x.id === 'wsjf'), [, mh] = homeMin('wsjf'); return e.h >= mh && e.h <= mh + 6; }), await geo('wsjf'));
+  await fresh();
+  await hdl('wsjf', 'w', -step.x * 2, 0);
+  ok('Poignée du bord gauche : tirer vers la gauche agrandit (x -2, w +2), la droite reste fixe', (await geo('wsjf')).split(',')[0] === '2' && await rightOf('wsjf') === 10, await geo('wsjf'));
+  await hdl('wsjf', 'w', -step.x * 40, 0);
+  ok('Bord gauche : s’arrête à la colonne 1 (x ≥ 0)', (await geo('wsjf')).split(',')[0] === '0' && await rightOf('wsjf') === 10, await geo('wsjf'));
+  await hdl('wsjf', 'w', step.x * 40, 0);
+  ok('Bord gauche : largeur minimale respectée (4 colonnes), la droite reste fixe', (await geo('wsjf')).split(',')[0] === '6' && (await geo('wsjf')).split(',')[2] === '4' && await rightOf('wsjf') === 10, await geo('wsjf'));
+  await fresh();
+  await hdl('wsjf', 'nw', -step.x, -step.y * 2);
+  g = await gnum('wsjf');
+  ok('Coin haut gauche : x -1, largeur +1, hauteur +2, droite fixe', g[0] === 3 && g[2] === 7 && g[3] === 11 && g[0] + g[2] === 10 && !(await overlaps()), await geo('wsjf'));
+  await fresh();
+  await hdl('wsjf', 'ne', step.x, -step.y);
+  g = await gnum('wsjf');
+  ok('Coin haut droit : largeur +1, hauteur +1, gauche fixe', g[0] === 4 && g[2] === 7 && g[3] === 10 && !(await overlaps()), await geo('wsjf'));
+  await fresh();
+  await hdl('wsjf', 'sw', -step.x, step.y);
+  g = await gnum('wsjf');
+  ok('Coin bas gauche : x -1, largeur +1, hauteur +1, droite fixe', g[0] === 3 && g[2] === 7 && g[3] === 10 && g[0] + g[2] === 10 && !(await overlaps()), await geo('wsjf'));
+  await p.click('#hw-done');
+  // Un composant au-dessus : agrandir vers le haut le pousse, jamais de chevauchement
+  await seed({ layout: [G2('kpi-next', 4, 0, 3, 5), G2('wsjf', 4, 5, 6, 9)] });
+  await p.click('#hw-edit'); await p.waitForTimeout(150);
+  await hdl('wsjf', 'n', 0, -step.y * 3, true);
+  ok('Pendant le geste : le fantôme annonce la nouvelle taille (hauteur +3)', (await txtOf(p, '#hw-ghost')).includes('6 × 12') && !(await overlaps()), await txtOf(p, '#hw-ghost'));
+  await p.mouse.up(); await p.waitForTimeout(150);
+  const gw = (await geo('wsjf')).split(','), gk = (await geo('kpi-next')).split(',').map(Number);
+  ok('Agrandir vers le haut sous un composant : il est poussé en dessous, sans chevauchement', gw[3] === '12' && !(await overlaps()), (await geo('wsjf')) + ' | ' + (await geo('kpi-next')));
+  ok('Annonce du résultat après le geste', (await live()).includes('« Top 5 WSJF » : colonne'), await live());
+  await p.keyboard.press('Control+z'); await p.waitForTimeout(150);
+  ok('Ctrl + Z annule d’un coup tout le geste', (await geo('wsjf')) === '4,5,6,9' && (await geo('kpi-next')) === '4,0,3,5', await geo('wsjf') + ' | ' + await geo('kpi-next'));
+  // Conflit avec la barre de saisie : la poignée haute ne la recouvre que sur le liseré ; les boutons restent cliquables
+  const box = await p.$eval('[data-hw="wsjf"]', x => { const r = x.getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width }; });
+  await p.mouse.move(box.l + 60, box.t + 3);
+  ok('Liseré supérieur (3 px) : poignée de redimensionnement', await p.evaluate(({ x, y }) => document.elementFromPoint(x, y).classList.contains('hw-rz-n'), { x: box.l + 60, y: box.t + 3 }));
+  ok('Barre de saisie : sous le liseré (y ≥ 12 px) on retrouve la barre, pour déplacer', await p.evaluate(({ x, y }) => !!document.elementFromPoint(x, y).closest('.hw-bar'), { x: box.l + 60, y: box.t + 16 }));
+  ok('Boutons de la barre (Retirer) : jamais recouverts par un coin ou un bord', await p.$eval('[data-hw="wsjf"] [data-act="hw-del"]', x => { const r = x.getBoundingClientRect(); return [[.1, .1], [.9, .1], [.9, .9], [.5, .5], [.95, .5]].every(([a, b]) => document.elementFromPoint(r.left + r.width * a, r.top + r.height * b).closest('[data-act="hw-del"]')); }));
+  await p.click('#hw-done');
+  // Clavier : Maj + flèche haut / gauche rétrécit (bord bas / droit), Alt + Maj + flèche haut / gauche agrandit par le haut / la gauche
+  await fresh();
+  await p.focus('[data-hw="wsjf"]');
+  await p.keyboard.press('Shift+ArrowUp'); await p.keyboard.press('Shift+ArrowLeft');
+  let gk1 = await gnum('wsjf');
+  ok('Maj + flèche haut / gauche : rétrécit par le bas et la droite (comportement inchangé : colonne de départ fixe, largeur -1)', gk1[0] === 4 && gk1[2] === 5 && gk1[3] <= 9, await geo('wsjf'));
+  await p.keyboard.press('Alt+Shift+ArrowUp'); await p.keyboard.press('Alt+Shift+ArrowLeft');
+  g = await gnum('wsjf');
+  ok('Alt + Maj + flèche haut / gauche : agrandit par le haut (+1 ligne) et la gauche (+1 colonne), droite fixe', g[3] === gk1[3] + 1 && g[0] === gk1[0] - 1 && g[2] === gk1[2] + 1 && g[0] + g[2] === gk1[0] + gk1[2] && !(await overlaps()), await geo('wsjf'));
+  ok('Annonce fidèle de la nouvelle place', (await live()).includes(`colonne ${g[0] + 1}, ligne ${g[1] + 1}, largeur ${g[2]}, hauteur ${g[3]}`), await live());
+  await p.keyboard.press('Alt+Shift+ArrowDown'); await p.keyboard.press('Alt+Shift+ArrowRight');
+  g = await gnum('wsjf');
+  ok('Alt + Maj + flèche bas / droite : rétrécit par le haut (-1 ligne) et la gauche (-1 colonne)', g[0] === gk1[0] && g[2] === gk1[2] && g[3] <= gk1[3] + 1, await geo('wsjf') + ' (avant : ' + gk1 + ')');
+  const gAvant = await geo('wsjf'); await p.keyboard.press('Control+Alt+Shift+ArrowUp');
+  ok('Ctrl + Alt + Maj (AltGr) : sans effet', (await geo('wsjf')) === gAvant, await geo('wsjf'));
+  await fresh([G2('wsjf', 0, 0, 6, 9)]);
+  await p.focus('[data-hw="wsjf"]'); await p.keyboard.press('Alt+Shift+ArrowUp');
+  ok('Au bord de la grille : rien ne bouge, la raison est annoncée', (await geo('wsjf')) === '0,0,6,9' && (await live()).includes('ne peut pas aller plus loin'), await geo('wsjf') + ' | ' + await live());
+  ok('L’aide du mode édition documente Alt + Maj', (await p.textContent('#hw-help')).includes('Alt + Maj'));
+  await p.click('#hw-done'); await p.setViewportSize({ width: 1366, height: 900 });
 
   // 14f. Défilement automatique pendant un glissement, Échap annule
   await p.setViewportSize({ width: 1366, height: 560 });
