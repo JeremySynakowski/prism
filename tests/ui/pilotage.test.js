@@ -149,8 +149,10 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Aide : le paragraphe sur l’indicateur d’impact donne le chemin (+ Indicateur, Portée, case à cocher)', await p.evaluate(() => { const h = metHelpSections().find(x => x[0] === 'comparer')[2]; return /« \+ Indicateur »/.test(h) && /Portée/.test(h) && /Indicateur d’impact de cette Epic/.test(h) && /Relever/.test(h); }));
   ok('Aide : la fiche de la stabilité de la vélocité donne les repères 25 % et 40 %', await p.evaluate(() => { const h = metHelpSections().find(x => x[0] === 'team')[2]; return /25 % ; seuil = 40 %/.test(h) && /moins de 20 à 25 %/.test(h); }));
   // Nuage de points du cycle time
-  const sc = await p.evaluate(() => ({ dots: $$('#met-scatter circle.met-dot').length, lines: $$('#met-scatter .met-line').length, label: $('#met-scatter svg').getAttribute('aria-label'), table: $$('#met-scatter table tbody tr').length }));
+  const sc = await p.evaluate(() => ({ dots: $$('#met-scatter .bd-svg circle.met-dot').length, lines: $$('#met-scatter .bd-svg .met-line').length, label: $('#met-scatter .bd-svg').getAttribute('aria-label'), table: $$('#met-scatter table tbody tr').length }));
   ok('Nuage du cycle time : un point par ticket, médiane et 85e percentile, alternative en tableau', sc.dots === 7 && sc.lines === 2 && /7 tickets/.test(sc.label) && sc.table === 7, JSON.stringify(sc));
+  const lg = await p.textContent('#met-scatter .met-legend');
+  ok('Nuage du cycle time : légende des points, de la médiane et du 85e percentile avec leurs valeurs', await p.locator('#met-scatter .met-legend li').count() === 3 && /Un point = un ticket terminé/.test(lg) && /Médiane \(\d+ j\)/.test(lg) && /85 % \(\d+ j\)/.test(lg) && /ou moins/.test(lg), lg);
   ok('Texte de ticket échappé (aucune exécution de HTML)', await p.evaluate(() => window.__xss === undefined) && (await p.innerHTML('#met-scatter')).includes('&lt;img'));
   // Repli d'une zone, mémorisé dans le localStorage
   await p.click('#pilot [data-act="met-persp"][data-persp="tech"]');

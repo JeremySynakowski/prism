@@ -236,7 +236,12 @@ function metScatterHTML() {
   const dots = c.pts.map(pt => `<circle class="met-dot" cx="${n1(x(pt.day))}" cy="${n1(y(pt.days))}" r="4"><title>${esc(`${pt.key} ${sum(pt)} · terminé le ${frDate(pt.day)} · ${pt.days} j`)}</title></circle>`).join('');
   const rows = c.pts.slice().sort((a, b) => a.day.localeCompare(b.day)).map(pt => `<tr><th scope="row">${esc(pt.key)} <span class="muted">${esc(sum(pt))}</span></th><td>${esc(frDate(pt.day))}</td><td>${pt.days}</td></tr>`).join('');
   const label = `Nuage du cycle time : ${plural(c.pts.length, 'ticket')}, médiane ${c.p50} j, 85 % en ${c.p85} j ou moins`;
-  return `<div id="met-scatter" class="met-scatter"><h4>Cycle time, ticket par ticket</h4>
+  const sw = cls => `<svg viewBox="0 0 28 10" aria-hidden="true" focusable="false">${cls === 'dot' ? '<circle class="met-dot" cx="14" cy="5" r="4"/>' : `<line class="met-line ${cls}" x1="1" x2="27" y1="5" y2="5"/>`}</svg>`;
+  const legend = `<ul class="met-legend" aria-label="Légende du nuage">
+    <li>${sw('dot')}<span><b>Un point = un ticket terminé</b> : sa hauteur est son cycle time en jours ouvrés (0 : terminé le jour même), sa position la date de fin.</span></li>
+    <li>${sw('met-p50')}<span><b>Médiane (${c.p50} j)</b> : la moitié des tickets a été terminée plus vite, l’autre moitié moins vite.</span></li>
+    <li>${sw('met-p85')}<span><b>85 % (${c.p85} j)</b> : 85 % des tickets ont été terminés en ${c.p85} j ou moins ; seuls 15 % ont pris plus de temps. C’est la valeur à retenir pour annoncer un délai.</span></li></ul>`;
+  return `<div id="met-scatter" class="met-scatter"><h4>Cycle time, ticket par ticket</h4>${legend}
     <svg class="bd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
       ${ticks.map(t => `<line class="bd-grid" x1="${L}" x2="${W - R}" y1="${n1(y(t))}" y2="${n1(y(t))}"/><text class="bd-t" x="${L - 6}" y="${n1(y(t) + 4)}" text-anchor="end">${t}</text>`).join('')}
       <line class="met-line met-p50" x1="${L}" x2="${W - R}" y1="${n1(y(c.p50))}" y2="${n1(y(c.p50))}"/><text class="bd-t" x="${W - R}" y="${n1(y(c.p50) + 13)}" text-anchor="end">médiane ${c.p50} j</text>
