@@ -162,7 +162,7 @@ function pcDiff(a, b) {
     [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), ['sprint review', 'sprint reviews']],
     [n(byId(obj(a.metrics).items), byId(obj(b.metrics).items)) + n(byId(obj(a.metrics).decisions), byId(obj(b.metrics).decisions)) + n(obj(obj(a.metrics).calc), obj(obj(b.metrics).calc)), ['indicateur ou décision de pilotage différent', 'indicateurs ou décisions de pilotage différents']],
     [n(byId(obj(a.todo).items), byId(obj(b.todo).items)), ['tâche à faire', 'tâches à faire']],
-    [n(obj(a.home), obj(b.home)), ['disposition de l’Accueil différente', 'dispositions de l’Accueil différentes']],
+    [n({ l: obj(a.home).layout }, { l: obj(b.home).layout }), ['disposition de l’Accueil différente', 'dispositions de l’Accueil différentes']],
     [n(byId(a.milestones), byId(b.milestones)), ['jalon', 'jalons']],
     [n(byId(a.slices), byId(b.slices)), ['release', 'releases']],
     [n(obj(a.smSteps), obj(b.smSteps)), ['activité aux étapes de story map différentes', 'activités aux étapes de story map différentes']],

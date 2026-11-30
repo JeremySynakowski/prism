@@ -190,13 +190,22 @@ Personnaliser l'Accueil : le bouton « Personnaliser l'Accueil » (sous le
 message d'accueil) ouvre un mode d'édition. Chaque composant (la liste
 « À faire », les tuiles et cartes d'origine, tous les indicateurs de
 Pilotage et vos propres indicateurs) se place exactement où vous voulez
-sur une grille : glissez-le à la case de votre choix (un cadre montre où il
-arrivera) et tirez son coin en bas à droite pour le redimensionner. Au
-clavier : Tab jusqu'au composant, les flèches le déplacent d'une case,
-Maj + flèches le redimensionnent. Les autres composants s'écartent sans
-jamais se chevaucher, et il ne reste pas de ligne vide. Un composant peut
-aussi passer en tuile (compacte) ou en carte (large) d'un clic, et être
-retiré.
+sur une grille : glissez-le à la colonne de votre choix (des repères
+de grille et un cadre montrent où il arrivera, et les autres composants
+bougent déjà pendant le geste) et tirez son bord droit, son bord bas ou
+son coin pour le redimensionner. Au clavier : Tab jusqu'au composant, les
+flèches le déplacent (Ctrl : 3 colonnes ou 4 lignes à la fois), Maj +
+flèches le redimensionnent ; si rien ne bouge, la raison est annoncée.
+Règle : le composant que vous déplacez reste où vous le posez, les autres
+s'écartent, remontent et se serrent vers la gauche, sans chevauchement ni
+trou. Une carte n'est jamais coupée (sa hauteur est un minimum) et le
+mode édition montre la disposition telle que vous la verrez. Ctrl + Z
+annule, Ctrl + Y rétablit (boutons « Annuler » et « Rétablir »), jusqu'à
+« Terminer ». Le menu « Préréglages » propose des dispositions prêtes à
+l'emploi (Par défaut, Pilotage d'équipe, Sprint, Discovery, Releases et
+prévisibilité), après confirmation. Un composant peut aussi passer en
+tuile (compacte) ou en carte (large) d'un clic, et être retiré ; un
+composant ajouté apparaît dans la fenêtre, mis en évidence.
 « Ajouter un composant » ouvre le catalogue, avec une recherche ;
 « Rétablir l'Accueil par défaut » (après confirmation) revient à
 l'Accueil d'origine. Tout est enregistré à chaque action ; « Terminer »
