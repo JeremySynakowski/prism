@@ -192,10 +192,13 @@ message d'accueil) ouvre un mode d'édition. Chaque composant (la liste
 Pilotage et vos propres indicateurs) se place exactement où vous voulez
 sur une grille : glissez-le à la colonne de votre choix (des repères
 de grille et un cadre montrent où il arrivera, et les autres composants
-bougent déjà pendant le geste) et tirez son bord droit, son bord bas ou
-son coin pour le redimensionner. Au clavier : Tab jusqu'au composant, les
-flèches le déplacent (Ctrl : 3 colonnes ou 4 lignes à la fois), Maj +
-flèches le redimensionnent ; si rien ne bouge, la raison est annoncée.
+bougent déjà pendant le geste) et tirez l'un de ses quatre bords ou de ses
+quatre coins pour le redimensionner de ce côté (le côté opposé ne bouge pas).
+Au clavier : Tab jusqu'au composant, les flèches le déplacent (Ctrl : 3
+colonnes ou 4 lignes à la fois), Maj + flèches le redimensionnent par le
+bas et la droite, Alt + Maj + flèches par le haut et la gauche (flèche haut
+ou gauche : agrandir ; bas ou droite : rétrécir) ; si rien ne bouge, la
+raison est annoncée.
 Règle : le composant que vous déplacez reste où vous le posez, les autres
 s'écartent, remontent et se serrent vers la gauche, sans chevauchement ni
 trou. Une carte n'est jamais coupée (sa hauteur est un minimum) et le
