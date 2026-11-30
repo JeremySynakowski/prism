@@ -146,6 +146,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.click('#met-lead [data-act="met-help"]');
   ok('Carte : « Repères » ouvre l’aide sur la zone de l’indicateur', await p.locator('#met-help-p-team:not([hidden])').count() === 1 && (await p.textContent('#met-help-p-team')).includes('Repères habituels'));
   await p.keyboard.press('Escape');
+  ok('Aide : le paragraphe sur l’indicateur d’impact donne le chemin (+ Indicateur, Portée, case à cocher)', await p.evaluate(() => { const h = metHelpSections().find(x => x[0] === 'comparer')[2]; return /« \+ Indicateur »/.test(h) && /Portée/.test(h) && /Indicateur d’impact de cette Epic/.test(h) && /Relever/.test(h); }));
   ok('Aide : la fiche de la stabilité de la vélocité donne les repères 25 % et 40 %', await p.evaluate(() => { const h = metHelpSections().find(x => x[0] === 'team')[2]; return /25 % ; seuil = 40 %/.test(h) && /moins de 20 à 25 %/.test(h); }));
   // Nuage de points du cycle time
   const sc = await p.evaluate(() => ({ dots: $$('#met-scatter circle.met-dot').length, lines: $$('#met-scatter .met-line').length, label: $('#met-scatter svg').getAttribute('aria-label'), table: $$('#met-scatter table tbody tr').length }));

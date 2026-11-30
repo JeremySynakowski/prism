@@ -345,7 +345,12 @@ function metHelpSections() {
       <li><b>Archiver</b> garde les relevés sans afficher la carte ; « Modifier » permet aussi de supprimer.</li>
       <li>La cible et le seuil suivent les mêmes règles que ci-dessus. Pour l’adoption ou l’usage, fixez-les d’après votre premier relevé plutôt que d’après le chiffre d’une autre entreprise.</li></ul>`, G3],
     ['comparer', 'Comparer deux Epics et mesurer l’impact', `<p><b>Comparer deux Epics</b> met côte à côte le WSJF prévu, l’avancement, les délais du périmètre (3 tickets terminés au moins) et les indicateurs rattachés. Aucun classement automatique : vous décidez.</p>
-      <p><b>Impact des Epics livrées</b> : pour une Epic, cochez « Indicateur d’impact » dans un indicateur qui lui est rattaché (un seul par Epic). Une fois l’Epic livrée, le tableau montre son WSJF prévu face au dernier relevé de cet indicateur et son état : le pari était-il bon ?</p>`, G3],
+      <p><b>Impact des Epics livrées</b> : le tableau « Epics livrées » (en bas de l’onglet) met le WSJF prévu d’une Epic face à l’effet constaté après sa livraison : le pari était-il bon ? Pour le remplir, il faut désigner un <b>indicateur d’impact</b> par Epic :</p>
+      <ol class="disc-help-ul"><li>Cliquez sur « + Indicateur » (ou sur « Modifier » sur la carte d’un indicateur existant).</li>
+      <li>Dans « Portée », choisissez « Une Epic ou une Feature », puis l’Epic dans la liste qui apparaît.</li>
+      <li>Cochez la case « Indicateur d’impact de cette Epic » (elle n’apparaît que pour cette portée) et enregistrez.</li>
+      <li>Saisissez des relevés avec « Relever » sur la carte, avant et après la livraison. Donnez une cible ou un seuil à l’indicateur pour que le tableau affiche un état (dans la cible, à surveiller, hors seuil).</li></ol>
+      <p>Un seul indicateur d’impact par Epic (en cocher un second retire le premier). L’Epic apparaît dans le tableau une fois terminée dans le backlog lu. Exemple : l’indicateur « Taux d’adoption du paiement fractionné », en %, plus haut est mieux, cible 20 %, seuil 10 %, rattaché à l’Epic « Paiement fractionné ».</p>`, G3],
     ['equipe', 'Équipe : mesures collectives', `<p>Ces mesures décrivent le <b>système</b> de l’équipe, jamais ses <b>personnes</b>. Prism ne lit ni l’assigné ni l’auteur d’un changement de statut. Ne comparez pas des personnes avec ces chiffres, et ne transformez pas la vélocité ou le débit en objectifs à atteindre : ils servent à prévoir et à améliorer.</p>
       <p>Rien n’est écrit dans Jira, rien n’est envoyé à l’IA.</p>`, G3],
   ];
