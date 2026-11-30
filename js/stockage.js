@@ -152,8 +152,9 @@ function scrumClean(v) {
   return { plans, reviews };
 }
 /* Pilotage (onglet Pilotage) : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
-   items : indicateurs saisis (étape 2, laissés tels quels s'ils sont bien formés) ; decisions : [{ id, metricId, scope, date, verdict, note }],
-   verdict : persist (persévérer), pivot ou stop (arrêter) ; une décision dont l'indicateur n'existe plus est conservée (affichée « indicateur disparu ») ;
+   items : indicateurs saisis (étape 2, laissés tels quels s'ils sont bien formés) ; decisions : journal [{ id, metric, text, date, value, review }] (metric : identifiant d'un indicateur calculé ou « item:<id> » d'un indicateur saisi ;
+   text 1 000 caractères au plus, 300 décisions au plus ; value : valeur de la mesure à la décision ou null ; review : date de réévaluation ou '') ;
+   une décision dont l'indicateur n'existe plus est conservée (affichée « indicateur disparu ») ;
    calc : réglages des indicateurs calculés { identifiant: { target, threshold, hidden } } (les valeurs ne sont jamais stockées). */
 function metClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
@@ -162,11 +163,12 @@ function metClean(v) {
     .map(metItemClean).filter(Boolean)
     .filter((it, k, l) => l.findIndex(y => y.name.toLowerCase() === it.name.toLowerCase()) === k).slice(0, 100)   // noms uniques (sans tenir compte de la casse)
     .map(it => { if (it.impact) { const k = it.scope.key; if (impactOf.has(k)) it.impact = false; else impactOf.add(k); } return it; });
-  const seenD = new Set();
-  const decisions = (o(v) && Array.isArray(v.decisions) ? v.decisions : []).filter(d => o(d) && typeof d.id === 'string' && d.id && typeof d.metricId === 'string' && d.metricId
-    && ['persist', 'pivot', 'stop'].includes(d.verdict) && !seenD.has(d.id) && seenD.add(d.id))
-    .map(d => ({ id: d.id.slice(0, 64), metricId: d.metricId.slice(0, 64), scope: o(d.scope) ? { type: str(d.scope.type, 20), key: str(d.scope.key, 40) } : null,
-      date: isDate(d.date) ? d.date : '', verdict: d.verdict, note: str(d.note, 4000) }));
+  const seenD = new Set(), fin = x => typeof x === 'number' && isFinite(x);
+  const decisions = (o(v) && Array.isArray(v.decisions) ? v.decisions : []).filter(d => o(d) && typeof d.id === 'string' && d.id && typeof d.metric === 'string' && d.metric.trim()
+    && typeof d.text === 'string' && d.text.trim() && !seenD.has(d.id) && seenD.add(d.id))
+    .map(d => ({ id: d.id.slice(0, 64), metric: d.metric.trim().slice(0, 80), text: d.text.trim().slice(0, 1000), date: isDate(d.date) ? d.date : '',
+      value: fin(d.value) ? d.value : (typeof d.value === 'string' && d.value.trim() !== '' && fin(Number(d.value.replace(',', '.'))) ? Number(d.value.replace(',', '.')) : null),
+      review: isDate(d.review) ? d.review : '' })).slice(0, 300);
   const calc = {};
   if (o(v) && o(v.calc)) Object.keys(v.calc).slice(0, 100).forEach(k => {
     const c = v.calc[k]; if (!o(c)) return;

@@ -43,7 +43,7 @@ function metItemCardHTML(c) {
   return `<article class="met-card manual ${c.state}" id="met-${id}">
     <header><h4>${esc(it.name)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}<span class="met-tools">${metQBtn(it.id, it.question)}${metMenu(it.name, mi)}</span></header>
     ${metQText(it.id, it.question)}${scope ? `<p class="met-scope muted">${esc(scope)}</p>` : ''}${body}${target}${list}
-    <footer><button type="button" class="link" data-act="met-read" data-id="${id}">Relever</button></footer>${form}</article>`;
+    ${metDecCardHTML(c)}<footer><button type="button" class="link" data-act="met-read" data-id="${id}">Relever</button></footer>${form}</article>`;
 }
 /* Actions */
 function metReadSave(id) {
@@ -236,4 +236,76 @@ function metImpactHTML() {
   const rest = m.without.length ? `<details class="met-nodata"><summary><span class="met-cnt none">Sans indicateur d’impact (${m.without.length})</span></summary>
     <ul>${m.without.map(r => `<li>${epic(r)} <span class="muted">· priorité prévue : ${r.w === null ? 'pas notée' : esc(scoreText(r.i.key)) + (m.n >= 2 ? ` (${metOrd(r.rank)} sur ${m.n})` : '')}</span></li>`).join('')}</ul></details>` : '';
   return `<section class="panel" id="met-impact">${head}${expl}${m.withImp.length ? `<p class="met-impact-sum">${esc(metImpactSummary(m))}</p>` : ''}${table}${rest}</section>`;
+}
+
+/* ---------------- Journal des décisions ---------------- */
+// S.metrics.decisions = [{ id, metric, text, date, value, review }], la plus récente d'abord. metric : identifiant d'un indicateur calculé ou « item:<id> » d'un
+// indicateur saisi. Décision collective de l'équipe : ni auteur ni assigné. Rien vers Jira ni l'IA ; la valeur à la décision est la seule valeur stockée.
+MET_UI.dec = null;   // clé de la mesure dont le formulaire « Noter une décision » est ouvert
+const MET_DEC_MAX = 300, MET_DEC_TEXT = 1000;
+const metDecKey = c => c.kind === 'manual' ? 'item:' + c.id : c.id;
+const metDecOf = key => S.metrics.decisions.filter(d => d.metric === key).sort((a, b) => b.date.localeCompare(a.date));
+// Mesure actuelle d'une clé : { label, card } ou null (indicateur supprimé : la décision reste, signalée)
+function metDecLive(key) {
+  if (key.startsWith('item:')) { const it = metItem(key.slice(5)); return it ? { label: it.name, card: metItemCard(it) } : null; }
+  const m = MET_CALC.find(x => x.id === key); if (!m) return null;
+  const card = metCards(m.persp, true).find(c => c.id === key);
+  return card ? { label: m.label, card } : null;
+}
+const metDecFmt = (card, v) => card.kind === 'manual' ? metFmtVal(v, card.unit) : metFr(v) + metUnit(card);
+// Évolution de la mesure depuis la décision, en texte : valeur à la décision → valeur actuelle, puis « Mieux », « Moins bien » ou « Stable » d'après le sens de l'indicateur
+function metDecEvo(d, live) {
+  if (!live) return 'Indicateur disparu : la décision est conservée.';
+  const c = live.card, then = typeof d.value === 'number' ? metDecFmt(c, d.value) : '';
+  if (!then) return typeof c.num === 'number' ? `Pas de valeur notée à la décision · aujourd’hui ${metDecFmt(c, c.num)}` : 'Pas de valeur notée à la décision.';
+  if (typeof c.num !== 'number') return `${then} à la décision · données insuffisantes aujourd’hui`;
+  const diff = Math.round((c.num - d.value) * 100) / 100;
+  const verdict = diff === 0 ? 'Stable' : ((c.dir === 'up') === (diff > 0) ? 'Mieux' : 'Moins bien');
+  return `${then} → ${metDecFmt(c, c.num)} · ${verdict}`;
+}
+const metDecReview = d => d.review ? `Réévaluation le ${frDate(d.review)}${d.review <= todayS() ? ' (à faire)' : ''}` : '';
+// Bloc d'une carte : dernière décision et bouton « Noter une décision » (formulaire ouvert à la demande)
+function metDecCardHTML(c) {
+  const key = metDecKey(c), k = esc(key), all = metDecOf(key), last = all[0], n = all.length;
+  const lastHTML = last ? `<p class="met-dec-last"><span class="muted">Dernière décision${last.date ? ' · ' + esc(frDate(last.date)) : ''}</span><br>${esc(last.text)}<br><span class="muted">${esc(metDecEvo(last, { label: c.label, card: c }))}${metDecReview(last) ? ' · ' + esc(metDecReview(last)) : ''}</span>${n > 1 ? `<br><span class="muted">${n - 1} décision${n > 2 ? 's' : ''} plus ancienne${n > 2 ? 's' : ''} dans le journal (onglet Outils)</span>` : ''}</p>` : '';
+  const form = MET_UI.dec === key ? `<div class="met-form" role="group" aria-label="${esc('Noter une décision : ' + c.label)}">
+      <label>Décision prise <textarea id="md-t-${k}" rows="3" maxlength="${MET_DEC_TEXT}" placeholder="Ce que l’équipe a décidé face à cette mesure"></textarea></label>
+      <label>Réévaluer le (facultatif) <input id="md-r-${k}" type="date" min="${esc(todayS())}"></label>
+      <p class="muted met-hint">La valeur de la mesure à ce jour est notée avec la décision. Décision d’équipe : aucun auteur n’est enregistré.</p>
+      <button type="button" class="btn small primary" data-act="met-dec-save" data-key="${k}">Enregistrer la décision</button> <button type="button" class="btn small" data-act="met-cancel">Annuler</button></div>` : '';
+  return `${lastHTML}<div class="met-dec"><button type="button" class="link" data-act="met-dec-new" data-key="${k}" aria-haspopup="true">Noter une décision</button></div>${form}`;
+}
+function metDecOpen(key) { MET_UI.dec = key; MET_UI.edit = null; MET_UI.read = null; render(); const t = document.getElementById('md-t-' + key); if (t) t.focus(); }
+function metDecSave(key) {
+  const live = metDecLive(key); if (!live) return;
+  const text = String(document.getElementById('md-t-' + key).value).trim(), review = String(document.getElementById('md-r-' + key).value).trim();
+  if (!text) return toast('Écrivez la décision prise avant d’enregistrer', 'err');
+  if (text.length > MET_DEC_TEXT) return toast(`La décision est trop longue (${MET_DEC_TEXT.toLocaleString('fr-FR')} caractères au plus)`, 'err');
+  if (review && (!isDate(review) || review < todayS())) return toast('Date de réévaluation invalide ou passée : choisissez un jour à partir d’aujourd’hui', 'err');
+  if (S.metrics.decisions.length >= MET_DEC_MAX) return toast(`Limite de ${MET_DEC_MAX} décisions atteinte : supprimez d’anciennes décisions du journal (onglet Outils)`, 'err');
+  const n = live.card.num;
+  S.metrics.decisions.unshift({ id: uid(), metric: key, text, date: todayS(), value: typeof n === 'number' && isFinite(n) ? n : null, review });
+  MET_UI.dec = null; save(); render(); toast('Décision notée', 'ok');
+}
+async function metDecDel(id) {
+  const d = S.metrics.decisions.find(x => x.id === id); if (!d) return;
+  if (!await confirmBox(`Supprimer cette décision du ${frDate(d.date) || 'journal'} ?`)) return;
+  S.metrics.decisions = S.metrics.decisions.filter(x => x.id !== id); save(); render();
+}
+const metDecOpenState = () => { try { return localStorage.getItem('opo-pilot-dec') !== '0'; } catch { return true; } };
+function metDecFold() {
+  try { localStorage.setItem('opo-pilot-dec', metDecOpenState() ? '0' : '1'); } catch { /* stockage indisponible : l'état n'est pas mémorisé */ }
+  render();
+}
+// Journal chronologique (onglet Outils) : toutes les décisions, la plus récente d'abord, repliable (localStorage `opo-pilot-dec`)
+function metJournalHTML() {
+  const l = S.metrics.decisions.slice().sort((a, b) => b.date.localeCompare(a.date)), open = metDecOpenState();
+  const rows = l.map(d => {
+    const live = metDecLive(d.metric), name = live ? live.label : 'Indicateur disparu';
+    return `<tr><td>${esc(frDate(d.date))}</td><td>${esc(name)}${live ? '' : ` <span class="muted">(${esc(d.metric)})</span>`}</td><td>${esc(d.text)}</td><td>${esc(metDecEvo(d, live))}</td><td>${esc(metDecReview(d))}</td>
+      <td><button type="button" class="link" data-act="met-dec-del" data-id="${esc(d.id)}" aria-label="${esc('Supprimer la décision du ' + frDate(d.date) + ' : ' + name)}">Supprimer</button></td></tr>`;
+  }).join('');
+  return `<section class="panel" id="met-journal"><h3><button type="button" class="link" data-act="met-dec-fold" aria-expanded="${open}" aria-controls="met-journal-body">Journal des décisions (${l.length}) <span class="muted">· ${open ? "replier" : "déplier"}</span></button></h3>
+    <div id="met-journal-body"${open ? '' : ' hidden'}>${l.length ? `<table class="bd-table"><thead><tr><th scope="col">Date</th><th scope="col">Mesure</th><th scope="col">Décision</th><th scope="col">Depuis</th><th scope="col">Réévaluation</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>${rows}</tbody></table>`
+      : '<p class="muted">Aucune décision notée. Sur une mesure hors seuil ou à surveiller, « Noter une décision » garde ce que l’équipe a décidé et la valeur du jour pour voir ensuite si la mesure a bougé.</p>'}</div></section>`;
 }

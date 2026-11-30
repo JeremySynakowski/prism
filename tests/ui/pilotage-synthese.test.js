@@ -101,7 +101,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
 
   // ---- Segment Outils : comparer, Epics livrées
   await seg('tools');
-  ok('Outils : comparer deux Epics, Epics livrées, dans cet ordre', JSON.stringify(await p.$$eval('#met-panel > section', l => l.map(x => x.id))) === '["met-compare","met-impact"]');
+  ok('Outils : comparer deux Epics, Epics livrées, journal des décisions, dans cet ordre', JSON.stringify(await p.$$eval('#met-panel > section', l => l.map(x => x.id))) === '["met-compare","met-impact","met-journal"]');
   ok('Outils : aucun segment de perspective ni carte', await p.locator('#pilot .met-card').count() === 0);
 
   // ---- Epics livrées : promesse tenue ?

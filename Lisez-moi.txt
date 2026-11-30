@@ -108,6 +108,15 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    chaque Epic et en tire une lecture (« Pari gagné », « À revoir »,
    « Meilleure que prévu »…, dès 3 Epics livrées notées). Comparer deux Epics,
    les Epics livrées sont dans le segment Outils.
+   Journal des décisions : sur chaque carte, « Noter une décision » garde ce
+   que l'équipe a décidé face à la mesure (1 000 caractères au plus), avec une
+   date de réévaluation facultative ; Prism note la valeur du jour. La carte
+   montre la dernière décision et l'évolution depuis (« 40 % → 55 % · Mieux »,
+   « Moins bien » ou « Stable », selon le sens de l'indicateur). Le segment
+   Outils contient le journal complet (repliable, la suppression demande une
+   confirmation ; 300 décisions au plus). Une décision sur un indicateur
+   supprimé est conservée, signalée « Indicateur disparu ». Décisions
+   d'équipe : aucun auteur n'est enregistré, rien n'est envoyé à Jira ni à l'IA.
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
    insuffisantes » plutôt que d'afficher un chiffre fragile. Ces minimums, la
    fenêtre, les statuts de départ et les noms de « Bug » se règlent dans

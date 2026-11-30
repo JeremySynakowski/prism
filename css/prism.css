@@ -1205,6 +1205,8 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .met-sub, .met-target, .met-q, .met-hint { margin: 0; font-size: var(--t-sm); } .met-card footer { display: flex; gap: 12px; margin-top: auto; padding-top: 4px; }
 .met-form { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; } .met-form label { display: grid; gap: 2px; font-size: var(--t-sm); } .met-form input { width: 100%; max-width: 120px; }
 .met-form label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: var(--t-sm); } .met-form .chk input { width: auto; max-width: none; margin: 0; }   /* cases à cocher : la case à gauche de son libellé, pas empilée */
+.met-form textarea { width: 100%; max-width: none; font: inherit; resize: vertical; } .met-dec-last { margin: 4px 0 0; font-size: var(--t-sm); overflow-wrap: anywhere; } .met-dec { margin-top: 4px; font-size: var(--t-sm); }
+#met-journal h3 { margin: 0 0 8px; } #met-journal .bd-table { width: 100%; } #met-journal .bd-table th, #met-journal .bd-table td { padding: 4px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .pil-fs { display: flex; flex-wrap: wrap; gap: 6px 16px; } .pil-fs > legend, .pil-fs > p { flex: 0 0 100%; }
 .met-legend { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; font-size: var(--t-xs); color: var(--muted); } .met-legend li { display: flex; align-items: center; gap: 8px; } .met-legend svg { flex: none; width: 28px; height: 10px; } .met-legend b { color: var(--text); }
 .met-scatter { margin-top: 16px; } .met-scatter h4 { margin: 0 0 4px; } .met-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 1; }
