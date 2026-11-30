@@ -168,7 +168,8 @@ function metClean(v) {
   const calc = {};
   if (o(v) && o(v.calc)) Object.keys(v.calc).slice(0, 100).forEach(k => {
     const c = v.calc[k]; if (!o(c)) return;
-    calc[k.slice(0, 64)] = { target: num(c.target), threshold: num(c.threshold), hidden: c.hidden === true };
+    calc[k.slice(0, 64)] = { target: num(c.target), threshold: num(c.threshold), hidden: c.hidden === true,
+      types: (Array.isArray(c.types) ? c.types : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 80)).slice(0, 20) };
   });
   return { items, decisions, calc };
 }

@@ -8,8 +8,8 @@
 const MET_PERSP = [['value', 'Fonctionnel / valeur'], ['tech', 'Technique / qualité'], ['team', 'Équipe / flux'], ['predict', 'Prévisibilité']];
 const metFr = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const metCtx = () => ({ today: todayS(), win: S.settings.pilotage.win });
-// Réglages d'un indicateur calculé : { target, threshold, hidden }
-const metSetting = id => ({ target: null, threshold: null, hidden: false, ...((S.metrics && S.metrics.calc && S.metrics.calc[id]) || {}) });
+// Réglages d'un indicateur calculé : { target, threshold, hidden, types } ; types : noms de types de ticket comptés (débit par sprint seulement), vide = Stories, bugs et tâches
+const metSetting = id => ({ target: null, threshold: null, hidden: false, types: [], ...((S.metrics && S.metrics.calc && S.metrics.calc[id]) || {}) });
 // État d'une mesure d'après la cible et le seuil réglés : 'ok', 'warn', 'bad' ou '' (sans mesure ni réglage)
 // dir 'down' : plus bas est mieux (ok jusqu'à la cible, alerte jusqu'au seuil) ; 'up' : plus haut est mieux
 function metState(card, st) {
@@ -27,11 +27,14 @@ function metWeekly(pts) {
   return [...m.keys()].sort().slice(-12).map(k => percentile(m.get(k), 50));
 }
 // Sprints terminés, du plus récent au plus ancien : { name, tickets (terminés dans ce sprint), pts }
-function metClosedSprints() {
-  const by = new Map();
+// Sprints d'un ticket ; une sous-tâche sans sprint lu suit celui de son parent
+const metSprintsOf = i => (i.sprints && i.sprints.length ? i.sprints : (i.subtask && S.issues[i.parent] && S.issues[i.parent].sprints) || []);
+// types : noms de types de ticket comptés ; vide : Stories, bugs et tâches (ni sous-tâches ni Epics)
+function metClosedSprints(types) {
+  const by = new Map(), pick = Array.isArray(types) && types.length ? i => types.includes(i.type) : i => !i.subtask && (i.level || 0) === 0;
   Object.values(S.issues).forEach(i => {
-    if (i.subtask || (i.level || 0) !== 0 || i.cat !== 'done') return;
-    const n = sprLast(i), s = (i.sprints || []).find(x => x.name === n);
+    if (!pick(i) || i.cat !== 'done') return;
+    const l = metSprintsOf(i), n = l.length ? l[l.length - 1].name : '', s = l.find(x => x.name === n);
     if (!s || s.state !== 'closed') return;
     const x = by.get(n) || { name: n, tickets: 0, pts: 0 }; x.tickets++; x.pts += num(i.sp) || 0; by.set(n, x);
   });
@@ -53,10 +56,12 @@ function metRelGaps() {
 /* Registre : { id (stable, jamais réutilisé), persp, label, unit, dir, question, compute(ctx, scope?) → { value, num, series, sub } | null } */
 const MET_CALC = [
   { id: 'throughput', persp: 'team', label: 'Débit par sprint', unit: 'tickets', dir: 'up', question: 'Quel volume le rythme de l’équipe permet-il de prévoir ?',
+    typed: true,
     compute() {
-      const l = metClosedSprints(); if (l.length < fluxMinSmall()) return null;
+      const types = metSetting('throughput').types, l = metClosedSprints(types); if (l.length < fluxMinSmall()) return null;
       const avg = l.reduce((a, x) => a + x.tickets, 0) / l.length, pts = l.reduce((a, x) => a + x.pts, 0) / l.length;
-      return { value: metFr(avg) + ' / sprint', num: avg, series: l.map(x => x.tickets), sub: `${metFr(pts)} points en moyenne · ${l.length} derniers sprints` };
+      return { value: metFr(avg) + (avg >= 2 ? ' tickets / sprint' : ' ticket / sprint'), num: avg, series: l.map(x => x.tickets),
+        sub: `${metFr(pts)} points en moyenne · ${l.length} derniers sprints${types.length ? ' · types comptés : ' + types.join(', ') : ''}` };
     } },
   { id: 'lead', persp: 'team', label: 'Lead time', unit: 'jours ouvrés', dir: 'down', question: 'En combien de temps livre-t-on une demande, de sa création à sa fin ?', compute: metDelay('lead') },
   { id: 'cycle', persp: 'team', label: 'Cycle time', unit: 'jours ouvrés', dir: 'down', question: 'En combien de temps livre-t-on une fois le travail commencé ?', compute: metDelay('cycle') },
@@ -191,6 +196,15 @@ function metSpark(s) {
   const f = n => n.toFixed(1), last = pts[pts.length - 1];
   return `<svg class="met-spark" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false"><polyline points="${pts.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}"/><circle cx="${f(last[0])}" cy="${f(last[1])}" r="2.5"/></svg>`;
 }
+// Types de ticket proposés pour un indicateur « typed » : ceux des tickets lus (sous-tâches comprises) et ceux déjà choisis
+function metTypesHTML(c) {
+  const sel = new Set(c.setting.types), all = new Set(sel);
+  Object.values(S.issues).forEach(i => { if (i.type && i.type !== '?') all.add(i.type); });
+  const names = [...all].sort((a, b) => a.localeCompare(b, 'fr'));
+  return `<fieldset class="pil-fs" id="met-types-${esc(c.id)}"><legend class="f">Types de ticket comptés</legend>
+    ${names.length ? names.map(n => `<label class="chk"><input type="checkbox" data-mtype="${esc(n)}"${sel.has(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('') : '<p class="muted">Les types apparaissent après la lecture de Jira.</p>'}
+    <p class="muted">Sans choix : Stories, bugs et tâches (ni sous-tâches ni Epics). Une sous-tâche sans sprint lu suit celui de son parent.</p></fieldset>`;
+}
 function metCardHTML(c) {
   if (c.kind === 'manual') return metItemCardHTML(c);
   const st = c.setting, u = metUnit(c), op = c.dir === 'up' ? '≥' : '≤';
@@ -202,6 +216,7 @@ function metCardHTML(c) {
   const form = MET_UI.edit === c.id ? `<div class="met-form">
       <label>Cible <input id="met-t-${esc(c.id)}" type="text" inputmode="decimal" value="${st.target === null ? '' : esc(String(st.target).replace('.', ','))}"></label>
       <label>Seuil <input id="met-h-${esc(c.id)}" type="text" inputmode="decimal" value="${st.threshold === null ? '' : esc(String(st.threshold).replace('.', ','))}"></label>
+      ${c.typed ? metTypesHTML(c) : ''}
       <p class="muted met-hint">${c.dir === 'up' ? 'Plus haut est mieux : la cible est la valeur visée, le seuil le plancher à ne pas franchir.' : 'Plus bas est mieux : la cible est la valeur visée, le seuil le plafond à ne pas dépasser.'}</p>
       <button type="button" class="btn small primary" data-act="met-save" data-id="${esc(c.id)}">Enregistrer</button> <button type="button" class="btn small" data-act="met-cancel" data-id="${esc(c.id)}">Annuler</button></div>` : '';
   return `<article class="met-card ${c.state}" id="met-${esc(c.id)}">
@@ -276,7 +291,9 @@ function metSave(id) {
   const t = read('t'), h = read('h');
   if ((raw('t') && t === null) || (raw('h') && h === null)) return toast('Saisissez un nombre (ex. 5 ou 4,5)', 'err');
   if (t !== null && h !== null && (m.dir === 'down' ? t > h : t < h)) return toast(m.dir === 'down' ? 'La cible doit être meilleure que le seuil : elle ne peut pas dépasser le plafond.' : 'La cible doit être meilleure que le seuil : elle ne peut pas être sous le plancher.', 'err');
-  MET_UI.edit = null; metSet(id, { target: t, threshold: h });
+  const patch = { target: t, threshold: h };
+  if (m.typed) patch.types = $$(`#met-types-${id} [data-mtype]:checked`).map(x => x.dataset.mtype).slice(0, 20);
+  MET_UI.edit = null; metSet(id, patch);
 }
 
 /* ---------------- Réglages du pilotage (onglet Réglages) ---------------- */

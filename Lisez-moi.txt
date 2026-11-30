@@ -70,7 +70,9 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    flux, prévisibilité. Chaque carte donne une valeur, sa tendance, la question
    à laquelle elle sert et deux liens : « Régler » (une cible et un seuil : la
    carte dit alors « Dans la cible », « À surveiller » ou « Hors seuil ») et
-   « Masquer ». Pour l'équipe : débit par sprint, lead time et cycle time
+   « Masquer ». Pour l'équipe : débit par sprint (tickets terminés par sprint,
+   Stories, bugs et tâches par défaut ; « Régler » permet de choisir les types
+   comptés, par exemple les sous-tâches), lead time et cycle time
    (médiane et 85 % des tickets, en jours ouvrés, avec un nuage ticket par
    ticket), travail en cours, stabilité de la vélocité, engagé contre livré.
    Technique : répartition du travail par type (part des bugs), bugs ouverts
