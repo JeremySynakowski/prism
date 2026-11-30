@@ -83,6 +83,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Cartes lead et cycle : série hebdomadaire', cards.lead.s.length >= 3 && cards.lead.s.every(x => typeof x === 'number'));
   ok('Carte travail en cours : 2 tickets', cards.wip && cards.wip.v === '2' && cards.wip.n === 2, JSON.stringify(cards.wip));
   ok('Carte âge du travail en cours : sous 3 tickets, pas assez de données', cards['wip-age'] === null);
+  ok('Carte âge du travail en cours : la raison est dite quand des tickets n’ont pas de début lisible', await p.evaluate(() => /sans début lisible/.test(metCards('team').find(c => c.id === 'wip-age').why)));
   ok('Carte stabilité de la vélocité : 41 % sur 3 sprints', cards['vel-stab'] && cards['vel-stab'].v === '41 %' && cards['vel-stab'].s.length === 3, JSON.stringify(cards['vel-stab']));
   ok('Carte débit : 1 ticket par sprint sur 3 sprints', cards.throughput && cards.throughput.n === 1 && cards.throughput.s.length === 3, JSON.stringify(cards.throughput));
   ok('Carte engagé contre livré : sans engagement figé, pas assez de données', cards['commit-done'] === null);

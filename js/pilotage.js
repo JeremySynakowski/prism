@@ -66,6 +66,10 @@ const MET_CALC = [
       const w = wipStats(); return { value: String(w.n), num: w.n, series: null, sub: w.n === 1 ? 'ticket en cours' : 'tickets en cours' };
     } },
   { id: 'wip-age', persp: 'team', label: 'Âge du travail en cours', unit: 'jours', dir: 'down', question: 'Des tickets traînent-ils en cours ?',
+    why() {   // pourquoi la carte est vide, quand ce n'est pas un simple manque de tickets
+      const w = wipStats();
+      return w.unknown ? `${plural(w.n, 'ticket en cours', 'tickets en cours')}, dont ${w.unknown} sans début lisible dans l’historique Jira. Relisez le backlog (onglet Jira) pour lire leur historique ; il en faut ${fluxMinSmall()} avec un début connu.` : '';
+    },
     compute() {
       const w = wipStats(); if (w.ages.length < fluxMinSmall()) return null;
       return { value: w.p85 + ' j', num: w.p85, series: null, sub: `85 % des tickets en cours ont moins de ${w.p85} j depuis leur passage en cours · ${plural(w.ages.length, 'ticket')}${w.unknown ? ` (${plural(w.unknown, 'autre sans début lisible : historique pas encore lu', 'autres sans début lisible : historique pas encore lu')})` : ''}` };
@@ -165,7 +169,8 @@ function metCards(persp, withHidden = false) {
   return [...MET_CALC.filter(m => m.persp === persp).map(m => {
     const setting = metSetting(m.id); let res = null;
     try { res = m.compute(ctx) || null; } catch { res = null; }
-    return { ...m, res, setting, num: res ? res.num : null, state: res ? metState({ dir: m.dir, num: res.num }, setting) : '' };
+    let why = ''; if (!res && m.why) { try { why = m.why(ctx) || ''; } catch { why = ''; } }
+    return { ...m, res, why, setting, num: res ? res.num : null, state: res ? metState({ dir: m.dir, num: res.num }, setting) : '' };
   }).filter(c => withHidden || !c.setting.hidden), ...metItemCards(persp)];   // puis les indicateurs saisis (indicateurs.js)
 }
 
@@ -193,7 +198,7 @@ function metCardHTML(c) {
     ? `<p class="met-target muted">${st.target !== null ? `Cible ${op} ${metFr(st.target)}${u}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${metFr(st.threshold)}${u}` : ''}</p>` : '';
   const body = c.res
     ? `<div class="met-v">${esc(c.res.value)}</div>${metSpark(c.res.series)}<p class="met-sub muted">${esc(c.res.sub)}</p>`
-    : '<div class="met-v met-none muted">Données insuffisantes</div><p class="met-sub muted">Pas assez de tickets ou de sprints lus pour une mesure fiable.</p>';
+    : `<div class="met-v met-none muted">Données insuffisantes</div><p class="met-sub muted">${esc(c.why || 'Pas assez de tickets ou de sprints lus pour une mesure fiable.')}</p>`;
   const form = MET_UI.edit === c.id ? `<div class="met-form">
       <label>Cible <input id="met-t-${esc(c.id)}" type="text" inputmode="decimal" value="${st.target === null ? '' : esc(String(st.target).replace('.', ','))}"></label>
       <label>Seuil <input id="met-h-${esc(c.id)}" type="text" inputmode="decimal" value="${st.threshold === null ? '' : esc(String(st.threshold).replace('.', ','))}"></label>
