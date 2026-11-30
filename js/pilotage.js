@@ -222,7 +222,7 @@ function metCardHTML(c) {
   return `<article class="met-card ${c.state}" id="met-${esc(c.id)}">
     <header><h4>${esc(c.label)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</header>
     ${body}${target}<p class="met-q"><span class="muted">Pour décider :</span> ${esc(c.question)}</p>
-    <footer><button type="button" class="link" data-act="met-set" data-id="${esc(c.id)}">Régler</button> <button type="button" class="link" data-act="met-hide" data-id="${esc(c.id)}">Masquer</button></footer>${form}</article>`;
+    <footer><button type="button" class="link" data-act="met-set" data-id="${esc(c.id)}">Régler</button> <button type="button" class="link" data-act="met-hide" data-id="${esc(c.id)}">Masquer</button> <button type="button" class="link" data-act="met-help" data-sec="${esc(c.persp)}">Repères</button></footer>${form}</article>`;
 }
 // Nuage du cycle time : un point par ticket terminé (date de fin, durée), médiane et 85e percentile ; tableau équivalent dessous
 function metScatterHTML() {
@@ -252,24 +252,102 @@ function metZoneHTML([persp, title]) {
     <h3><button type="button" class="met-zone-h" data-act="met-persp" data-persp="${persp}" aria-expanded="${open}" aria-controls="met-z-${persp}">${ico('right')} ${esc(title)} <span class="muted">(${cards.length})</span></button></h3>
     <div id="met-z-${persp}"${open ? '' : ' hidden'}>${body}${persp === 'team' ? metScatterHTML() : ''}</div></section>`;
 }
+// Fiche d'aide d'un indicateur : ce qu'il mesure, comment le lire, repères habituels, réglage conseillé de la cible et du seuil
+const metHelpInd = (name, unit, what, read, refs, set) => `<h4>${name} <span class="muted">${unit}</span></h4>
+  <ul class="disc-help-ul"><li><b>Mesure</b> : ${what}</li><li><b>Lecture</b> : ${read}</li><li><b>Repères habituels</b> : ${refs}</li><li><b>Cible et seuil</b> : ${set}</li></ul>`;
 function metHelpSections() {
+  const G1 = 'Bien démarrer', G2 = 'Les indicateurs calculés', G3 = 'Aller plus loin';
   return [
     ['but', 'À quoi ça sert', `<p>Pilotage réunit des mesures de <b>flux</b>, de <b>qualité</b>, de <b>prévisibilité</b> et de <b>valeur</b> pour éclairer vos décisions de Product Owner : arbitrer entre deux Epics, annoncer des dates fiables, voir si une livraison a eu l’effet voulu, justifier d’arrêter une fonctionnalité.</p>
-      <p>Chaque carte porte la question à laquelle elle sert. Une mesure sans décision derrière n’a pas sa place ici.</p>`],
+      <p>Chaque carte porte la question à laquelle elle sert. Une mesure sans décision derrière n’a pas sa place ici.</p>`, G1],
     ['lire', 'Lire un indicateur', `<ul class="disc-help-ul"><li><b>Lead time</b> : jours ouvrés de la création d’un ticket à sa fin. <b>Cycle time</b> : du début du travail à sa fin (lu dans l’historique des statuts de Jira, en lecture seule).</li>
       <li>La médiane dit « la moitié des tickets va plus vite » ; le <b>85e percentile</b> dit « 85 % des tickets vont au moins aussi vite », plus utile pour annoncer une date.</li>
-      <li><b>Cible et seuil</b> (« Régler ») : la cible est la valeur visée, le seuil la limite à ne pas franchir. La carte indique alors « Dans la cible », « À surveiller » ou « Hors seuil », en texte et en couleur.</li>
-      <li><b>Données insuffisantes</b> : moins de 5 tickets (3 dans un périmètre) ou de 3 sprints dans la fenêtre. Prism ne montre pas un chiffre qui ne tiendrait pas.</li>
-      <li>La fenêtre (30 à 365 jours), le statut de départ du cycle time et les noms de « Bug » se règlent dans Réglages.</li></ul>`],
+      <li><b>Données insuffisantes</b> : pas assez de tickets (5 par défaut, 3 dans un périmètre) ou de sprints, releases, fiches (3 par défaut) dans la fenêtre. Prism ne montre pas un chiffre qui ne tiendrait pas ; la carte dit ce qui manque quand elle le sait. Ces minimums se règlent dans Réglages (de 2 à 20 tickets, de 2 à 10 sprints), mais sous 3 une médiane ne veut presque rien dire.</li>
+      <li>La fenêtre (30 à 365 jours), le statut de départ du cycle time, les noms de « Bug » et les minimums se règlent dans Réglages.</li></ul>`, G1],
+    ['seuils', 'Fixer une cible et un seuil', `<p>« Régler » sur une carte fixe deux valeurs. La <b>cible</b> est la valeur visée ; le <b>seuil</b> est la limite à ne pas franchir. La carte indique « Dans la cible », « À surveiller » (entre la cible et le seuil) ou « Hors seuil », en texte et en couleur. Pour un indicateur où <b>plus bas est mieux</b> (délais, bugs…), la cible est la plus petite valeur et le seuil un plafond. Pour un indicateur où <b>plus haut est mieux</b> (débit, pourcentages de réussite…), le seuil est un plancher.</p>
+      <ul class="disc-help-ul"><li><b>Mesurez d’abord, réglez ensuite.</b> Laissez la carte tourner deux à trois mois (6 sprints pour les mesures par sprint) avant de fixer quoi que ce soit : un seuil posé au hasard n’apprend rien.</li>
+      <li><b>Cible = ce que vous visez de façon réaliste</b>, un peu mieux que votre niveau habituel. <b>Seuil = le niveau à partir duquel vous agissez</b> (en parler en rétrospective, relancer un refinement, annoncer une fourchette).</li>
+      <li>La carte compare la valeur affichée en gros (la <b>médiane</b> pour les délais, la <b>moyenne</b> pour les mesures par sprint), pas le 85e percentile écrit dessous.</li>
+      <li>Les repères de chaque fiche sont des ordres de grandeur issus de la pratique agile courante. Votre contexte (taille d’équipe, durée de sprint, nature du produit) prime : adaptez-les.</li>
+      <li><b>Une mesure devenue un objectif cesse d’être une bonne mesure</b> : si le débit devient une cible à augmenter, les tickets deviennent plus petits et plus nombreux, pas plus utiles. Servez-vous des seuils pour déclencher une conversation, jamais pour juger une équipe.</li></ul>`, G1],
+    ['team', 'Équipe / flux', `<p>Ces mesures décrivent comment le travail circule. Elles se lisent <b>ensemble</b> : par la loi de Little, le délai moyen est proportionnel au travail en cours divisé par le débit.</p>
+      ${metHelpInd('Débit par sprint', 'tickets / sprint · plus haut est mieux', 'nombre moyen de tickets terminés par sprint sur les 6 derniers sprints clôturés, avec les points en dessous. Un ticket compte dans le sprint où il est terminé (son dernier sprint). « Régler » permet de choisir les types comptés (par exemple les sous-tâches) ; sans choix : Stories, bugs et tâches.',
+        'la tendance et la régularité comptent plus que le chiffre. Un écart entre tickets et points élevé (plus de 8 points par ticket en moyenne) signale des tickets gros, à découper.',
+        'aucun « bon » chiffre absolu : il dépend de la taille de l’équipe et du découpage. Comparez avec vos propres sprints, jamais avec une autre équipe.',
+        'cible = votre moyenne habituelle ; seuil = environ 70 à 80 % de cette moyenne, en dessous duquel le sprint était probablement perturbé. Ne le fixez pas comme objectif à augmenter.')}
+      ${metHelpInd('Lead time', 'jours ouvrés · plus bas est mieux', 'durée de la création d’un ticket à sa fin, médiane (la moitié des tickets va plus vite) et 85e percentile en dessous. Il inclut l’attente dans le backlog.',
+        'un lead time long avec un cycle time court veut dire que les tickets attendent avant d’être commencés : le problème est la priorisation ou le backlog, pas l’équipe.',
+        'il suit la politique de backlog : un backlog très rempli donne un lead time long sans que l’équipe ralentisse. Pour un flux sain, comparez-le au cycle time.',
+        'cible = environ 2 sprints en jours ouvrés pour une demande standard (20 jours pour des sprints de 2 semaines) ; seuil = au plus 3 à 4 sprints. À ajuster à votre backlog.')}
+      ${metHelpInd('Cycle time', 'jours ouvrés · plus bas est mieux', 'durée du début du travail à la fin, médiane et 85e percentile. Le début est la première entrée dans un statut « en cours » (ou le statut choisi dans Réglages).',
+        'c’est la mesure du rythme réel de l’équipe. Un 85e percentile bien supérieur à la médiane indique quelques tickets qui traînent : regardez le nuage ticket par ticket.',
+        'une Story devrait tenir dans un sprint : un 85e percentile qui dépasse la durée du sprint (10 jours ouvrés pour 2 semaines) signale des tickets trop gros. Beaucoup d’équipes visent une médiane de 3 à 5 jours ouvrés.',
+        'cible = environ la moitié d’un sprint (5 jours ouvrés pour des sprints de 2 semaines) ; seuil = la durée du sprint (10 jours). Rappel : la carte compare la médiane, le 85e percentile est écrit dessous.')}
+      ${metHelpInd('Travail en cours', 'tickets · plus bas est mieux', 'nombre de Stories, bugs et tâches dans un statut « en cours » (y compris « En attente », « Bloqué », « Test » si Jira les classe ainsi), à l’instant de la lecture.',
+        'trop de travail en cours allonge tous les délais et cache les blocages. C’est le levier le plus direct pour livrer plus vite : arrêter de commencer, finir.',
+        'règle courante : pas plus de tickets en cours que de personnes dans l’équipe ; la pratique Kanban vise souvent la moitié plus un pour un travail en binôme.',
+        'cible = la taille de l’équipe de développement ; seuil = environ 1,5 à 2 fois ce nombre.')}
+      ${metHelpInd('Âge du travail en cours', 'jours calendaires · plus bas est mieux', 'le 85e percentile du nombre de jours depuis l’entrée du ticket dans sa période de travail actuelle (jamais depuis sa création). Un ticket sans historique lisible n’est pas compté.',
+        'contrairement au cycle time, il regarde les tickets <b>pas encore finis</b> : il alerte avant la fin, pas après. Un âge supérieur au cycle time habituel désigne un ticket bloqué ou oublié.',
+        'un ticket en cours depuis plus longtemps que la durée du sprint (14 jours calendaires pour 2 semaines) mérite une question à la mêlée du jour.',
+        'cible = le cycle time habituel converti en jours calendaires (7 j pour 5 jours ouvrés) ; seuil = la durée du sprint (14 j).')}
+      ${metHelpInd('Stabilité de la vélocité', '% · plus bas est mieux', 'coefficient de variation des points terminés par sprint : l’écart type divisé par la moyenne des 6 derniers sprints clôturés. À 52 %, un sprint s’écarte en moyenne de 52 % de la moyenne.',
+        'elle dit si l’on peut s’appuyer sur la vélocité pour annoncer des dates. Instable, la prévision de release a une grande marge d’erreur : annoncez une fourchette.',
+        'moins de 20 à 25 % : stable, on peut annoncer des dates ; de 25 à 40 % : variable, plutôt une fourchette qu’une date ; au-dessus de 40 % : instable, annoncer une date à partir de la vélocité est risqué. Causes fréquentes : sprints de durées ou de charges différentes, absences, tickets inégaux, gros tickets qui basculent d’un sprint à l’autre, équipe qui change.',
+        'cible = 25 % ; seuil = 40 %. Une vélocité plus stable ne veut pas dire plus de valeur : ce n’est pas un objectif.')}
+      ${metHelpInd('Engagé contre livré', '% · plus haut est mieux', 'part des tickets engagés au sprint planning (« Valider la séance ») qui sont terminés à la fin du sprint, en moyenne sur les 6 derniers sprints. Il faut un engagement figé et un sprint clôturé.',
+        'il mesure la fiabilité de l’engagement, pas la vitesse. Les tickets ajoutés en cours de sprint n’y entrent pas.',
+        'de 80 à 90 % : sain. À 100 % sprint après sprint, l’équipe s’engage probablement trop peu ; en dessous de 70 %, elle s’engage trop ou le sprint est perturbé.',
+        'cible = 85 % ; seuil = 70 %.')}`, G2],
+    ['tech', 'Technique / qualité', `<p>Ces mesures montrent la <b>dette de qualité</b> et la propreté du backlog. Le type « Bug » se règle dans Réglages (motif de noms, utile si votre Jira est en français).</p>
+      ${metHelpInd('Répartition du travail', '% de bugs · plus bas est mieux', 'part des bugs parmi les tickets terminés dans la fenêtre, avec la répartition par type en dessous (le total fait 100 %).',
+        'une part de bugs qui monte signifie que l’équipe passe son temps à réparer plutôt qu’à construire : la dette de qualité se paie en capacité.',
+        'de 10 à 20 % de correctifs est courant pour un produit en vie ; au-dessus de 30 %, la qualité est un sujet à traiter. 0 % sur longtemps est suspect : les bugs sont-ils déclarés ?',
+        'cible = 15 % ; seuil = 30 %.')}
+      ${metHelpInd('Bugs ouverts', 'tickets · plus bas est mieux', 'nombre de bugs non terminés, avec l’âge médian et le plus ancien en dessous.',
+        'le chiffre seul dit peu ; la <b>tendance</b> et l’<b>âge</b> comptent. Un stock stable avec un bug de plusieurs mois n’a pas la même gravité qu’un stock qui grossit.',
+        'un stock qui ne dépasse pas ce que l’équipe peut corriger en un ou deux sprints est maîtrisable. Un bug ouvert depuis plus de 90 jours est à corriger ou à fermer : le laisser ouvert ment sur la dette réelle.',
+        'cible = environ un sprint de correction (le nombre de bugs que vous traitez en un sprint) ; seuil = environ deux sprints.')}
+      ${metHelpInd('Bugs créés et résolus', 'tickets par sprint · plus bas est mieux', 'moyenne, sur les 6 derniers sprints clôturés, des bugs créés moins les bugs résolus : positif, le stock de bugs grossit.',
+        'il répond à « corrige-t-on plus vite qu’il n’en arrive ? ». Il complète « Bugs ouverts » : le stock peut être stable parce que la résolution suit tout juste.',
+        'un solde inférieur ou égal à 0 : le stock baisse ou se maintient. Un solde positif sur plusieurs sprints de suite est une dette qui s’installe.',
+        'cible = 0 ; seuil = +1 bug par sprint (un peu plus si vous avez beaucoup de bugs).')}
+      ${metHelpInd('Santé du backlog', 'tickets à corriger · plus bas est mieux', 'nombre de tickets qui enfreignent les règles de l’onglet Réglages (par exemple sans estimation, sans description), sur le total indiqué en dessous.',
+        'un backlog propre permet de planifier sans surprise. La pastille de santé du bandeau détaille lesquels corriger.',
+        'visez moins de 10 % de tickets à corriger ; au-delà de 25 %, le prochain sprint risque de démarrer avec des tickets pas prêts.',
+        'la carte compte des tickets, pas des pourcentages : convertissez. Pour un backlog de 80 tickets, cible = 8 et seuil = 20.')}`, G2],
+    ['predict', 'Prévisibilité', `<p>Ces mesures répondent à « peut-on s’engager sur une date ? » à partir des releases que vous avez <b>clôturées</b> (onglet Releases) avec une date prévue saisie. Il en faut 3 au moins.</p>
+      ${metHelpInd('Écart de date des releases', 'jours ouvrés · plus bas est mieux', 'médiane, en jours ouvrés, de l’écart entre la date prévue et la date de livraison des releases clôturées. Positif : en retard ; négatif : en avance.',
+        'il mesure la qualité des dates annoncées. Un écart médian proche de 0 veut dire que vos dates sont tenables ; régulièrement positif, que vos prévisions sont trop optimistes.',
+        'jusqu’à 5 jours ouvrés (une semaine) de retard est courant ; au-delà de 10 jours, les dates annoncées ne sont pas tenables. Toujours très en avance : la marge est trop large.',
+        'cible = 2 jours ouvrés ; seuil = 5 jours ouvrés.')}
+      ${metHelpInd('Releases livrées à l’heure', '% · plus haut est mieux', 'part des releases clôturées livrées à la date prévue ou avant.',
+        'il dit s’il est raisonnable de donner une date ferme à une partie prenante, ou s’il vaut mieux donner une période.',
+        'au moins 80 % : on peut s’engager sur une date. Sous 60 % : donnez une fourchette plutôt qu’une date, et gardez une marge.',
+        'cible = 80 % ; seuil = 60 %. Avec peu de releases (3, 4), chaque retard pèse 25 à 33 points : lisez-le avec prudence.')}`, G2],
+    ['value', 'Fonctionnel / valeur', `<p>Ces mesures viennent de la Discovery (fiches de cadrage, hypothèses, bilans après livraison) : elles disent si l’on apprend vite et si les livraisons ont l’effet voulu. Elles ne mesurent jamais le contenu des entretiens.</p>
+      ${metHelpInd('Hypothèses tranchées', 'hypothèses · plus haut est mieux', 'nombre d’hypothèses qui ont reçu un verdict (confirmée, infirmée, non concluante), avec le détail et le nombre encore à tester. Le total est cumulé, il ne baisse pas.',
+        'il dit si l’on apprend avant de construire. Surveillez aussi la part d’infirmées : si presque toutes sont confirmées, les hypothèses sont peut-être trop faciles ou le biais de confirmation s’en mêle.',
+        'aucune norme ; un rythme régulier compte plus que le total, par exemple au moins une hypothèse tranchée par mois. Environ un tiers d’hypothèses infirmées est un signe de Discovery honnête.',
+        'comme le total est cumulé, fixez le nombre attendu sur la période que vous suivez : cible = le nombre visé à fin de trimestre ; seuil = la moitié de ce nombre.')}
+      ${metHelpInd('De l’idée à la décision', 'jours ouvrés · plus bas est mieux', 'médiane, en jours ouvrés, entre la création d’une fiche et sa première décision (validée ou abandonnée).',
+        'une idée qui attend trop longtemps perd son contexte. Cette mesure dit si la Discovery tranche assez vite pour rester utile.',
+        'pour une idée simple, de 10 jours ouvrés (un sprint) à 20 jours ouvrés (4 semaines) au plus ; au-delà, l’idée vieillit ou la fiche s’enlise.',
+        'cible = 10 jours ouvrés ; seuil = 20 jours ouvrés.')}
+      ${metHelpInd('Critères de succès atteints', '% · plus haut est mieux', 'part des critères de succès jugés « atteints » dans les bilans après livraison (les « partiels » ne comptent pas comme atteints).',
+        'il dit si les livraisons ont l’effet voulu, donc si le jugement produit est bon. Il faut des bilans remplis, donc des fiches livrées depuis 14 jours ou plus.',
+        'de 60 à 70 % est sain : tout atteindre à chaque fois suggère des critères trop faciles ; sous 40 %, soit l’effet est mal anticipé, soit les critères sont irréalistes.',
+        'cible = 70 % ; seuil = 40 %.')}`, G2],
     ['saisis', 'Vos propres indicateurs', `<p>« + Indicateur » crée un indicateur que Prism ne peut pas calculer : adoption, usage, satisfaction (NPS, CSAT), rétention, valeur métier, incidents, disponibilité… Partez d’un modèle ou d’un indicateur libre, avec son unité, son sens (plus haut ou plus bas est mieux), sa question de décision, une cible et un seuil facultatifs.</p>
       <ul class="disc-help-ul"><li><b>Portée</b> : le produit, une Epic / Feature du backlog lu ou une release.</li>
       <li><b>Relever</b> : une date, une valeur, une note. Un relevé par jour : saisir une date déjà relevée remplace la valeur.</li>
       <li><b>CSV</b> : « Importer un CSV… » lit un fichier indicateur;date;valeur;note (aperçu avant import, aucun indicateur créé) ; « Exporter les relevés » donne le même format. Le fichier reste dans cette page.</li>
-      <li><b>Archiver</b> garde les relevés sans afficher la carte ; « Modifier » permet aussi de supprimer.</li></ul>`],
+      <li><b>Archiver</b> garde les relevés sans afficher la carte ; « Modifier » permet aussi de supprimer.</li>
+      <li>La cible et le seuil suivent les mêmes règles que ci-dessus. Pour l’adoption ou l’usage, fixez-les d’après votre premier relevé plutôt que d’après le chiffre d’une autre entreprise.</li></ul>`, G3],
     ['comparer', 'Comparer deux Epics et mesurer l’impact', `<p><b>Comparer deux Epics</b> met côte à côte le WSJF prévu, l’avancement, les délais du périmètre (3 tickets terminés au moins) et les indicateurs rattachés. Aucun classement automatique : vous décidez.</p>
-      <p><b>Impact des Epics livrées</b> : pour une Epic, cochez « Indicateur d’impact » dans un indicateur qui lui est rattaché (un seul par Epic). Une fois l’Epic livrée, le tableau montre son WSJF prévu face au dernier relevé de cet indicateur et son état : le pari était-il bon ?</p>`],
+      <p><b>Impact des Epics livrées</b> : pour une Epic, cochez « Indicateur d’impact » dans un indicateur qui lui est rattaché (un seul par Epic). Une fois l’Epic livrée, le tableau montre son WSJF prévu face au dernier relevé de cet indicateur et son état : le pari était-il bon ?</p>`, G3],
     ['equipe', 'Équipe : mesures collectives', `<p>Ces mesures décrivent le <b>système</b> de l’équipe, jamais ses <b>personnes</b>. Prism ne lit ni l’assigné ni l’auteur d’un changement de statut. Ne comparez pas des personnes avec ces chiffres, et ne transformez pas la vélocité ou le débit en objectifs à atteindre : ils servent à prévoir et à améliorer.</p>
-      <p>Rien n’est écrit dans Jira, rien n’est envoyé à l’IA.</p>`],
+      <p>Rien n’est écrit dans Jira, rien n’est envoyé à l’IA.</p>`, G3],
   ];
 }
 const MET_HELP_BTN = '<button class="btn disc-help-btn" data-act="met-help" title="À quoi servent ces mesures et comment les lire">Comment ça marche ?</button>';

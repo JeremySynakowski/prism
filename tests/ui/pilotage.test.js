@@ -138,6 +138,15 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Masquer : la carte disparaît, la liste des cartes masquées apparaît', await p.locator('#met-wip').count() === 0 && (await p.textContent('#pilot')).includes('1 carte masquée'));
   await p.click('#pilot [data-act="met-unhide"][data-id="wip"]');
   ok('Rétablir : la carte revient', await p.locator('#met-wip').count() === 1 && await p.evaluate(() => S.metrics.calc.wip.hidden === false));
+  // Aide : une fiche par indicateur calculé, repères et réglage de cible / seuil ; lien « Repères » sur chaque carte
+  await p.evaluate(() => { go('pilot'); });
+  const hp = await p.evaluate(() => { const t = metHelpSections().map(x => x[1]).join(' | '), all = metHelpSections().map(x => x[2]).join(' '); return { t, labels: MET_CALC.map(m => [m.label, all.includes('<h4>' + m.label + ' ')]).filter(x => !x[1]).map(x => x[0]), groups: [...new Set(metHelpSections().map(x => x[3]))].join('|'), n: (all.match(/Repères habituels/g) || []).length, cs: (all.match(/Cible et seuil/g) || []).length }; });
+  ok('Aide : chaque indicateur calculé a sa fiche', hp.labels.length === 0 && hp.n === 16 && hp.cs === 16, JSON.stringify(hp.labels) + ' ' + hp.n);
+  ok('Aide : sections regroupées, section « Fixer une cible et un seuil »', hp.groups === 'Bien démarrer|Les indicateurs calculés|Aller plus loin' && /Fixer une cible et un seuil/.test(hp.t), hp.t);
+  await p.click('#met-lead [data-act="met-help"]');
+  ok('Carte : « Repères » ouvre l’aide sur la zone de l’indicateur', await p.locator('#met-help-p-team:not([hidden])').count() === 1 && (await p.textContent('#met-help-p-team')).includes('Repères habituels'));
+  await p.keyboard.press('Escape');
+  ok('Aide : la fiche de la stabilité de la vélocité donne les repères 25 % et 40 %', await p.evaluate(() => { const h = metHelpSections().find(x => x[0] === 'team')[2]; return /25 % ; seuil = 40 %/.test(h) && /moins de 20 à 25 %/.test(h); }));
   // Nuage de points du cycle time
   const sc = await p.evaluate(() => ({ dots: $$('#met-scatter circle.met-dot').length, lines: $$('#met-scatter .met-line').length, label: $('#met-scatter svg').getAttribute('aria-label'), table: $$('#met-scatter table tbody tr').length }));
   ok('Nuage du cycle time : un point par ticket, médiane et 85e percentile, alternative en tableau', sc.dots === 7 && sc.lines === 2 && /7 tickets/.test(sc.label) && sc.table === 7, JSON.stringify(sc));

@@ -81,6 +81,9 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    clôturées, part livrée à l'heure. Valeur : hypothèses de Discovery
    tranchées, délai de l'idée à la décision, critères de succès atteints
    d'après les bilans après livraison.
+   Aide : « Comment ça marche ? » (ou « Repères » sur une carte) explique chaque
+   indicateur calculé : ce qu'il mesure, comment le lire, les repères
+   habituels et une cible et un seuil conseillés, pour régler les vôtres.
    Vos propres indicateurs : « + Indicateur » crée un indicateur saisi
    (adoption, usage, satisfaction, incidents, disponibilité, moral de l'équipe…,
    à partir d'un modèle ou libre) avec son unité, sa question de décision, une
