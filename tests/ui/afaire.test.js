@@ -61,7 +61,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const calls0 = (await jiraCalls()).length;
   // Les rappels automatiques (sprint, releases) ont leur suite, rappels.test.js : ici, la liste des tâches saisies seule
   await p.evaluate(() => { TD_RULES.length = 0; });
-  await toHome(); await p.waitForSelector('#home-kpis');
+  await toHome(); await p.waitForSelector('.home-board .home-kpi');
   ok('Backlog lu : la tâche est toujours là', JSON.stringify(await rows()) === '["Préparer la démo du comité"]', JSON.stringify(await rows()));
 
   // 3. Ajout par le bouton : échéances, ticket Jira, échappement

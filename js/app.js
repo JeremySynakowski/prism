@@ -87,7 +87,6 @@ const ACT = {
   'hw-add-open': () => homeAddOpen(),
   'hw-add': a => homeAdd(a.dataset.id),
   'hw-del': a => homeDel(a.dataset.id),
-  'hw-move': a => homeMove(a.dataset.id, +a.dataset.dir),
   'hw-size': a => homeSize(a.dataset.id),
   'hw-reset': () => homeReset(),
   'td-open': () => todoToggleForm(),
@@ -424,10 +423,11 @@ $$('nav.tabs .tab-group').forEach(g => {
   g.addEventListener('mouseover', e => { if (e.target.closest('.tab-group-btn')) g.classList.remove('shut'); });   // retour sur le titre du menu
 });
 // Accueil personnalisable : glisser-déposer des composants (accueil.js)
-document.addEventListener('dragstart', homeDragStart);
-document.addEventListener('dragover', homeDragOver);
-document.addEventListener('drop', homeDrop);
-document.addEventListener('dragend', homeDragEnd);
+document.addEventListener('pointerdown', homePtrDown);
+document.addEventListener('pointermove', homePtrMove);
+document.addEventListener('pointerup', homePtrUp);
+document.addEventListener('pointercancel', homePtrCancel);
+document.addEventListener('keydown', homeKeyDown);
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ref === 'q') { e.preventDefault(); return refAddFirst(); }
   // Liste « À faire » de l'Accueil : Entrée ajoute la tâche, Échap ferme la saisie
