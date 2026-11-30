@@ -178,7 +178,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await dragTo('kpi-next', 0, 5);
   ok('Déposé sur un autre composant : il prend la place, l’autre est poussé vers le bas, aucun chevauchement', await geo('kpi-next') === '0,5,3,5' && parseInt((await geo('wsjf')).split(',')[1]) >= 10 && !(await overlaps()), await geo('kpi-next') + ' | ' + await geo('wsjf'));
   await dragTo('kpi-sprint', 0, 40);
-  ok('Déposé loin sous le reste : remonté jusqu’à la première place libre, jamais de ligne vide', parseInt((await geo('kpi-sprint')).split(',')[1]) < 40 && !(await overlaps()), await geo('kpi-sprint'));
+  ok('Déposé loin sous le reste : il reste exactement là où on le pose (placement libre, aucun compactage)', parseInt((await geo('kpi-sprint')).split(',')[1]) >= 38 && (await geo('kpi-sprint')).startsWith('0,') && !(await overlaps()), await geo('kpi-sprint'));
   // Redimensionnement par la poignée du coin bas droit
   const before = (await geo('milestones')).split(',').map(Number);
   const hr = await p.$eval('[data-hw="milestones"] .hw-rz-se', x => { const r = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
@@ -250,7 +250,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await world(() => { loadState({ version: 2 }); });
   ok('État neuf : S.home.layout vaut null', await world(() => JSON.stringify(S.home) === '{"layout":null}'));
   await world(() => { loadState({ version: 2, home: { u: 2, layout: [{ id: 'kpi-next', x: 4, y: 1, w: 3, h: 5 }] } }); });
-  ok('Nouvelle forme relue : remontée sans ligne vide', await world(() => JSON.stringify(S.home.layout) === '[{"id":"kpi-next","x":4,"y":0,"w":3,"h":5}]'), await world(() => JSON.stringify(S.home.layout)));
+  ok('Nouvelle forme relue : la place enregistrée est conservée, sans remontée', await world(() => JSON.stringify(S.home.layout) === '[{"id":"kpi-next","x":4,"y":1,"w":3,"h":5}]'), await world(() => JSON.stringify(S.home.layout)));
 
   // 13. Sauvegardes et synchronisation entre postes
   await world(() => { loadState({ version: 2, home: { layout: [{ id: 'kpi-next', x: 0, y: 0, w: 3, h: 2 }] } }); });
@@ -270,7 +270,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const sizes = sel => p.$$eval(sel, l => Object.fromEntries(l.map(x => { const r = x.getBoundingClientRect(); return [x.dataset.hc || x.dataset.hw, [r.width, r.height]]; })));
   const todoBox = () => p.$eval('#home-todo', x => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width), Math.round(r.height)].join(':'); });
   const viewSizes = await sizes('.home-board > .hc'), viewTodo = await todoBox(), viewTop = await p.$eval('.home-board', x => Math.round(x.getBoundingClientRect().top + scrollY));
-  await p.click('#hw-edit'); await p.waitForTimeout(200);
+  await world(() => { HOME_UI.fresh = ''; }); await p.click('#hw-edit'); await p.mouse.move(2, 2); await p.waitForTimeout(300);   // souris hors des composants : le survol en agrandit un très légèrement
   const editSizes = await sizes('.home-board > .hw'), common = Object.keys(viewSizes).filter(k => editSizes[k]);
   ok('Édition fidèle : chaque composant affiché garde sa largeur et sa hauteur (à 1 px près : aucune barre ajoutée au cadre)', common.length >= 8 && common.every(k => Math.abs(viewSizes[k][0] - editSizes[k][0]) <= 1.5 && Math.abs(viewSizes[k][1] - editSizes[k][1]) <= 1.5), JSON.stringify([viewSizes, editSizes]));
   ok('Édition fidèle : « À faire » garde sa place dans le bandeau, même largeur, même hauteur, cadre superposé', await todoBox() === viewTodo && await p.locator('.home-head .hw-head #home-todo').count() === 1, viewTodo + ' / ' + await todoBox());
@@ -281,7 +281,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Repères de grille visibles en édition (colonnes et lignes)', await p.$eval('#home-board', x => getComputedStyle(x, '::before').backgroundImage.includes('repeating-linear-gradient')));
   await p.click('#hw-done');
 
-  // 14c. Geste prévisible : aperçu en direct, compactage latéral, hauteur mesurée
+  // 14c. Geste prévisible : aperçu en direct, placement libre, hauteur mesurée
   await seed({ layout: [G('kpi-backlog', 0, 0, 3, 5), G('kpi-sprint', 3, 0, 3, 5), G('kpi-next', 6, 0, 3, 5), G('kpi-health', 9, 0, 3, 5), G('wsjf', 0, 5, 6, 9)] });
   await p.click('#hw-edit'); await p.waitForTimeout(150);
   const top = id => p.$eval(`[data-hw="${id}"]`, x => Math.round(x.getBoundingClientRect().top));
@@ -294,10 +294,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await seed({ layout: [G('kpi-backlog', 0, 0, 3, 5), G('kpi-sprint', 3, 0, 3, 5), G('kpi-next', 6, 0, 3, 5), G('kpi-health', 9, 0, 3, 5), G('wsjf', 0, 5, 6, 9)] });
   await p.click('#hw-edit'); await p.waitForTimeout(150);
   await dragTo('kpi-backlog', 6, 5);
-  ok('Compactage latéral : le trou laissé en tête de rangée est comblé, les voisins se serrent vers la gauche', (await geo('kpi-sprint')).startsWith('0,0,') && (await geo('kpi-next')).startsWith('3,0,') && (await geo('kpi-health')).startsWith('6,0,') && !(await overlaps()),
-    await geo('kpi-sprint') + ' ' + await geo('kpi-next') + ' ' + await geo('kpi-health') + ' ' + await geo('kpi-backlog'));
-  ok('Après un glissement : aucun trou sous un composant (chaque composant est contre le bord haut ou un voisin)', await world(() => {
-    const l = S.home.layout; return l.every(e => e.y === 0 || l.some(o => o !== e && o.x < e.x + e.w && e.x < o.x + o.w && o.y + o.h === e.y)); }));
+  ok('Placement libre : le composant posé dans un espace vide ne fait bouger aucun autre, le trou laissé reste vide', await geo('kpi-backlog') === '6,5,3,5' && await geo('kpi-sprint') === '3,0,3,5' && await geo('kpi-next') === '6,0,3,5' && await geo('kpi-health') === '9,0,3,5' && await geo('wsjf') === '0,5,6,9' && !(await overlaps()),
+    await geo('kpi-backlog') + ' ' + await geo('kpi-sprint') + ' ' + await geo('kpi-next') + ' ' + await geo('kpi-health') + ' ' + await geo('wsjf'));
   await p.click('#hw-done');
 
   // 14d. Clavier : chaque flèche fait quelque chose ou dit pourquoi pas ; Ctrl : grand pas
@@ -306,8 +304,9 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.focus('[data-hw="wsjf"]'); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(100);
   ok('Flèche bas contre un voisin : le composant passe réellement dessous (échange de places)', parseInt((await geo('wsjf')).split(',')[1]) > parseInt((await geo('milestones')).split(',')[1]) && !(await overlaps()) && (await live()).includes('« Top 5 WSJF » : colonne 1, ligne'), await geo('wsjf') + ' | ' + await geo('milestones') + ' | ' + await live());
   await p.keyboard.press('ArrowDown');
-  ok('Flèche bas tout en bas : annonce claire, aucun changement', (await live()).includes('ne peut pas aller plus loin dans ce sens : il n’y a rien en dessous'), await live());
-  await p.focus('[data-hw="milestones"]'); await p.keyboard.press('ArrowUp');
+  await p.keyboard.press('ArrowDown');
+  ok('Flèche bas dans le vide : le composant descend d’une ligne, sans rien déplacer d’autre', (await geo('wsjf')).startsWith('0,') && parseInt((await geo('wsjf')).split(',')[1]) > 18 && await geo('milestones') === '0,9,4,9' && !(await overlaps()), await geo('wsjf') + ' | ' + await geo('milestones'));
+  await p.focus('[data-hw="milestones"]'); for (let n = 0; n < 10; n++) await p.keyboard.press('ArrowUp');
   ok('Flèche haut tout en haut : annonce claire', (await live()).includes('il est déjà tout en haut'), await live());
   await p.click('#hw-done'); await seed({ layout: [G('kpi-next', 0, 0, 3, 5)] }); await p.click('#hw-edit'); await p.waitForTimeout(150);
   await p.focus('[data-hw="kpi-next"]'); await p.keyboard.press('Control+ArrowRight');
@@ -349,7 +348,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   };
   const cs = await p.evaluate(() => homeCells()), step = { x: cs.sx, y: cs.sy };
   const G2 = (id, x, y, w, h) => ({ id, x, y, w, h });
-  // Règle de rangement : jamais de ligne vide, le composant tiré remonte donc toujours contre ce qui est au-dessus ; un composant plein largeur au-dessus sert de « plafond »
+  // Placement libre : aucun compactage, le composant tiré garde sa place ; seuls ceux qu'il recouvre sont poussés vers le bas
   const fresh = async lay => { await seed({ layout: lay || [G2('kpi-sprint', 0, 0, 12, 6), G2('wsjf', 4, 6, 6, 9)] }); await p.click('#hw-edit'); await p.waitForTimeout(150); };
   const rightOf = async id => { const q = (await geo(id)).split(',').map(Number); return q[0] + q[2]; };
   const gnum = async id => (await geo(id)).split(',').map(Number);
@@ -361,7 +360,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Poignée du bord haut : tirer vers le haut agrandit (+2 lignes), colonnes inchangées, le composant du dessus est poussé en dessous, sans chevauchement', g[3] === 11 && g[0] === 4 && g[2] === 6 && (await gnum('kpi-sprint'))[1] === g[1] + g[3] && !(await overlaps()), await geo('wsjf') + ' | ' + await geo('kpi-sprint'));
   ok('Un geste = une seule étape d’annulation', await undoDepth() === d0 + 1, d0 + ' -> ' + await undoDepth());
   await hdl('wsjf', 'n', 0, step.y);
-  ok('Tirer le bord haut vers le bas rétrécit (-1 ligne), sans ligne vide laissée', (await gnum('wsjf'))[3] === 10 && (await gnum('wsjf'))[1] === 0, await geo('wsjf'));
+  ok('Tirer le bord haut vers le bas rétrécit (-1 ligne), le bord bas reste fixe', (await gnum('wsjf'))[3] === 10 && (await gnum('wsjf'))[1] === 5, await geo('wsjf'));
   await hdl('wsjf', 'n', 0, -step.y * 40);
   ok('Bord haut : au bord de la grille (y = 0) la poignée s’arrête sans erreur', (await gnum('wsjf'))[1] === 0 && (await gnum('wsjf'))[3] >= 10 && errors.length === 0, await geo('wsjf') + ' ' + errors.join(';'));
   await hdl('wsjf', 'n', 0, step.y * 80);
@@ -445,7 +444,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await seed({ layout: [G('kpi-next', 0, 0, 3, 5), G('wsjf', 3, 0, 4, 9)] });
   await p.click('#hw-edit');
   ok('Au début de l’édition : Annuler et Rétablir sont désactivés', await p.locator('#hw-undo[disabled]').count() === 1 && await p.locator('#hw-redo[disabled]').count() === 1);
-  await p.focus('[data-hw="kpi-next"]'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Control+ArrowRight');
+  await p.focus('[data-hw="kpi-next"]'); await p.keyboard.press('Control+ArrowRight');
   ok('Une modification : Annuler devient disponible', await p.locator('#hw-undo:not([disabled])').count() === 1 && await p.locator('#hw-redo[disabled]').count() === 1 && await world(() => HOME_UI.hist.past.length) === 1, await world(() => HOME_UI.hist.past.length));
   await p.focus('[data-hw="kpi-next"]'); await p.keyboard.press('Control+z');
   ok('Ctrl + Z annule la dernière modification', (await geo('kpi-next')).startsWith('0,') && (await live()).includes('Modification annulée'), await geo('kpi-next'));

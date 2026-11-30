@@ -210,9 +210,10 @@ colonnes ou 4 lignes à la fois), Maj + flèches le redimensionnent par le
 bas et la droite, Alt + Maj + flèches par le haut et la gauche (flèche haut
 ou gauche : agrandir ; bas ou droite : rétrécir) ; si rien ne bouge, la
 raison est annoncée.
-Règle : le composant que vous déplacez reste où vous le posez, les autres
-s'écartent, remontent et se serrent vers la gauche, sans chevauchement ni
-trou. Une carte n'est jamais coupée (sa hauteur est un minimum) et le
+Placement libre : le composant que vous déplacez reste où vous le posez,
+y compris dans un espace vide, sans faire bouger les autres ; seuls ceux
+qu'il recouvrirait sont poussés vers le bas (jamais de chevauchement), et
+un composant retiré ou déplacé laisse son vide. Une carte n'est jamais coupée (sa hauteur est un minimum) et le
 mode édition montre la disposition telle que vous la verrez. Ctrl + Z
 annule, Ctrl + Y rétablit (boutons « Annuler » et « Rétablir »), jusqu'à
 « Terminer ». Le menu « Préréglages » propose des dispositions prêtes à
