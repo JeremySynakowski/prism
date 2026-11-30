@@ -56,7 +56,7 @@ const DISC_FIELD_TIPS = {
 };
 // fiche affichée ; fiche envoyée au découpage INVEST ; filtre de la liste (all, test, learned) ; carte affichée (test, learn) ;
 // hypothèse affichée (fiche ancienne à plusieurs hypothèses) ; blocs « Cadrage du problème » (ctx) et « Cadrage de la solution » (prep) dépliés
-const DISC = { sel: null, cut: null, list: 'all', tab: 'test', hyp: null, ctx: false, prep: false };   // ctx : « Cadrage du problème » ; prep : « Cadrage de la solution »
+const DISC = { sel: null, cut: null, list: 'all', tab: 'test', hyp: null, ctx: false, prep: false, cards: true };   // ctx : « Cadrage du problème » ; prep : « Cadrage de la solution » ; cards : partie des cartes (Test Card, Learning Card), dépliée par défaut
 const discStatus = v => (DISC_STATUS.find(s => s[0] === v) || DISC_STATUS[0])[1];
 const discCur = () => S.discovery.find(f => f.id === DISC.sel) || S.discovery[0] || null;
 const discOf = k => S.discovery.filter(f => k && f.jiraKey === k);
@@ -65,7 +65,7 @@ const discLines = s => String(s || '').split(/\r?\n/).map(x => x.trim().replace(
 function discNew() {
   const f = { id: uid(), title: '', problem: '', persona: '', job: { when: '', want: '', so: '' }, outcome: '', solution: '', behaviors: '', outOfScope: '', success: '',
     hypotheses: [], decisions: [], status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
-  S.discovery.unshift(f); DISC.sel = f.id; DISC.hyp = null; DISC.tab = 'test'; save(); render();
+  S.discovery.unshift(f); DISC.sel = f.id; DISC.hyp = null; DISC.tab = 'test'; DISC.cards = true; save(); render();
   const t = $('[data-disc="title"]'); if (t) t.focus();
 }
 // « Quand…, je veux…, afin de… » : les mots déjà tapés par l'utilisateur ne sont pas doublés
@@ -135,12 +135,12 @@ function discLinkAnalysis(input, key) {
 }
 // Ouvre une fiche sur sa Test Card (ou sur la Learning Card d'une hypothèse déjà tranchée, hid : hypothèse précise)
 function discSel(id, hid) {
-  DISC.sel = id; DISC.hyp = hid || null; DISC.tab = 'test';
+  DISC.sel = id; DISC.hyp = hid || null; DISC.tab = 'test'; DISC.cards = true;
   const f = S.discovery.find(x => x.id === id), h = f && hid && discHyps(f).find(x => x.id === hid);
   if (h && !discHypOpen(h)) DISC.tab = 'learn';
   render();
 }
-function discOpen(id, hid) { drawerKey = null; drawerFrom = null; $('#drawer-root').innerHTML = ''; DISC.sel = id; DISC.hyp = hid || null; DISC.tab = 'test'; const f = S.discovery.find(x => x.id === id), h = f && hid && discHyps(f).find(x => x.id === hid); if (h && !discHypOpen(h)) DISC.tab = 'learn'; go('discovery'); }
+function discOpen(id, hid) { drawerKey = null; drawerFrom = null; $('#drawer-root').innerHTML = ''; DISC.sel = id; DISC.hyp = hid || null; DISC.tab = 'test'; DISC.cards = true; const f = S.discovery.find(x => x.id === id), h = f && hid && discHyps(f).find(x => x.id === hid); if (h && !discHypOpen(h)) DISC.tab = 'learn'; go('discovery'); }
 async function discDelete() {
   const f = discCur(); if (!f) return;
   if (!await confirmBox(`Supprimer la fiche « ${f.title || 'Sans titre'} » ?\nLe découpage INVEST éventuel reste dans les analyses enregistrées.`)) return;
@@ -267,7 +267,7 @@ function discHypAlertPaint(h) { const el = $(`[data-alerts="${CSS.escape(h.id)}"
 function discHypAdd() {
   const f = discCur(); if (!f) return;
   const h = discHypNew(); f.hypotheses = discHyps(f).concat(h);
-  f.updated = Date.now(); DISC.hyp = h.id; DISC.tab = 'test'; save(); render();
+  f.updated = Date.now(); DISC.hyp = h.id; DISC.tab = 'test'; DISC.cards = true; save(); render();
   const t = $('[data-hyp="text"]'); if (t) t.focus();
 }
 async function discHypDel(id) {
@@ -371,11 +371,20 @@ const discFrameSum = f => { const n = discFrame(f), first = String(f.problem || 
   return n ? `<b>${n} sur 4</b> rubriques${first ? ' · ' + esc(short(first, 90)) : ''}` : 'rien de saisi : le problème, pour qui, ce qu’il cherche à faire, le résultat visé'; };
 const discPrepSum = f => { const n = discPrepFilled(f), b = String(f.behaviors || '').trim();
   return `<b>${n} sur 5</b> rubriques · ${b ? 'prêt à découper' : 'comportements attendus à saisir : le découpage en tire les User Stories'}`; };
-function discCtxPaint(f) { const a = $('#disc-ctx-sum'), b = $('#disc-prep-sum'); if (a) a.innerHTML = discFrameSum(f); if (b) b.innerHTML = discPrepSum(f); const c = $('#disc-copyinfo'); if (c) c.innerHTML = discCopyInfo(f); }
+// Résumé de la partie des cartes, visible quand elle est repliée : nombre d'hypothèses, tranchées, verdict de la sélection
+function discCardsSum(f) {
+  const hs = discHyps(f).filter(h => !discHypBlank(h));
+  if (!hs.length) return 'aucune Test Card';
+  const done = hs.filter(h => !discHypOpen(h)).length;
+  return `<b>${plural(hs.length, 'hypothèse')}</b> · ${done ? plural(done, 'tranchée') : 'aucune tranchée'}`;
+}
+function discCtxPaint(f) { const k = $('#disc-cards-sum'); if (k) k.innerHTML = discCardsSum(f); const a = $('#disc-ctx-sum'), b = $('#disc-prep-sum'); if (a) a.innerHTML = discFrameSum(f); if (b) b.innerHTML = discPrepSum(f); const c = $('#disc-copyinfo'); if (c) c.innerHTML = discCopyInfo(f); }
 // Avertissement « pas encore validée » et bandeau d'action : « Découper (INVEST)… » et « Copier pour Jira » (sous la Learning Card, ou sous l'invitation d'une fiche sans Test Card)
+// Discovery terminée (ticket créé et découpé) : plus de bouton « Copier pour Jira », il ne reste que le résumé de la description
 function discBandHTML(f, quiet) {
-  return `${f.status !== 'valid' && !quiet ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</p>` : ''}
-    <div class="tc-cta"><p id="disc-copyinfo">${discCopyInfo(f)}</p><button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button></div>`;
+  const done = discDone(f);
+  return `${f.status !== 'valid' && !quiet && !done ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</p>` : ''}
+    <div class="tc-cta"><p id="disc-copyinfo">${discCopyInfo(f)}</p>${done ? '' : `<button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button>`}</div>`;
 }
 // Sous « Cadrage de la solution » : ce que contiendra la copie (les quatre rubriques de la description ; la clé Jira n'en fait pas partie)
 function discCopyInfo(f) {
@@ -387,7 +396,7 @@ function discCopyInfo(f) {
 // Changement de carte : les deux sont dans la page (rien n'est redessiné, la saisie reste en place)
 function discTab(k, how) {
   if (!['test', 'learn'].includes(k)) return;
-  DISC.tab = k;
+  DISC.tab = k; DISC.cards = true; { const d = $('#disc-cards'); if (d) d.open = true; }
   $$('.disc-tabs [role="tab"]').forEach(b => { const on = b.dataset.card === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
   const p = $('#disc-panel-test'), l = $('#disc-panel-learn'); if (p) p.hidden = k !== 'test'; if (l) l.hidden = k !== 'learn';
   if (how === 'tab') { const t = $('#disc-tab-' + k); if (t) t.focus(); }
@@ -403,7 +412,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); discTab(k, 'tab');
 });
 // Les blocs « Cadrage du problème » et « Cadrage de la solution » gardent leur état (déplié ou non) d'un affichage à l'autre : « toggle » ne remonte pas, d'où la phase de capture
-document.addEventListener('toggle', e => { if (e.target && e.target.id === 'disc-ctx') DISC.ctx = e.target.open; if (e.target && e.target.id === 'disc-prep') DISC.prep = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'disc-ctx') DISC.ctx = e.target.open; if (e.target && e.target.id === 'disc-prep') DISC.prep = e.target.open; if (e.target && e.target.id === 'disc-cards') DISC.cards = e.target.open; }, true);
 
 /* ---- Aide « Test Card et Learning Card » : une seule fenêtre à sommaire, contenu statique (rien vers Jira ni vers l'IA) ----
    Les libellés repris ici sont ceux des cartes : les garder alignés. */
@@ -455,8 +464,8 @@ function discHelpSections() {
     ['next', 'Après la Learning Card', `<ul class="disc-help-ul"><li><b>Statut de la fiche</b> (en haut) : « Validée » ou « Abandonnée » ouvre la fenêtre « Décision » (raison obligatoire, date). Le bloc « Décision » de la Learning Card montre la dernière.</li>
       <li><b>Découper (INVEST)…</b> ouvre le Découpage INVEST avec le texte du <b>contexte</b> de la fiche ; sans contexte il n’y a rien à découper : renseignez, dans « Cadrage de la solution », au moins les comportements attendus.</li>
       <li><b>Copier pour Jira</b> copie le titre et la description du ticket ${T} (contexte, plus les hypothèses confirmées avec leur résultat et leur enseignement). Prism ne crée aucun ticket : collez dans Jira, puis saisissez la clé dans « Cadrage de la solution ».</li>
-      <li><b>Discovery terminée</b> : fiche « Validée », clé Jira saisie et découpage terminé. La frise en haut de l’onglet suit ces étapes.</li>
-      <li><b>Bilan</b> : quand le ticket est terminé dans Jira, un bilan des critères de succès apparaît sous les cartes.</li></ul>
+      <li><b>Discovery terminée</b> : fiche « Validée », clé Jira saisie et découpage terminé. La frise en haut de l’onglet suit ces étapes. Le bouton « Copier pour Jira » disparaît alors (le ticket existe) ; la description reste affichée sous « Cadrage de la solution ».</li>
+      <li><b>Bilan</b> : quand le ticket est terminé dans Jira, un bilan des critères de succès apparaît sous « Cadrage de la solution ».</li></ul>
       ${tip('<b>IA :</b> avec l’IA, le texte envoyé au découpage part chez le fournisseur d’IA configuré : n’y mettez pas de données personnelles. Le moteur local, lui, reste sur votre poste.')}`],
     ['context', 'Problème et solution', `<p>Deux blocs repliés, avec un résumé d’une ligne. <b>Cadrage du problème</b>, au-dessus des cartes : problème, persona, « Quand… je veux… afin de… », résultat visé, entretiens rattachés. <b>Cadrage de la solution</b>, sous la Learning Card, suivi de « Copier pour Jira » : <b>solution retenue</b>, puis <b>comportements attendus</b> (un par ligne, avec un acteur et une action : le découpage INVEST, même le moteur local, en tire des User Stories), hors périmètre, critères de succès et clé Jira.</p>
       <p>Les <b>critères de succès</b> de la fiche se mesurent après la livraison (bilan) ; le <b>critère de la Test Card</b> se vérifie pendant la Discovery, sur le test.</p>`],
@@ -739,6 +748,8 @@ function viewDiscovery() {
   const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}"${tt(k)}>${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"${tt(k)}></div>`;
   const cards = h ? discCardsHTML(f, h, hs.indexOf(h))
     : `<div class="empty" id="disc-nocard">Aucune Test Card sur cette fiche.<br><br><button class="btn primary" data-act="disc-hyp-add">+ Écrire la Test Card</button></div>`;
+  const cardsBlock = `<details class="disc-ctx disc-cards" id="disc-cards"${DISC.cards ? ' open' : ''}><summary><b>Test Card et Learning Card</b> <span class="muted" id="disc-cards-sum">${discCardsSum(f)}</span></summary>
+      <div class="disc-cards-body">${cards}</div></details>`;
   const frame = `<details class="disc-ctx disc-frame" id="disc-ctx"${DISC.ctx ? ' open' : ''}><summary><b>Cadrage du problème</b> <span class="muted" id="disc-ctx-sum">${discFrameSum(f)}</span></summary>
         <p class="muted" style="margin:8px 0">À remplir quand vous en savez assez ; rien n’est obligatoire pour tester une hypothèse. Ces rubriques alimentent « Copier pour Jira » et le découpage.</p>
         ${txt(...DISC_TEXT[0])}${txt(...DISC_TEXT[1])}
@@ -775,9 +786,9 @@ function viewDiscovery() {
         <div>${lab('status', 'Statut')}<select class="f-input" id="disc-status" data-disc="status"${tt('status')}>${DISC_STATUS.map(([v, l]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <button class="btn primary disc-cut-btn" data-act="disc-cut"${discCutAttrs(f)}>${ico('cut')} Découper</button></div>
       ${frame}
-      ${cards}
-      <div id="disc-rev">${discRevHTML(f)}</div>
+      ${cardsBlock}
       ${prep}
+      <div id="disc-rev">${discRevHTML(f)}</div>
       <div class="toolbar disc-foot"><span class="grow"></span><button class="btn" data-act="disc-export" title="Télécharger la fiche (fichier .json) pour la partager ou l’importer ailleurs">Exporter la fiche</button><button class="btn danger" data-act="disc-del">Supprimer la fiche</button></div>
     </section>
   </div>`;

@@ -71,7 +71,17 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   ok('Section du bilan : ticket nommé par son type Jira, une ligne par critère', await p.locator('#disc-bilan').count() === 1
     && (await p.textContent('#disc-bilan')).includes('Feature PAY-15') && await p.locator('#disc-bilan .disc-bil').count() === 3, (await p.textContent('#disc-bilan')).replace(/\s+/g, ' ').slice(0, 200));
   ok('Critère échappé', await p.locator('#disc-bilan img').count() === 0 && !(await p.evaluate(() => window.__bil)) && (await p.textContent('#disc-bilan')).includes('<img src=x'));
-  ok('Le bilan s’affiche sous les cartes, sans barre de repères', await p.locator('.disc-nav').count() === 0 && await p.evaluate(() => !!$('#disc-bilan') && $('#disc-rev').compareDocumentPosition($('#disc-prep')) & Node.DOCUMENT_POSITION_FOLLOWING));
+  ok('Le bilan s’affiche sous les cartes, sans barre de repères', await p.locator('.disc-nav').count() === 0 && await p.evaluate(() => !!$('#disc-bilan') && $('#disc-prep').compareDocumentPosition($('#disc-rev')) & Node.DOCUMENT_POSITION_FOLLOWING));
+  ok('Le bilan est sous le bandeau « Copier pour Jira », pas au-dessus', await p.evaluate(() => !!($('.disc-prep-wrap .tc-cta').compareDocumentPosition($('#disc-rev')) & Node.DOCUMENT_POSITION_FOLLOWING)) && await p.locator('.tc-cta [data-act="disc-copy"]').count() === 1);
+  // Partie des cartes repliable
+  ok('Cartes : bloc « Test Card et Learning Card » déplié par défaut, avec son résumé', await p.evaluate(() => $('#disc-cards').open && $('#disc-cards-sum').textContent.length > 0));
+  await p.click('#disc-cards > summary');
+  ok('Cartes : repli au clic sur le titre, contenu masqué, état mémorisé', await p.evaluate(() => !$('#disc-cards').open && DISC.cards === false) && !(await p.locator('#disc-panel-test').isVisible()));
+  await p.evaluate(() => render());
+  ok('Cartes : le repli survit à un nouveau rendu', await p.evaluate(() => !$('#disc-cards').open));
+  await p.evaluate(() => discGo('learn'));
+  ok('Aller à une carte (frise, rappel) redéplie le bloc', await p.evaluate(() => $('#disc-cards').open && DISC.cards === true));
+
   await p.locator('.disc-path li').nth(4).locator('[data-act="disc-go"]').click();
   ok('Clic sur ⑤ Mesurer : défile jusqu’au bilan, visible', await p.evaluate(() => { const r = $('#disc-bilan').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
   ok('Pas encore de puce « Bilan fait »', await pill('Tableau de bord des ventes').count() === 0);
@@ -79,6 +89,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   await p.evaluate(() => { const f = discCur(); f.status = 'valid'; f.analysisKey = 'factice'; S.invClosed.push({ id: 'c1', featureKey: 'factice', title: '', at: new Date().toISOString(), reopenedAt: '', stories: [], rejectedByQuality: [], requirements: [], coverage: [] }); save(); render(); });
   ok('Discovery terminée : ⑤ « Mesurer » en évidence, Discovery toujours terminée', (await pathStates()) === 'done,done,done,done,on'
     && (await p.textContent('#disc-end')).startsWith('Discovery terminée') && await item('Tableau de bord des ventes').locator('.disc-st.done').count() === 1, await pathStates());
+  ok('Discovery terminée : plus de bouton « Copier pour Jira », la description reste résumée', await p.locator('[data-act="disc-copy"]').count() === 0 && (await p.textContent('#disc-copyinfo')).includes('Description du ticket') && await p.locator('#disc-warn').count() === 0);
   await tab('home');
   const hb = (await p.textContent('#home-bilan')).replace(/\s+/g, ' ');
   ok('Accueil : ligne des tickets livrés sans bilan, avec lien vers la fiche', hb.includes('1 ticket Feature livré sans bilan') && hb.includes('Tableau de bord des ventes')

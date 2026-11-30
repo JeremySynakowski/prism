@@ -953,7 +953,10 @@ DISCOVERY
   droite du clavier (Début et Fin y vont directement).
 - « Copier pour Jira » se trouve sous « Cadrage de la solution », une fois la
   solution cadrée, avec le nombre de rubriques de la description
-  renseignées. Un seul bouton « Découper » existe, dans l'en-tête de la fiche
+  renseignées. Une fois la Discovery terminée (fiche validée, ticket créé et
+  découpé), le bouton disparaît : il reste le résumé de la description. Le
+  bilan « Mesurer » s'affiche sous ce bandeau. La partie des cartes (Test Card
+  et Learning Card) se replie d'un clic sur son titre. Un seul bouton « Découper » existe, dans l'en-tête de la fiche
   (toujours visible, quelle que soit la carte). Le bloc « Décision »
   montre la dernière décision de la fiche. Tant que le contexte est vide,
   « Découper » est grisé (la raison s'affiche au survol ; un clic l'explique,
@@ -964,7 +967,7 @@ DISCOVERY
   « Cadrage du problème », au-dessus des cartes (énoncé du problème,
   persona, ce que la personne cherche à faire — Quand… / je veux… / afin
   de… —, résultat visé, entretiens rattachés) ; « Cadrage de la solution »,
-  sous la Learning Card et le bilan, suivi de « Copier pour Jira »,
+  sous la Learning Card, suivi de « Copier pour Jira » puis du bilan,
   toujours visible dessous (solution retenue,
   comportements attendus, hors périmètre, critères de succès, clé Jira du
   ticket ; « n sur 5 rubriques · prêt à découper » dès que les
