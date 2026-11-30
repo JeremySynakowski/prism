@@ -73,8 +73,8 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    « Masquer ». Pour l'équipe : débit par sprint (tickets terminés par sprint,
    Stories, bugs et tâches par défaut ; « Régler » permet de choisir les types
    comptés, par exemple les sous-tâches), lead time et cycle time
-   (médiane et 85 % des tickets, en jours ouvrés, avec un nuage ticket par
-   ticket), flow time des Epics et Features (du premier ticket en cours à la
+   (médiane et 85 % des tickets, en jours ouvrés ; « Détail » sur la carte
+   cycle time ouvre le nuage ticket par ticket), flow time des Epics et Features (du premier ticket en cours à la
    clôture), taille moyenne des tickets (en points, pour voir si le découpage
    est suffisant), travail en cours, stabilité de la vélocité, engagé contre
    livré.

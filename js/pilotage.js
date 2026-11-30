@@ -240,7 +240,7 @@ function metCardHTML(c) {
   return `<article class="met-card ${c.state}" id="met-${esc(c.id)}">
     <header><h4>${esc(c.label)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</header>
     ${body}${target}<p class="met-q"><span class="muted">Pour décider :</span> ${esc(c.question)}</p>
-    <footer><button type="button" class="link" data-act="met-set" data-id="${esc(c.id)}">Régler</button> <button type="button" class="link" data-act="met-hide" data-id="${esc(c.id)}">Masquer</button> <button type="button" class="link" data-act="met-help" data-sec="${esc(c.persp)}">Repères</button></footer>${form}</article>`;
+    <footer><button type="button" class="link" data-act="met-set" data-id="${esc(c.id)}">Régler</button> <button type="button" class="link" data-act="met-hide" data-id="${esc(c.id)}">Masquer</button> <button type="button" class="link" data-act="met-help" data-sec="${esc(c.persp)}">Repères</button>${c.id === 'cycle' && c.res ? ' <button type="button" class="link" data-act="met-detail" data-id="cycle" aria-haspopup="dialog">Détail</button>' : ''}</footer>${form}</article>`;
 }
 // Nuage du cycle time : un point par ticket terminé (date de fin, durée), médiane et 85e percentile ; tableau équivalent dessous
 function metScatterHTML() {
@@ -268,12 +268,14 @@ function metScatterHTML() {
     <details class="bd-details"><summary>Valeurs ticket par ticket</summary><table class="bd-table"><caption class="muted">Jours ouvrés entre le début du travail et la fin, ${esc(plural(c.pts.length, 'ticket'))} terminés ces ${win} derniers jours</caption>
       <thead><tr><th scope="col">Ticket</th><th scope="col">Terminé le</th><th scope="col">Cycle time (j)</th></tr></thead><tbody>${rows}</tbody></table></details></div>`;
 }
+// Détail d'une carte, dans une fenêtre : pour le cycle time, le nuage ticket par ticket
+function metDetail(id) { if (id === 'cycle' && metScatterHTML()) modal('Cycle time : détail', metScatterHTML(), [{ label: 'Fermer' }]); }
 function metZoneHTML([persp, title]) {
   const cards = metCards(persp), open = metIsOpen(persp);
   const body = cards.length ? `<div class="met-grid">${cards.map(metCardHTML).join('')}</div>` : '<p class="muted met-empty">Pas encore d’indicateur calculé dans cette zone.</p>';
   return `<section class="panel met-zone" data-persp="${persp}">
     <h3><button type="button" class="met-zone-h" data-act="met-persp" data-persp="${persp}" aria-expanded="${open}" aria-controls="met-z-${persp}">${ico('right')} ${esc(title)} <span class="muted">(${cards.length})</span></button></h3>
-    <div id="met-z-${persp}"${open ? '' : ' hidden'}>${body}${persp === 'team' ? metScatterHTML() : ''}</div></section>`;
+    <div id="met-z-${persp}"${open ? '' : ' hidden'}>${body}</div></section>`;
 }
 // Fiche d'aide d'un indicateur : ce qu'il mesure, comment le lire, repères habituels, réglage conseillé de la cible et du seuil
 const metHelpInd = (name, unit, what, read, refs, set) => `<h4>${name} <span class="muted">${unit}</span></h4>
@@ -311,7 +313,7 @@ function metHelpSections() {
         'il suit la politique de backlog : un backlog très rempli donne un lead time long sans que l’équipe ralentisse. Pour un flux sain, comparez-le au cycle time.',
         'cible = environ 2 sprints en jours ouvrés pour une demande standard (20 jours pour des sprints de 2 semaines) ; seuil = au plus 3 à 4 sprints. À ajuster à votre backlog.')}
       ${metHelpInd('Cycle time', 'jours ouvrés · plus bas est mieux', 'durée du début du travail à la fin, médiane et 85e percentile. Le début est la première entrée dans un statut « en cours » (ou le statut choisi dans Réglages).',
-        'c’est la mesure du rythme réel de l’équipe. Un 85e percentile bien supérieur à la médiane indique quelques tickets qui traînent : regardez le nuage ticket par ticket.',
+        'c’est la mesure du rythme réel de l’équipe. Un 85e percentile bien supérieur à la médiane indique quelques tickets qui traînent : cliquez sur « Détail » sur la carte pour voir le nuage ticket par ticket.',
         'une Story devrait tenir dans un sprint : un 85e percentile qui dépasse la durée du sprint (10 jours ouvrés pour 2 semaines) signale des tickets trop gros. Beaucoup d’équipes visent une médiane de 3 à 5 jours ouvrés.',
         'cible = environ la moitié d’un sprint (5 jours ouvrés pour des sprints de 2 semaines) ; seuil = la durée du sprint (10 jours). Rappel : la carte compare la médiane, le 85e percentile est écrit dessous.')}
       ${metHelpInd('Travail en cours', 'tickets · plus bas est mieux', 'nombre de Stories, bugs et tâches dans un statut « en cours » (y compris « En attente », « Bloqué », « Test » si Jira les classe ainsi), à l’instant de la lecture.',

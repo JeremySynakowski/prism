@@ -76,6 +76,7 @@ const ACT = {
   'met-read-save': a => metReadSave(a.dataset.id),
   'met-read-del': a => metReadDel(a.dataset.id, a.dataset.date),
   'met-save': a => metSave(a.dataset.id),
+  'met-detail': a => metDetail(a.dataset.id),
   'met-hide': a => metSet(a.dataset.id, { hidden: true }),
   'met-unhide': a => metSet(a.dataset.id, { hidden: false }),
   'met-persp': a => { metFoldSet(a.dataset.persp, !metIsOpen(a.dataset.persp)); render(); },
