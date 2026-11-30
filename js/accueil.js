@@ -92,7 +92,7 @@ function homeSprintDay(r) {
   const t = todayS(), m = sprTime(x, t), len = Math.max(1, m.len), k = Math.min(len, m.elapsed + 1);   // mêmes chiffres que la carte « Sprint en cours »
   return t >= x.start && t <= x.end ? `jour ${k} sur ${len} du ${esc(x.name)}` : '';
 }
-function homeHello(r) {
+function homeHello(r, withTodo = true) {
   const now = new Date(), name = jiraSess.authenticated ? String(jiraSess.name || '').trim() : '';
   const hi = `${now.getHours() >= 18 ? 'Bonsoir' : 'Bonjour'}${name ? ' ' + esc(name) : ''}`;
   const day = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -102,7 +102,7 @@ function homeHello(r) {
   // « Synchroniser » est déjà dans le bandeau, sur toutes les pages : ici, seulement la connexion qui manque
   const jira = jiraSess.authenticated ? '' : '<button class="btn primary small" data-act="goto" data-tab="jira">Connecter Jira</button>';
   // Sous la date (et l'avertissement éventuel) : la liste « À faire » (afaire.js)
-  return `<section class="home-head"><div class="home-hi"><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}${todoHTML(r)}</div>${jira}</section>`;
+  return `<section class="home-head"><div class="home-hi"><h2 id="home-hello">${hi}</h2><p class="home-day" id="home-day">${line}</p>${stale}${withTodo ? todoHTML(r) : ''}</div>${jira}</section>`;
 }
 // 1. Changements constatés par la dernière lecture (S.changes, voir jira.js)
 function homeChanges() {
@@ -215,10 +215,244 @@ function homeDiscovery() {
     `<p>${counts}${done ? ` <span class="disc-st done">${done} Discovery terminée${done > 1 ? 's' : ''}</span>` : ''}</p>${list ? `<ul class="home-list">${list}</ul>` : homeOk('Aucune fiche en attente d’une étape')}${bilan}${exp}`,
     more + (x.total ? ' ' + goBtn('Expériences', 'data-act="goto" data-tab="experiences"', 'small') : ''));
 }
-function viewHome() {
-  if (!S.order.length) return `${homeHello(null)}<section class="panel">${needJira()}</section>${homeDiscovery()}`;
-  const h = healthReport(), r = sprintReport(), up = homeUpcoming();
-  return `${homeHello(r)}
-  <div class="home-kpis" id="home-kpis">${homeKpiBacklog()}${homeKpiSprint(r)}${homeKpiHealth(h)}${homeKpiNext(up[0])}${homeKpiDiscovery()}</div>
-  <div class="home-grid">${homeChanges()}${homeHealth(h)}${homeActive(r)}${homeSprint(r)}${homeWsjf()}${homeMilestones(up)}${homeDiscovery()}</div>`;
+
+/* =====================================================================
+   Accueil personnalisable : le PO choisit les composants affichés, leur ordre et leur taille (S.home.layout, voir stockage.js ;
+   null : disposition par défaut, celle de HOME_DEFAULT). Registre HOME_WIDGETS : { id (stable, jamais renommé), group, label, desc,
+   sizes ('tile' : tuile compacte, 'card' : carte large), def (taille par défaut), jira (exige le backlog lu), wide (occupe toute la
+   largeur), render(size, ctx) → HTML ('' : rien à montrer) }. Un composant par indicateur calculé de Pilotage (id « met:… », généré
+   depuis MET_CALC) et un par indicateur saisi non archivé (id « item:… »). Lecture seule : aucun appel à Jira.
+   ===================================================================== */
+const HOME_GROUPS = [['home', 'Accueil'], ['team', 'Équipe et flux'], ['tech', 'Technique et qualité'], ['predict', 'Prévisibilité'], ['value', 'Valeur'], ['mine', 'Mes indicateurs']];
+const HOME_SIZE = { tile: 'Tuile', card: 'Carte' };
+const HOME_UI = { edit: false, add: false, q: '', drag: null };   // état d'édition : jamais enregistré
+const homeDom = id => String(id).replace(/[^\w-]/g, '-');
+const homeSay = msg => { const z = $('#home-live'); if (!z) return; z.textContent = ''; setTimeout(() => { z.textContent = msg; }, 30); };
+// Valeur d'un indicateur sur l'Accueil : tuile (un clic ouvre Pilotage) ou carte (détail, question de décision)
+function homeMet(c, size, wid) {
+  if (!c) return '';
+  const dom = homeDom(wid), chip = c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : '';
+  const none = c.kind === 'manual' ? 'Aucun relevé' : 'Données insuffisantes';
+  const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : 'Pas assez de tickets ou de sprints lus pour une mesure fiable.'));
+  if (size === 'tile') return `<button class="home-kpi home-met ${c.state}" id="home-${dom}" data-act="goto" data-tab="pilot" title="Ouvrir Pilotage">
+    <span class="home-kpi-l">${esc(c.label)}</span><span class="home-kpi-go" aria-hidden="true">${ico('right')}</span>
+    <span class="home-kpi-v">${c.res ? esc(c.res.value) : `<small>${none}</small>`}</span>${c.res ? metSpark(c.res.series) : ''}
+    <span class="home-kpi-s">${chip}${chip ? ' ' : ''}${esc(sub)}</span><span class="sr-only"> Ouvrir Pilotage.</span></button>`;
+  const st = c.setting, op = c.dir === 'up' ? '≥' : '≤', fmt = v => c.kind === 'manual' ? metFmtVal(v, c.item.unit) : metFr(v) + metUnit(c);
+  const target = st.target !== null || st.threshold !== null ? `<p class="met-target muted">${st.target !== null ? `Cible ${op} ${esc(fmt(st.target))}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${esc(fmt(st.threshold))}` : ''}</p>` : '';
+  const body = `${c.res ? `<div class="met-v">${esc(c.res.value)}</div>${metSpark(c.res.series)}` : `<div class="met-v met-none muted">${none}</div>`}<p class="met-sub muted">${esc(sub)}</p>${target}
+    <p class="met-q"><span class="muted">Pour décider :</span> ${esc(c.question || '')}</p>`;
+  return homeCard(dom, `${esc(c.label)} ${chip}`, body, goBtn('Ouvrir Pilotage', 'data-act="goto" data-tab="pilot"', 'small'));
 }
+const HOME_WIDGETS = [
+  { id: 'todo', group: 'home', label: 'À faire', desc: 'Vos tâches et les rappels automatiques du sprint, des releases et de la Discovery.', sizes: ['card'], def: 'card', wide: true, render: (s, c) => todoHTML(c.r) },
+  { id: 'kpi-backlog', group: 'home', label: 'Préparation', desc: 'Sprints de travail prêt, tickets à affiner et à cadrer.', sizes: ['tile', 'card'], def: 'tile', jira: true, render: () => homeKpiBacklog() },
+  { id: 'kpi-sprint', group: 'home', label: 'Prochain sprint (tuile)', desc: 'Charge du prochain sprint face à la vélocité moyenne.', sizes: ['tile', 'card'], def: 'tile', jira: true, render: (s, c) => homeKpiSprint(c.r) },
+  { id: 'kpi-health', group: 'home', label: 'Santé du backlog (tuile)', desc: 'Part des tickets sans défaut de santé.', sizes: ['tile', 'card'], def: 'tile', jira: true, render: (s, c) => homeKpiHealth(c.h) },
+  { id: 'kpi-next', group: 'home', label: 'Prochaine échéance', desc: 'Prochain jalon ou prochaine release datée.', sizes: ['tile', 'card'], def: 'tile', render: (s, c) => homeKpiNext(c.up[0]) },
+  { id: 'kpi-discovery', group: 'home', label: 'Discovery (tuile)', desc: 'Fiches de cadrage par statut et expériences en cours.', sizes: ['tile', 'card'], def: 'tile', render: () => homeKpiDiscovery() },
+  { id: 'changes', group: 'home', label: 'Depuis la dernière lecture', desc: 'Changements constatés dans Jira à la dernière lecture du backlog.', sizes: ['card'], def: 'card', jira: true, render: () => homeChanges() },
+  { id: 'health', group: 'home', label: 'À traiter', desc: 'Les règles de santé du backlog en défaut, avec le nombre de tickets.', sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeHealth(c.h) },
+  { id: 'sprint-active', group: 'home', label: 'Sprint en cours', desc: 'Avancement, rythme et tickets à surveiller du sprint en cours.', sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeActive(c.r) },
+  { id: 'sprint', group: 'home', label: 'Prochain sprint (détail)', desc: 'Le premier sprint à venir : tickets, vélocité, tickets pas prêts.', sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeSprint(c.r) },
+  { id: 'wsjf', group: 'home', label: 'Top 5 WSJF', desc: 'Les meilleurs scores WSJF parmi les Epics / Features ouverts.', sizes: ['card'], def: 'card', jira: true, render: () => homeWsjf() },
+  { id: 'milestones', group: 'home', label: 'Prochains jalons', desc: 'Jalons de la roadmap et releases à venir ou livrées récemment.', sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeMilestones(c.up) },
+  { id: 'discovery', group: 'home', label: 'Discovery (détail)', desc: 'Fiches en attente d’une étape, bilans à faire, expériences.', sizes: ['card'], def: 'card', render: () => homeDiscovery() },
+  // Un composant par indicateur calculé de Pilotage (registre MET_CALC : pas de liste en double)
+  ...MET_CALC.map(m => ({ id: 'met:' + m.id, group: m.persp, label: m.label, desc: m.question, sizes: ['tile', 'card'], def: 'tile',
+    render: (s, c) => homeMet(c.card(m.persp, m.id), s, 'met:' + m.id) })),
+];
+// Disposition par défaut : exactement l'Accueil d'origine
+const HOME_DEFAULT = ['todo', 'kpi-backlog', 'kpi-sprint', 'kpi-health', 'kpi-next', 'kpi-discovery', 'changes', 'health', 'sprint-active', 'sprint', 'wsjf', 'milestones', 'discovery'];
+const HOME_STATIC = new Map(HOME_WIDGETS.map(w => [w.id, w]));
+// Composant d'un identifiant, ou null (inconnu ; un indicateur saisi supprimé ou archivé n'existe plus)
+function homeWidget(id) {
+  if (HOME_STATIC.has(id)) return HOME_STATIC.get(id);
+  const it = typeof id === 'string' && id.startsWith('item:') ? S.metrics.items.find(x => x.id === id.slice(5) && !x.archived) : null;
+  return it ? { id, group: 'mine', label: it.name, desc: it.question || 'Indicateur saisi dans Pilotage.', sizes: ['tile', 'card'], def: 'tile', render: s => homeMet(metItemCard(it), s, id) } : null;
+}
+const homeCatalog = () => [...HOME_WIDGETS, ...S.metrics.items.filter(x => !x.archived).map(x => homeWidget('item:' + x.id))];
+// Taille valable d'un composant (sinon sa taille par défaut ; 'card' pour un composant inconnu)
+function homeSizeOk(id, size) {
+  const w = homeWidget(id);
+  if (!w) return size === 'tile' ? 'tile' : 'card';
+  return w.sizes.includes(size) ? size : w.def;
+}
+const homeLayout = () => (S.home.layout || HOME_DEFAULT.map(id => ({ id, size: HOME_STATIC.get(id).def }))).map(x => ({ id: x.id, size: x.size }));
+const homeLabel = id => { const w = homeWidget(id); return w ? w.label : 'Composant introuvable'; };
+
+/* ----------------------------- Rendu ----------------------------- */
+function homeCtx(jira) {
+  const cache = {};
+  const ctx = { r: null, h: null, up: homeUpcoming(), card: (persp, id) => {
+    const l = cache[persp] || (cache[persp] = metCards(persp, true));
+    return l.find(c => c.id === id);
+  } };
+  if (jira) { ctx.r = sprintReport(); ctx.h = healthReport(); }
+  return ctx;
+}
+// Un composant en édition : poignée, monter / descendre, taille, retirer ; son contenu n'est plus actif
+function homeEditBox(e, w, html, pos, total, jira) {
+  const lbl = w ? w.label : 'Composant introuvable', both = w && w.sizes.length > 1, other = e.size === 'tile' ? 'card' : 'tile';
+  const id = esc(e.id), q = esc(`« ${lbl} »`);
+  const empty = !w ? '<p class="muted">Cet indicateur n’existe plus (supprimé ou archivé dans Pilotage). Retirez-le ; s’il est rétabli dans Pilotage, il reviendra ici tant que vous le gardez.</p>'
+    : !jira && w.jira ? '<p class="muted">S’affichera après la lecture du backlog Jira.</p>' : '<p class="muted">Rien à montrer pour l’instant : ce composant apparaît quand il y a quelque chose à afficher.</p>';
+  return `<div class="hw hw-${e.size}${w && w.wide ? ' hw-wide' : ''}${w ? '' : ' hw-lost'}" data-hw="${id}" draggable="true" tabindex="-1" role="group" aria-label="${esc(`${lbl}, ${HOME_SIZE[e.size].toLowerCase()}, position ${pos} sur ${total}`)}">
+    <div class="hw-bar"><span class="hw-grip" aria-hidden="true" title="Glisser pour déplacer">${ico('grip')}</span><b class="hw-name">${esc(lbl)}</b>
+      <button type="button" class="btn small quiet" data-act="hw-move" data-id="${id}" data-dir="-1" title="Monter" aria-label="Monter ${q}"${pos === 1 ? ' aria-disabled="true"' : ''}>${ico('up')}<span class="hw-t"> Monter</span></button>
+      <button type="button" class="btn small quiet" data-act="hw-move" data-id="${id}" data-dir="1" title="Descendre" aria-label="Descendre ${q}"${pos === total ? ' aria-disabled="true"' : ''}>${ico('down')}<span class="hw-t"> Descendre</span></button>
+      ${both ? `<button type="button" class="btn small quiet" data-act="hw-size" data-id="${id}" aria-label="Afficher ${q} en ${HOME_SIZE[other].toLowerCase()}">En ${HOME_SIZE[other].toLowerCase()}</button>` : ''}
+      <button type="button" class="btn small quiet" data-act="hw-del" data-id="${id}" title="Retirer" aria-label="Retirer ${q} de l’Accueil">${ico('x')}<span class="hw-t"> Retirer</span></button></div>
+    <div class="hw-body" inert>${html || empty}</div></div>`;
+}
+// Les composants dans l'ordre choisi ; les séquences consécutives de même taille partagent une grille (jamais de réordonnancement)
+function homeBody(lay, ctx, edit, jira, skipFirst) {
+  const runs = [];
+  lay.forEach((e, n) => {
+    if (skipFirst && n === 0) return;
+    const w = homeWidget(e.id);
+    if (!w && !edit) return;
+    let html = w && (jira || !w.jira) ? w.render(e.size, ctx) : '';
+    if (!html && !edit) return;
+    if (edit) html = homeEditBox(e, w, html, n + 1, lay.length, jira);
+    const kind = w && w.wide ? 'wide' : e.size, last = runs[runs.length - 1];
+    if (last && last.kind === kind && kind !== 'wide') last.html.push(html); else runs.push({ kind, html: [html] });
+  });
+  let tiles = 0;
+  return runs.map(r => {
+    if (r.kind === 'wide') return r.html.map(h => `<div class="home-wide">${h}</div>`).join('');
+    if (r.kind === 'tile') return `<div class="home-kpis${r.html.length < 5 ? ' few' : ''}"${tiles++ ? '' : ' id="home-kpis"'}>${r.html.join('')}</div>`;
+    return `<div class="home-grid${r.html.length < 3 ? ' few' : ''}">${r.html.join('')}</div>`;
+  }).join('');
+}
+function homeAddPanel(lay) {
+  const used = new Set(lay.map(e => e.id)), cat = homeCatalog(), q = HOME_UI.q.trim().toLowerCase();
+  const sec = HOME_GROUPS.map(([g, title]) => {
+    const l = cat.filter(w => w.group === g);
+    if (!l.length) return '';
+    const li = l.map(w => {
+      const txt = `${w.label} ${w.desc} ${title}`.toLowerCase(), done = used.has(w.id), q2 = esc(`« ${w.label} »`);
+      return `<li data-hwq="${esc(txt)}"${q && !txt.includes(q) ? ' hidden' : ''}><div><b>${esc(w.label)}</b> <span class="muted">· ${w.sizes.length > 1 ? 'tuile ou carte' : HOME_SIZE[w.sizes[0]].toLowerCase()}</span><p class="muted">${esc(w.desc)}</p></div>
+        ${done ? '<span class="chip home-add-done">Déjà affiché</span>' : `<button type="button" class="btn small" data-act="hw-add" data-id="${esc(w.id)}" aria-label="Ajouter ${q2}">Ajouter</button>`}</li>`;
+    }).join('');
+    return `<section class="home-add-g" data-hwg><h4>${esc(title)}</h4><ul class="home-add-list">${li}</ul></section>`;
+  }).join('');
+  return `<div class="home-add" id="home-add"><label for="hw-q" class="sr-only">Rechercher un composant</label>
+    <input id="hw-q" class="f-input" type="search" autocomplete="off" placeholder="Rechercher un composant ou un indicateur…" value="${esc(HOME_UI.q)}">
+    <p class="muted" id="hw-count" aria-live="polite"></p>${sec}</div>`;
+}
+// Filtre de la recherche : directement dans la page (sans tout redessiner, le focus reste dans le champ)
+function homeFilter(v) {
+  HOME_UI.q = v;
+  const q = v.trim().toLowerCase();
+  let n = 0;
+  $$('#home-add [data-hwq]').forEach(li => { const ok = !q || li.dataset.hwq.includes(q); li.hidden = !ok; if (ok) n++; });
+  $$('#home-add [data-hwg]').forEach(g => { g.hidden = !$$('[data-hwq]', g).some(li => !li.hidden); });
+  const c = $('#hw-count'); if (c) c.textContent = q ? (n ? `${plural(n, 'composant')} trouvé${n > 1 ? 's' : ''}` : 'Aucun composant ne correspond.') : '';
+}
+function homeTools(lay) {
+  if (!HOME_UI.edit) return `<div class="home-tools"><button type="button" class="btn small quiet" id="hw-edit" data-act="hw-edit">${ico('edit')} Personnaliser l’Accueil</button></div>`;
+  return `<section class="panel home-edit" id="home-edit" aria-labelledby="home-edit-h">
+    <div class="home-edit-top"><div><h3 id="home-edit-h" tabindex="-1">Personnaliser l’Accueil</h3>
+      <p class="muted">Glissez un composant par sa poignée, ou utilisez « Monter » et « Descendre ». Chaque modification est enregistrée aussitôt.</p></div>
+      <div class="home-edit-acts"><button type="button" class="btn small primary" id="hw-add-btn" data-act="hw-add-open" aria-expanded="${HOME_UI.add}" aria-controls="home-add">Ajouter un composant</button>
+        <button type="button" class="btn small" data-act="hw-reset">Rétablir l’Accueil par défaut</button>
+        <button type="button" class="btn small" id="hw-done" data-act="hw-done">Terminer</button></div></div>
+    ${HOME_UI.add ? homeAddPanel(lay) : ''}</section>`;
+}
+function viewHome() {
+  const jira = S.order.length > 0, edit = HOME_UI.edit, custom = !!S.home.layout, lay = homeLayout();
+  const ctx = homeCtx(jira), inHead = !edit && lay.length > 0 && lay[0].id === 'todo';
+  // Sans backlog lu et sans personnalisation : l'Accueil d'origine (invitation à lire Jira, puis la Discovery)
+  if (!jira && !custom && !edit) return `${homeHello(null)}${homeTools(lay)}<section class="panel">${needJira()}</section>${homeDiscovery()}`;
+  const empty = !lay.length ? `<section class="panel home-empty" id="home-empty"><p>Votre Accueil est vide.</p>${edit ? '' : `<p class="muted">Ajoutez les composants dont vous avez besoin, ou rétablissez l’Accueil par défaut.</p>
+    <p><button type="button" class="btn small primary" data-act="hw-edit-add">Ajouter un composant</button> <button type="button" class="btn small" data-act="hw-reset">Rétablir l’Accueil par défaut</button></p>`}</section>` : '';
+  return `${homeHello(ctx.r, inHead)}${homeTools(lay)}${jira ? '' : `<section class="panel">${needJira()}</section>`}${homeBody(lay, ctx, edit, jira, inHead)}${empty}${edit && lay.length ? '<div class="hw-end" id="hw-end">Déposer ici pour placer à la fin</div>' : ''}`;
+}
+
+/* ----------------------------- Actions ----------------------------- */
+// Modifie la disposition (matérialise la disposition par défaut au premier changement), enregistre et redessine
+function homeMutate(fn, say, focus) {
+  const lay = homeLayout(); fn(lay);
+  S.home.layout = lay; save(); render();
+  if (say) homeSay(say);
+  if (focus) focus();
+}
+const homeBox = id => $$('#view [data-hw]').find(x => x.dataset.hw === id);
+const homeFocusBtn = (id, sel) => () => { const b = homeBox(id) && $(sel, homeBox(id)); if (b) b.focus(); };
+function homeEdit(add) {
+  HOME_UI.edit = true; if (add) HOME_UI.add = true; render();
+  const f = add ? $('#hw-q') : $('#home-edit-h'); if (f) f.focus();
+}
+function homeDone() { HOME_UI.edit = false; HOME_UI.add = false; HOME_UI.q = ''; render(); const b = $('#hw-edit'); if (b) b.focus(); }
+function homeAddOpen() {
+  HOME_UI.add = !HOME_UI.add; render();
+  const f = HOME_UI.add ? $('#hw-q') : $('#hw-add-btn'); if (f) f.focus();
+}
+function homeAdd(id) {
+  const w = homeWidget(id);
+  if (!w || homeLayout().some(e => e.id === id)) return;
+  if (homeLayout().length >= HOME_MAX) return toast(`Votre Accueil ne peut pas dépasser ${HOME_MAX} composants.`, 'err');
+  homeMutate(l => l.push({ id, size: w.def }), `« ${w.label} » ajouté à la fin de l’Accueil`, () => { const f = $('#hw-q'); if (f) f.focus(); });
+}
+function homeDel(id) {
+  const lay = homeLayout(), i = lay.findIndex(e => e.id === id);
+  if (i < 0) return;
+  const name = homeLabel(id);
+  homeMutate(l => l.splice(i, 1), `« ${name} » retiré de l’Accueil`, () => {
+    const nxt = homeLayout()[Math.min(i, lay.length - 2)], b = nxt && homeBox(nxt.id);
+    (b || $('#hw-add-btn') || $('#hw-edit') || document.body).focus();
+  });
+}
+function homeMove(id, d) {
+  const lay = homeLayout(), i = lay.findIndex(e => e.id === id), j = i + d;
+  if (i < 0) return;
+  if (j < 0 || j >= lay.length) return homeSay(`« ${homeLabel(id)} » est déjà ${d < 0 ? 'en premier' : 'en dernier'}`);
+  homeMutate(l => { [l[i], l[j]] = [l[j], l[i]]; }, `« ${homeLabel(id)} » : position ${j + 1} sur ${lay.length}`, homeFocusBtn(id, `[data-act="hw-move"][data-dir="${d}"]`));
+}
+function homeSize(id) {
+  const w = homeWidget(id), e = homeLayout().find(x => x.id === id);
+  if (!w || !e || w.sizes.length < 2) return;
+  const to = e.size === 'tile' ? 'card' : 'tile';
+  homeMutate(l => { l.find(x => x.id === id).size = to; }, `« ${w.label} » affiché en ${HOME_SIZE[to].toLowerCase()}`, homeFocusBtn(id, '[data-act="hw-size"]'));
+}
+async function homeReset() {
+  if (!await confirmBox('Rétablir l’Accueil par défaut ?\nVotre disposition (composants, ordre et tailles) sera perdue. Rien d’autre n’est modifié.')) return;
+  S.home.layout = null; save(); render(); homeSay('Accueil par défaut rétabli');
+  const f = $('#hw-add-btn') || $('#hw-edit'); if (f) f.focus();
+}
+// Glisser-déposer (HTML5) : jamais le seul moyen, « Monter » / « Descendre » font la même chose au clavier
+function homeDragStart(e) {
+  const w = HOME_UI.edit && e.target.closest ? e.target.closest('[data-hw]') : null;
+  if (!w) return;
+  HOME_UI.drag = w.dataset.hw; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.dataset.hw);
+  setTimeout(() => w.classList.add('hw-drag'), 0);
+}
+function homeDropPos(e) {
+  const t = e.target.closest && e.target.closest('[data-hw], #hw-end');
+  if (!t || (t.dataset.hw && t.dataset.hw === HOME_UI.drag)) return null;
+  if (t.id === 'hw-end') return { t, id: null, before: false };
+  const r = t.getBoundingClientRect(), vertical = t.classList.contains('hw-wide');
+  return { t, id: t.dataset.hw, before: vertical ? e.clientY < r.top + r.height / 2 : e.clientX < r.left + r.width / 2 };
+}
+const HOME_DRAG_CLS = ['hw-over-b', 'hw-over-a', 'hw-end-on'];
+function homeDragClear() { $$('#view .hw-over-b, #view .hw-over-a, #view .hw-drag, #view .hw-end-on').forEach(x => x.classList.remove(...HOME_DRAG_CLS, 'hw-drag')); }
+function homeDragOver(e) {
+  if (!HOME_UI.drag) return;
+  const p = homeDropPos(e); if (!p) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  $$('#view .hw-over-b, #view .hw-over-a, #view .hw-end-on').forEach(x => x.classList.remove(...HOME_DRAG_CLS));
+  p.t.classList.add(p.id === null ? 'hw-end-on' : p.before ? 'hw-over-b' : 'hw-over-a');
+}
+function homeDrop(e) {
+  if (!HOME_UI.drag) return;
+  const p = homeDropPos(e), from = HOME_UI.drag; HOME_UI.drag = null; homeDragClear();
+  if (!p) return;
+  e.preventDefault();
+  homeMutate(l => {
+    const i = l.findIndex(x => x.id === from); if (i < 0) return;
+    const [m] = l.splice(i, 1), j = p.id === null ? l.length : l.findIndex(x => x.id === p.id) + (p.before ? 0 : 1);
+    l.splice(j < 0 ? l.length : j, 0, m);
+  }, `« ${homeLabel(from)} » déplacé`, homeFocusBtn(from, '[data-act="hw-move"][data-dir="1"]'));
+}
+function homeDragEnd() { HOME_UI.drag = null; homeDragClear(); }

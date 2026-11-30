@@ -81,6 +81,15 @@ const ACT = {
   'met-unhide': a => metSet(a.dataset.id, { hidden: false }),
   'met-persp': a => { metFoldSet(a.dataset.persp, !metIsOpen(a.dataset.persp)); render(); },
   'rv-help': a => rvHelp(a.dataset.sec),
+  'hw-edit': () => homeEdit(false),
+  'hw-edit-add': () => homeEdit(true),
+  'hw-done': () => homeDone(),
+  'hw-add-open': () => homeAddOpen(),
+  'hw-add': a => homeAdd(a.dataset.id),
+  'hw-del': a => homeDel(a.dataset.id),
+  'hw-move': a => homeMove(a.dataset.id, +a.dataset.dir),
+  'hw-size': a => homeSize(a.dataset.id),
+  'hw-reset': () => homeReset(),
   'td-open': () => todoToggleForm(),
   'td-add': () => todoAdd(),
   'td-cancel': () => todoCancel(),
@@ -258,6 +267,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
+  if (el.id === 'hw-q') return homeFilter(el.value);   // recherche du panneau « Ajouter un composant » (Accueil)
   if (d.filter === 'q') { filters.q = el.value; const pos = el.selectionStart; render(); const n = $('[data-filter="q"]'); n.focus(); n.setSelectionRange(pos, pos); return; }
   if (d.lf) { L(drawerKey)[d.lf] = el.value; saveSoon(); return; }
   if (d.rm === 'title') { S.settings.roadmap.title = el.value; saveSoon(); return; }
@@ -413,6 +423,11 @@ $$('nav.tabs .tab-group').forEach(g => {
   g.addEventListener('mouseleave', () => g.classList.remove('shut'));
   g.addEventListener('mouseover', e => { if (e.target.closest('.tab-group-btn')) g.classList.remove('shut'); });   // retour sur le titre du menu
 });
+// Accueil personnalisable : glisser-déposer des composants (accueil.js)
+document.addEventListener('dragstart', homeDragStart);
+document.addEventListener('dragover', homeDragOver);
+document.addEventListener('drop', homeDrop);
+document.addEventListener('dragend', homeDragEnd);
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ref === 'q') { e.preventDefault(); return refAddFirst(); }
   // Liste « À faire » de l'Accueil : Entrée ajoute la tâche, Échap ferme la saisie

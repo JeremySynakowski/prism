@@ -186,6 +186,18 @@ referme. Le menu affiche l'outil ouvert (« Sprint · Suivi », « Backlog · WS
 Dans Sprint planning, Suivi du sprint et Sprint review, les tickets sont
 rangés en cascade : release, puis Epic / Feature, puis ses stories.
 
+Personnaliser l'Accueil : le bouton « Personnaliser l'Accueil » (sous le
+message d'accueil) ouvre un mode d'édition. Chaque composant (la liste
+« À faire », les tuiles et cartes d'origine, tous les indicateurs de
+Pilotage et vos propres indicateurs) peut être déplacé en le glissant par
+sa poignée, ou avec « Monter » / « Descendre » au clavier, affiché en
+tuile (compacte) ou en carte (large) quand les deux existent, et retiré.
+« Ajouter un composant » ouvre le catalogue, avec une recherche ;
+« Rétablir l'Accueil par défaut » (après confirmation) revient à
+l'Accueil d'origine. Tout est enregistré à chaque action ; « Terminer »
+ferme l'édition. Un indicateur supprimé ou archivé disparaît de
+l'Accueil sans rien perdre. Rien n'est envoyé à Jira.
+
 Chaque onglet, sauf l'Accueil, commence par le même en-tête : son titre,
 une phrase qui dit à quoi il sert, ses actions principales et, toujours
 en haut à droite, « Comment ça marche ? », qui ouvre son aide.

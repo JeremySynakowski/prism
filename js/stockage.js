@@ -47,12 +47,13 @@ const DB = {
     S.scrum : événements de sprint menés par le PO ; plans : préparation du sprint planning par nom de sprint (planning.js) ;
               reviews : sprint review par nom de sprint (review.js)
     S.todo : liste « À faire » de l'Accueil, personnelle (afaire.js) ; forme contrôlée par todoClean
+    S.home : disposition de l'Accueil, { layout: [{ id, size }] | null } (null : disposition par défaut) ; forme contrôlée par homeClean (accueil.js)
     Enregistrement : les tickets Jira (volumineux, modifiés seulement par une synchro) sont
     rangés sous la clé « jira », le reste sous « main » : une note WSJF ne réécrit pas le backlog. */
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], invClosed: [], scrum: { plans: [], reviews: [] }, metrics: { items: [], decisions: [], calc: {} }, todo: { items: [], auto: {} }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], invClosed: [], scrum: { plans: [], reviews: [] }, metrics: { items: [], decisions: [], calc: {} }, todo: { items: [], auto: {} }, home: { layout: null }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -72,6 +73,7 @@ function loadState(st) {
     S.scrum = scrumClean(S.scrum);
     S.metrics = metClean(S.metrics);
     S.todo = todoClean(S.todo);
+    S.home = homeClean(S.home);
     if (!S.smSteps || typeof S.smSteps !== 'object' || Array.isArray(S.smSteps)) S.smSteps = {};
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     S.settings.prep = prepClean(S.settings.prep);
@@ -221,6 +223,17 @@ function todoClean(v) {
     if (k.length <= 200 && dt && dt >= minA) auto[k] = isDate(a.done) ? { done: a.done } : { until: a.until };
   });
   return { items, auto };
+}
+/* Disposition de l'Accueil (accueil.js) : { layout: [{ id, size }] | null }. null : disposition par défaut. id : identifiant stable
+   d'un composant (jamais renommé) ; un id inconnu (indicateur supprimé) est conservé, ignoré à l'affichage ; doublons refusés ;
+   size : 'tile' ou 'card', sinon la taille par défaut du composant ; 60 composants au plus. Aucun contenu Jira dedans. */
+const HOME_MAX = 60;
+function homeClean(v) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), seen = new Set();
+  if (!o(v) || !Array.isArray(v.layout)) return { layout: null };
+  const layout = v.layout.filter(x => o(x) && typeof x.id === 'string' && /^[\w:.-]{1,100}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id))
+    .slice(0, HOME_MAX).map(x => ({ id: x.id, size: homeSizeOk(x.id, x.size) }));
+  return { layout };
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est
