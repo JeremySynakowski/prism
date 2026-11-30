@@ -224,9 +224,11 @@ function todoClean(v) {
   });
   return { items, auto };
 }
-/* Disposition de l'Accueil (accueil.js) : { layout: [{ id, x, y, w, h }] | null }. null : disposition par défaut. Grille de 12 colonnes :
-   x colonne de départ (0 à 11), y ligne de départ, w largeur (1 à 12), h hauteur minimale en lignes (1 à HOME_HMAX) ; valeurs hors bornes
-   recadrées, chevauchements corrigés (homePack), jamais de composant hors grille. id : identifiant stable d'un composant (jamais renommé) ;
+/* Disposition de l'Accueil (accueil.js) : { layout: [{ id, x, y, w, h }] | null, u }. null : disposition par défaut. Grille de 12 colonnes :
+   x colonne de départ (0 à 11), y ligne de départ, w largeur (1 à 12), h hauteur minimale en lignes (1 à HOME_HMAX), une ligne = HOME_PITCH px ;
+   valeurs hors bornes recadrées (jamais sous la taille minimale du composant), chevauchements corrigés (homePack), jamais de composant hors
+   grille. u : version de l'unité de ligne (HOME_UNIT = 2 : lignes de 40 px ; absent : lignes de 84 px de la première version, y et h sont alors
+   convertis au chargement), présent seulement avec une disposition non vide. id : identifiant stable d'un composant (jamais renommé) ;
    un id inconnu (indicateur supprimé) est conservé, ignoré à l'affichage ; doublons refusés ; 60 composants au plus. Ancienne forme
    { id, size: 'tile' | 'card' } (sans géométrie) : convertie en x/y/w/h en reproduisant le rangement d'alors (homeFlow). Aucun contenu Jira. */
 const HOME_MAX = 60;
@@ -234,8 +236,10 @@ function homeClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), seen = new Set();
   if (!o(v) || !Array.isArray(v.layout)) return { layout: null };
   const l = v.layout.filter(x => o(x) && typeof x.id === 'string' && /^[\w:.-]{1,100}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id)).slice(0, HOME_MAX);
-  if (!l.every(x => ['x', 'y', 'w', 'h'].every(k => Number.isFinite(x[k])))) return { layout: homeFlow(l.map(x => ({ id: x.id, size: homeSizeOk(x.id, x.size) }))) };
-  return { layout: homePack(l.map(x => ({ id: x.id, x: Math.round(x.x), y: Math.round(x.y), w: Math.round(x.w), h: Math.round(x.h) }))) };
+  const mk = layout => layout.length ? { layout, u: HOME_UNIT } : { layout };
+  if (!l.every(x => ['x', 'y', 'w', 'h'].every(k => Number.isFinite(x[k])))) return mk(homeFlow(l.map(x => ({ id: x.id, size: homeSizeOk(x.id, x.size) }))));
+  const k = v.u === HOME_UNIT ? 1 : 84 / 40;   // lignes de 84 px (première version) converties en lignes de 40 px
+  return mk(homePack(l.map(x => ({ id: x.id, x: Math.round(x.x), y: Math.round(x.y * k), w: Math.round(x.w), h: Math.round(x.h * k) }))));
 }
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est

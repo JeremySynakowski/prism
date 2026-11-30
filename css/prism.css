@@ -909,9 +909,11 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .home-ring small { font-size: var(--t-2xs); color: var(--muted); }
 /* Cartes */
 /* Accueil : une seule grille de 12 colonnes pour tous les composants (placement { x, y, w, h } en style en ligne, voir accueil.js) ;
-   les lignes font 64 px au moins et s'étirent au contenu */
-.home-board { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: minmax(64px, auto); gap: 20px; position: relative; }
-.hc { display: flex; min-width: 0; }
+   les lignes font 20 px, séparées de 20 px ; un composant mesure son contenu, arrondi aux lignes (accueil.js, homeFit) */
+.home-board { --home-row: 20px; --home-gap: 20px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: var(--home-row); gap: var(--home-gap); position: relative; }
+/* Un composant de --n lignes mesure --n × 40 px − 20 px : même cadre, même hauteur en édition et hors édition (accueil.js, homeFit) */
+.hc, .hw { position: relative; z-index: 1; min-width: 0; align-self: start; min-height: calc(var(--n, 1) * var(--home-row) + (var(--n, 1) - 1) * var(--home-gap)); }
+.hc { display: flex; }
 .hc > * { flex: 1; min-width: 0; margin: 0; }
 .hc > .panel { padding: 20px; }
 .hc .home-todo { margin-top: 0; max-width: none; }
@@ -949,25 +951,60 @@ textarea.map-card.q { background: var(--danger-soft); border-color: var(--danger
 .home-add-list li[hidden], .home-add-g[hidden] { display: none; }
 .home-add-list p { margin: 2px 0 0; font-size: var(--t-sm); }
 .home-add-done { background: var(--panel2); color: var(--muted); }
-.hw { position: relative; display: flex; flex-direction: column; border: 2px dashed var(--line-strong); border-radius: 12px; padding: 6px; background: color-mix(in srgb, var(--accent-soft) 35%, transparent); min-width: 0; min-height: 0; cursor: grab; overflow: hidden; }
-.hw:focus { outline: none; } .hw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.hw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 0 2px 6px; }
-.hw-grip { display: inline-flex; color: var(--muted); padding: 0 2px; position: absolute; top: 9px; right: 10px; }
-.hw-name { flex: 1 1 100%; order: -1; margin-bottom: 2px; padding-right: 24px; font-size: var(--t-sm); overflow-wrap: anywhere; }
-.hw-tile .hw-t { display: none; }   /* tuile étroite : boutons réduits à leur icône (nom et titre restent) */
-.hw-body { pointer-events: none; opacity: .85; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
-.hw-body > * { flex: 1; }
-.hw-body > .home-kpi, .hw-body > .home-card { margin: 0; }
-.hw-body > .muted { padding: 12px; }
-.hw-wide .hw-body .home-todo { max-width: none; margin-top: 0; }
-.hw-lost { border-color: var(--warn); }
-.hw-drag { opacity: .4; }
-.hw { user-select: none; }
-.hw-resize { position: absolute; right: 3px; bottom: 3px; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; border-radius: 0 0 9px 0;
-  background: linear-gradient(135deg, transparent 0 48%, var(--muted) 48% 58%, transparent 58% 72%, var(--muted) 72% 82%, transparent 82%); }
-.hw-resize:hover { background-color: var(--accent-soft); }
-.hw-ghost { z-index: 2; pointer-events: none; display: flex; align-items: flex-end; justify-content: flex-start; padding: 8px 12px; border: 2px solid var(--accent); border-radius: 12px;
+/* Mode « Personnaliser » : le composant garde exactement son cadre et son contenu ; tout ce qui s'ajoute se superpose (cadre pointillé,
+   barre d'outils au survol ou au focus, poignées sur les bords), rien ne change sa taille */
+.home-board.editing { padding-bottom: 40px; --grid-tint: color-mix(in srgb, var(--accent) 6%, transparent); }
+.home-board.editing.dragging { --grid-tint: color-mix(in srgb, var(--accent) 14%, transparent); }
+.home-board.editing::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    repeating-linear-gradient(90deg, var(--grid-tint) 0, var(--grid-tint) calc((100% - 11 * var(--home-gap)) / 12), transparent calc((100% - 11 * var(--home-gap)) / 12), transparent calc((100% - 11 * var(--home-gap)) / 12 + var(--home-gap))),
+    repeating-linear-gradient(180deg, var(--grid-tint) 0, var(--grid-tint) var(--home-row), transparent var(--home-row), transparent calc(var(--home-row) + var(--home-gap))); }
+.hw { display: flex; cursor: grab; user-select: none; border-radius: 12px; }
+.hw:focus { outline: none; } .hw:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.hw::after { content: ''; position: absolute; inset: 0; border: 2px dashed color-mix(in srgb, var(--accent) 55%, var(--line-strong)); border-radius: 12px; background: color-mix(in srgb, var(--accent) 5%, transparent); pointer-events: none; z-index: 2; }
+.hw:hover::after, .hw:focus-within::after { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.hw-body { pointer-events: none; display: flex; flex: 1; min-width: 0; }
+.hw-body > * { flex: 1; min-width: 0; margin: 0; }
+.hw-body > .panel { padding: 20px; }
+.hw-body .home-todo { margin-top: 0; max-width: none; }
+.hw-empty { display: flex; align-items: center; justify-content: center; text-align: center; background: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, var(--muted) 10%, transparent) 8px 10px); }
+.hw-empty p { margin: 0; }
+/* « À faire » dans le bandeau d'accueil : même place, même largeur, même rendu qu'hors édition */
+.hw-head { margin-top: 18px; max-width: 860px; min-height: 0; align-self: auto; }
+
+.hw-head .hw-body .home-todo { margin: 0; max-width: none; }
+.hw-bar { position: absolute; z-index: 5; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 6px; padding: 6px 8px; min-height: 40px; cursor: grab;
+  background: color-mix(in srgb, var(--panel) 90%, var(--accent)); border: 2px solid var(--accent); border-radius: 12px 12px 0 0; box-shadow: var(--shadow-raise);
+  opacity: 0; transition: opacity .1s; }   /* toujours cliquable : le survol qui la montre précède tout clic */
+.hw:hover .hw-bar, .hw:focus-within .hw-bar, .hw.hw-drag .hw-bar { opacity: 1; }
+.hw-grip { display: inline-flex; color: var(--accent); flex: none; }
+.hw-name { flex: 1; min-width: 0; font-size: var(--t-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hw-bar .btn { flex: none; }
+.hw-tile .hw-t { display: none; }   /* tuile étroite : « Retirer » réduit à son icône (nom et titre restent) */
+.hw-lost::after { border-color: var(--warn); }
+.hw-drag { z-index: 6; box-shadow: var(--shadow-lift); }
+.hw-drag::after { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
+.hw-new::after { border: 3px solid var(--accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); }
+.hw-new { animation: hw-pulse 1.1s ease-in-out 3; }
+@keyframes hw-pulse { 50% { transform: scale(1.015); } }
+/* Poignées : bord droit, bord bas et coin bas droit (12 px au moins, à cheval sur le bord) */
+.hw-resize { position: absolute; z-index: 6; touch-action: none; }
+.hw-rz-e { top: 14px; bottom: 22px; right: -7px; width: 14px; cursor: ew-resize; }
+.hw-rz-s { left: 14px; right: 22px; bottom: -7px; height: 14px; cursor: ns-resize; }
+.hw-rz-se { right: -8px; bottom: -8px; width: 24px; height: 24px; cursor: nwse-resize; }
+.hw-resize::after { content: ''; position: absolute; border-radius: 3px; background: var(--accent); opacity: 0; transition: opacity .1s; }
+.hw-rz-e::after { top: 50%; left: 4px; width: 5px; height: 36px; margin-top: -18px; }
+.hw-rz-s::after { left: 50%; top: 4px; height: 5px; width: 36px; margin-left: -18px; }
+.hw-rz-se::after { right: 6px; bottom: 6px; width: 12px; height: 12px; border-radius: 3px 0 4px 0; background: linear-gradient(135deg, transparent 0 40%, var(--accent) 40% 55%, transparent 55% 70%, var(--accent) 70% 85%, transparent 85%); }
+.hw:hover .hw-resize::after, .hw:focus-within .hw-resize::after, .hw-resize:hover::after { opacity: .9; }
+.hw-rz-se::after { opacity: .55; }
+.hw-resize:hover::after { opacity: 1; }
+.hw-ghost { z-index: 4; pointer-events: none; display: flex; align-items: flex-end; justify-content: flex-start; padding: 8px 12px; border: 2px solid var(--accent); border-radius: 12px;
   background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-size: var(--t-sm); font-weight: 600; }
+/* Pendant un geste, les messages ne masquent ni les poignées ni les cadres */
+body.home-dragging #toast { display: none; }
+body.home-dragging .hw { cursor: grabbing; }
+.home-pre-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .home-empty { text-align: center; padding: 28px; } .home-empty p { margin: 6px 0; }
 @media (max-width: 1250px) { .home-add-list { grid-template-columns: 1fr; } }
 .home-bar { display: block; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; margin-top: 4px; }
