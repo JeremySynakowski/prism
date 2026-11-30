@@ -307,11 +307,10 @@ const homeSizeOf = (e, w) => w && w.sizes.length < 2 ? w.sizes[0] : e.w <= HOME_
 const homeEh = (e, eff = HOME_UI.eff) => Math.max(e.h, eff[e.id] || 0);
 const homeHit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /* Fait tenir la disposition : bornes recadrées (jamais hors grille, jamais sous la taille minimale), puis le composant « pin » (celui qu'on
-   vient de déplacer ou de redimensionner) garde exactement sa place et les autres, s'ils le gênent, sont poussés vers le bas. Enfin tout
-   remonte (compactage vertical, y compris le composant « pin » : jamais de ligne vide) et, quand un geste est en cours (pin), les autres
-   composants se serrent aussi vers la gauche (compactage latéral : pas de trou horizontal laissé par le composant qui est parti). Sans
-   « pin » (chargement, affichage), seul le compactage vertical s'applique, donc une disposition déjà rangée ne bouge plus. eff : hauteurs
-   réellement rendues (lignes), prises à la place de h quand elles sont plus grandes. Rend une nouvelle liste triée par ligne puis par colonne. */
+   vient de déplacer ou de redimensionner) garde exactement sa place et les autres, seulement s'ils le gênent, sont poussés vers le bas.
+   Placement libre : aucun compactage, ni vertical ni latéral. Un composant posé dans un espace vide ne fait bouger aucun autre, et le
+   composant qui part laisse son vide. Une disposition sans chevauchement est donc un point fixe. eff : hauteurs réellement rendues (lignes),
+   prises à la place de h quand elles sont plus grandes. Rend une nouvelle liste triée par ligne puis par colonne. */
 function homePack(lay, pin, eff) {
   const ef = eff || {}, eh = e => Math.max(e.h, ef[e.id] || 0);
   const fit = e => { const [mw, mh] = homeMin(e.id), w = homeClamp(e.w, mw, HOME_COLS), h = homeClamp(e.h, mh, HOME_HMAX); return { id: e.id, x: homeClamp(e.x, 0, HOME_COLS - w), y: homeClamp(e.y, 0, HOME_YMAX), w, h }; };
@@ -319,17 +318,6 @@ function homePack(lay, pin, eff) {
   const all = lay.map(fit), at = new Map(all.map((e, i) => [e, i])), cmp = (a, b) => a.y - b.y || a.x - b.x || at.get(a) - at.get(b);
   const placed = all.filter(e => e.id === pin);
   all.filter(e => e.id !== pin).sort(cmp).forEach(e => { let o; while ((o = placed.find(p => hit(e, p)))) e.y = o.y + eh(o); placed.push(e); });
-  // Le plus haut où l'on peut remonter : sous le composant le plus proche au-dessus ; le plus à gauche : après celui qui précède sur la ligne
-  const up = e => placed.reduce((m, p) => p !== e && p.x < e.x + e.w && e.x < p.x + p.w && p.y < e.y ? Math.max(m, p.y + eh(p)) : m, 0);
-  const left = e => placed.reduce((m, p) => p !== e && p.y < e.y + eh(e) && e.y < p.y + eh(p) && p.x < e.x ? Math.max(m, p.x + p.w) : m, 0);
-  for (let n = 0; n < 60; n++) {
-    let moved = false;
-    placed.sort(cmp).forEach(e => {
-      const y = up(e); if (y < e.y) { e.y = y; moved = true; }
-      if (pin && e.id !== pin) { const x = left(e); if (x < e.x) { e.x = x; moved = true; } }
-    });
-    if (!moved) break;
-  }
   return placed.sort(cmp);
 }
 /* Range des composants { id, size } à la suite, comme l'ancien Accueil : les tuiles côte à côte (3 colonnes chacune, réparties sur la
@@ -467,7 +455,7 @@ function homeTools(lay) {
   const h = HOME_UI.hist;
   return `<section class="panel home-edit" id="home-edit" aria-labelledby="home-edit-h">
     <div class="home-edit-top"><div><h3 id="home-edit-h" tabindex="-1">Personnaliser l’Accueil</h3>
-      <p class="muted" id="hw-help">Glissez un composant par n’importe quel point (la barre qui apparaît au survol le rappelle) pour le placer à la colonne près, et tirez un bord ou un coin (haut, bas, gauche, droite) pour le redimensionner de ce côté. Au clavier : Tab jusqu’au composant, puis les flèches pour le déplacer (Ctrl : 3 colonnes ou 4 lignes à la fois), Maj + flèches pour le redimensionner par le bas et la droite, Alt + Maj + flèches par le haut et la gauche (flèche haut ou gauche : agrandir, flèche bas ou droite : rétrécir). Règle de rangement : le composant que vous déplacez reste exactement où vous le posez ; les autres s’écartent sans jamais se chevaucher, puis remontent et se serrent vers la gauche pour ne laisser aucun trou. Une carte n’est jamais coupée : sa hauteur est un minimum, qui s’étire au contenu. Ctrl + Z annule, Ctrl + Y rétablit. Chaque modification est enregistrée aussitôt.</p></div>
+      <p class="muted" id="hw-help">Glissez un composant par n’importe quel point (la barre qui apparaît au survol le rappelle) pour le placer à la colonne près, et tirez un bord ou un coin (haut, bas, gauche, droite) pour le redimensionner de ce côté. Au clavier : Tab jusqu’au composant, puis les flèches pour le déplacer (Ctrl : 3 colonnes ou 4 lignes à la fois), Maj + flèches pour le redimensionner par le bas et la droite, Alt + Maj + flèches par le haut et la gauche (flèche haut ou gauche : agrandir, flèche bas ou droite : rétrécir). Placement libre : le composant que vous déplacez reste exactement où vous le posez, y compris dans un espace vide, sans faire bouger les autres ; seuls ceux qu’il recouvrirait sont poussés vers le bas, sans jamais se chevaucher. Une carte n’est jamais coupée : sa hauteur est un minimum, qui s’étire au contenu. Ctrl + Z annule, Ctrl + Y rétablit. Chaque modification est enregistrée aussitôt.</p></div>
       <div class="home-edit-acts"><button type="button" class="btn small" id="hw-undo" data-act="hw-undo" title="Annuler (Ctrl + Z)"${h.past.length ? '' : ' disabled'}>Annuler</button>
         <button type="button" class="btn small" id="hw-redo" data-act="hw-redo" title="Rétablir (Ctrl + Y)"${h.future.length ? '' : ' disabled'}>Rétablir</button>
         <button type="button" class="btn small primary" id="hw-add-btn" data-act="hw-add-open" aria-expanded="${HOME_UI.add}" aria-controls="home-add">Ajouter un composant</button>
@@ -708,8 +696,11 @@ function homeStep(id, dx, dy, size, big, alt) {
   else {
     const x = homeClamp(m.x + kx, 0, HOME_COLS - m.w);
     cands = [{ x, y: Math.max(0, m.y + ky) }];
-    // Vers le bas contre un voisin : la case suivante est sous lui (échange de places) ; les remontées se font d'elles-mêmes
-    if (ky > 0) lay.filter(o => o.id !== id && o.x < x + m.w && x < o.x + o.w && o.y >= m.y).map(o => o.y + homeEh(o)).filter(y => y > m.y + ky).sort((a, b) => a - b).forEach(y => cands.push({ x, y }));
+    // Vers le bas contre un voisin : la case suivante est sous lui (échange de places) ; dans le vide, d'une ligne, sans rien déplacer d'autre
+    if (ky > 0) {
+      const gene = lay.filter(o => o.id !== id && o.x < x + m.w && x < o.x + o.w && o.y + homeEh(o) > m.y + ky && o.y < m.y + ky + homeEh(m));
+      if (gene.length) cands = gene.map(o => o.y + homeEh(o)).sort((a, b) => a - b).map(y => ({ x, y }));
+    }
   }
   const hit = cands.find(c => mine(trial(c)) !== before);
   if (!hit) {
