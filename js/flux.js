@@ -19,12 +19,22 @@ function histFromChangelog(histories, catOf) {
   });
   return out.sort((a, b) => a[0].localeCompare(b[0])).slice(0, HIST_MAX);
 }
+// Catégorie de chaque nom de statut : ceux de /rest/api/3/status (statuts globaux seulement : ceux d'un projet géré par l'équipe n'y sont pas),
+// complétés puis corrigés par le statut actuel des tickets lus, dont la catégorie vient de Jira avec le ticket
+function statusCats(list) {
+  const m = new Map((Array.isArray(list) ? list : []).map(x => [x.name, x.statusCategory && x.statusCategory.key]));
+  Object.values(S.issues).forEach(i => { if (i && i.status && i.cat) m.set(i.status, i.cat); });
+  return m;
+}
 // Cet historique est-il à lire (ou à relire) ? Stories, bugs et tâches seulement : en cours, ou terminés depuis moins d'un an
 // (un ticket pas encore démarré n'a rien à mesurer ; il sera lu quand il démarrera, son statut ayant changé)
 function histNeeds(i) {
   if (!i || i.subtask || (i.level || 0) !== 0 || i.cat === 'new') return false;
   if (i.cat === 'done' && !(isDate(i.resolved) && i.resolved >= addDays(todayS(), -HIST_WINDOW))) return false;
-  return !Array.isArray(i.hist) || i.histStatus !== i.status || (i.histRes || '') !== (i.resolved || '');
+  if (!Array.isArray(i.hist) || i.histStatus !== i.status || (i.histRes || '') !== (i.resolved || '')) return true;
+  // En cours sans aucune entrée « en cours » dans l'historique lu : lecture faite avec une catégorie de statut inconnue (projet géré par l'équipe),
+  // ou ticket créé directement en cours ; on relit, c'est peu coûteux et l'ancien historique se corrige tout seul
+  return i.cat === 'indeterminate' && !i.hist.some(x => x[1] === 'indeterminate');
 }
 // Jour où le travail a commencé : première entrée dans un statut de départ réglé, sinon dans la catégorie « en cours » ; '' si jamais
 function cycleStart(i) {
@@ -53,7 +63,7 @@ async function histSync() {
   histBusy = { n: 0, total: todo.length }; paintSync();
   let read = 0, failed = 0;
   try {
-    const cats = new Map((await jira('/rest/api/3/status') || []).map(x => [x.name, x.statusCategory && x.statusCategory.key]));
+    const cats = statusCats(await jira('/rest/api/3/status'));
     const catOf = n => cats.get(n) || 'new';
     for (let n = 0; n < todo.length; n += 50) {
       const part = todo.slice(n, n + 50), done = new Set();

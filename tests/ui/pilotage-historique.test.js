@@ -85,6 +85,9 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
         statusChanged: histNeeds(tk({ cat: 'indeterminate', resolved: '', hist: [], histStatus: 'À faire', status: 'En cours' })),
         resChanged: histNeeds(tk({ hist: [], histStatus: 'Terminé', histRes: '2026-03-09' })),
         upToDate: histNeeds(tk({ resolved: t, hist: [], histStatus: 'Terminé', histRes: t })),
+        wrongCat: histNeeds(tk({ cat: 'indeterminate', resolved: '', status: 'En cours', hist: [['2026-10-01', 'new', 'En cours']], histStatus: 'En cours' })),
+        goodCat: histNeeds(tk({ cat: 'indeterminate', resolved: '', status: 'En cours', hist: [['2026-10-01', 'indeterminate', 'En cours']], histStatus: 'En cours' })),
+        catMap: [...statusCats([{ name: 'A', statusCategory: { key: 'new' } }]).entries()].join('|') + '#' + (() => { S.issues['Z-1'] = { key: 'Z-1', status: 'In Progress', cat: 'indeterminate' }; const m = statusCats([]); delete S.issues['Z-1']; return m.get('In Progress'); })(),
         doneRecent: histNeeds(tk({ resolved: addDays(t, -30), hist: undefined })),
         doneOld: histNeeds(tk({ resolved: addDays(t, -400), hist: undefined })),
         subtask: histNeeds(tk({ subtask: true, resolved: addDays(t, -1), hist: undefined })),
@@ -102,6 +105,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Dates incohérentes : jamais négatif', h.bad === null && h.badLead === null);
   ok('Ticket ouvert : ni cycle ni lead', h.open === null && h.openLead === null);
   ok('histNeeds : ticket ouvert sans historique, statut ou résolution changés', h.needs.openNoHist && h.needs.statusChanged && h.needs.resChanged);
+  ok('histNeeds : ticket en cours sans entrée « en cours » relu (catégorie inconnue lors de la lecture), sinon laissé', h.needs.wrongCat && !h.needs.goodCat);
+  ok('statusCats : /status complété par la catégorie du statut actuel des tickets (projet géré par l’équipe)', h.needs.catMap === 'A,new#indeterminate', h.needs.catMap);
   ok('histNeeds : à jour, ancien, sous-tâche et Epic exclus', !h.needs.upToDate && !h.needs.doneOld && !h.needs.subtask && !h.needs.epic && h.needs.doneRecent);
 
   // ---- Tâche 3 : lecture de l'historique par le relais
