@@ -14,6 +14,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   await p.goto(URL0); await p.waitForSelector('nav.tabs');
   const world = fn => p.evaluate(fn);
+  const seg = id => p.evaluate(x => metSegSet(x), id);   // segment du Pilotage affiché
+  const menuClick = async (card, act) => { await p.click(card + ' .met-more > summary'); await p.click(card + ' .met-menu [data-act="' + act + '"]'); };   // action du menu « ⋯ » d'une carte
 
   // ---- Tâche 1 : modèle des indicateurs saisis
   const m1 = await world(() => {
@@ -55,13 +57,17 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
     ];
     go('pilot');
   });
-  const c1 = (await p.textContent('#met-ad')).replace(/\s+/g, ' ');
+  await seg('value');
+  const c1 =(await p.textContent('#met-ad')).replace(/\s+/g, ' ');
   ok('Carte saisie : dernier relevé, date, nombre de relevés, question', /45 %/.test(c1) && /20\/10\/2026/.test(c1) && /3 relevés/.test(c1) && /Les clients utilisent-ils/.test(c1), c1);
   ok('Carte saisie : état d’après la cible et le seuil, tendance', /À surveiller/.test(c1) && await p.locator('#met-ad svg.met-spark').count() === 1 && /Cible ≥ 60 %/.test(c1));
   ok('Carte sans relevé : « Aucun relevé », jamais « Données insuffisantes »', /Aucun relevé/.test(await p.textContent('#met-nr')) && !/Données insuffisantes/.test(await p.textContent('#met-nr')));
-  ok('Portée Epic : titre de l’Epic ; Epic absente du backlog lu signalée', /Payer avec son mobile/.test(await p.textContent('#met-ep')) && /absente du backlog lu/.test(await p.textContent('#met-ab')));
+  const inValue = await p.locator('.met-zone[data-persp="value"] #met-ad').count() === 1, epTxt = await p.textContent('#met-ep');
+  await seg('tech');
+  ok('Portée Epic : titre de l’Epic ; Epic absente du backlog lu signalée', /Payer avec son mobile/.test(epTxt) && /absente du backlog lu/.test(await p.textContent('#met-ab')));
   ok('Nom saisi échappé', await world(() => window.__xss2 === undefined) && (await p.innerHTML('#pilot')).includes('&lt;img'));
-  ok('Les indicateurs saisis sont dans leur zone (valeur, technique)', await p.locator('.met-zone[data-persp="value"] #met-ad').count() === 1 && await p.locator('.met-zone[data-persp="tech"] #met-ab').count() === 1);
+  ok('Les indicateurs saisis sont dans leur zone (valeur, technique)', inValue && await p.locator('.met-zone[data-persp="tech"] #met-ab').count() === 1);
+  await seg('value');
   // Relever
   await p.click('#met-ad [data-act="met-read"]');
   await p.fill('#mr-d-ad', '2026-11-03'); await p.fill('#mr-v-ad', '52,5'); await p.fill('#mr-n-ad', 'après la campagne');
@@ -80,7 +86,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Relever : valeur non numérique refusée', await world(() => S.metrics.items[0].readings.length === 4) && /nombre/i.test(await p.textContent('#toast')));
   await p.click('#met-ad [data-act="met-cancel"]');
   // Supprimer un relevé
-  await p.click('#met-ad summary'); 
+  await p.click('#met-ad .met-readings summary'); 
   await world(() => { document.querySelector('#toast').innerHTML = ''; });   // les messages d'erreur restent affichés et couvriraient le bouton
   await p.click('#met-ad [data-act="met-read-del"][data-date="2026-09-05"]');
   await p.click('#modal-root .btn.primary');
@@ -130,17 +136,17 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // Modifier : les relevés sont conservés
   await world(() => { const it = S.metrics.items.find(x => x.name === 'NPS clients'); it.readings = [{ date: '2026-10-01', value: 12, note: '' }]; go('pilot'); });
   const id0 = await world(() => S.metrics.items.find(x => x.name === 'NPS clients').id);
-  await p.click(`#met-${id0} [data-act="met-edit-item"]`);
+  await menuClick(`#met-${id0}`, 'met-edit-item');
   ok('Modifier : le formulaire reprend les valeurs', await world(() => $('#mi-name').value === 'NPS clients' && $('#mi-threshold').value === '10'));
   await p.fill('#mi-threshold', '5'); await p.click('#modal-root .btn.primary');
   ok('Modifier : changement enregistré, relevés conservés', await world(() => { const it = S.metrics.items.find(x => x.name === 'NPS clients'); return it.threshold === 5 && it.readings.length === 1; }));
   // Archiver / rétablir
-  await p.click(`#met-${id0} [data-act="met-arch"]`);
+  await menuClick(`#met-${id0}`, 'met-arch');
   ok('Archiver : la carte disparaît, la liste des archivés propose de la rétablir', await p.locator(`#met-${id0}`).count() === 0 && /1 indicateur archivé/.test(await p.textContent('#pilot')));
   await p.click(`#pilot [data-act="met-unarch"][data-id="${id0}"]`);
   ok('Rétablir : la carte revient', await p.locator(`#met-${id0}`).count() === 1 && await world(() => S.metrics.items.find(x => x.name === 'NPS clients').archived === false));
   // Supprimer
-  await p.click(`#met-${id0} [data-act="met-edit-item"]`); await p.click('#modal-root .btn.danger');
+  await menuClick(`#met-${id0}`, 'met-edit-item'); await p.click('#modal-root .btn.danger');
   await p.click('#modal-root >> text=Confirmer');
   ok('Supprimer : après confirmation', await world(() => !S.metrics.items.some(x => x.name === 'NPS clients')));
 
@@ -173,6 +179,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Aperçu sans relevé valide : pas de bouton Importer', await p.locator('#modal-root .btn.primary').count() === 0);
   await p.click('#modal-root .btn');
   // Export puis réimport identique
+  await seg('tools');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-act="met-csv-export"]')]);
   const exp = require('fs').readFileSync(await dl.path(), 'utf8');
   ok('Export : en-tête, séparateur ;, virgule décimale, notes entre guillemets si besoin', exp.startsWith('﻿indicateur;date;valeur;note') && /Adoption;2026-11-03;52,5;/.test(exp) && /^Incidents;2026-10-01;2;$/m.test(exp.replace(/\r/g, '')), exp.slice(0, 200));
@@ -200,6 +207,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
       it({ id: 'sa', name: 'Satisfaction', unit: '/5', scope: { type: 'epic', key: 'E-1' }, readings: [{ date: '2026-10-21', value: 4, note: '' }] })];
     invalidateModel(); go('pilot');
   });
+  await seg('tools');   // comparaison et Epics livrées : segment « Outils »
   ok('Comparaison : sans choix, une invitation', /Choisissez deux Epics/.test(await p.textContent('#met-compare')));
   await p.selectOption('#met-cmp-a', 'E-1'); await p.selectOption('#met-cmp-b', 'E-1');
   ok('Même Epic deux fois : message, pas de tableau', /deux Epics différentes/.test(await p.textContent('#met-compare')) && await p.locator('#met-compare table').count() === 0);
@@ -213,9 +221,10 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Comparaison : titre d’Epic échappé', await world(() => window.__xss3 === undefined) && (await p.innerHTML('#met-compare')).includes('&lt;img'));
   // Epics livrées : WSJF prévu et impact constaté
   const del = (await p.textContent('#met-impact')).replace(/\s+/g, ' ');
-  ok('Epics livrées : WSJF prévu et dernier relevé de l’indicateur d’impact face à sa cible', /Payer avec son mobile/.test(del) && /45 %/.test(del) && /À surveiller/.test(del) && /20\/10\/2026/.test(del), del);
-  ok('Epic livrée sans indicateur d’impact : dit qu’il faut le désigner ; Epic non livrée absente', /Gérer ses litiges/.test(del) && /Pas d’indicateur d’impact désigné/.test(del) && !/E-2/.test(del));
-  ok('Résumé factuel des impacts mesurés', /1 Epic livrée avec impact mesuré/.test(del) && /0 dans la cible/.test(del) && /1 à surveiller/.test(del) && /0 hors seuil/.test(del), del);
+  ok('Epics livrées : priorité prévue (WSJF), dernier relevé de l’indicateur d’impact face à sa cible', /Payer avec son mobile/.test(del) && /Priorité prévue \(WSJF\)/.test(del) && /Résultat mesuré/.test(del) && /45 %/.test(del) && /À surveiller/.test(del) && /cible ≥ 60 %/.test(del) && /20\/10\/2026/.test(del), del);
+  ok('Epic livrée sans indicateur d’impact : repliée sous « Sans indicateur d’impact (1) » ; Epic non livrée absente', /Sans indicateur d’impact \(1\)/.test(del) && /Gérer ses litiges/.test(del) && !/E-2/.test(del) && await p.locator('#met-impact table th[scope="row"]').count() === 1);
+  ok('Une seule Epic livrée notée : pas de rang, lecture « Pas de lecture » avec la raison', !/sur 1\)/.test(del) && /Pas de lecture/.test(del) && /Il faut 3 Epics livrées notées/.test(del), del);
+  ok('Résumé factuel des impacts mesurés', /Sur 2 Epics livrées, 1 a un impact mesuré : 1 sans verdict\./.test(del), del);
   const noDone = await world(() => { S.issues['E-1'].cat = 'new'; S.issues['E-3'].cat = 'new'; invalidateModel(); go('pilot'); return document.querySelector('#met-impact').textContent; });
   ok('Aucune Epic livrée : état vide explicite', /Aucune Epic ou Feature livrée/.test(noDone));
 
@@ -239,6 +248,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
     S.metrics.items = [it({ id: 'full', name: 'Disponibilité', readings: days.map(d => ({ date: d, value: 99, note: '' })) }), it({ id: 'dup1', name: 'Dispo', readings: [] })];
     document.querySelector('#toast').innerHTML = ''; go('pilot');
   });
+  await seg('tech');
   await p.click('#met-full [data-act="met-read"]'); await p.fill('#mr-d-full', '2026-11-04'); await p.fill('#mr-v-full', '98');
   await p.click('#met-full [data-act="met-read-save"]');
   ok('1 000 relevés : un nouveau relevé est refusé avec un message, rien n’est perdu', await world(() => S.metrics.items[0].readings.length === 1000 && S.metrics.items[0].readings[0].date === '2023-01-01') && /1\s000/.test(await p.textContent('#toast')));
@@ -258,7 +268,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const dn = await world(() => { loadState({ version: 2, metrics: { items: [{ id: 'a', name: 'Adoption', persp: 'value' }, { id: 'b', name: 'adoption ', persp: 'tech' }, { id: 'c', name: 'Usage', persp: 'value', scope: { type: 'release', key: 'zz' } }], decisions: [], calc: {} } }); return S.metrics.items.map(x => x.id); });
   ok('Noms uniques au chargement (sans tenir compte de la casse)', JSON.stringify(dn) === '["a","c"]', JSON.stringify(dn));
   await world(() => { go('pilot'); });
-  await p.click('#met-c [data-act="met-edit-item"]');
+  await seg('value');
+  await menuClick('#met-c', 'met-edit-item');
   ok('Release supprimée : l’indicateur reste modifiable sans le rattacher ailleurs', await world(() => $('#mi-key').selectedOptions[0].textContent.includes('Release supprimée')));
   await p.fill('#mi-threshold', '5'); await p.click('#modal-root .btn.primary');
   ok('Modifier un indicateur dont la release a disparu : enregistré', await world(() => S.metrics.items.find(x => x.id === 'c').threshold === 5 && S.metrics.items.find(x => x.id === 'c').scope.key === 'zz'));

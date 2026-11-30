@@ -66,11 +66,18 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    ces mesures sont collectives. Un ticket dont l'historique est illisible est
    signalé (« N tickets sans historique lisible ») et la lecture continue.
    Pilotage : l'onglet « Pilotage » (entre les menus et Documents) répond à
-   « où en est le produit ? » en quatre zones : valeur, technique, équipe /
-   flux, prévisibilité. Chaque carte donne une valeur, sa tendance, la question
-   à laquelle elle sert et deux liens : « Régler » (une cible et un seuil : la
-   carte dit alors « Dans la cible », « À surveiller » ou « Hors seuil ») et
-   « Masquer ». Pour l'équipe : débit par sprint (tickets terminés par sprint,
+   « où en est le produit ? » en six segments, un seul visible à la fois :
+   Synthèse (ouverte par défaut : une ligne par perspective, avec le nombre de
+   mesures hors seuil, à surveiller, dans la cible ou sans données, et leurs
+   mesures clés), Prévisibilité, Équipe, Technique, Valeur et Outils. Un
+   segment qui compte une mesure « hors seuil » le dit sur son onglet ; les
+   flèches gauche et droite passent d'un segment à l'autre, et Prism retient
+   celui que vous avez choisi. Chaque carte donne une valeur, sa tendance ; la
+   question à laquelle elle sert est derrière l'icône « ? », et « Régler » (une
+   cible et un seuil : la carte dit alors « Dans la cible », « À surveiller »
+   ou « Hors seuil »), « Masquer » et « Repères » sont dans le menu « ⋯ » de
+   la carte. Les mesures sans données sont regroupées sur une ligne en bas de
+   zone : « Pourquoi ? » donne la raison de chacune. Pour l'équipe : débit par sprint (tickets terminés par sprint,
    Stories, bugs et tâches par défaut ; « Régler » permet de choisir les types
    comptés, par exemple les sous-tâches), lead time et cycle time
    (médiane et 85 % des tickets, en jours ouvrés ; « Détail » sur la carte
@@ -95,8 +102,12 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    CSV… » lit un fichier indicateur;date;valeur;note (aperçu puis
    confirmation, aucun indicateur créé) et « Exporter les relevés » donne le
    même format. « Comparer deux Epics » met côte à côte WSJF prévu, avancement,
-   délais et indicateurs rattachés ; le tableau « Epics livrées » compare le
-   WSJF prévu au dernier relevé de l'indicateur d'impact de chaque Epic.
+   délais et indicateurs rattachés ; « Les Epics livrées ont-elles tenu leur
+   promesse ? » compare la priorité prévue (score WSJF, plus haut = plus
+   prioritaire, avec son rang) au dernier relevé de l'indicateur d'impact de
+   chaque Epic et en tire une lecture (« Pari gagné », « À revoir »,
+   « Meilleure que prévu »…, dès 3 Epics livrées notées). Comparer deux Epics,
+   les Epics livrées et les relevés en lot sont dans le segment Outils.
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
    insuffisantes » plutôt que d'afficher un chiffre fragile. Ces minimums, la
    fenêtre, les statuts de départ et les noms de « Bug » se règlent dans

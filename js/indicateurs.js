@@ -39,10 +39,11 @@ function metItemCardHTML(c) {
       <button type="button" class="btn small primary" data-act="met-read-save" data-id="${esc(it.id)}">Enregistrer le relevé</button> <button type="button" class="btn small" data-act="met-cancel">Annuler</button></div>` : '';
   const list = it.readings.length ? `<details class="met-readings"><summary>Relevés (${it.readings.length})</summary><table class="bd-table"><thead><tr><th scope="col">Date</th><th scope="col">Valeur</th><th scope="col">Note</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>
       ${it.readings.slice().reverse().map(r => `<tr><td>${esc(frDate(r.date))}</td><td>${esc(fmt(r.value))}</td><td>${esc(r.note)}</td><td><button type="button" class="link" data-act="met-read-del" data-id="${esc(it.id)}" data-date="${esc(r.date)}" aria-label="${esc('Supprimer le relevé du ' + frDate(r.date))}">Supprimer</button></td></tr>`).join('')}</tbody></table></details>` : '';
-  return `<article class="met-card manual ${c.state}" id="met-${esc(it.id)}">
-    <header><h4>${esc(it.name)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</header>
-    ${scope ? `<p class="met-scope muted">${esc(scope)}</p>` : ''}${body}${target}${it.question ? `<p class="met-q"><span class="muted">Pour décider :</span> ${esc(it.question)}</p>` : ''}${list}
-    <footer><button type="button" class="link" data-act="met-read" data-id="${esc(it.id)}">Relever</button> <button type="button" class="link" data-act="met-edit-item" data-id="${esc(it.id)}">Modifier</button> <button type="button" class="link" data-act="met-arch" data-id="${esc(it.id)}">Archiver</button></footer>${form}</article>`;
+  const id = esc(it.id), mi = [`<button type="button" data-act="met-edit-item" data-id="${id}">Modifier l’indicateur</button>`, `<button type="button" data-act="met-arch" data-id="${id}">Archiver</button>`];
+  return `<article class="met-card manual ${c.state}" id="met-${id}">
+    <header><h4>${esc(it.name)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}<span class="met-tools">${metQBtn(it.id, it.question)}${metMenu(it.name, mi)}</span></header>
+    ${metQText(it.id, it.question)}${scope ? `<p class="met-scope muted">${esc(scope)}</p>` : ''}${body}${target}${list}
+    <footer><button type="button" class="link" data-act="met-read" data-id="${id}">Relever</button></footer>${form}</article>`;
 }
 /* Actions */
 function metReadSave(id) {
@@ -147,8 +148,8 @@ function metItemOpen(id) {
 }
 function metArchive(id, on) { const it = metItem(id); if (!it) return; it.archived = on; save(); render(); }
 // Indicateurs archivés : liste de rétablissement sous les zones
-function metArchivedHTML() {
-  const a = S.metrics.items.filter(x => x.archived);
+function metArchivedHTML(persp) {
+  const a = S.metrics.items.filter(x => x.archived && (!persp || x.persp === persp));
   return a.length ? `<p class="muted met-hidden">${plural(a.length, 'indicateur archivé', 'indicateurs archivés')} : ${a.map(x => `<button type="button" class="link" data-act="met-unarch" data-id="${esc(x.id)}">Rétablir « ${esc(x.name)} »</button>`).join(' · ')}</p>` : '';
 }
 
@@ -266,22 +267,54 @@ function metCompareHTML() {
   }
   return `<section class="panel" id="met-compare"><h3>Comparer deux Epics</h3><p class="muted">Pour arbitrer : le WSJF prévu, l’avancement, les délais et les indicateurs rattachés, côte à côte.</p>${sel}${body}</section>`;
 }
-// Epics / Features livrées : WSJF prévu face au dernier relevé de leur indicateur d'impact (celui désigné « d'impact » dans l'indicateur)
-function metImpactHTML() {
+// Epics / Features livrées : la priorité prévue (WSJF, plus haut = plus prioritaire) face au dernier relevé de leur indicateur d'impact.
+// Tout est calculé à l'affichage, rien n'est stocké. Lecture : tiers du classement WSJF des Epics livrées notées (3 au moins) ;
+// « Pari gagné » = très prioritaire et dans la cible, « À revoir » = très prioritaire et hors seuil, « Meilleure que prévu » = peu prioritaire et dans la cible.
+const metOrd = r => r === 1 ? '1er' : r + 'e';
+function metImpactModel() {
   const done = metBigItems().filter(relItemDone);
-  if (!done.length) return '<section class="panel" id="met-impact"><h3>Epics livrées : WSJF prévu et impact constaté</h3><p class="muted">Aucune Epic ou Feature livrée dans le backlog lu.</p></section>';
-  const rows = done.map(i => ({ i, w: wsjf(i.key), imp: S.metrics.items.find(x => x.impact && !x.archived && x.scope.type === 'epic' && x.scope.key === i.key) }))
-    .sort((x, y) => (y.w === null ? -1 : y.w) - (x.w === null ? -1 : x.w));
-  const cards = rows.map(r => r.imp && r.imp.readings.length ? metItemCard(r.imp) : null);
-  const st = k => cards.filter(c => c && c.state === k).length, measured = cards.filter(Boolean).length, nogoal = cards.filter(c => c && !c.state).length;
-  const tr = rows.map((r, k) => {
-    const c = cards[k], last = c && r.imp.readings[r.imp.readings.length - 1];
-    const imp = !r.imp ? '<span class="muted">Pas d’indicateur d’impact désigné (« Modifier » un indicateur de cette Epic)</span>'
-      : !c ? `${esc(r.imp.name)} : <span class="muted">aucun relevé</span>`
-      : `${esc(r.imp.name)} : ${esc(c.res.value)}${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''} <span class="muted">· relevé du ${esc(frDate(last.date))}</span>`;
-    return `<tr><th scope="row">${esc(r.i.key)} · ${esc(r.i.summary)}</th><td>${esc(scoreText(r.i.key)) || '<span class="muted">non noté</span>'}</td><td>${imp}</td></tr>`;
-  }).join('');
-  const sum = measured ? `<p>${plural(measured, 'Epic livrée', 'Epics livrées')} avec impact mesuré : ${st('ok')} dans la cible · ${st('warn')} à surveiller · ${st('bad')} hors seuil${nogoal ? ` · ${nogoal} sans cible` : ''}.</p>` : '<p class="muted">Aucun impact mesuré pour l’instant : désignez un indicateur d’impact par Epic et saisissez ses relevés.</p>';
-  return `<section class="panel" id="met-impact"><h3>Epics livrées : WSJF prévu et impact constaté</h3><p class="muted">Le WSJF était-il un bon pari ? Chaque Epic livrée avec le dernier relevé de son indicateur d’impact.</p>${sum}
-    <table class="bd-table met-cmp"><thead><tr><th scope="col">Epic livrée</th><th scope="col">WSJF prévu</th><th scope="col">Impact constaté</th></tr></thead><tbody>${tr}</tbody></table></section>`;
+  const scored = done.map(i => wsjf(i.key)).filter(w => w !== null).sort((a, b) => b - a), n = scored.length, third = Math.max(1, Math.floor(n / 3));
+  const rows = done.map(i => {
+    const w = wsjf(i.key), imp = S.metrics.items.find(x => x.impact && !x.archived && x.scope.type === 'epic' && x.scope.key === i.key) || null;
+    const card = imp && imp.readings.length ? metItemCard(imp) : null;
+    const rank = w === null ? null : 1 + scored.filter(v => v > w).length;
+    const tier = rank === null || n < 3 ? null : rank <= third ? 'top' : rank > n - third ? 'low' : 'mid';
+    let read;
+    if (!card) read = { k: 'todo', txt: 'À mesurer', cls: 'na', hint: imp ? 'Saisissez un relevé' : '' };
+    else if (card.state === 'ok' && tier === 'top') read = { k: 'win', txt: 'Pari gagné', cls: 'ok', hint: '' };
+    else if (card.state === 'bad' && tier === 'top') read = { k: 'rev', txt: 'À revoir : très prioritaire, peu d’effet', cls: 'bad', hint: '' };
+    else if (card.state === 'ok' && tier === 'low') read = { k: 'up', txt: 'Meilleure que prévu', cls: 'ok', hint: '' };
+    else if (card.state && tier) read = { k: 'flat', txt: 'Sans écart notable', cls: 'na', hint: '' };
+    else read = { k: 'none', txt: 'Pas de lecture', cls: 'na', hint: !card.state ? 'Fixez une cible à l’indicateur' : w === null ? 'Epic non notée en WSJF' : 'Il faut 3 Epics livrées notées' };
+    return { i, w, imp, card, rank, tier, read };
+  }).sort((a, b) => (b.w === null ? -1 : b.w) - (a.w === null ? -1 : a.w));
+  return { rows, n, total: done.length, withImp: rows.filter(r => r.imp), without: rows.filter(r => !r.imp), measured: rows.filter(r => r.card) };
+}
+function metImpactSummary(m) {
+  const c = k => m.measured.filter(r => r.read.k === k).length, ms = m.measured.length, ep = m.total === 1 ? 'Epic livrée' : 'Epics livrées';
+  if (!ms) return `Sur ${m.total} ${ep}, aucune n’a d’impact mesuré pour l’instant.`;
+  const win = c('win'), rev = c('rev'), up = c('up'), rest = ms - win - rev - up;
+  const parts = [win && `${win} ${win > 1 ? 'paris gagnés' : 'pari gagné'}`, rev && `${rev} à revoir`, up && `${up} ${up > 1 ? 'meilleures' : 'meilleure'} que prévu`, rest && `${rest} sans verdict`].filter(Boolean);
+  return `Sur ${m.total} ${ep}, ${ms} ${ms > 1 ? 'ont' : 'a'} un impact mesuré : ${parts.join(', ')}.`;
+}
+function metImpactHTML() {
+  const head = '<h3>Les Epics livrées ont-elles tenu leur promesse ? <button type="button" class="met-qbtn" data-act="met-help" data-sec="comparer" aria-label="Aide : l’indicateur d’impact d’une Epic" title="Aide : l’indicateur d’impact d’une Epic">?</button></h3>';
+  const expl = '<p class="muted">Chaque Epic livrée est notée en WSJF avant d’être faite : plus le score est haut, plus elle était prioritaire. On le compare à l’effet réellement mesuré.</p>';
+  const m = metImpactModel();
+  if (!m.total) return `<section class="panel" id="met-impact">${head}${expl}<p class="muted">Aucune Epic ou Feature livrée dans le backlog lu.</p></section>`;
+  const prio = r => r.w === null ? '<span class="muted">Pas notée</span>' : esc(scoreText(r.i.key)) + (m.n >= 2 ? ` <span class="muted">(${metOrd(r.rank)} sur ${m.n})</span>` : '');
+  const epic = r => `${esc(r.i.key)} · ${esc(r.i.summary)}`;
+  const result = r => {
+    if (!r.card) return `${esc(r.imp.name)} : <span class="muted">aucun relevé</span>`;
+    const it = r.imp, last = it.readings[it.readings.length - 1], st = r.card.setting, op = it.dir === 'up' ? '≥' : '≤';
+    return `${esc(it.name)} : <b>${esc(r.card.res.value)}</b>${r.card.state ? ` <span class="met-chip ${r.card.state}">${MET_STATE[r.card.state]}</span>` : ''}
+      <br><span class="muted">${st.target !== null ? `cible ${op} ${esc(metFmtVal(st.target, it.unit))} · ` : ''}relevé du ${esc(frDate(last.date))}</span>`;
+  };
+  const read = r => `<span class="met-chip ${r.read.cls}">${esc(r.read.txt)}</span>${r.read.hint ? `<br><span class="muted">${esc(r.read.hint)}</span>` : ''}`;
+  const table = m.withImp.length ? `<table class="bd-table met-cmp"><thead><tr><th scope="col">Epic livrée</th><th scope="col">Priorité prévue (WSJF)</th><th scope="col">Résultat mesuré</th><th scope="col">Lecture</th></tr></thead><tbody>
+    ${m.withImp.map(r => `<tr><th scope="row">${epic(r)}</th><td>${prio(r)}</td><td>${result(r)}</td><td>${read(r)}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="met-impact-none"><b>Aucune Epic livrée n’a d’indicateur d’impact.</b> Créez-en un (portée « Une Epic ou une Feature », case « Indicateur d’impact ») pour savoir si les Epics les plus prioritaires ont eu le plus d’effet.</p><p><button type="button" class="btn small primary" data-act="met-new">+ Indicateur</button></p>';
+  const rest = m.without.length ? `<details class="met-nodata"><summary><span class="met-cnt none">Sans indicateur d’impact (${m.without.length})</span></summary>
+    <ul>${m.without.map(r => `<li>${epic(r)} <span class="muted">· priorité prévue : ${r.w === null ? 'pas notée' : esc(scoreText(r.i.key)) + (m.n >= 2 ? ` (${metOrd(r.rank)} sur ${m.n})` : '')}</span></li>`).join('')}</ul></details>` : '';
+  return `<section class="panel" id="met-impact">${head}${expl}${m.withImp.length ? `<p class="met-impact-sum">${esc(metImpactSummary(m))}</p>` : ''}${table}${rest}</section>`;
 }

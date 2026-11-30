@@ -5,7 +5,9 @@
    Lecture seule : rien n'est écrit dans Jira, rien n'est envoyé à l'IA. */
 'use strict';
 
-const MET_PERSP = [['value', 'Fonctionnel / valeur'], ['tech', 'Technique / qualité'], ['team', 'Équipe / flux'], ['predict', 'Prévisibilité']];
+// Ordre de lecture du PO : on s'engage sur des dates (prévisibilité), puis le rythme de l'équipe, la qualité, enfin la valeur produite
+const MET_PERSP = [['predict', 'Prévisibilité'], ['team', 'Équipe / flux'], ['tech', 'Technique / qualité'], ['value', 'Fonctionnel / valeur']];
+const MET_SHORT = { predict: 'Prévisibilité', team: 'Équipe', tech: 'Technique', value: 'Valeur' };
 const metFr = n => String(Math.round(n * 10) / 10).replace('.', ',');
 const metCtx = () => ({ today: todayS(), win: S.settings.pilotage.win });
 // Réglages d'un indicateur calculé : { target, threshold, hidden, types } ; types : noms de types de ticket comptés (débit par sprint seulement), vide = Stories, bugs et tâches
@@ -200,10 +202,16 @@ function metCards(persp, withHidden = false) {
 /* ---------------- Onglet Pilotage ---------------- */
 const MET_UI = { edit: null };   // carte dont le réglage (cible, seuil) est ouvert
 const MET_STATE = { ok: 'Dans la cible', warn: 'À surveiller', bad: 'Hors seuil' };
-// Zones repliées : mémorisées dans le localStorage (jamais dans S), { perspective: false } quand repliée
-const metFold = () => { try { return JSON.parse(localStorage.getItem('opo-pilot-open') || '{}') || {}; } catch { return {}; } };
-const metIsOpen = id => metFold()[id] !== false;
-function metFoldSet(id, open) { try { const f = metFold(); f[id] = open; localStorage.setItem('opo-pilot-open', JSON.stringify(f)); } catch { /* stockage indisponible : la zone reste telle quelle */ } }
+// Segment affiché (Synthèse, une perspective ou Outils), mémorisé dans le localStorage `opo-pilot-seg` (jamais dans S).
+// L'ancien repli par zone (`opo-pilot-open`) n'a plus d'objet : un seul tableau de bord est visible à la fois. Cette clé n'est plus lue, mais jamais effacée.
+const MET_SEGS = [['syn', 'Synthèse'], ...MET_PERSP.map(([k]) => [k, MET_SHORT[k]]), ['tools', 'Outils']];
+const metSeg = () => { try { const v = localStorage.getItem('opo-pilot-seg'); return MET_SEGS.some(x => x[0] === v) ? v : 'syn'; } catch { return 'syn'; } };
+function metSegSet(id, focus) {
+  if (!MET_SEGS.some(x => x[0] === id)) return;
+  try { localStorage.setItem('opo-pilot-seg', id); } catch { /* stockage indisponible : le segment n'est pas mémorisé */ }
+  MET_UI.edit = null; MET_UI.read = null; render();
+  if (focus) { const t = $('#met-seg-' + id); if (t) t.focus(); }
+}
 const metUnit = c => ({ 'jours ouvrés': ' j', jours: ' j', '%': ' %', points: ' pts' }[c.unit] || '');
 
 // Mini-graphique de tendance (SVG, décoratif : la valeur et le sous-texte portent le sens)
@@ -237,11 +245,20 @@ function metCardHTML(c) {
       ${c.typed ? metTypesHTML(c) : ''}
       <p class="muted met-hint">${c.dir === 'up' ? 'Plus haut est mieux : la cible est la valeur visée, le seuil le plancher à ne pas franchir.' : 'Plus bas est mieux : la cible est la valeur visée, le seuil le plafond à ne pas dépasser.'}</p>
       <button type="button" class="btn small primary" data-act="met-save" data-id="${esc(c.id)}">Enregistrer</button> <button type="button" class="btn small" data-act="met-cancel" data-id="${esc(c.id)}">Annuler</button></div>` : '';
-  return `<article class="met-card ${c.state}" id="met-${esc(c.id)}">
-    <header><h4>${esc(c.label)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</header>
-    ${body}${target}<p class="met-q"><span class="muted">Pour décider :</span> ${esc(c.question)}</p>
-    <footer><button type="button" class="link" data-act="met-set" data-id="${esc(c.id)}">Régler</button> <button type="button" class="link" data-act="met-hide" data-id="${esc(c.id)}">Masquer</button> <button type="button" class="link" data-act="met-help" data-sec="${esc(c.persp)}">Repères</button>${c.id === 'cycle' && c.res ? ' <button type="button" class="link" data-act="met-detail" data-id="cycle" aria-haspopup="dialog">Détail</button>' : ''}</footer>${form}</article>`;
+  const id = esc(c.id), btn = (act, txt, extra = '') => `<button type="button" data-act="${act}" data-id="${id}"${extra}>${txt}</button>`;
+  const menu = metMenu(c.label, [btn('met-set', 'Régler la cible et le seuil'), btn('met-hide', 'Masquer cette mesure'), `<button type="button" data-act="met-help" data-sec="${esc(c.persp)}">Repères de lecture</button>`]);
+  return `<article class="met-card ${c.state}" id="met-${id}">
+    <header><h4>${esc(c.label)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}<span class="met-tools">${metQBtn(c.id, c.question)}${menu}</span></header>
+    ${metQText(c.id, c.question)}${body}${target}
+    ${c.id === 'cycle' && c.res ? '<footer><button type="button" class="link" data-act="met-detail" data-id="cycle" aria-haspopup="dialog">Détail</button></footer>' : ''}${form}</article>`;
 }
+// Question de décision : derrière une icône « ? » (infobulle et libellé accessible), dépliable pour la lire en entier
+const metQBtn = (id, q) => q ? `<button type="button" class="met-qbtn" data-act="met-q" aria-expanded="false" aria-controls="met-q-${esc(id)}" aria-label="${esc('Pour décider : ' + q)}" title="${esc('Pour décider : ' + q)}">?</button>` : '';
+const metQText = (id, q) => q ? `<p class="met-q" id="met-q-${esc(id)}" hidden><span class="muted">Pour décider :</span> ${esc(q)}</p>` : '';
+// Menu « ⋯ » d'une carte : les réglages rares (Régler, Masquer, Repères…) hors de la vue ; se ferme au clic ailleurs, sur Échap et après un choix
+const metMenu = (label, items) => `<details class="met-more"><summary aria-label="${esc('Actions de « ' + label + ' »')}" title="Actions" aria-haspopup="true">⋯</summary><div class="met-menu">${items.join('')}</div></details>`;
+document.addEventListener('click', e => { $$('.met-more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.met-menu button')) d.open = false; }); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.met-more[open]').forEach(d => { d.open = false; const sm = $('summary', d); if (sm) sm.focus(); }); });
 // Nuage du cycle time : un point par ticket terminé (date de fin, durée), médiane et 85e percentile ; tableau équivalent dessous
 function metScatterHTML() {
   const win = S.settings.pilotage.win, f = flowStats(win);
@@ -270,13 +287,71 @@ function metScatterHTML() {
 }
 // Détail d'une carte, dans une fenêtre : pour le cycle time, le nuage ticket par ticket
 function metDetail(id) { if (id === 'cycle' && metScatterHTML()) modal('Cycle time : détail', metScatterHTML(), [{ label: 'Fermer' }]); }
-function metZoneHTML([persp, title]) {
-  const cards = metCards(persp), open = metIsOpen(persp);
-  const body = cards.length ? `<div class="met-grid">${cards.map(metCardHTML).join('')}</div>` : '<p class="muted met-empty">Pas encore d’indicateur calculé dans cette zone.</p>';
-  return `<section class="panel met-zone" data-persp="${persp}">
-    <h3><button type="button" class="met-zone-h" data-act="met-persp" data-persp="${persp}" aria-expanded="${open}" aria-controls="met-z-${persp}">${ico('right')} ${esc(title)} <span class="muted">(${cards.length})</span></button></h3>
-    <div id="met-z-${persp}"${open ? '' : ' hidden'}>${body}</div></section>`;
+// Comptes d'états d'une liste de cartes : { bad, warn, ok, plain (mesurée sans cible), none (sans données), n }
+function metCounts(cards) {
+  const r = { bad: 0, warn: 0, ok: 0, plain: 0, none: 0, n: cards.length };
+  cards.forEach(c => { if (!c.res) r.none++; else if (c.state) r[c.state]++; else r.plain++; });
+  return r;
 }
+// Compteur d'états en clair : chaque état en texte (la couleur ne porte jamais seule l'information)
+const metCountParts = k => [['bad', k.bad, 'hors seuil'], ['warn', k.warn, 'à surveiller'], ['ok', k.ok, 'dans la cible'], ['plain', k.plain, 'sans cible'], ['none', k.none, 'sans données']].filter(x => x[1]);
+const metCountHTML = k => metCountParts(k).map(([cls, n, t]) => `<span class="met-cnt ${cls}">${n} ${t}</span>`).join(' · ') || '<span class="muted">Aucune mesure</span>';
+const metCountText = k => metCountParts(k).map(([, n, t]) => `${n} ${t}`).join(' · ') || 'Aucune mesure';
+// Texte court de l'onglet : le signal le plus grave d'abord
+function metSegSmall(k) {
+  if (k.bad) return { cls: 'bad', txt: `${k.bad} hors seuil${k.warn ? ` · ${k.warn} à surveiller` : ''}` };
+  if (k.warn) return { cls: 'warn', txt: `${k.warn} à surveiller` };
+  if (k.ok) return { cls: 'ok', txt: `${k.ok} dans la cible` };
+  if (k.plain) return { cls: '', txt: `${k.plain} sans cible` };
+  return k.none ? { cls: '', txt: `${k.none} sans données` } : { cls: '', txt: '' };
+}
+const metWorst = k => k.bad ? 'bad' : k.warn ? 'warn' : k.ok ? 'ok' : '';
+// Mesures clés de la synthèse, par perspective (celles qui n'existent pas ou sont masquées sont simplement absentes)
+const MET_KEY = { predict: ['date-gap', 'on-time'], team: ['commit-done', 'vel-stab', 'throughput'], tech: ['bugs-open', 'health'], value: ['hyp-verdicts', 'reviews'] };
+// Cartes de toutes les perspectives, calculées une seule fois par affichage : { persp: [cartes] }
+const metAllCards = () => Object.fromEntries(MET_PERSP.map(([k]) => [k, metCards(k)]));
+
+// Cartes sans données : regroupées sur une ligne compacte en fin de zone (« Pourquoi ? » déplie la raison de chacune)
+function metNoDataHTML(list) {
+  if (!list.length) return '';
+  const li = c => `<li id="met-${esc(c.id)}"><b>${esc(c.label)}</b> : Données insuffisantes. <span class="muted">${esc(c.why || 'Pas assez de tickets ou de sprints lus pour une mesure fiable.')}</span>
+    <span class="met-li-act"><button type="button" class="link" data-act="met-set" data-id="${esc(c.id)}">Régler</button> <button type="button" class="link" data-act="met-hide" data-id="${esc(c.id)}">Masquer</button> <button type="button" class="link" data-act="met-help" data-sec="${esc(c.persp)}">Repères</button></span></li>`;
+  return `<details class="met-nodata"><summary><span class="met-cnt none">${plural(list.length, 'mesure sans données', 'mesures sans données')}</span> <span class="link">Pourquoi ?</span></summary><ul>${list.map(li).join('')}</ul></details>`;
+}
+function metZoneHTML([persp, title], cards) {
+  cards = cards || metCards(persp);
+  const full = cards.filter(c => c.res || c.kind === 'manual' || MET_UI.edit === c.id), none = cards.filter(c => !full.includes(c));
+  const body = cards.length ? `${full.length ? `<div class="met-grid">${full.map(metCardHTML).join('')}</div>` : ''}${metNoDataHTML(none)}` : '<p class="muted met-empty">Pas encore d’indicateur calculé dans cette zone.</p>';
+  return `<section class="panel met-zone" data-persp="${persp}"><h3>${esc(title)} <span class="muted">(${cards.length})</span></h3>
+    <p class="met-counts">${metCountHTML(metCounts(cards))}</p>${body}</section>`;
+}
+// Synthèse : une ligne par perspective (compteur d'états, mesures clés, bouton pour ouvrir son tableau de bord)
+function metSynthHTML(all) {
+  const row = ([persp, title]) => {
+    const cards = all[persp], k = metCounts(cards), keys = MET_KEY[persp].map(id => cards.find(c => c.id === id)).filter(Boolean);
+    const li = c => `<li><span class="met-k-l">${esc(c.label)}</span> <span>${c.res ? `<b class="met-k-v">${esc(c.res.value)}</b>${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}` : '<span class="muted">Données insuffisantes</span>'}</span></li>`;
+    return `<div class="met-syn-row ${metWorst(k)}" data-persp="${persp}">
+      <div class="met-syn-h"><h4>${esc(title)}</h4><p class="met-counts">${metCountHTML(k)}</p></div>
+      <ul class="met-syn-k">${keys.length ? keys.map(li).join('') : '<li class="muted">Aucune mesure clé affichée</li>'}</ul>
+      <button type="button" class="btn small" data-act="met-seg" data-seg="${persp}" aria-label="${esc('Ouvrir ' + title)}">Ouvrir</button></div>`;
+  };
+  return `<section class="panel met-syn" id="met-syn"><h3>Vue d’ensemble</h3><p class="muted met-syn-sub">L’état de chaque perspective d’un coup d’œil, avec ses mesures clés. « Ouvrir » affiche toutes ses mesures.</p>${MET_PERSP.map(row).join('')}</section>`;
+}
+// Barre de segments (onglets) : un seul tableau de bord visible à la fois ; flèches gauche / droite, Début et Fin les parcourent
+function metSegsHTML(all, cur) {
+  const tab = ([id, label]) => {
+    const k = id === 'syn' ? metCounts(Object.values(all).flat()) : all[id] ? metCounts(all[id]) : null, sm = k ? metSegSmall(k) : { cls: '', txt: '' };
+    return `<button type="button" role="tab" id="met-seg-${id}" class="met-seg${sm.cls === 'bad' ? ' has-bad' : ''}" data-act="met-seg" data-seg="${id}" aria-selected="${id === cur}" aria-controls="met-panel" tabindex="${id === cur ? 0 : -1}"${k ? ` title="${esc(label + ' : ' + metCountText(k))}"` : ''}>
+      <span class="met-seg-t">${esc(label)}</span> ${sm.txt ? `<small class="met-seg-s ${sm.cls}">${esc(sm.txt)}</small>` : ''}</button>`;
+  };
+  return `<div class="met-segs" role="tablist" aria-label="Tableaux de bord du Pilotage">${MET_SEGS.map(tab).join('')}</div>`;
+}
+document.addEventListener('keydown', e => {
+  const t = e.target.closest && e.target.closest('.met-segs [role="tab"]'); if (!t || e.altKey || e.ctrlKey || e.metaKey) return;
+  const ids = MET_SEGS.map(x => x[0]), i = ids.indexOf(t.dataset.seg);
+  const k = { ArrowRight: ids[(i + 1) % ids.length], ArrowLeft: ids[(i + ids.length - 1) % ids.length], Home: ids[0], End: ids[ids.length - 1] }[e.key]; if (!k) return;
+  e.preventDefault(); metSegSet(k, true);
+});
 // Fiche d'aide d'un indicateur : ce qu'il mesure, comment le lire, repères habituels, réglage conseillé de la cible et du seuil
 const metHelpInd = (name, unit, what, read, refs, set) => `<h4>${name} <span class="muted">${unit}</span></h4>
   <ul class="disc-help-ul"><li><b>Mesure</b> : ${what}</li><li><b>Lecture</b> : ${read}</li><li><b>Repères habituels</b> : ${refs}</li><li><b>Cible et seuil</b> : ${set}</li></ul>`;
@@ -392,10 +467,12 @@ const MET_HELP_BTN = '<button class="btn disc-help-btn" data-act="met-help" titl
 function metHelp(start) { helpModal('met-help', 'Pilotage : comment ça marche', metHelpSections(), start, [{ label: 'Fermer' }]); }
 function viewPilotage() {
   const head = pageHead({ title: 'Pilotage', actions: '<button class="btn small primary" data-act="met-new">+ Indicateur</button>', help: MET_HELP_BTN, sub: 'Où en est le produit ? Flux, qualité, prévisibilité et valeur, avec la décision que chaque mesure éclaire. Mesures collectives, jamais par personne.' });
-  const hidden = MET_CALC.filter(m => metSetting(m.id).hidden);
+  const seg = metSeg(), all = metAllCards(), hidden = seg === 'tools' ? [] : MET_CALC.filter(m => metSetting(m.id).hidden && (seg === 'syn' || m.persp === seg));
   const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
   const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
-  return `${head}<div id="pilot">${note}${back}${MET_PERSP.map(metZoneHTML).join('')}${metCompareHTML()}${metImpactHTML()}${metArchivedHTML()}${metCsvHTML()}</div>`;
+  const panel = seg === 'syn' ? metSynthHTML(all) : seg === 'tools' ? metCompareHTML() + metImpactHTML() + metCsvHTML() : metZoneHTML(MET_PERSP.find(x => x[0] === seg), all[seg]);
+  return `${head}<div id="pilot">${metSegsHTML(all, seg)}${note}
+    <div id="met-panel" role="tabpanel" aria-labelledby="met-seg-${seg}" tabindex="0">${back}${panel}${seg === 'tools' ? '' : metArchivedHTML(seg === 'syn' ? '' : seg)}</div></div>`;
 }
 /* Actions (appelées par ACT, app.js) */
 function metSet(id, patch) { S.metrics.calc[id] = { ...metSetting(id), ...patch }; save(); render(); }
