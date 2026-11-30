@@ -240,7 +240,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
       { id: 'r4', name: 'R4', date: '', delivered: '2026-10-20' }, { id: 'r5', name: 'R5', date: '2026-12-01', delivered: '' }];
     return ['date-gap', 'on-time'].map(id => { const c = metCards('predict').find(x => x.id === id); return c && c.res && { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub }; });
   });
-  ok('Écart de date : médiane en jours ouvrés, une valeur par release livrée (sans date prévue ignorée)', rel0[0] && rel0[0].v === '0 j' && JSON.stringify(rel0[0].s) === '[2,0,-1]' && /3 releases/.test(rel0[0].sub) && /la dernière : -1 j/.test(rel0[0].sub) && /plus grand retard : \+2 j/.test(rel0[0].sub), JSON.stringify(rel0[0]));
+  ok('Écart de date : moyenne en jours ouvrés (médiane en sous-texte), une valeur par release livrée (sans date prévue ignorée)', rel0[0] && rel0[0].v === '+0,3 j' && JSON.stringify(rel0[0].s) === '[2,0,-1]' && /médiane 0 j/.test(rel0[0].sub) && /3 releases/.test(rel0[0].sub) && /la dernière : -1 j/.test(rel0[0].sub) && /plus grand retard : \+2 j/.test(rel0[0].sub), JSON.stringify(rel0[0]));
   ok('Livrées à l’heure : 2 sur 3, date prévue ou avant', rel0[1] && rel0[1].v === '67 %' && /2 sur 3/.test(rel0[1].sub), JSON.stringify(rel0[1]));
   const rel1 = await world(() => { S.slices = S.slices.slice(0, 2); invalidateModel(); return metCards('predict').map(c => c.res); });
   ok('Moins de 3 releases livrées : données insuffisantes', rel1.every(r => r === null));
