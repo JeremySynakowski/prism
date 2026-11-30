@@ -98,9 +98,9 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.click('#pilot [data-act="met-unhide"][data-id="lead"]');
   ok('Rétablir : la mesure revient', await p.locator('#met-lead').count() === 1);
 
-  // ---- Segment Outils : comparer, Epics livrées, relevés en lot
+  // ---- Segment Outils : comparer, Epics livrées
   await seg('tools');
-  ok('Outils : comparer deux Epics, Epics livrées, relevés en lot, dans cet ordre', JSON.stringify(await p.$$eval('#met-panel > section', l => l.map(x => x.id || (x.classList.contains('met-csv') ? 'met-csv' : '')))) === '["met-compare","met-impact","met-csv"]');
+  ok('Outils : comparer deux Epics, Epics livrées, dans cet ordre', JSON.stringify(await p.$$eval('#met-panel > section', l => l.map(x => x.id))) === '["met-compare","met-impact"]');
   ok('Outils : aucun segment de perspective ni carte', await p.locator('#pilot .met-card').count() === 0);
 
   // ---- Epics livrées : promesse tenue ?
