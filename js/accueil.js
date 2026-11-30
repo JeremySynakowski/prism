@@ -231,13 +231,18 @@ const HOME_UI = { edit: false, add: false, pre: false, q: '', drag: null, eff: {
 const homeDom = id => String(id).replace(/[^\w-]/g, '-');
 const homeSay = msg => { const z = $('#home-live'); if (!z) return; z.textContent = ''; setTimeout(() => { z.textContent = msg; }, 30); };
 const homeReduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Un clic sur un indicateur ouvre Pilotage directement sur sa perspective (segment mémorisé comme au clic sur l'onglet)
+function homeMetGo(persp) {
+  if (MET_SEGS.some(x => x[0] === persp)) { try { localStorage.setItem('opo-pilot-seg', persp); } catch { /* segment non mémorisé */ } MET_UI.edit = null; MET_UI.read = null; }
+  go('pilot');
+}
 // Valeur d'un indicateur sur l'Accueil : tuile (un clic ouvre Pilotage) ou carte (détail, question de décision)
 function homeMet(c, size, wid) {
   if (!c) return '';
   const dom = homeDom(wid), chip = c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : '';
   const none = c.kind === 'manual' ? 'Aucun relevé' : 'Données insuffisantes';
   const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : 'Pas assez de tickets ou de sprints lus pour une mesure fiable.'));
-  if (size === 'tile') return `<button class="home-kpi home-met ${c.state}" id="home-${dom}" data-act="goto" data-tab="pilot" title="Ouvrir Pilotage">
+  if (size === 'tile') return `<button class="home-kpi home-met ${c.state}" id="home-${dom}" data-act="home-met" data-persp="${esc(c.persp || '')}" title="Ouvrir Pilotage, ${MET_SHORT[c.persp] ? ', ' + esc(MET_SHORT[c.persp]) : ''}">
     <span class="home-kpi-l">${esc(c.label)}</span><span class="home-kpi-go" aria-hidden="true">${ico('right')}</span>
     <span class="home-kpi-v">${c.res ? esc(c.res.value) : `<small>${none}</small>`}</span>${c.res ? metSpark(c.res.series) : ''}
     <span class="home-kpi-s">${chip}${chip ? ' ' : ''}${esc(sub)}</span><span class="sr-only"> Ouvrir Pilotage.</span></button>`;
@@ -245,7 +250,7 @@ function homeMet(c, size, wid) {
   const target = st.target !== null || st.threshold !== null ? `<p class="met-target muted">${st.target !== null ? `Cible ${op} ${esc(fmt(st.target))}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${esc(fmt(st.threshold))}` : ''}</p>` : '';
   const body = `${c.res ? `<div class="met-v">${esc(c.res.value)}</div>${metSpark(c.res.series)}` : `<div class="met-v met-none muted">${none}</div>`}<p class="met-sub muted">${esc(sub)}</p>${target}
     <p class="met-q"><span class="muted">Pour décider :</span> ${esc(c.question || '')}</p>`;
-  return homeCard(dom, `${esc(c.label)} ${chip}`, body, goBtn('Ouvrir Pilotage', 'data-act="goto" data-tab="pilot"', 'small'));
+  return homeCard(dom, `${esc(c.label)} ${chip}`, body, goBtn('Ouvrir Pilotage', `data-act="home-met" data-persp="${esc(c.persp || '')}"`, 'small'));
 }
 const HOME_WIDGETS = [
   { id: 'todo', group: 'home', label: 'À faire', desc: 'Vos tâches et les rappels automatiques du sprint, des releases et de la Discovery.', sizes: ['card'], def: 'card', wide: true, render: (s, c) => todoHTML(c.r) },

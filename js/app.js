@@ -109,6 +109,7 @@ const ACT = {
   'health-settings': () => { closeDrawer(); go('settings'); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
+  'home-met': a => homeMetGo(a.dataset.persp),
   'filters-clear': () => { filters.q = ''; render(); },
   'wsjf-showdone': () => { S.settings.wsjf.showDone = true; save(); render(); },
   'wsjf-sort': a => { S.settings.wsjf.sort = a.dataset.v; save(); render(); },
