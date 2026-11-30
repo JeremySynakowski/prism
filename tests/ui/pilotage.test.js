@@ -66,7 +66,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
 
   // ---- Tâche 5 : registre d'indicateurs de flux
   const ids = await p.evaluate(() => MET_CALC.filter(m => m.persp === 'team').map(m => m.id));
-  ok('Registre : identifiants stables de l’équipe / flux', ['throughput', 'lead', 'cycle', 'wip', 'wip-age', 'vel-stab', 'commit-done'].every(k => ids.includes(k)), ids.join(','));
+  ok('Registre : identifiants stables de l’équipe / flux', ['throughput', 'size', 'lead', 'cycle', 'wip', 'wip-age', 'vel-stab', 'commit-done'].every(k => ids.includes(k)), ids.join(','));
   ok('Registre : chaque indicateur a une question de décision', await p.evaluate(() => MET_CALC.every(m => m.question && m.label && ['value', 'tech', 'team', 'predict'].includes(m.persp) && ['up', 'down'].includes(m.dir))));
   const stt = await p.evaluate(() => { const c = n => ({ dir: 'down', num: n }), s = { target: 5, threshold: 8 }; return [metState(c(4), s), metState(c(6), s), metState(c(9), s), metState(c(4), {}), metState({ dir: 'up', num: 12 }, { target: 10, threshold: 6 }), metState({ dir: 'up', num: 7 }, { target: 10, threshold: 6 }), metState({ dir: 'up', num: 3 }, { target: 10, threshold: 6 }), metState({ dir: 'down', num: null }, s)]; });
   ok('metState : ok / alerte / mauvais selon la cible et le seuil, vide sans seuil ni mesure', JSON.stringify(stt) === '["ok","warn","bad","","ok","warn","bad",""]', JSON.stringify(stt));
@@ -85,6 +85,17 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Carte âge du travail en cours : sous 3 tickets, pas assez de données', cards['wip-age'] === null);
   ok('Carte âge du travail en cours : la raison est dite quand des tickets n’ont pas de début lisible', await p.evaluate(() => /sans début lisible/.test(metCards('team').find(c => c.id === 'wip-age').why)));
   ok('Carte stabilité de la vélocité : 41 % sur 3 sprints', cards['vel-stab'] && cards['vel-stab'].v === '41 %' && cards['vel-stab'].s.length === 3, JSON.stringify(cards['vel-stab']));
+  const sz = await p.evaluate(() => {
+    const keys = ['T-a', 'T-b', 'T-c', 'T-d', 'T-e', 'T-f'], card = () => metCards('team').find(c => c.id === 'size');
+    const none = card().res;
+    keys.forEach((k, n) => { S.issues[k].sp = [1, 2, 3, 5, 8, 13][n]; }); invalidateModel();
+    const few = card().res; S.issues['T-g'].sp = 5; S.issues['T-open'].sp = 8; S.issues['T-wip'].sp = 3; invalidateModel();
+    const r = card().res, st = card().state; S.metrics.calc.size = { target: 5, threshold: 8, hidden: false, types: [] }; invalidateModel();
+    return { none, few: few && few.value, v: r.value, n: r.num, sub: r.sub, st: card().state, unit: card().unit };
+  });
+  ok('Taille moyenne : sans estimation « données insuffisantes », puis moyenne des tickets terminés estimés', sz.none === null && sz.few === '5,3 pts' && sz.v === '5,3 pts', JSON.stringify(sz));
+  ok('Taille moyenne : médiane, 85e percentile, plus gros ticket, backlog à faire en sous-texte', /médiane 5 · 85 % à 8 pts ou moins · plus gros 13 pts · 7 tickets estimés sur 8 terminés/.test(sz.sub) && /à faire : 5,5 pts en moyenne \(2 tickets\)/.test(sz.sub), sz.sub);
+  ok('Taille moyenne : cible 5 / seuil 8 → à surveiller', sz.st === 'warn', sz.st);
   ok('Carte débit : 1 ticket par sprint sur 3 sprints', cards.throughput && cards.throughput.n === 1 && cards.throughput.s.length === 3, JSON.stringify(cards.throughput));
   ok('Carte débit : « 1 ticket / sprint » au singulier', cards.throughput.v === '1 ticket / sprint', cards.throughput.v);
   const tp = await p.evaluate(() => {
@@ -141,7 +152,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // Aide : une fiche par indicateur calculé, repères et réglage de cible / seuil ; lien « Repères » sur chaque carte
   await p.evaluate(() => { go('pilot'); });
   const hp = await p.evaluate(() => { const t = metHelpSections().map(x => x[1]).join(' | '), all = metHelpSections().map(x => x[2]).join(' '); return { t, labels: MET_CALC.map(m => [m.label, all.includes('<h4>' + m.label + ' ')]).filter(x => !x[1]).map(x => x[0]), groups: [...new Set(metHelpSections().map(x => x[3]))].join('|'), n: (all.match(/Repères habituels/g) || []).length, cs: (all.match(/Cible et seuil/g) || []).length }; });
-  ok('Aide : chaque indicateur calculé a sa fiche', hp.labels.length === 0 && hp.n === 16 && hp.cs === 16, JSON.stringify(hp.labels) + ' ' + hp.n);
+  ok('Aide : chaque indicateur calculé a sa fiche', hp.labels.length === 0 && hp.n === 17 && hp.cs === 17, JSON.stringify(hp.labels) + ' ' + hp.n);
   ok('Aide : sections regroupées, section « Fixer une cible et un seuil »', hp.groups === 'Bien démarrer|Les indicateurs calculés|Aller plus loin' && /Fixer une cible et un seuil/.test(hp.t), hp.t);
   await p.click('#met-lead [data-act="met-help"]');
   ok('Carte : « Repères » ouvre l’aide sur la zone de l’indicateur', await p.locator('#met-help-p-team:not([hidden])').count() === 1 && (await p.textContent('#met-help-p-team')).includes('Repères habituels'));

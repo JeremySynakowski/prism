@@ -64,6 +64,15 @@ const MET_CALC = [
       return { value: metFr(avg) + (avg >= 2 ? ' tickets / sprint' : ' ticket / sprint'), num: avg, series: l.map(x => x.tickets),
         sub: `${metFr(pts)} points en moyenne · ${l.length} derniers sprints${types.length ? ' · types comptés : ' + types.join(', ') : ''}` };
     } },
+  { id: 'size', persp: 'team', label: 'Taille moyenne des tickets', unit: 'points', dir: 'down', question: 'Les tickets sont-ils assez petits pour être livrés dans un sprint, ou faut-il mieux les découper ?',
+    compute(c) {   // tickets terminés dans la fenêtre et estimés (Stories, bugs et tâches) ; le backlog à faire est donné en comparaison
+      const sizes = l => l.map(i => num(i.sp)).filter(v => v !== null && v > 0), done = sizes(flowIssues(c.win));
+      if (done.length < fluxMin()) return null;
+      const avg = done.reduce((a, v) => a + v, 0) / done.length, todo = sizes(flowWork().filter(i => i.cat !== 'done')), tAvg = todo.length ? todo.reduce((a, v) => a + v, 0) / todo.length : null;
+      const all = flowIssues(c.win).length;
+      return { value: metFr(avg) + ' pts', num: avg, series: null,
+        sub: `médiane ${metFr(percentile(done, 50))} · 85 % à ${metFr(percentile(done, 85))} pts ou moins · plus gros ${metFr(Math.max(...done))} pts · ${plural(done.length, 'ticket estimé', 'tickets estimés')} sur ${all} terminés en ${c.win} jours${tAvg !== null ? ` · à faire : ${metFr(tAvg)} pts en moyenne (${plural(todo.length, 'ticket')})` : ''}` };
+    } },
   { id: 'lead', persp: 'team', label: 'Lead time', unit: 'jours ouvrés', dir: 'down', question: 'En combien de temps livre-t-on une demande, de sa création à sa fin ?', compute: metDelay('lead') },
   { id: 'cycle', persp: 'team', label: 'Cycle time', unit: 'jours ouvrés', dir: 'down', question: 'En combien de temps livre-t-on une fois le travail commencé ?', compute: metDelay('cycle') },
   { id: 'wip', persp: 'team', label: 'Travail en cours', unit: 'tickets', dir: 'down', question: 'L’équipe commence-t-elle trop de choses à la fois ?',
@@ -187,7 +196,7 @@ const MET_STATE = { ok: 'Dans la cible', warn: 'À surveiller', bad: 'Hors seuil
 const metFold = () => { try { return JSON.parse(localStorage.getItem('opo-pilot-open') || '{}') || {}; } catch { return {}; } };
 const metIsOpen = id => metFold()[id] !== false;
 function metFoldSet(id, open) { try { const f = metFold(); f[id] = open; localStorage.setItem('opo-pilot-open', JSON.stringify(f)); } catch { /* stockage indisponible : la zone reste telle quelle */ } }
-const metUnit = c => ({ 'jours ouvrés': ' j', jours: ' j', '%': ' %' }[c.unit] || '');
+const metUnit = c => ({ 'jours ouvrés': ' j', jours: ' j', '%': ' %', points: ' pts' }[c.unit] || '');
 
 // Mini-graphique de tendance (SVG, décoratif : la valeur et le sous-texte portent le sens)
 function metSpark(s) {
@@ -281,6 +290,10 @@ function metHelpSections() {
         'la tendance et la régularité comptent plus que le chiffre. Un écart entre tickets et points élevé (plus de 8 points par ticket en moyenne) signale des tickets gros, à découper.',
         'aucun « bon » chiffre absolu : il dépend de la taille de l’équipe et du découpage. Comparez avec vos propres sprints, jamais avec une autre équipe.',
         'cible = votre moyenne habituelle ; seuil = environ 70 à 80 % de cette moyenne, en dessous duquel le sprint était probablement perturbé. Ne le fixez pas comme objectif à augmenter.')}
+      ${metHelpInd('Taille moyenne des tickets', 'points · plus bas est mieux', 'moyenne des estimations (story points) des Stories, bugs et tâches terminés dans la fenêtre, avec en dessous la médiane, le 85e percentile, le plus gros ticket et la moyenne du backlog encore à faire. Les tickets sans estimation ne comptent pas (la carte dit combien sont estimés).',
+        'des tickets trop gros s’allongent, basculent d’un sprint à l’autre et rendent la vélocité instable. La moyenne dit si le découpage est suffisant ; le 85e percentile et le plus gros ticket montrent si quelques gros tickets faussent l’ensemble. Comparez la moyenne des tickets terminés à celle du backlog « à faire » : si le backlog est plus gros, le découpage reste à faire avant les prochains sprints. Elle relie aussi le débit et la vélocité : tickets par sprint × taille moyenne ≈ points par sprint.',
+        'sur une échelle de Fibonacci, la plupart des équipes visent des tickets de 1 à 5 points, avec une moyenne de 2 à 5. À 8 points et plus, un ticket mérite d’être questionné, à 13 points il faut le découper. Autre repère : un ticket ne devrait pas peser plus d’environ un cinquième des points qu’une équipe termine par sprint.',
+        'cible = 5 points ; seuil = 8 points. Adaptez à votre échelle : si vous estimez en jours, visez 1 à 3 jours, jamais plus d’un sprint. Une taille moyenne qui baisse n’est pas un objectif en soi : on découpe pour livrer de la valeur plus tôt, pas pour faire baisser le chiffre.')}
       ${metHelpInd('Lead time', 'jours ouvrés · plus bas est mieux', 'durée de la création d’un ticket à sa fin, médiane (la moitié des tickets va plus vite) et 85e percentile en dessous. Il inclut l’attente dans le backlog.',
         'un lead time long avec un cycle time court veut dire que les tickets attendent avant d’être commencés : le problème est la priorisation ou le backlog, pas l’équipe.',
         'il suit la politique de backlog : un backlog très rempli donne un lead time long sans que l’équipe ralentisse. Pour un flux sain, comparez-le au cycle time.',

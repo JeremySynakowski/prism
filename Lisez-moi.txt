@@ -74,7 +74,9 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    Stories, bugs et tâches par défaut ; « Régler » permet de choisir les types
    comptés, par exemple les sous-tâches), lead time et cycle time
    (médiane et 85 % des tickets, en jours ouvrés, avec un nuage ticket par
-   ticket), travail en cours, stabilité de la vélocité, engagé contre livré.
+   ticket), taille moyenne des tickets (en points, pour voir si le découpage
+   est suffisant), travail en cours, stabilité de la vélocité, engagé contre
+   livré.
    Technique : répartition du travail par type (part des bugs), bugs ouverts
    et leur âge, bugs créés et résolus par sprint, santé du backlog.
    Prévisibilité : écart entre la date prévue et la livraison des releases
