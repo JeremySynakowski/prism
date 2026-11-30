@@ -134,6 +134,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.evaluate(() => { go('pilot'); }); await seg('team');
   await menuClick('#met-throughput', 'met-set');
   ok('Régler le débit : liste des types de ticket lus', (await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype))).join() === 'Epic,Feature,Sous-tâche,Story', await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype).join()));
+  ok('Régler le débit : chaque case à cocher est à gauche de son libellé, sur la même ligne (pas empilée)', await p.$$eval('#met-types-throughput label.chk', l => l.length >= 2 && l.every(x => { const c = x.querySelector('input').getBoundingClientRect(), r = x.getBoundingClientRect(); return c.right <= r.left + 30 && Math.abs((c.top + c.height / 2) - (r.top + r.height / 2)) < 4 && r.height < 30; })));
   await p.check('#met-types-throughput [data-mtype="Sous-tâche"]'); await p.click('#met-throughput [data-act="met-save"]');
   ok('Régler le débit : types enregistrés et carte recalculée', await p.evaluate(() => JSON.stringify(S.metrics.calc.throughput.types) === '["Sous-tâche"]') && (await p.textContent('#met-throughput')).includes('2 tickets / sprint'));
   await p.evaluate(() => { S.metrics.calc.throughput.types = []; save(); render(); });
