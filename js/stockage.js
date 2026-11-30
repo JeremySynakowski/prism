@@ -231,8 +231,28 @@ function todoClean(v) {
    convertis au chargement), présent seulement avec une disposition non vide. id : identifiant stable d'un composant (jamais renommé) ;
    un id inconnu (indicateur supprimé) est conservé, ignoré à l'affichage ; doublons refusés ; 60 composants au plus. Ancienne forme
    { id, size: 'tile' | 'card' } (sans géométrie) : convertie en x/y/w/h en reproduisant le rangement d'alors (homeFlow). Aucun contenu Jira. */
-const HOME_MAX = 60;
+const HOME_MAX = 60, HOME_SAVED_MAX = 20;
+/* Dashboards enregistrés : S.home.saved = [{ id, name, layout: [...] | null, at }] (20 au plus, noms de 60 caractères au plus, identifiants uniques) ;
+   chaque disposition passe par homeClean ; null = l'Accueil d'origine. Absent quand il n'y en a pas. */
+function homeSavedClean(v) {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set(), out = [];
+  v.forEach(x => {
+    if (out.length >= HOME_SAVED_MAX || !x || typeof x !== 'object' || typeof x.id !== 'string' || !/^[\w.-]{1,40}$/.test(x.id) || seen.has(x.id)) return;
+    const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : '';
+    if (!name || (x.layout !== null && !Array.isArray(x.layout))) return;
+    seen.add(x.id);
+    out.push({ id: x.id, name, layout: x.layout ? homeClean({ u: HOME_UNIT, layout: x.layout }).layout : null, at: typeof x.at === 'string' ? x.at.slice(0, 40) : '' });
+  });
+  return out;
+}
 function homeClean(v) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), seen = new Set();
+  const saved = o(v) ? homeSavedClean(v.saved) : [];
+  const base = homeCleanLayout(v);
+  return saved.length ? { ...base, saved } : base;
+}
+function homeCleanLayout(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), seen = new Set();
   if (!o(v) || !Array.isArray(v.layout)) return { layout: null };
   const l = v.layout.filter(x => o(x) && typeof x.id === 'string' && /^[\w:.-]{1,100}$/.test(x.id) && !seen.has(x.id) && seen.add(x.id)).slice(0, HOME_MAX);
