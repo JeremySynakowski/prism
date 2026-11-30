@@ -49,6 +49,7 @@ const metDelay = (key, label) => c => {
     sub: `85 % en ${d.p85} j · ${plural(n, 'ticket')} sur ${c.win} jours${key === 'cycle' && d.excluded ? ` · ${d.excluded} sans début lu` : ''}` };
 };
 
+const metGap = k => (k > 0 ? '+' : '') + k + ' j';
 // Releases clôturées avec une date prévue : { k (jours ouvrés entre la date prévue et la livraison, positif : en retard), at }, de la plus ancienne à la plus récente
 function metRelGaps() {
   return S.slices.filter(r => relClosed(r) && isDate(relDate(r))).map(r => ({ k: workDays(relDate(r), r.delivered), at: r.delivered })).sort((a, b) => a.at.localeCompare(b.at));
@@ -133,7 +134,7 @@ const MET_CALC = [
   { id: 'date-gap', persp: 'predict', label: 'Écart de date des releases', unit: 'jours ouvrés', dir: 'down', question: 'Les dates annoncées aux parties prenantes sont-elles tenables ?',
     compute() { const g = metRelGaps(); if (g.length < fluxMinSmall()) return null;
       const med = percentile(g.map(x => x.k), 50);
-      return { value: (med > 0 ? '+' : '') + med + ' j', num: med, series: g.map(x => x.k), sub: `écart médian en jours ouvrés, positif : en retard · ${g.length} releases livrées` }; } },
+      return { value: (med > 0 ? '+' : '') + med + ' j', num: med, series: g.map(x => x.k), sub: `écart médian en jours ouvrés, positif : en retard · ${g.length} releases livrées · la dernière : ${metGap(g[g.length - 1].k)}${Math.max(...g.map(x => x.k)) > 0 ? ` · plus grand retard : ${metGap(Math.max(...g.map(x => x.k)))}` : ''}` }; } },
   { id: 'on-time', persp: 'predict', label: 'Releases livrées à l’heure', unit: '%', dir: 'up', question: 'Peut-on s’engager sur une date de release ?',
     compute() { const g = metRelGaps(); if (g.length < fluxMinSmall()) return null;
       const n = g.filter(x => x.k <= 0).length, pct = Math.round(n / g.length * 100);
@@ -318,7 +319,7 @@ function metHelpSections() {
         'la carte compte des tickets, pas des pourcentages : convertissez. Pour un backlog de 80 tickets, cible = 8 et seuil = 20.')}`, G2],
     ['predict', 'Prévisibilité', `<p>Ces mesures répondent à « peut-on s’engager sur une date ? » à partir des releases que vous avez <b>clôturées</b> (onglet Releases) avec une date prévue saisie. Il en faut 3 au moins.</p>
       ${metHelpInd('Écart de date des releases', 'jours ouvrés · plus bas est mieux', 'médiane, en jours ouvrés, de l’écart entre la date prévue et la date de livraison des releases clôturées. Positif : en retard ; négatif : en avance.',
-        'il mesure la qualité des dates annoncées. Un écart médian proche de 0 veut dire que vos dates sont tenables ; régulièrement positif, que vos prévisions sont trop optimistes.',
+        'il mesure la qualité des dates annoncées. Un écart médian proche de 0 veut dire que vos dates sont tenables ; régulièrement positif, que vos prévisions sont trop optimistes. C’est une <b>médiane</b> : une release très en retard parmi plusieurs à l’heure ne la fait pas bouger, d’où « la dernière » et « plus grand retard » écrits dessous.',
         'jusqu’à 5 jours ouvrés (une semaine) de retard est courant ; au-delà de 10 jours, les dates annoncées ne sont pas tenables. Toujours très en avance : la marge est trop large.',
         'cible = 2 jours ouvrés ; seuil = 5 jours ouvrés.')}
       ${metHelpInd('Releases livrées à l’heure', '% · plus haut est mieux', 'part des releases clôturées livrées à la date prévue ou avant.',
