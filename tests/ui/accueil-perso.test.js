@@ -124,14 +124,19 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.click('#hw-done');
   ok('Terminer : plus de mode édition, focus sur « Personnaliser »', await p.locator('.hw').count() === 0 && await world(() => document.activeElement.id) === 'hw-edit');
   ok('Indicateur de Pilotage en tuile : valeur ou « Données insuffisantes », cliquable', await p.locator('#home-met-throughput.home-kpi').count() === 1
-    && /Données insuffisantes|tickets/.test(await txtOf(p, '#home-met-throughput')) && await p.getAttribute('#home-met-throughput', 'data-tab') === 'pilot');
+    && /Données insuffisantes|tickets/.test(await txtOf(p, '#home-met-throughput')) && await p.getAttribute('#home-met-throughput', 'data-act') === 'home-met');
   await p.click('#home-met-throughput');
   ok('Un clic ouvre Pilotage', await world(() => tab) === 'pilot');
   await world(() => { go('home'); });
   // Tuile -> carte : question de décision
   await p.click('#hw-edit'); await p.click('[data-hw="met:cycle"] [data-act="hw-size"]'); await p.click('#hw-done');
   ok('Indicateur en carte : titre, « Pour décider », bouton vers Pilotage', await p.locator('.home-board #home-met-cycle h3').count() === 1 && (await txtOf(p, '#home-met-cycle')).includes('Pour décider : En combien de temps livre-t-on une fois le travail commencé ?')
-    && await p.locator('#home-met-cycle [data-tab="pilot"]').count() === 1);
+    && await p.locator('#home-met-cycle [data-act="home-met"]').count() === 1);
+  // Un clic sur un indicateur ouvre Pilotage sur sa perspective (ici Équipe), carte comme tuile
+  await world(() => { localStorage.setItem('opo-pilot-seg', 'syn'); });
+  await p.click('#home-met-cycle [data-act="home-met"]'); await p.waitForTimeout(150);
+  ok('Clic sur un indicateur de l’Accueil : Pilotage s’ouvre sur sa perspective (Équipe)', await world(() => tab === 'pilot' && localStorage.getItem('opo-pilot-seg') === 'team') && await p.locator('#met-seg-team[aria-selected="true"]').count() === 1, await world(() => tab + ' ' + localStorage.getItem('opo-pilot-seg')));
+  await world(() => { go('home'); });
   // Un indicateur calculé avec données : voyant et cible repris de Pilotage
   await world(() => { S.metrics.calc.size = { target: 1, threshold: 2, hidden: true, types: [] }; homeSet(homePack([...S.home.layout, { id: 'met:size', x: 0, y: 99, w: 3, h: 5 }])); save(); render(); });
   ok('Indicateur masqué dans Pilotage : toujours affichable sur l’Accueil', await p.locator('#home-met-size').count() === 1);

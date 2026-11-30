@@ -226,7 +226,9 @@ composant ajouté apparaît dans la fenêtre, mis en évidence.
 « Ajouter un composant » ouvre le catalogue, avec une recherche ;
 « Rétablir l'Accueil par défaut » (après confirmation) revient à
 l'Accueil d'origine. Tout est enregistré à chaque action ; « Terminer »
-ferme l'édition. Un indicateur supprimé ou archivé disparaît de
+ferme l'édition. Un clic sur un indicateur de Pilotage ouvre l'onglet
+Pilotage directement sur sa catégorie (Équipe, Technique, Valeur ou
+Prévisibilité). Un indicateur supprimé ou archivé disparaît de
 l'Accueil sans rien perdre. Rien n'est envoyé à Jira.
 
 Chaque onglet, sauf l'Accueil, commence par le même en-tête : son titre,
