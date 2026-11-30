@@ -51,8 +51,10 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const rel = await p.evaluate(() => { const id = S.slices[0].id; S.local['E-1'] = { release: id }; invalidateModel(); return flowIssues(90, { type: 'release', key: id }).map(i => i.key).sort().join(','); });
   ok('Périmètre release : les stories suivent leur Epic rattachée', rel === 'T-a,T-b,T-c', rel);
   await seed();
-  const wip = await p.evaluate(() => { const w = wipStats(); return { n: w.n, ages: w.ages.slice().sort((a, c) => a - c), p85: w.p85 }; });
-  ok('wipStats : tickets en cours, âge en jours depuis le début du travail (sinon la création)', wip.n === 2 && JSON.stringify(wip.ages) === '[5,9]' && wip.p85 === 9, JSON.stringify(wip));
+  const wip = await p.evaluate(() => { const w = wipStats(); return { n: w.n, ages: w.ages.slice().sort((a, c) => a - c), p85: w.p85, unknown: w.unknown }; });
+  ok('wipStats : âge depuis l’entrée en cours ; sans historique lisible, le ticket n’est pas compté (jamais la création)', wip.n === 2 && JSON.stringify(wip.ages) === '[9]' && wip.p85 === 9 && wip.unknown === 1, JSON.stringify(wip));
+  const back = await p.evaluate(() => { const i = S.issues['T-wip']; i.hist = [['2026-10-02', 'indeterminate', 'En cours'], ['2026-10-10', 'new', 'À faire'], ['2026-11-04', 'indeterminate', 'En cours']]; invalidateModel(); return wipStats().ages.join(','); });
+  ok('wipStats : ticket remis à faire puis repris aujourd’hui = 0 jour, pas la première entrée en cours', back === '0', back);
   const vs = await p.evaluate(() => {
     const sp = (n, k, pts) => { S.issues['V-' + n] = { key: 'V-' + n, level: 0, subtask: false, cat: 'done', status: 'Terminé', sp: pts, resolved: '', sprints: [{ name: 'S' + n, state: 'closed', start: `2026-0${n}-01`, end: `2026-0${n}-14` }] }; S.order.push('V-' + n); };
     sp(1, 0, 10); invalidateModel(); const one = velocityStability();
@@ -64,7 +66,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
 
   // ---- Tâche 5 : registre d'indicateurs de flux
   const ids = await p.evaluate(() => MET_CALC.filter(m => m.persp === 'team').map(m => m.id));
-  ok('Registre : identifiants stables de l’équipe / flux', ['throughput', 'lead', 'cycle', 'wip', 'wip-age', 'vel-stab', 'commit-done'].every(k => ids.includes(k)), ids.join(','));
+  ok('Registre : identifiants stables de l’équipe / flux', ['throughput', 'size', 'flow-time', 'lead', 'cycle', 'wip', 'wip-age', 'vel-stab', 'commit-done'].every(k => ids.includes(k)), ids.join(','));
   ok('Registre : chaque indicateur a une question de décision', await p.evaluate(() => MET_CALC.every(m => m.question && m.label && ['value', 'tech', 'team', 'predict'].includes(m.persp) && ['up', 'down'].includes(m.dir))));
   const stt = await p.evaluate(() => { const c = n => ({ dir: 'down', num: n }), s = { target: 5, threshold: 8 }; return [metState(c(4), s), metState(c(6), s), metState(c(9), s), metState(c(4), {}), metState({ dir: 'up', num: 12 }, { target: 10, threshold: 6 }), metState({ dir: 'up', num: 7 }, { target: 10, threshold: 6 }), metState({ dir: 'up', num: 3 }, { target: 10, threshold: 6 }), metState({ dir: 'down', num: null }, s)]; });
   ok('metState : ok / alerte / mauvais selon la cible et le seuil, vide sans seuil ni mesure', JSON.stringify(stt) === '["ok","warn","bad","","ok","warn","bad",""]', JSON.stringify(stt));
@@ -81,8 +83,58 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Cartes lead et cycle : série hebdomadaire', cards.lead.s.length >= 3 && cards.lead.s.every(x => typeof x === 'number'));
   ok('Carte travail en cours : 2 tickets', cards.wip && cards.wip.v === '2' && cards.wip.n === 2, JSON.stringify(cards.wip));
   ok('Carte âge du travail en cours : sous 3 tickets, pas assez de données', cards['wip-age'] === null);
+  ok('Carte âge du travail en cours : la raison est dite quand des tickets n’ont pas de début lisible', await p.evaluate(() => /sans début lisible/.test(metCards('team').find(c => c.id === 'wip-age').why)));
   ok('Carte stabilité de la vélocité : 41 % sur 3 sprints', cards['vel-stab'] && cards['vel-stab'].v === '41 %' && cards['vel-stab'].s.length === 3, JSON.stringify(cards['vel-stab']));
+  const sz = await p.evaluate(() => {
+    const keys = ['T-a', 'T-b', 'T-c', 'T-d', 'T-e', 'T-f'], card = () => metCards('team').find(c => c.id === 'size');
+    const none = card().res;
+    keys.forEach((k, n) => { S.issues[k].sp = [1, 2, 3, 5, 8, 13][n]; }); invalidateModel();
+    const few = card().res; S.issues['T-g'].sp = 5; S.issues['T-open'].sp = 8; S.issues['T-wip'].sp = 3; invalidateModel();
+    const r = card().res, st = card().state; S.metrics.calc.size = { target: 5, threshold: 8, hidden: false, types: [] }; invalidateModel();
+    return { none, few: few && few.value, v: r.value, n: r.num, sub: r.sub, sub2: r.sub2, st: card().state, unit: card().unit };
+  });
+  ok('Taille moyenne : sans estimation « données insuffisantes », puis moyenne des tickets terminés estimés', sz.none === null && sz.few === '5,3 pts' && sz.v === '5,3 pts', JSON.stringify(sz));
+  ok('Taille moyenne : sous-texte court sur deux lignes (85e percentile et médiane, puis backlog à faire)', sz.sub === '85 % des tickets font 8 pts ou moins (médiane 5)' && sz.sub2 === 'Backlog à faire : 5,5 pts en moyenne · 1 terminé sans estimation', sz.sub + ' / ' + sz.sub2);
+  ok('Taille moyenne : cible 5 / seuil 8 → à surveiller', sz.st === 'warn', sz.st);
+  const ft = await p.evaluate(() => {
+    const mk = (key, o) => { S.issues[key] = { key, summary: key, type: 'Story', level: 0, subtask: false, cat: 'done', status: 'Terminé', parent: '', created: '2026-09-01', resolved: '', ...o }; S.order.push(key); };
+    const card = () => metCards('team').find(c => c.id === 'flow-time');
+    // 3 Features (plus l'Epic E-1 du jeu de départ) terminées : début = première story passée en cours (la plus ancienne de ses enfants), clôture Jira = résolution de la Feature
+    [['F-1', '2026-10-05', '2026-10-30'], ['F-2', '2026-10-12', '2026-10-28'], ['F-3', '2026-10-19', '2026-11-02']].forEach(([k, st, end], n) => {
+      mk(k, { level: 1, type: 'Feature', resolved: end });
+      mk('FS-' + n + 'a', { parent: k, resolved: end, hist: [[st, 'indeterminate', 'En cours'], [end, 'done', 'Terminé']] });
+      mk('FS-' + n + 'b', { parent: k, resolved: end, hist: [[addDays(st, 3), 'indeterminate', 'En cours'], [end, 'done', 'Terminé']] });
+    });
+    mk('F-4', { level: 1, type: 'Feature', resolved: '2026-11-03' }); mk('FS-4', { parent: 'F-4', resolved: '2026-11-03', hist: [] });
+    mk('F-old', { level: 1, type: 'Feature', resolved: '2026-05-01' }); mk('F-open', { level: 1, type: 'Feature', cat: 'indeterminate', resolved: '' });
+    invalidateModel();
+    const f = flowTimeStats(90), r = card().res;
+    S.issues['F-1'].resolved = '2026-10-01'; invalidateModel(); const bad = flowTimeStats(90);
+    return { n: f.n, unknown: f.unknown, days: f.pts.map(x => [x.key, x.days]), exp: [workDays('2026-10-12', '2026-10-28'), workDays('2026-10-05', '2026-10-30'), workDays('2026-10-05', '2026-10-30'), workDays('2026-10-19', '2026-11-02')], p50: f.p50, v: r.value, sub: r.sub, sub2: r.sub2, badN: bad.n, badUnknown: bad.unknown };
+  });
+  ok('Flow time : Epics / Features terminées dans la fenêtre, début = premier ticket passé en cours, sans début lisible écartée', ft.n === 4 && ft.unknown === 1 && JSON.stringify(ft.days.map(x => x[1])) === JSON.stringify(ft.exp) && ft.days.map(x => x[0]).join() === 'F-2,E-1,F-1,F-3', JSON.stringify(ft));
+  ok('Flow time : médiane en jours ouvrés, 85e percentile et Features sans début en sous-texte', ft.v === ft.p50 + ' j' && /85 % des Epics \/ Features en \d+ j ou moins · 4 terminées en 90 jours/.test(ft.sub) && ft.sub2 === '1 autre sans début lisible', ft.v + ' / ' + ft.sub + ' / ' + ft.sub2);
+  ok('Flow time : sous le minimum, la carte dit pourquoi (Features sans début lisible)', await p.evaluate(() => { S.settings.pilotage.minSmall = 5; invalidateModel(); const c = metCards('team').find(x => x.id === 'flow-time'); S.settings.pilotage.minSmall = 3; invalidateModel(); return c.res === null && /sans début de travail lisible/.test(c.why); }));
+  ok('Flow time : clôture avant le début du travail = dates contradictoires, écartée', ft.badN === 3 && ft.badUnknown === 2, JSON.stringify([ft.badN, ft.badUnknown]));
   ok('Carte débit : 1 ticket par sprint sur 3 sprints', cards.throughput && cards.throughput.n === 1 && cards.throughput.s.length === 3, JSON.stringify(cards.throughput));
+  ok('Carte débit : « 1 ticket / sprint » au singulier', cards.throughput.v === '1 ticket / sprint', cards.throughput.v);
+  const tp = await p.evaluate(() => {
+    S.issues['V-1'].type = 'Story'; ['V-2', 'V-3'].forEach(k => { S.issues[k].type = 'Story'; });
+    ['1', '2', '3'].forEach(n => { ['a', 'b'].forEach(x => { S.issues['U-' + n + x] = { key: 'U-' + n + x, type: 'Sous-tâche', level: -1, subtask: true, parent: 'V-' + n, cat: 'done', status: 'Terminé', sp: 1, sprints: x === 'a' ? undefined : [{ name: 'S' + n, state: 'closed', start: `2026-0${n}-01`, end: `2026-0${n}-14` }] }; S.order.push('U-' + n + x); }); });
+    invalidateModel();
+    const by = () => metCards('team', true).find(c => c.id === 'throughput').res;
+    const base = by().value; S.metrics.calc.throughput = { target: null, threshold: null, hidden: false, types: ['Sous-tâche'] }; invalidateModel();
+    const sub = by(); S.metrics.calc.throughput.types = ['Story', 'Sous-tâche']; invalidateModel(); const both = by();
+    S.metrics.calc.throughput = { target: null, threshold: null, hidden: false, types: [] }; invalidateModel();
+    return { base, sub: sub.value, subTxt: sub.sub, both: both.value };
+  });
+  ok('Débit : par défaut les Stories seulement ; types choisis : sous-tâches (celle sans sprint suit son parent), puis mélange', tp.base === '1 ticket / sprint' && tp.sub === '2 tickets / sprint' && /types comptés : Sous-tâche/.test(tp.subTxt) && tp.both === '3 tickets / sprint', JSON.stringify(tp));
+  await p.evaluate(() => { go('pilot'); });
+  await p.click('#met-throughput [data-act="met-set"]');
+  ok('Régler le débit : liste des types de ticket lus', (await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype))).join() === 'Epic,Feature,Sous-tâche,Story', await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype).join()));
+  await p.check('#met-types-throughput [data-mtype="Sous-tâche"]'); await p.click('#met-throughput [data-act="met-save"]');
+  ok('Régler le débit : types enregistrés et carte recalculée', await p.evaluate(() => JSON.stringify(S.metrics.calc.throughput.types) === '["Sous-tâche"]') && (await p.textContent('#met-throughput')).includes('2 tickets / sprint'));
+  await p.evaluate(() => { S.metrics.calc.throughput.types = []; save(); render(); });
   ok('Carte engagé contre livré : sans engagement figé, pas assez de données', cards['commit-done'] === null);
   const hid = await p.evaluate(() => { S.metrics.calc.lead = { target: null, threshold: null, hidden: true }; S.metrics.calc.inconnu = { target: 1, threshold: 2, hidden: false }; invalidateModel(); return [metCards('team').some(c => c.id === 'lead'), metCards('team', true).some(c => c.id === 'lead'), metSetting('inconnu').target]; });
   ok('Carte masquée retirée (sauf demande), réglage d’un identifiant inconnu inoffensif', JSON.stringify(hid) === '[false,true,1]', JSON.stringify(hid));
@@ -117,10 +169,26 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Masquer : la carte disparaît, la liste des cartes masquées apparaît', await p.locator('#met-wip').count() === 0 && (await p.textContent('#pilot')).includes('1 carte masquée'));
   await p.click('#pilot [data-act="met-unhide"][data-id="wip"]');
   ok('Rétablir : la carte revient', await p.locator('#met-wip').count() === 1 && await p.evaluate(() => S.metrics.calc.wip.hidden === false));
+  // Aide : une fiche par indicateur calculé, repères et réglage de cible / seuil ; lien « Repères » sur chaque carte
+  await p.evaluate(() => { go('pilot'); });
+  const hp = await p.evaluate(() => { const t = metHelpSections().map(x => x[1]).join(' | '), all = metHelpSections().map(x => x[2]).join(' '); return { t, labels: MET_CALC.map(m => [m.label, all.includes('<h4>' + m.label + ' ')]).filter(x => !x[1]).map(x => x[0]), groups: [...new Set(metHelpSections().map(x => x[3]))].join('|'), n: (all.match(/Repères habituels/g) || []).length, cs: (all.match(/Cible et seuil/g) || []).length }; });
+  ok('Aide : chaque indicateur calculé a sa fiche', hp.labels.length === 0 && hp.n === 18 && hp.cs === 18, JSON.stringify(hp.labels) + ' ' + hp.n);
+  ok('Aide : sections regroupées, section « Fixer une cible et un seuil »', hp.groups === 'Bien démarrer|Les indicateurs calculés|Aller plus loin' && /Fixer une cible et un seuil/.test(hp.t), hp.t);
+  await p.click('#met-lead [data-act="met-help"]');
+  ok('Carte : « Repères » ouvre l’aide sur la zone de l’indicateur', await p.locator('#met-help-p-team:not([hidden])').count() === 1 && (await p.textContent('#met-help-p-team')).includes('Repères habituels'));
+  await p.keyboard.press('Escape');
+  ok('Aide : le paragraphe sur l’indicateur d’impact donne le chemin (+ Indicateur, Portée, case à cocher)', await p.evaluate(() => { const h = metHelpSections().find(x => x[0] === 'comparer')[2]; return /« \+ Indicateur »/.test(h) && /Portée/.test(h) && /Indicateur d’impact de cette Epic/.test(h) && /Relever/.test(h); }));
+  ok('Aide : la fiche de la stabilité de la vélocité donne les repères 25 % et 40 %', await p.evaluate(() => { const h = metHelpSections().find(x => x[0] === 'team')[2]; return /25 % ; seuil = 40 %/.test(h) && /moins de 20 à 25 %/.test(h); }));
   // Nuage de points du cycle time
-  const sc = await p.evaluate(() => ({ dots: $$('#met-scatter circle.met-dot').length, lines: $$('#met-scatter .met-line').length, label: $('#met-scatter svg').getAttribute('aria-label'), table: $$('#met-scatter table tbody tr').length }));
+  ok('Nuage du cycle time : absent de la page, ouvert par « Détail » sur la carte cycle time', await p.locator('#pilot #met-scatter').count() === 0 && await p.locator('#met-cycle [data-act="met-detail"]').count() === 1 && await p.locator('#met-lead [data-act="met-detail"]').count() === 0);
+  await p.click('#met-cycle [data-act="met-detail"]'); await p.waitForSelector('#modal-root #met-scatter');
+  const sc = await p.evaluate(() => ({ dots: $$('#met-scatter .bd-svg circle.met-dot').length, lines: $$('#met-scatter .bd-svg .met-line').length, label: $('#met-scatter .bd-svg').getAttribute('aria-label'), table: $$('#met-scatter table tbody tr').length }));
   ok('Nuage du cycle time : un point par ticket, médiane et 85e percentile, alternative en tableau', sc.dots === 7 && sc.lines === 2 && /7 tickets/.test(sc.label) && sc.table === 7, JSON.stringify(sc));
+  const lg = await p.textContent('#met-scatter .met-legend');
+  ok('Nuage du cycle time : légende des points, de la médiane et du 85e percentile avec leurs valeurs', await p.locator('#met-scatter .met-legend li').count() === 3 && /Un point = un ticket terminé/.test(lg) && /Médiane \(\d+ j\)/.test(lg) && /85 % \(\d+ j\)/.test(lg) && /ou moins/.test(lg), lg);
   ok('Texte de ticket échappé (aucune exécution de HTML)', await p.evaluate(() => window.__xss === undefined) && (await p.innerHTML('#met-scatter')).includes('&lt;img'));
+  await p.click('#modal-root .modal footer .btn');
+  ok('Détail : se ferme avec « Fermer »', await p.locator('#met-scatter').count() === 0);
   // Repli d'une zone, mémorisé dans le localStorage
   await p.click('#pilot [data-act="met-persp"][data-persp="tech"]');
   ok('Zone repliée : contenu masqué, état mémorisé hors de S', await p.getAttribute('#pilot [data-act="met-persp"][data-persp="tech"]', 'aria-expanded') === 'false'
@@ -148,6 +216,17 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Statut de départ choisi : enregistré, le début du cycle time change', JSON.stringify(sr.st) === '["En revue"]' && sr.start === '2026-10-07' && sr.pts === 1, JSON.stringify(sr));
   await p.uncheck('#pilot-settings [data-pilst="En revue"]');
   ok('Statut de départ retiré : retour à la première entrée en cours', await p.evaluate(() => S.settings.pilotage.startStatuses.length === 0 && cycleStart(S.issues['T-a']) === '2026-10-05'));
+  // Minimums d'affichage réglables : 5 / 3 par défaut, bornés, appliqués aux indicateurs
+  ok('Minimums : valeurs par défaut 5 et 3, listes dans les Réglages', await p.evaluate(() => S.settings.pilotage.minTickets === 5 && S.settings.pilotage.minSmall === 3) && await p.locator('#pil-mt').count() === 1 && await p.locator('#pil-ms').count() === 1);
+  const mc = await p.evaluate(() => ['x', 0, 1, 99, 4.6, '7'].map(v => { const c = pilotClean({ minTickets: v, minSmall: v }); return [c.minTickets, c.minSmall]; }).concat([[pilotClean(null).minTickets, pilotClean({}).minSmall]]));
+  ok('pilotClean : minimums bornés (tickets 2–20, sprints 2–10), défauts si absents ou illisibles', JSON.stringify(mc) === '[[5,3],[2,2],[2,2],[20,10],[5,5],[7,7],[5,3]]', JSON.stringify(mc));
+  await p.selectOption('#pil-mt', '9');
+  ok('Minimum de tickets à 9 : enregistré, flowStats passe sous le seuil (8 tickets)', await p.evaluate(() => S.settings.pilotage.minTickets === 9 && flowStats(90) === null));
+  await p.selectOption('#pil-mt', '8');
+  ok('Minimum de tickets à 8 : flowStats revient', await p.evaluate(() => flowStats(90) !== null));
+  await p.selectOption('#pil-mt', '5'); await p.selectOption('#pil-ms', '2');
+  ok('Minimum de sprints à 2 : enregistré', await p.evaluate(() => S.settings.pilotage.minSmall === 2));
+  await p.selectOption('#pil-ms', '3');
   await p.selectOption('#pil-win', '30');
   ok('Fenêtre à 30 jours : enregistrée, utilisée par les indicateurs', await p.evaluate(() => S.settings.pilotage.win === 30 && flowIssues(S.settings.pilotage.win).length === 8));
   await p.evaluate(() => go('pilot'));
@@ -198,7 +277,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
       { id: 'r4', name: 'R4', date: '', delivered: '2026-10-20' }, { id: 'r5', name: 'R5', date: '2026-12-01', delivered: '' }];
     return ['date-gap', 'on-time'].map(id => { const c = metCards('predict').find(x => x.id === id); return c && c.res && { v: c.res.value, n: c.res.num, s: c.res.series, sub: c.res.sub }; });
   });
-  ok('Écart de date : médiane en jours ouvrés, une valeur par release livrée (sans date prévue ignorée)', rel0[0] && rel0[0].v === '0 j' && JSON.stringify(rel0[0].s) === '[2,0,-1]' && /3 releases/.test(rel0[0].sub), JSON.stringify(rel0[0]));
+  ok('Écart de date : médiane en jours ouvrés (85e percentile en sous-texte), une valeur par release livrée (sans date prévue ignorée)', rel0[0] && rel0[0].v === '0 j' && JSON.stringify(rel0[0].s) === '[2,0,-1]' && /85 % des releases à \+2 j ou moins/.test(rel0[0].sub) && /3 releases/.test(rel0[0].sub) && /la dernière : -1 j/.test(rel0[0].sub) && /plus grand retard : \+2 j/.test(rel0[0].sub), JSON.stringify(rel0[0]));
   ok('Livrées à l’heure : 2 sur 3, date prévue ou avant', rel0[1] && rel0[1].v === '67 %' && /2 sur 3/.test(rel0[1].sub), JSON.stringify(rel0[1]));
   const rel1 = await world(() => { S.slices = S.slices.slice(0, 2); invalidateModel(); return metCards('predict').map(c => c.res); });
   ok('Moins de 3 releases livrées : données insuffisantes', rel1.every(r => r === null));

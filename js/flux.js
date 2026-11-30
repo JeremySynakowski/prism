@@ -19,12 +19,22 @@ function histFromChangelog(histories, catOf) {
   });
   return out.sort((a, b) => a[0].localeCompare(b[0])).slice(0, HIST_MAX);
 }
+// Catégorie de chaque nom de statut : ceux de /rest/api/3/status (statuts globaux seulement : ceux d'un projet géré par l'équipe n'y sont pas),
+// complétés puis corrigés par le statut actuel des tickets lus, dont la catégorie vient de Jira avec le ticket
+function statusCats(list) {
+  const m = new Map((Array.isArray(list) ? list : []).map(x => [x.name, x.statusCategory && x.statusCategory.key]));
+  Object.values(S.issues).forEach(i => { if (i && i.status && i.cat) m.set(i.status, i.cat); });
+  return m;
+}
 // Cet historique est-il à lire (ou à relire) ? Stories, bugs et tâches seulement : en cours, ou terminés depuis moins d'un an
 // (un ticket pas encore démarré n'a rien à mesurer ; il sera lu quand il démarrera, son statut ayant changé)
 function histNeeds(i) {
   if (!i || i.subtask || (i.level || 0) !== 0 || i.cat === 'new') return false;
   if (i.cat === 'done' && !(isDate(i.resolved) && i.resolved >= addDays(todayS(), -HIST_WINDOW))) return false;
-  return !Array.isArray(i.hist) || i.histStatus !== i.status || (i.histRes || '') !== (i.resolved || '');
+  if (!Array.isArray(i.hist) || i.histStatus !== i.status || (i.histRes || '') !== (i.resolved || '')) return true;
+  // En cours sans aucune entrée « en cours » dans l'historique lu : lecture faite avec une catégorie de statut inconnue (projet géré par l'équipe),
+  // ou ticket créé directement en cours ; on relit, c'est peu coûteux et l'ancien historique se corrige tout seul
+  return i.cat === 'indeterminate' && !i.hist.some(x => x[1] === 'indeterminate');
 }
 // Jour où le travail a commencé : première entrée dans un statut de départ réglé, sinon dans la catégorie « en cours » ; '' si jamais
 function cycleStart(i) {
@@ -53,7 +63,7 @@ async function histSync() {
   histBusy = { n: 0, total: todo.length }; paintSync();
   let read = 0, failed = 0;
   try {
-    const cats = new Map((await jira('/rest/api/3/status') || []).map(x => [x.name, x.statusCategory && x.statusCategory.key]));
+    const cats = statusCats(await jira('/rest/api/3/status'));
     const catOf = n => cats.get(n) || 'new';
     for (let n = 0; n < todo.length; n += 50) {
       const part = todo.slice(n, n + 50), done = new Set();
@@ -92,7 +102,9 @@ async function histSync() {
 }
 
 /* ---------------- Mesures de flux (calculées sur les tickets lus, rien n'est stocké) ---------------- */
-const FLUX_MIN = 5, FLUX_MIN_SCOPE = 3;   // tickets au moins pour afficher un indicateur (dans un périmètre Epic ou release : 3)
+// Minimums pour afficher un indicateur (Réglages > Pilotage, `minTickets` : 5 par défaut ; `minSmall` : 3 par défaut, pour les sprints, releases,
+// fiches et les tickets d'un périmètre Epic ou release). Jamais sous 2 : pilotClean (stockage.js) borne les deux.
+const fluxMin = () => S.settings.pilotage.minTickets, fluxMinSmall = () => S.settings.pilotage.minSmall;
 
 // Percentile au rang le plus proche (p de 0 à 100) ; null sans valeur
 function percentile(values, p) {
@@ -112,22 +124,46 @@ function flowIssues(win, scope) {
 // { n, lead: { p50, p85, pts }, cycle: { p50, p85, pts, excluded } } ; pts : [{ key, day (résolution), days }] ; null sous le seuil
 function flowStats(win, scope) {
   const items = flowIssues(win, scope);
-  if (items.length < (scope ? FLUX_MIN_SCOPE : FLUX_MIN)) return null;
+  if (items.length < (scope ? fluxMinSmall() : fluxMin())) return null;
   const pts = f => items.map(i => ({ key: i.key, day: i.resolved, days: f(i) })).filter(x => x.days !== null);
   const sum = l => ({ p50: percentile(l.map(x => x.days), 50), p85: percentile(l.map(x => x.days), 85), pts: l });
   const lead = sum(pts(leadDays)), cycle = sum(pts(cycleDays));
   return { n: items.length, lead, cycle: { ...cycle, excluded: items.length - cycle.pts.length } };
 }
-// Travail en cours : { n, ages (jours calendaires depuis le début du travail, sinon la création), p85 }
+// Jour où le ticket est entré dans sa période de travail actuelle : début de la dernière série d'entrées « en cours » de l'historique
+// (un ticket remis à faire puis repris repart de la reprise) ; '' si l'historique n'en montre aucune
+function wipStart(i) {
+  const names = ((S.settings.pilotage || {}).startStatuses || []).filter(Boolean), h = Array.isArray(i.hist) ? i.hist : [];
+  const on = x => names.length ? names.includes(x[2]) : x[1] === 'indeterminate';
+  let k = h.length; while (k > 0 && on(h[k - 1])) k--;
+  return k < h.length ? h[k][0] : '';
+}
+// Début du travail d'une Epic / Feature : le premier de ses tickets (stories, bugs, tâches, à tous les niveaux sous elle) passé en cours ; '' si aucun
+// n'a d'historique lisible (l'historique des statuts n'est lu que pour les tickets, pas pour les Epics elles-mêmes)
+const featureStart = i => leaves(i.key).map(cycleStart).filter(isDate).sort()[0] || '';
+// Flow time : jours ouvrés du début du travail à la clôture Jira, des Epics / Features terminées dans les `win` derniers jours
+// { n, unknown (terminées sans début lisible ou aux dates contradictoires), p50, p85, pts: [{ key, day (clôture), days }] } trié par clôture ; null sans aucune
+function flowTimeStats(win) {
+  const from = addDays(todayS(), -win), pts = []; let unknown = 0;
+  ordered().filter(i => !i.subtask && i.level >= 1 && i.cat === 'done' && isDate(i.resolved) && i.resolved >= from).forEach(i => {
+    const a = featureStart(i);
+    if (a && i.resolved >= a) pts.push({ key: i.key, day: i.resolved, days: workDays(a, i.resolved) }); else unknown++;
+  });
+  pts.sort((x, y) => x.day.localeCompare(y.day) || x.key.localeCompare(y.key));
+  const d = pts.map(x => x.days);
+  return { n: pts.length, unknown, p50: percentile(d, 50), p85: percentile(d, 85), pts };
+}
+// Travail en cours : { n, ages (jours calendaires depuis l'entrée dans la période de travail actuelle ; jamais la création : un ticket
+// sans début lisible n'est pas compté), unknown (tickets sans début lisible), p85 }
 function wipStats() {
   const open = flowWork().filter(i => i.cat === 'indeterminate'), t = d2n(todayS());
-  const ages = open.map(i => cycleStart(i) || i.created).filter(isDate).map(d => t - d2n(d));
-  return { n: open.length, ages, p85: percentile(ages, 85) };
+  const starts = open.map(wipStart), ages = starts.filter(isDate).map(d => t - d2n(d));
+  return { n: open.length, ages, unknown: open.length - ages.length, p85: percentile(ages, 85) };
 }
 // Stabilité de la vélocité : coefficient de variation (écart type ÷ moyenne) des 6 derniers sprints terminés ; null sous 3 sprints
 function velocityStability() {
   const v = fcHistory().slice(-6).map(x => x.pts), mean = v.reduce((a, x) => a + x, 0) / (v.length || 1);
-  if (v.length < 3 || !mean) return null;
+  if (v.length < fluxMinSmall() || !mean) return null;
   return { cv: Math.sqrt(v.reduce((a, x) => a + (x - mean) ** 2, 0) / v.length) / mean, n: v.length };
 }
 

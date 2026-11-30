@@ -70,15 +70,23 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    flux, prévisibilité. Chaque carte donne une valeur, sa tendance, la question
    à laquelle elle sert et deux liens : « Régler » (une cible et un seuil : la
    carte dit alors « Dans la cible », « À surveiller » ou « Hors seuil ») et
-   « Masquer ». Pour l'équipe : débit par sprint, lead time et cycle time
-   (médiane et 85 % des tickets, en jours ouvrés, avec un nuage ticket par
-   ticket), travail en cours, stabilité de la vélocité, engagé contre livré.
+   « Masquer ». Pour l'équipe : débit par sprint (tickets terminés par sprint,
+   Stories, bugs et tâches par défaut ; « Régler » permet de choisir les types
+   comptés, par exemple les sous-tâches), lead time et cycle time
+   (médiane et 85 % des tickets, en jours ouvrés ; « Détail » sur la carte
+   cycle time ouvre le nuage ticket par ticket), flow time des Epics et Features (du premier ticket en cours à la
+   clôture), taille moyenne des tickets (en points, pour voir si le découpage
+   est suffisant), travail en cours, stabilité de la vélocité, engagé contre
+   livré.
    Technique : répartition du travail par type (part des bugs), bugs ouverts
    et leur âge, bugs créés et résolus par sprint, santé du backlog.
    Prévisibilité : écart entre la date prévue et la livraison des releases
    clôturées, part livrée à l'heure. Valeur : hypothèses de Discovery
    tranchées, délai de l'idée à la décision, critères de succès atteints
    d'après les bilans après livraison.
+   Aide : « Comment ça marche ? » (ou « Repères » sur une carte) explique chaque
+   indicateur calculé : ce qu'il mesure, comment le lire, les repères
+   habituels et une cible et un seuil conseillés, pour régler les vôtres.
    Vos propres indicateurs : « + Indicateur » crée un indicateur saisi
    (adoption, usage, satisfaction, incidents, disponibilité, moral de l'équipe…,
    à partir d'un modèle ou libre) avec son unité, sa question de décision, une
@@ -90,8 +98,10 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    délais et indicateurs rattachés ; le tableau « Epics livrées » compare le
    WSJF prévu au dernier relevé de l'indicateur d'impact de chaque Epic.
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
-   insuffisantes » plutôt que d'afficher un chiffre fragile. Fenêtre, statuts
-   de départ et noms de « Bug » se règlent dans Réglages > Pilotage. Ces
+   insuffisantes » plutôt que d'afficher un chiffre fragile. Ces minimums, la
+   fenêtre, les statuts de départ et les noms de « Bug » se règlent dans
+   Réglages > Pilotage (minimums de 2 à 20 tickets, de 2 à 10 sprints,
+   releases ou fiches ; en dessous de 3, la mesure pèse très peu). Ces
    mesures sont collectives : n'en tirez jamais de comparaison entre
    personnes, ni d'objectif de vélocité.
    Synchronisation automatique : onglet Jira, section « Synchronisation

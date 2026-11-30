@@ -168,7 +168,8 @@ function metClean(v) {
   const calc = {};
   if (o(v) && o(v.calc)) Object.keys(v.calc).slice(0, 100).forEach(k => {
     const c = v.calc[k]; if (!o(c)) return;
-    calc[k.slice(0, 64)] = { target: num(c.target), threshold: num(c.threshold), hidden: c.hidden === true };
+    calc[k.slice(0, 64)] = { target: num(c.target), threshold: num(c.threshold), hidden: c.hidden === true,
+      types: (Array.isArray(c.types) ? c.types : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 80)).slice(0, 20) };
   });
   return { items, decisions, calc };
 }
@@ -190,13 +191,14 @@ function metItemClean(x) {
     impact: x.impact === true && type === 'epic' && !!str(sc.key, 64),
     readings: [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-MET_MAX_READ), archived: x.archived === true, created: isDate(x.created) ? x.created : '' };
 }
-// Réglages du pilotage : fenêtre 30 à 365 jours, 20 statuts de départ de 80 caractères au plus, motif de « Bug » (expression régulière valide)
+// Réglages du pilotage : fenêtre 30 à 365 jours, minimums d'affichage (tickets 2 à 20, sprints / releases / fiches 2 à 10), 20 statuts de départ de 80 caractères au plus, motif de « Bug » (expression régulière valide)
 function pilotClean(v) {
   const d = DEFAULT_SETTINGS.pilotage, o = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   const w = num(o.win);
   let re = typeof o.bugRe === 'string' && o.bugRe.trim() ? o.bugRe.trim().slice(0, 200) : d.bugRe;
   try { new RegExp(re, 'i'); } catch { re = d.bugRe; }
-  return { win: w === null ? d.win : Math.min(365, Math.max(30, Math.round(w))),
+  const lim = (x, lo, hi, def) => { const n = num(x); return n === null ? def : Math.min(hi, Math.max(lo, Math.round(n))); };
+  return { win: w === null ? d.win : Math.min(365, Math.max(30, Math.round(w))), minTickets: lim(o.minTickets, 2, 20, d.minTickets), minSmall: lim(o.minSmall, 2, 10, d.minSmall),
     startStatuses: (Array.isArray(o.startStatuses) ? o.startStatuses : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 80)).slice(0, 20), bugRe: re };
 }
 /* Liste « À faire » de l'Accueil : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
