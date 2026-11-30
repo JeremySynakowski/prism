@@ -37,7 +37,7 @@ async function pcHash(part) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon(part)));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-const pcEmpty = () => !Object.keys(S.local).length && !S.milestones.length && !S.discovery.length && !S.refinement.sessions.length && !Object.keys(S.refinement.maps).length && !S.interviews.length && !S.invClosed.length && !S.scrum.plans.length && !S.scrum.reviews.length && !S.metrics.items.length && !S.metrics.decisions.length && !Object.keys(S.metrics.calc).length && !S.todo.items.length && !S.docs.length && !Object.keys(S.analyses).length;
+const pcEmpty = () => !Object.keys(S.local).length && !S.milestones.length && !S.discovery.length && !S.refinement.sessions.length && !Object.keys(S.refinement.maps).length && !S.interviews.length && !S.invClosed.length && !S.scrum.plans.length && !S.scrum.reviews.length && !S.metrics.items.length && !S.metrics.decisions.length && !Object.keys(S.metrics.calc).length && !S.todo.items.length && !S.home.layout && !S.docs.length && !Object.keys(S.analyses).length;
 // En-tête d'abord, « state » en dernier : le serveur lit l'en-tête sans analyser tout le fichier.
 // « exported » : date lue par « Restaurer une sauvegarde », qui accepte aussi ce fichier.
 function pcFile(part, parentRev) {
@@ -162,6 +162,7 @@ function pcDiff(a, b) {
     [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), ['sprint review', 'sprint reviews']],
     [n(byId(obj(a.metrics).items), byId(obj(b.metrics).items)) + n(byId(obj(a.metrics).decisions), byId(obj(b.metrics).decisions)) + n(obj(obj(a.metrics).calc), obj(obj(b.metrics).calc)), ['indicateur ou décision de pilotage différent', 'indicateurs ou décisions de pilotage différents']],
     [n(byId(obj(a.todo).items), byId(obj(b.todo).items)), ['tâche à faire', 'tâches à faire']],
+    [n(obj(a.home), obj(b.home)), ['disposition de l’Accueil différente', 'dispositions de l’Accueil différentes']],
     [n(byId(a.milestones), byId(b.milestones)), ['jalon', 'jalons']],
     [n(byId(a.slices), byId(b.slices)), ['release', 'releases']],
     [n(obj(a.smSteps), obj(b.smSteps)), ['activité aux étapes de story map différentes', 'activités aux étapes de story map différentes']],

@@ -65,6 +65,7 @@ const ICONS = {
   right: '<path d="M2.5 8h11M9.5 4l4 4-4 4"/>',
   go: '<path d="M3.5 8h9M9 4.5 12.5 8 9 11.5"/>',
   left: '<path d="M13.5 8h-11M6.5 4l-4 4 4 4"/>',
+  grip: '<path d="M6 3.5h.01M10 3.5h.01M6 8h.01M10 8h.01M6 12.5h.01M10 12.5h.01" stroke-width="2.6"/>',
   up: '<path d="M8 13.5v-11M4 6.5l4-4 4 4"/>',
   down: '<path d="M8 2.5v11M4 9.5l4 4 4-4"/>',
   ext: '<path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5"/><path d="M11.5 9.5v4h-9v-9h4"/>',
