@@ -24,16 +24,16 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
     const big = 'x'.repeat(200);
     loadState({ version: 2,
       metrics: { items: 'non', decisions: [
-        { id: 'd1', metricId: 'cycle', verdict: 'persist', date: '2026-01-05', note: 'ok' },
-        { id: 'd2', metricId: 'disparu', verdict: 'pivot', date: '2026-01-06', note: '' },
-        { id: 'd3', metricId: 'cycle', verdict: 'nimporte', date: '2026-01-07', note: '' }],
+        { id: 'd1', metric: 'cycle', text: 'ok', date: '2026-01-05', value: 4, review: '' },
+        { id: 'd2', metric: 'disparu', text: 'pivot', date: '2026-01-06', value: null, review: '' },
+        { id: 'd3', metric: 'cycle', text: '  ', date: '2026-01-07' }],
         calc: { cycle: { target: 5, threshold: 8, hidden: false }, lead: { target: 'abc', threshold: null, hidden: 'oui' } } },
       settings: { pilotage: { win: 5000, startStatuses: Array(30).fill(big), bugRe: '(' } } });
     return { m: S.metrics, set: S.settings.pilotage };
   });
   ok('metClean : items non tableau → vide', Array.isArray(bad.m.items) && bad.m.items.length === 0);
-  ok('metClean : décision d’un indicateur inconnu conservée', bad.m.decisions.some(d => d.metricId === 'disparu'));
-  ok('metClean : verdict hors liste rejeté', !bad.m.decisions.some(d => d.id === 'd3') && bad.m.decisions.every(d => ['persist', 'pivot', 'stop'].includes(d.verdict)));
+  ok('metClean : décision d’un indicateur inconnu conservée', bad.m.decisions.some(d => d.metric === 'disparu'));
+  ok('metClean : décision sans texte rejetée', !bad.m.decisions.some(d => d.id === 'd3') && bad.m.decisions.every(d => d.text.trim()));
   ok('metClean : calc numérique contrôlé', bad.m.calc.cycle.target === 5 && bad.m.calc.cycle.threshold === 8 && bad.m.calc.lead.target === null && bad.m.calc.lead.hidden === false);
   ok('pilotClean : fenêtre bornée 30–365', bad.set.win === 365);
   ok('pilotClean : 20 statuts de 80 caractères au plus', bad.set.startStatuses.length === 20 && bad.set.startStatuses.every(s => s.length === 80));
@@ -42,7 +42,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const rt = await p.evaluate(() => {
     loadState({ version: 2 });
     S.metrics.calc.cycle = { target: 4, threshold: 7, hidden: true };
-    S.metrics.decisions.push({ id: 'd9', metricId: 'cycle', verdict: 'stop', date: '2026-02-02', note: 'arrêt' });
+    S.metrics.decisions.push({ id: 'd9', metric: 'cycle', text: 'arrêt', date: '2026-02-02', value: 3, review: '' });
     S.settings.pilotage.win = 60;
     const part = JSON.parse(JSON.stringify(pcPart()));
     const keep = { empty: pcEmpty() };

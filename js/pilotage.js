@@ -209,7 +209,7 @@ const metSeg = () => { try { const v = localStorage.getItem('opo-pilot-seg'); re
 function metSegSet(id, focus) {
   if (!MET_SEGS.some(x => x[0] === id)) return;
   try { localStorage.setItem('opo-pilot-seg', id); } catch { /* stockage indisponible : le segment n'est pas mémorisé */ }
-  MET_UI.edit = null; MET_UI.read = null; render();
+  MET_UI.edit = null; MET_UI.read = null; MET_UI.dec = null; render();
   if (focus) { const t = $('#met-seg-' + id); if (t) t.focus(); }
 }
 const metUnit = c => ({ 'jours ouvrés': ' j', jours: ' j', '%': ' %', points: ' pts' }[c.unit] || '');
@@ -250,7 +250,7 @@ function metCardHTML(c) {
   return `<article class="met-card ${c.state}" id="met-${id}">
     <header><h4>${esc(c.label)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}<span class="met-tools">${metQBtn(c.id, c.question)}${menu}</span></header>
     ${metQText(c.id, c.question)}${body}${target}
-    ${c.id === 'cycle' && c.res ? '<footer><button type="button" class="link" data-act="met-detail" data-id="cycle" aria-haspopup="dialog">Détail</button></footer>' : ''}${form}</article>`;
+    ${metDecCardHTML(c)}${c.id === 'cycle' && c.res ? '<footer><button type="button" class="link" data-act="met-detail" data-id="cycle" aria-haspopup="dialog">Détail</button></footer>' : ''}${form}</article>`;
 }
 // Question de décision : derrière une icône « ? » (infobulle et libellé accessible), dépliable pour la lire en entier
 const metQBtn = (id, q) => q ? `<button type="button" class="met-qbtn" data-act="met-q" aria-expanded="false" aria-controls="met-q-${esc(id)}" aria-label="${esc('Pour décider : ' + q)}" title="${esc('Pour décider : ' + q)}">?</button>` : '';
@@ -470,7 +470,7 @@ function viewPilotage() {
   const seg = metSeg(), all = metAllCards(), hidden = seg === 'tools' ? [] : MET_CALC.filter(m => metSetting(m.id).hidden && (seg === 'syn' || m.persp === seg));
   const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
   const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
-  const panel = seg === 'syn' ? metSynthHTML(all) : seg === 'tools' ? metCompareHTML() + metImpactHTML() : metZoneHTML(MET_PERSP.find(x => x[0] === seg), all[seg]);
+  const panel = seg === 'syn' ? metSynthHTML(all) : seg === 'tools' ? metCompareHTML() + metImpactHTML() + metJournalHTML() : metZoneHTML(MET_PERSP.find(x => x[0] === seg), all[seg]);
   return `${head}<div id="pilot">${metSegsHTML(all, seg)}${note}
     <div id="met-panel" role="tabpanel" aria-labelledby="met-seg-${seg}" tabindex="0">${back}${panel}${seg === 'tools' ? '' : metArchivedHTML(seg === 'syn' ? '' : seg)}</div></div>`;
 }
