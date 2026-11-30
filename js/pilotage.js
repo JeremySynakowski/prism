@@ -68,7 +68,7 @@ const MET_CALC = [
   { id: 'wip-age', persp: 'team', label: 'Âge du travail en cours', unit: 'jours', dir: 'down', question: 'Des tickets traînent-ils en cours ?',
     compute() {
       const w = wipStats(); if (w.ages.length < fluxMinSmall()) return null;
-      return { value: w.p85 + ' j', num: w.p85, series: null, sub: `85 % des tickets en cours ont moins de ${w.p85} j · ${plural(w.ages.length, 'ticket')}` };
+      return { value: w.p85 + ' j', num: w.p85, series: null, sub: `85 % des tickets en cours ont moins de ${w.p85} j depuis leur passage en cours · ${plural(w.ages.length, 'ticket')}${w.unknown ? ` (${plural(w.unknown, 'autre sans début lisible : historique pas encore lu', 'autres sans début lisible : historique pas encore lu')})` : ''}` };
     } },
   { id: 'vel-stab', persp: 'team', label: 'Stabilité de la vélocité', unit: '%', dir: 'down', question: 'Peut-on s’appuyer sur la vélocité pour annoncer des dates ?',
     compute() {

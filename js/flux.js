@@ -120,11 +120,20 @@ function flowStats(win, scope) {
   const lead = sum(pts(leadDays)), cycle = sum(pts(cycleDays));
   return { n: items.length, lead, cycle: { ...cycle, excluded: items.length - cycle.pts.length } };
 }
-// Travail en cours : { n, ages (jours calendaires depuis le début du travail, sinon la création), p85 }
+// Jour où le ticket est entré dans sa période de travail actuelle : début de la dernière série d'entrées « en cours » de l'historique
+// (un ticket remis à faire puis repris repart de la reprise) ; '' si l'historique n'en montre aucune
+function wipStart(i) {
+  const names = ((S.settings.pilotage || {}).startStatuses || []).filter(Boolean), h = Array.isArray(i.hist) ? i.hist : [];
+  const on = x => names.length ? names.includes(x[2]) : x[1] === 'indeterminate';
+  let k = h.length; while (k > 0 && on(h[k - 1])) k--;
+  return k < h.length ? h[k][0] : '';
+}
+// Travail en cours : { n, ages (jours calendaires depuis l'entrée dans la période de travail actuelle ; jamais la création : un ticket
+// sans début lisible n'est pas compté), unknown (tickets sans début lisible), p85 }
 function wipStats() {
   const open = flowWork().filter(i => i.cat === 'indeterminate'), t = d2n(todayS());
-  const ages = open.map(i => cycleStart(i) || i.created).filter(isDate).map(d => t - d2n(d));
-  return { n: open.length, ages, p85: percentile(ages, 85) };
+  const starts = open.map(wipStart), ages = starts.filter(isDate).map(d => t - d2n(d));
+  return { n: open.length, ages, unknown: open.length - ages.length, p85: percentile(ages, 85) };
 }
 // Stabilité de la vélocité : coefficient de variation (écart type ÷ moyenne) des 6 derniers sprints terminés ; null sous 3 sprints
 function velocityStability() {

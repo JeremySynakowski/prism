@@ -51,8 +51,10 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const rel = await p.evaluate(() => { const id = S.slices[0].id; S.local['E-1'] = { release: id }; invalidateModel(); return flowIssues(90, { type: 'release', key: id }).map(i => i.key).sort().join(','); });
   ok('Périmètre release : les stories suivent leur Epic rattachée', rel === 'T-a,T-b,T-c', rel);
   await seed();
-  const wip = await p.evaluate(() => { const w = wipStats(); return { n: w.n, ages: w.ages.slice().sort((a, c) => a - c), p85: w.p85 }; });
-  ok('wipStats : tickets en cours, âge en jours depuis le début du travail (sinon la création)', wip.n === 2 && JSON.stringify(wip.ages) === '[5,9]' && wip.p85 === 9, JSON.stringify(wip));
+  const wip = await p.evaluate(() => { const w = wipStats(); return { n: w.n, ages: w.ages.slice().sort((a, c) => a - c), p85: w.p85, unknown: w.unknown }; });
+  ok('wipStats : âge depuis l’entrée en cours ; sans historique lisible, le ticket n’est pas compté (jamais la création)', wip.n === 2 && JSON.stringify(wip.ages) === '[9]' && wip.p85 === 9 && wip.unknown === 1, JSON.stringify(wip));
+  const back = await p.evaluate(() => { const i = S.issues['T-wip']; i.hist = [['2026-10-02', 'indeterminate', 'En cours'], ['2026-10-10', 'new', 'À faire'], ['2026-11-04', 'indeterminate', 'En cours']]; invalidateModel(); return wipStats().ages.join(','); });
+  ok('wipStats : ticket remis à faire puis repris aujourd’hui = 0 jour, pas la première entrée en cours', back === '0', back);
   const vs = await p.evaluate(() => {
     const sp = (n, k, pts) => { S.issues['V-' + n] = { key: 'V-' + n, level: 0, subtask: false, cat: 'done', status: 'Terminé', sp: pts, resolved: '', sprints: [{ name: 'S' + n, state: 'closed', start: `2026-0${n}-01`, end: `2026-0${n}-14` }] }; S.order.push('V-' + n); };
     sp(1, 0, 10); invalidateModel(); const one = velocityStability();
