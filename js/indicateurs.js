@@ -269,7 +269,7 @@ function metCompareHTML() {
 }
 // Epics / Features livrées : la priorité prévue (WSJF, plus haut = plus prioritaire) face au dernier relevé de leur indicateur d'impact.
 // Tout est calculé à l'affichage, rien n'est stocké. Lecture : tiers du classement WSJF des Epics livrées notées (3 au moins) ;
-// « Pari gagné » = très prioritaire et dans la cible, « À revoir » = très prioritaire et hors seuil, « Meilleure que prévu » = peu prioritaire et dans la cible.
+// « Pari gagné » = très prioritaire et dans la cible, « À revoir » = très prioritaire et hors seuil, « Meilleure que prévu » = peu prioritaire et dans la cible, « Pas encore tranché : cible non atteinte » = résultat à surveiller (entre la cible et le seuil), « Sans écart notable » = le reste.
 const metOrd = r => r === 1 ? '1er' : r + 'e';
 function metImpactModel() {
   const done = metBigItems().filter(relItemDone);
@@ -284,6 +284,7 @@ function metImpactModel() {
     else if (card.state === 'ok' && tier === 'top') read = { k: 'win', txt: 'Pari gagné', cls: 'ok', hint: '' };
     else if (card.state === 'bad' && tier === 'top') read = { k: 'rev', txt: 'À revoir : très prioritaire, peu d’effet', cls: 'bad', hint: '' };
     else if (card.state === 'ok' && tier === 'low') read = { k: 'up', txt: 'Meilleure que prévu', cls: 'ok', hint: '' };
+    else if (card.state === 'warn' && tier) read = { k: 'flat', txt: 'Pas encore tranché : cible non atteinte', cls: 'na', hint: '' };
     else if (card.state && tier) read = { k: 'flat', txt: 'Sans écart notable', cls: 'na', hint: '' };
     else read = { k: 'none', txt: 'Pas de lecture', cls: 'na', hint: !card.state ? 'Fixez une cible à l’indicateur' : w === null ? 'Epic non notée en WSJF' : 'Il faut 3 Epics livrées notées' };
     return { i, w, imp, card, rank, tier, read };
