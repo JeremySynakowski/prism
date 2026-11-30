@@ -90,8 +90,10 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    délais et indicateurs rattachés ; le tableau « Epics livrées » compare le
    WSJF prévu au dernier relevé de l'indicateur d'impact de chaque Epic.
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
-   insuffisantes » plutôt que d'afficher un chiffre fragile. Fenêtre, statuts
-   de départ et noms de « Bug » se règlent dans Réglages > Pilotage. Ces
+   insuffisantes » plutôt que d'afficher un chiffre fragile. Ces minimums, la
+   fenêtre, les statuts de départ et les noms de « Bug » se règlent dans
+   Réglages > Pilotage (minimums de 2 à 20 tickets, de 2 à 10 sprints,
+   releases ou fiches ; en dessous de 3, la mesure pèse très peu). Ces
    mesures sont collectives : n'en tirez jamais de comparaison entre
    personnes, ni d'objectif de vélocité.
    Synchronisation automatique : onglet Jira, section « Synchronisation

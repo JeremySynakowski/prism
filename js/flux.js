@@ -92,7 +92,9 @@ async function histSync() {
 }
 
 /* ---------------- Mesures de flux (calculées sur les tickets lus, rien n'est stocké) ---------------- */
-const FLUX_MIN = 5, FLUX_MIN_SCOPE = 3;   // tickets au moins pour afficher un indicateur (dans un périmètre Epic ou release : 3)
+// Minimums pour afficher un indicateur (Réglages > Pilotage, `minTickets` : 5 par défaut ; `minSmall` : 3 par défaut, pour les sprints, releases,
+// fiches et les tickets d'un périmètre Epic ou release). Jamais sous 2 : pilotClean (stockage.js) borne les deux.
+const fluxMin = () => S.settings.pilotage.minTickets, fluxMinSmall = () => S.settings.pilotage.minSmall;
 
 // Percentile au rang le plus proche (p de 0 à 100) ; null sans valeur
 function percentile(values, p) {
@@ -112,7 +114,7 @@ function flowIssues(win, scope) {
 // { n, lead: { p50, p85, pts }, cycle: { p50, p85, pts, excluded } } ; pts : [{ key, day (résolution), days }] ; null sous le seuil
 function flowStats(win, scope) {
   const items = flowIssues(win, scope);
-  if (items.length < (scope ? FLUX_MIN_SCOPE : FLUX_MIN)) return null;
+  if (items.length < (scope ? fluxMinSmall() : fluxMin())) return null;
   const pts = f => items.map(i => ({ key: i.key, day: i.resolved, days: f(i) })).filter(x => x.days !== null);
   const sum = l => ({ p50: percentile(l.map(x => x.days), 50), p85: percentile(l.map(x => x.days), 85), pts: l });
   const lead = sum(pts(leadDays)), cycle = sum(pts(cycleDays));
@@ -127,7 +129,7 @@ function wipStats() {
 // Stabilité de la vélocité : coefficient de variation (écart type ÷ moyenne) des 6 derniers sprints terminés ; null sous 3 sprints
 function velocityStability() {
   const v = fcHistory().slice(-6).map(x => x.pts), mean = v.reduce((a, x) => a + x, 0) / (v.length || 1);
-  if (v.length < 3 || !mean) return null;
+  if (v.length < fluxMinSmall() || !mean) return null;
   return { cv: Math.sqrt(v.reduce((a, x) => a + (x - mean) ** 2, 0) / v.length) / mean, n: v.length };
 }
 

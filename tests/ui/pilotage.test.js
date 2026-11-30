@@ -148,6 +148,17 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Statut de départ choisi : enregistré, le début du cycle time change', JSON.stringify(sr.st) === '["En revue"]' && sr.start === '2026-10-07' && sr.pts === 1, JSON.stringify(sr));
   await p.uncheck('#pilot-settings [data-pilst="En revue"]');
   ok('Statut de départ retiré : retour à la première entrée en cours', await p.evaluate(() => S.settings.pilotage.startStatuses.length === 0 && cycleStart(S.issues['T-a']) === '2026-10-05'));
+  // Minimums d'affichage réglables : 5 / 3 par défaut, bornés, appliqués aux indicateurs
+  ok('Minimums : valeurs par défaut 5 et 3, listes dans les Réglages', await p.evaluate(() => S.settings.pilotage.minTickets === 5 && S.settings.pilotage.minSmall === 3) && await p.locator('#pil-mt').count() === 1 && await p.locator('#pil-ms').count() === 1);
+  const mc = await p.evaluate(() => ['x', 0, 1, 99, 4.6, '7'].map(v => { const c = pilotClean({ minTickets: v, minSmall: v }); return [c.minTickets, c.minSmall]; }).concat([[pilotClean(null).minTickets, pilotClean({}).minSmall]]));
+  ok('pilotClean : minimums bornés (tickets 2–20, sprints 2–10), défauts si absents ou illisibles', JSON.stringify(mc) === '[[5,3],[2,2],[2,2],[20,10],[5,5],[7,7],[5,3]]', JSON.stringify(mc));
+  await p.selectOption('#pil-mt', '9');
+  ok('Minimum de tickets à 9 : enregistré, flowStats passe sous le seuil (8 tickets)', await p.evaluate(() => S.settings.pilotage.minTickets === 9 && flowStats(90) === null));
+  await p.selectOption('#pil-mt', '8');
+  ok('Minimum de tickets à 8 : flowStats revient', await p.evaluate(() => flowStats(90) !== null));
+  await p.selectOption('#pil-mt', '5'); await p.selectOption('#pil-ms', '2');
+  ok('Minimum de sprints à 2 : enregistré', await p.evaluate(() => S.settings.pilotage.minSmall === 2));
+  await p.selectOption('#pil-ms', '3');
   await p.selectOption('#pil-win', '30');
   ok('Fenêtre à 30 jours : enregistrée, utilisée par les indicateurs', await p.evaluate(() => S.settings.pilotage.win === 30 && flowIssues(S.settings.pilotage.win).length === 8));
   await p.evaluate(() => go('pilot'));

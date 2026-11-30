@@ -41,7 +41,7 @@ function metClosedSprints() {
 const metDelay = (key, label) => c => {
   const f = flowStats(c.win); if (!f) return null;
   const d = f[key], n = d.pts.length;
-  if (n < FLUX_MIN) return null;   // le seuil porte sur les tickets mesurés (le cycle time exige un début de travail lu)
+  if (n < fluxMin()) return null;   // le seuil porte sur les tickets mesurés (le cycle time exige un début de travail lu)
   return { value: d.p50 + ' j', num: d.p50, series: metWeekly(d.pts),
     sub: `85 % en ${d.p85} j · ${plural(n, 'ticket')} sur ${c.win} jours${key === 'cycle' && d.excluded ? ` · ${d.excluded} sans début lu` : ''}` };
 };
@@ -54,7 +54,7 @@ function metRelGaps() {
 const MET_CALC = [
   { id: 'throughput', persp: 'team', label: 'Débit par sprint', unit: 'tickets', dir: 'up', question: 'Quel volume le rythme de l’équipe permet-il de prévoir ?',
     compute() {
-      const l = metClosedSprints(); if (l.length < 3) return null;
+      const l = metClosedSprints(); if (l.length < fluxMinSmall()) return null;
       const avg = l.reduce((a, x) => a + x.tickets, 0) / l.length, pts = l.reduce((a, x) => a + x.pts, 0) / l.length;
       return { value: metFr(avg) + ' / sprint', num: avg, series: l.map(x => x.tickets), sub: `${metFr(pts)} points en moyenne · ${l.length} derniers sprints` };
     } },
@@ -67,7 +67,7 @@ const MET_CALC = [
     } },
   { id: 'wip-age', persp: 'team', label: 'Âge du travail en cours', unit: 'jours', dir: 'down', question: 'Des tickets traînent-ils en cours ?',
     compute() {
-      const w = wipStats(); if (w.ages.length < FLUX_MIN_SCOPE) return null;
+      const w = wipStats(); if (w.ages.length < fluxMinSmall()) return null;
       return { value: w.p85 + ' j', num: w.p85, series: null, sub: `85 % des tickets en cours ont moins de ${w.p85} j · ${plural(w.ages.length, 'ticket')}` };
     } },
   { id: 'vel-stab', persp: 'team', label: 'Stabilité de la vélocité', unit: '%', dir: 'down', question: 'Peut-on s’appuyer sur la vélocité pour annoncer des dates ?',
@@ -83,13 +83,13 @@ const MET_CALC = [
         if (p.committed && p.committed.items.length && s && s.state === 'closed') r.push({ end: s.end, pct: Math.round(sprFigures(s).comDone / p.committed.items.length * 100) });
       });
       r.sort((a, b) => a.end.localeCompare(b.end)); const l = r.slice(-6);
-      if (l.length < 3) return null;
+      if (l.length < fluxMinSmall()) return null;
       const avg = l.reduce((a, x) => a + x.pct, 0) / l.length;
       return { value: Math.round(avg) + ' %', num: avg, series: l.map(x => x.pct), sub: `engagements terminés en fin de sprint · ${l.length} derniers sprints` };
     } },
   { id: 'mix', persp: 'tech', label: 'Répartition du travail', unit: '%', dir: 'down', question: 'L’équipe passe-t-elle trop de temps à corriger plutôt qu’à construire ?',
     compute(c) {
-      const l = flowIssues(c.win); if (l.length < FLUX_MIN) return null;
+      const l = flowIssues(c.win); if (l.length < fluxMin()) return null;
       const by = new Map(); l.forEach(i => by.set(i.type || '?', (by.get(i.type || '?') || 0) + 1));
       const rows = [...by].map(([type, n]) => ({ type, n, raw: n / l.length * 100 })).sort((a, b) => b.n - a.n || a.type.localeCompare(b.type, 'fr'));
       rows.forEach(r => { r.pct = Math.floor(r.raw); });
@@ -108,7 +108,7 @@ const MET_CALC = [
   { id: 'bugs-flow', persp: 'tech', label: 'Bugs créés et résolus', unit: 'tickets', dir: 'down', question: 'Corrige-t-on les bugs plus vite qu’il n’en arrive ?',
     compute() {
       const idx = [...sprintIndex().values()].filter(s => s.state === 'closed' && isDate(s.start) && isDate(s.end)).sort((a, b) => a.end.localeCompare(b.end)).slice(-6);
-      if (idx.length < 3) return null;
+      if (idx.length < fluxMinSmall()) return null;
       const bugs = flowWork().filter(isBug), within = (d, s) => isDate(d) && d >= s.start && d <= s.end;
       const rows = idx.map(s => ({ c: bugs.filter(b => within(b.created, s)).length, r: bugs.filter(b => within(b.resolved, s)).length }));
       const net = rows.map(x => x.c - x.r), avg = net.reduce((a, x) => a + x, 0) / net.length;
@@ -122,11 +122,11 @@ const MET_CALC = [
       return { value: String(n), num: n, series: null, sub: `ticket${n > 1 ? 's' : ''} à corriger sur ${t} (règles de l’onglet Réglages)` };
     } },
   { id: 'date-gap', persp: 'predict', label: 'Écart de date des releases', unit: 'jours ouvrés', dir: 'down', question: 'Les dates annoncées aux parties prenantes sont-elles tenables ?',
-    compute() { const g = metRelGaps(); if (g.length < 3) return null;
+    compute() { const g = metRelGaps(); if (g.length < fluxMinSmall()) return null;
       const med = percentile(g.map(x => x.k), 50);
       return { value: (med > 0 ? '+' : '') + med + ' j', num: med, series: g.map(x => x.k), sub: `écart médian en jours ouvrés, positif : en retard · ${g.length} releases livrées` }; } },
   { id: 'on-time', persp: 'predict', label: 'Releases livrées à l’heure', unit: '%', dir: 'up', question: 'Peut-on s’engager sur une date de release ?',
-    compute() { const g = metRelGaps(); if (g.length < 3) return null;
+    compute() { const g = metRelGaps(); if (g.length < fluxMinSmall()) return null;
       const n = g.filter(x => x.k <= 0).length, pct = Math.round(n / g.length * 100);
       return { value: pct + ' %', num: pct, series: null, sub: `${n} sur ${g.length} releases livrées à la date prévue ou avant` }; } },
   { id: 'hyp-verdicts', persp: 'value', label: 'Hypothèses tranchées', unit: 'hypothèses', dir: 'up', question: 'Apprend-on assez vite ce qui marche avant de construire ?',
@@ -146,14 +146,14 @@ const MET_CALC = [
         const ds = discDecs(f).filter(d => (d.status === 'valid' || d.status === 'drop') && isDate(d.date)).map(d => d.date).sort(), a = day(f.created);
         return ds.length && ds[0] >= a ? { at: ds[0], k: workDays(a, ds[0]) } : null;
       }).filter(Boolean).sort((x, y) => x.at.localeCompare(y.at));
-      if (rows.length < FLUX_MIN_SCOPE) return null;
+      if (rows.length < fluxMinSmall()) return null;
       const med = percentile(rows.map(x => x.k), 50);
       return { value: med + ' j', num: med, series: rows.map(x => x.k), sub: `médiane en jours ouvrés, de la création de la fiche à sa décision · ${rows.length} fiches` };
     } },
   { id: 'reviews', persp: 'value', label: 'Critères de succès atteints', unit: '%', dir: 'up', question: 'Les livraisons ont-elles l’effet voulu ?',
     compute() {
       const rows = (S.discovery || []).filter(f => f && typeof f === 'object').flatMap(f => discRev(f)).filter(r => r.verdict);
-      if (rows.length < FLUX_MIN_SCOPE) return null;
+      if (rows.length < fluxMinSmall()) return null;
       const n = v => rows.filter(r => r.verdict === v).length, met = n('met'), part = n('partial'), miss = n('missed'), pct = Math.round(met / rows.length * 100);
       return { value: pct + ' %', num: pct, series: null,
         sub: `${met} ${met > 1 ? 'atteints' : 'atteint'} · ${part} ${part > 1 ? 'partiels' : 'partiel'} · ${miss} ${miss > 1 ? 'non atteints' : 'non atteint'} · ${plural(rows.length, 'critère jugé', 'critères jugés')}` };
@@ -207,7 +207,7 @@ function metCardHTML(c) {
 // Nuage du cycle time : un point par ticket terminé (date de fin, durée), médiane et 85e percentile ; tableau équivalent dessous
 function metScatterHTML() {
   const win = S.settings.pilotage.win, f = flowStats(win);
-  if (!f || f.cycle.pts.length < FLUX_MIN) return '';
+  if (!f || f.cycle.pts.length < fluxMin()) return '';
   const c = f.cycle, from = addDays(todayS(), -win), W = 640, H = 200, L = 34, R = 12, T = 10, B = 24, maxY = Math.max(...c.pts.map(x => x.days), c.p85) + 1;
   const x = d => L + Math.max(0, d2n(d) - d2n(from)) / win * (W - L - R), y = v => H - B - v / maxY * (H - T - B), n1 = v => v.toFixed(1);
   const ticks = [...new Set([0, Math.round(maxY / 2), Math.floor(maxY)])];
@@ -259,7 +259,7 @@ function viewPilotage() {
   const hidden = MET_CALC.filter(m => metSetting(m.id).hidden);
   const note = Object.keys(S.issues).length ? '' : '<p class="muted met-note">Backlog Jira pas encore lu : les mesures de flux se calculeront après la première lecture (onglet Jira).</p>';
   const back = hidden.length ? `<p class="muted met-hidden">${plural(hidden.length, 'carte masquée', 'cartes masquées')} : ${hidden.map(m => `<button type="button" class="link" data-act="met-unhide" data-id="${esc(m.id)}">Rétablir « ${esc(m.label)} »</button>`).join(' · ')}</p>` : '';
-  return `${head}<div id="pilot">${note}${MET_PERSP.map(metZoneHTML).join('')}${metCompareHTML()}${metImpactHTML()}${back}${metArchivedHTML()}${metCsvHTML()}</div>`;
+  return `${head}<div id="pilot">${note}${back}${MET_PERSP.map(metZoneHTML).join('')}${metCompareHTML()}${metImpactHTML()}${metArchivedHTML()}${metCsvHTML()}</div>`;
 }
 /* Actions (appelées par ACT, app.js) */
 function metSet(id, patch) { S.metrics.calc[id] = { ...metSetting(id), ...patch }; save(); render(); }
@@ -281,16 +281,21 @@ function pilStatuses() {
   Object.values(S.issues).forEach(i => { if (i.subtask || (i.level || 0) !== 0) return; if (i.status) set.add(i.status); (Array.isArray(i.hist) ? i.hist : []).forEach(h => h[2] && set.add(h[2])); });
   return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
 }
+const pilOpts = (a, b, cur) => Array.from({ length: b - a + 1 }, (_, k) => a + k).map(n => `<option value="${n}"${n === cur ? ' selected' : ''}>${n}</option>`).join('');
 function pilotSettingsHTML() {
   const c = S.settings.pilotage, wins = [...new Set([30, 60, 90, 180, 365, c.win])].sort((a, b) => a - b), names = pilStatuses();
   return `<section class="panel" id="pilot-settings">
     <h2>Pilotage</h2>
-    <p class="sub">Réglages de l’onglet Pilotage : fenêtre des mesures de flux, types « Bug » et début du travail pour le cycle time.</p>
+    <p class="sub">Réglages de l’onglet Pilotage : fenêtre des mesures de flux, minimums d’affichage, types « Bug » et début du travail pour le cycle time.</p>
     <div class="grid3">
       <div><label class="f" for="pil-win">Fenêtre des indicateurs de flux</label>
         <select id="pil-win" class="f-input" data-pil="win">${wins.map(w => `<option value="${w}"${w === c.win ? ' selected' : ''}>${w} derniers jours</option>`).join('')}</select></div>
       <div><label class="f" for="pil-bug">Types « Bug » (noms séparés par |)</label>
         <input id="pil-bug" class="f-input" data-pil="bugRe" value="${esc(c.bugRe)}"><p class="muted">Utile si votre Jira est en français : bug|anomalie|défaut|incident.</p></div>
+      <div><label class="f" for="pil-mt">Minimum de tickets pour afficher une mesure</label>
+        <select id="pil-mt" class="f-input" data-pil="minTickets">${pilOpts(2, 20, c.minTickets)}</select><p class="muted">Lead time, cycle time, répartition du travail. Par défaut 5 ; en dessous de 3, la médiane et le 85e percentile pèsent très peu.</p></div>
+      <div><label class="f" for="pil-ms">Minimum de sprints, releases ou fiches</label>
+        <select id="pil-ms" class="f-input" data-pil="minSmall">${pilOpts(2, 10, c.minSmall)}</select><p class="muted">Débit, engagé contre livré, écart de date, Discovery, âge du travail en cours. Par défaut 3.</p></div>
       <div><fieldset class="pil-fs"><legend class="f">Statuts de départ du cycle time (facultatif)</legend>
         ${names.length ? names.map(n => `<label class="chk"><input type="checkbox" data-pilst="${esc(n)}"${c.startStatuses.includes(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('') : '<p class="muted">Les statuts apparaissent après la lecture de Jira.</p>'}
         <p class="muted">Sans choix, le travail commence à la première entrée d’un statut « en cours » dans Jira.</p></fieldset></div>
@@ -299,6 +304,7 @@ function pilotSettingsHTML() {
 function pilChange(el) {
   const d = el.dataset, cur = S.settings.pilotage;
   if (d.pil === 'win') S.settings.pilotage = pilotClean({ ...cur, win: +el.value });
+  else if (d.pil === 'minTickets' || d.pil === 'minSmall') S.settings.pilotage = pilotClean({ ...cur, [d.pil]: +el.value });
   else if (d.pil === 'bugRe') {
     try { new RegExp(el.value, 'i'); } catch { toast('Motif invalide : saisissez des noms séparés par |, par exemple bug|anomalie', 'err'); render(); return; }
     S.settings.pilotage = pilotClean({ ...cur, bugRe: el.value });
