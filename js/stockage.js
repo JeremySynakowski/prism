@@ -116,6 +116,7 @@ function ivcClean(v) {
 // Arbre d'opportunités : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
 // Tableau plat de { id, kind: 'opp' (problème à résoudre) | 'idea', parent, text, interviews, fiches, order, created } :
 // un problème a pour parent null ou un autre problème de premier niveau (un seul niveau de sous-problème), une idée un problème (null = « sans problème », jamais perdue) ;
+// `outcome.metric` : chaîne de 80 caractères au plus (id d'indicateur de Pilotage, conservé même si l'indicateur a disparu) ;
 // `interviews` : identifiants d'entretiens (S.interviews, chaînes sans doublon) qui étayent un problème (ignorés sur une idée, et si l'entretien a disparu) ; `fiches` : identifiants de fiches Discovery (les tests de l'idée), une fiche dans une seule idée ; un identifiant de fiche disparue est ignoré à l'affichage.
 function oppClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), t = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 300) : '', ids = x => [...new Set((Array.isArray(x) ? x : []).filter(i => typeof i === 'string' && i).map(i => i.slice(0, 80)))].slice(0, 200);
@@ -138,7 +139,7 @@ function oppClean(v) {
   const groups = {}; nodes.forEach(n => { (groups[n.kind + '|' + (n.parent || '')] = groups[n.kind + '|' + (n.parent || '')] || []).push(n); });
   Object.values(groups).forEach(g => g.sort((a, b) => a.order - b.order).forEach((n, i) => { n.order = i; }));
   const oc = o(v) && o(v.outcome) ? v.outcome : {};
-  return { outcome: { text: t(oc.text), metric: t(oc.metric) }, nodes };
+  return { outcome: { text: t(oc.text), metric: typeof oc.metric === 'string' ? oc.metric.trim().slice(0, 80) : '' }, nodes };
 }
 // Entretiens : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés)
 function itwClean(v) {

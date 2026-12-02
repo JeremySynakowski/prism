@@ -1235,6 +1235,18 @@ PLAN D'EXPLORATION (menu Discovery)
   bas du plan : tapez, Entrée pour valider (la saisie reste ouverte
   pour en ajouter un autre), Échap pour annuler. Le texte tapé n'est
   jamais perdu si vous cliquez ailleurs.
+- INDICATEUR DE L'OBJECTIF (facultatif) : sous l'objectif, « + Suivre
+  avec un indicateur de Pilotage » ouvre une liste : « Aucun », puis les
+  indicateurs calculés classés par perspective (Prévisibilité, Équipe,
+  Technique, Valeur) et vos indicateurs saisis. Une fois choisi, le plan
+  affiche son nom, sa valeur actuelle, sa tendance, sa cible et son
+  seuil s'ils sont réglés (« Données insuffisantes » quand l'échantillon
+  est trop petit, comme dans Pilotage). « Voir dans Pilotage » ouvre
+  l'onglet sur la bonne perspective, « Changer » choisit un autre
+  indicateur, « Délier » retire le lien. Si l'indicateur est supprimé ou
+  archivé, Prism l'indique (« introuvable ») mais garde le lien : il
+  réapparaît si vous restaurez l'indicateur. Mesures de l'équipe, jamais
+  par personne ; rien n'est envoyé à Jira ni à l'IA.
 - Le bouton ⋯ de chaque ligne ouvre un menu : Renommer, Ajouter une
   idée ou un sous-problème, Monter, Descendre, Déplacer sous…, Supprimer
   (après confirmation). Un problème qui a encore des idées ou des
