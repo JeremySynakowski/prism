@@ -604,7 +604,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
     await p.click('#view .page-head-top > [data-act="opp-help"]');
     await p.waitForSelector('#opp-help');
     const tabs = await p.$$eval('#opp-help [role="tab"]', bs => bs.map(x => x.textContent.trim()));
-    ok(`Aide du plan (${withGoal ? 'avec' : 'sans'} objectif) : parcours en 7 étapes + gestes du quotidien`, tabs.length === 8 && tabs[1].startsWith('1.') && tabs[6].startsWith('6.'), tabs.join(' | '));
+    ok(`Aide du plan (${withGoal ? 'avec' : 'sans'} objectif) : parcours en 7 étapes dont le fil rouge + gestes du quotidien`, tabs.length === 9 && tabs[1].startsWith('1.') && tabs[6].startsWith('6.') && tabs[7] === '7. Suivre le fil rouge', tabs.join(' | '));
     if (withGoal) {
       await p.locator('#opp-help [role="tab"]', { hasText: '5. Tester' }).click();
       ok('Aide du plan : l’étape Tests explique « + Test »', (await txt('#opp-help [role="tabpanel"]:not([hidden])')).includes('Nouvelle fiche'));
