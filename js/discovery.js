@@ -20,7 +20,7 @@ const DISC_TEXT = [
   ['persona', 'Persona', 'Pour qui ? ex. Client particulier, achat ponctuel'],
   ['outcome', 'Résultat visé', 'Quel changement mesurable attendez-vous ?'],
   ['solution', 'Solution retenue', 'La piste choisie pour répondre au problème'],
-  ['outOfScope', 'Hors périmètre (un point par ligne)', 'Ce que cette opportunité ne traite pas'],
+  ['outOfScope', 'Hors périmètre (un point par ligne)', 'Ce que cette idée ne traite pas'],
   ['success', 'Critères de succès (un par ligne)', 'Définis à l’avance : ex. Taux d’abandon < 20 %'],
   // Capacités de la solution, formulées avec un acteur et une action : c'est ce que le découpage INVEST
   // (y compris le moteur local, sans IA) transforme en User Stories
@@ -28,13 +28,13 @@ const DISC_TEXT = [
 ];
 // Infobulle de chaque champ de la fiche : la question à se poser, en une phrase
 const DISC_FIELD_TIPS = {
-  title: 'En quelques mots, quelle opportunité cette fiche explore-t-elle ?',
+  title: 'Ce que vous voulez vérifier, en quelques mots.',
   status: 'Où en est la décision : à explorer, en test, validée (on construit) ou abandonnée (on garde ce qu’on a appris) ?',
   name: 'Comment appeler ce test, pour le retrouver dans l’onglet Expériences ?',
   end: 'Quand rendrez-vous le verdict ? Passé cette date sans verdict, Prism vous le signale.',
   owner: 'Qui mène ce test ?',
   start: 'Quand le test a-t-il commencé ? Il apparaît alors « En cours » dans l’onglet Expériences.',
-  text: 'Quelle croyance doit être vraie pour que l’opportunité vaille la peine ? Une seule affirmation, précise et réfutable.',
+  text: 'Quelle croyance doit être vraie pour que l’idée vaille la peine ? Une seule affirmation, précise et réfutable.',
   method: 'Quelle expérience, la plus simple et la moins chère possible, permettra de vérifier l’hypothèse ?',
   metric: 'Quel chiffre relèverez-vous pendant le test ?',
   criterion: 'Quel résultat chiffré, fixé avant de lancer le test, vous fera dire que vous aviez raison ?',
@@ -50,7 +50,7 @@ const DISC_FIELD_TIPS = {
   outcome: 'Quel changement mesurable attendez-vous, chez les utilisateurs ou pour l’entreprise ?',
   solution: 'Quelle piste retenez-vous pour atteindre le résultat visé, et pourquoi celle-ci ?',
   behaviors: 'Qui pourra faire quoi ? Un comportement par ligne, avec un acteur et une action.',
-  outOfScope: 'Qu’est-ce que cette opportunité ne traitera pas, pour couper court aux discussions plus tard ?',
+  outOfScope: 'Qu’est-ce que cette idée ne traitera pas, pour couper court aux discussions plus tard ?',
   success: 'Quel chiffre, mesuré après la livraison, vous dira que le résultat visé est atteint ?',
   jiraKey: 'Quelle est la clé du ticket créé dans Jira à partir de cette fiche (ex. PAY-12) ?',
 };
@@ -386,7 +386,7 @@ function discCtxPaint(f) { const k = $('#disc-cards-sum'); if (k) k.innerHTML = 
 // Discovery terminée (ticket créé et découpé) : plus de bouton « Copier pour Jira », il ne reste que le résumé de la description
 function discBandHTML(f, quiet) {
   const done = discDone(f);
-  return `${f.status !== 'valid' && !quiet && !done ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’opportunité soit validée.</p>` : ''}
+  return `${f.status !== 'valid' && !quiet && !done ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’idée soit validée.</p>` : ''}
     <div class="tc-cta"><p id="disc-copyinfo">${discCopyInfo(f)}</p>${done ? '' : `<button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button>`}</div>`;
 }
 // Sous « Cadrage de la solution » : ce que contiendra la copie (les quatre rubriques de la description ; la clé Jira n'en fait pas partie)
@@ -428,9 +428,9 @@ function discHelpSections() {
       <ol class="disc-help-ul"><li><b>Test Card</b> : avant le test, ce que vous pensez, comment vous le vérifiez, ce que vous mesurez, et le résultat qui vous donnera raison.</li>
       <li><b>Learning Card</b> : après le test, ce que vous avez observé, appris, et ce que vous décidez.</li></ol>
       <p>Une hypothèse fausse coûte quelques jours en Discovery, et des sprints entiers après la livraison. La fiche reste dans ce navigateur et dans vos sauvegardes : rien ne part vers Jira.</p>
-      ${tip('<b>Le but :</b> arriver à « Découper (INVEST)… » ou « Copier pour Jira » avec une opportunité dont on a vérifié l’hypothèse la plus risquée.')}`],
+      ${tip('<b>Le but :</b> arriver à « Découper (INVEST)… » ou « Copier pour Jira » avec une idée dont on a vérifié l’hypothèse la plus risquée.')}`],
     ['path', 'Parcours complet', `<p>De l’idée au ticket livré, une fiche suit le même chemin. La frise en haut de l’onglet en montre les cinq étapes ; rien n’est bloquant, une étape sautée est seulement signalée « à compléter ».</p>
-      <dl class="disc-help-dl"><dt>Repérer l’opportunité</dt><dd>« + Nouvelle fiche », puis un <b>titre</b> (l’opportunité) ; statut « À explorer ». Une fiche peut aussi naître d’un thème de l’onglet Entretiens : seul son libellé est repris, jamais les propos.</dd>
+      <dl class="disc-help-dl"><dt>Repérer le sujet</dt><dd>« + Nouvelle fiche », puis un <b>titre</b> (ce que vous voulez vérifier) ; statut « À explorer ». Une fiche peut aussi naître d’un thème de l’onglet Entretiens : seul son libellé est repris, jamais les propos.</dd>
       <dt>Cadrer le problème <span class="muted">(facultatif, avant le test)</span></dt><dd>Bloc « Cadrage du problème » : le problème, le persona, ce qu’il cherche à faire (« Quand… je veux… afin de… »), le résultat visé, les entretiens rattachés. Rien d’obligatoire pour tester une hypothèse.</dd>
       <dt>${stepNo(1)} Tester</dt><dd>« + Écrire la Test Card » : l’hypothèse, l’expérience, la mesure et le critère <b>fixé avant</b>. Saisissez le <b>début du test</b> : il passe « En cours » dans l’onglet Expériences. Le test fini, « J’ai les résultats » ouvre la Learning Card : ce que vous avez observé et appris, la décision, puis le <b>verdict</b> (Confirmée, Infirmée, Non concluante). Étape faite dès qu’une Test Card a son verdict.</dd>
       <dt>${stepNo(2)} Valider</dt><dd>Le statut « Validée » (ou « Abandonnée ») ouvre la fenêtre « Décision » : raison obligatoire, date. Un verdict « Confirmée » le propose, mais rien n’est validé tout seul. Une infirmation mène plutôt à une nouvelle fiche, ou à l’abandon.</dd>
@@ -763,10 +763,10 @@ function viewDiscovery() {
   const cards = h ? discCardsHTML(f, h, hs.indexOf(h))
     : `<div class="empty" id="disc-nocard">Aucune Test Card sur cette fiche.<br><br><button class="btn primary" data-act="disc-hyp-add">+ Écrire la Test Card</button></div>`;
   const idea = oppIdeaOfFiche(f.id), noIdea = !oppCount('idea') && !idea;
-  const ideaField = `<div class="disc-idea" id="disc-idea-box"><div><label class="f" for="disc-idea">Idée de l’arbre</label>
-      <select class="f-input" id="disc-idea" data-opp-idea="${esc(f.id)}"${noIdea ? ' disabled' : ''}><option value="">${noIdea ? 'Aucune idée dans l’arbre' : 'Aucune : fiche non rattachée'}</option>${oppIdeaOptions(idea ? idea.id : '')}</select></div>
-      <button type="button" class="btn small" data-act="opp-show" data-id="${esc(f.id)}"${idea ? '' : ' hidden'} title="Ouvrir l’onglet Opportunités sur ce test">Voir dans l’arbre</button></div>
-    <p class="muted disc-idea-help">${noIdea ? 'Ajoutez d’abord une idée dans l’onglet Opportunités : cette fiche pourra la vérifier.' : 'L’idée de l’onglet Opportunités que cette fiche vérifie. Elle apparaît alors comme un test sous cette idée.'}</p>`;
+  const ideaField = `<div class="disc-idea" id="disc-idea-box"><div><label class="f" for="disc-idea">Idée du plan d’exploration</label>
+      <select class="f-input" id="disc-idea" data-opp-idea="${esc(f.id)}"${noIdea ? ' disabled' : ''}><option value="">${noIdea ? 'Aucune idée dans le plan d’exploration' : 'Aucune : fiche non rattachée'}</option>${oppIdeaOptions(idea ? idea.id : '')}</select></div>
+      <button type="button" class="btn small" data-act="opp-show" data-id="${esc(f.id)}"${idea ? '' : ' hidden'} title="Ouvrir le plan d’exploration sur ce test">Voir dans le plan d’exploration</button></div>
+    <p class="muted disc-idea-help">${noIdea ? 'Ajoutez d’abord une idée dans le plan d’exploration : cette fiche pourra la vérifier.' : 'L’idée du plan d’exploration que cette fiche vérifie. Elle apparaît alors comme un test sous cette idée.'}</p>`;
   const cardsBlock = `<details class="disc-ctx disc-cards" id="disc-cards"${DISC.cards ? ' open' : ''}><summary><b>Test Card et Learning Card</b> <span class="muted" id="disc-cards-sum">${discCardsSum(f)}</span></summary>
       <div class="disc-cards-body">${cards}</div></details>`;
   const frame = `<details class="disc-ctx disc-frame" id="disc-ctx"${DISC.ctx ? ' open' : ''}><summary><b>Cadrage du problème</b> <span class="muted" id="disc-ctx-sum">${discFrameSum(f)}</span></summary>
@@ -802,7 +802,7 @@ function viewDiscovery() {
       <div id="disc-fiches">${discListHTML()}</div>
     </section>
     <section class="panel disc-edit">
-      <div class="disc-head"><div class="disc-head-t">${lab('title', 'Titre de l’opportunité')}<input type="text" class="f-input" id="disc-title" data-disc="title" value="${esc(f.title)}" placeholder="ex. Paiement fractionné"${tt('title')}></div>
+      <div class="disc-head"><div class="disc-head-t">${lab('title', 'Titre de la fiche')}<input type="text" class="f-input" id="disc-title" data-disc="title" value="${esc(f.title)}" placeholder="ex. Paiement fractionné"${tt('title')}></div>
         <div>${lab('status', 'Statut')}<select class="f-input" id="disc-status" data-disc="status"${tt('status')}>${DISC_STATUS.map(([v, l]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <button class="btn primary disc-cut-btn" data-act="disc-cut"${discCutAttrs(f)}>${ico('cut')} Découper</button></div>
       ${frame}

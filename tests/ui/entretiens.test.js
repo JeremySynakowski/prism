@@ -64,6 +64,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.fill('[data-itw="quotes"]', '« Au-delà de 300 €, je repousse l’achat au mois suivant »');
   await p.fill('[data-itw="pains"]', 'Doit attendre la paie pour acheter\nAbandonne son panier');
   await p.fill('[data-itw="needs"]', 'Étaler le paiement sans frais');
+  ok('Saisie : la ligne s’appelle « Pistes repérées »', (await p.textContent('#view')).includes('Pistes repérées') && !/Opportunités repérées/.test(await p.textContent('#view')));
   await p.fill('[data-itw="opps"]', 'Paiement en trois fois');
   await p.check('label.itw-f:has-text("Paiement fractionné") input');
   s = await itws();
@@ -181,7 +182,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Synthèse : bouton dans l’onglet Entretiens', await p.locator('[data-act="itw-synth"]').count() === 1);
   await p.click('[data-act="itw-synth"]');
   const rows = p.locator('[data-itwt]');
-  ok('Synthèse : douleurs, besoins et opportunités de tous les entretiens (sans les citations)', await rows.count() === 7 && !(await p.textContent('#view')).includes('Citation secrète'), String(await rows.count()));
+  ok('Synthèse : douleurs, besoins et pistes de tous les entretiens (sans les citations)', await rows.count() === 7 && (await p.textContent('#view')).includes('Piste') && !/Opportunité/.test(await p.textContent('#view')) && !(await p.textContent('#view')).includes('Citation secrète'), String(await rows.count()));
   ok('Synthèse : lignes sans thème comptées', (await txt('#itw-sum')).includes('7 lignes sans thème'), await txt('#itw-sum'));
   const row = (id, t) => p.locator(`#itw-lines tr:has([data-id="${id}"][data-itwt]):has-text("${t}") [data-itwt]`);
   // Entrée valide le thème ; la liste des thèmes proposés (datalist) se referme en quittant le champ
