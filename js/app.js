@@ -260,7 +260,10 @@ const ACT = {
   'opp-met-set': a => oppMetSet(a.dataset.id),
   'opp-met-off': () => oppMetSet(''),
   'opp-met-go': () => oppMetGo(),
-  'opp-show': a => { const n = oppIdeaOfFiche(a.dataset.id); if (n) { for (let q = n; q; q = q.parent ? oppOf(q.parent) : null) oppFoldSet(q.id, true); OPP_UI.focus = oppTid(a.dataset.id); OPP_UI.cur = oppTid(a.dataset.id); go('opportunities'); } },
+  'opp-show': a => oppShow(a.dataset.id),
+  'opp-plan-new': () => oppPlanNew(),
+  'opp-plan-sel': a => oppPlanSel(a.dataset.id),
+  'opp-plan-del': () => oppPlanDel(),
   'ref-new': () => refNew(),
   'ref-sel': a => { REF.sel = a.dataset.id; REF.cur = null; REF.q = ''; render(); },
   'ref-del': () => refDelete(),
@@ -360,6 +363,7 @@ document.addEventListener('change', async e => {
   if (d.td === 'due') { tdDraft().due = el.value; $('#td-date').hidden = el.value !== 'date'; return; }
   if (d.tdCheck) { todoCheck(d.tdCheck, el.checked); return; }
   if (d.oppIdea !== undefined) { oppIdeaChange(el); return; }
+  if (d.oppPlan !== undefined) { oppPlanSel(el.value, true); return; }
   if (d.disc) { discChange(el); return; }
   if (d.hyp) { discHypChange(el); return; }
   if (d.bil) { discRevChange(el); return; }

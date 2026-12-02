@@ -11,13 +11,14 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1366, height: 900 } });
   const p = await ctx.newPage();
   const errors = [];
+  await p.addInitScript(() => { window.oc1 = v => oppClean(v).plans[0]; });   // premier plan nettoyé (les anciens tests partent de l'ancienne forme, reprise comme premier plan)
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const txt = async sel => (await p.textContent(sel)).replace(/\s+/g, ' ').trim();
-  const nodes = () => p.evaluate(() => S.opp.nodes);
+  const nodes = () => p.evaluate(() => oppPlan().nodes);
   const byText = async t => (await nodes()).find(n => n.text === t);
   const row = t => p.locator('.opp-row:has(> .opp-txt)', { hasText: t }).first();
   const item = t => row(t).locator('xpath=..');
@@ -28,7 +29,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // 1. Menu, état sans objectif
   ok('Menu Discovery : Cadrage, Entretiens, Plan d’exploration, Expériences dans cet ordre', (await p.$$eval('nav.tabs .tab-group[data-group="discovery"] button[data-tab]', bs => bs.map(x => x.dataset.tab).join(','))) === 'discovery,interviews,opportunities,experiences');
   ok('Entrée « Plan d’exploration » : libellé et libellé court', (await p.textContent('nav.tabs button[data-tab="opportunities"]')).trim() === 'Plan d’exploration' && await p.getAttribute('nav.tabs button[data-tab="opportunities"]', 'data-short') === 'Exploration');
-  ok('État de départ : S.opp vide', await p.evaluate(() => S.opp.outcome.text === '' && S.opp.nodes.length === 0));
+  ok('État de départ : S.opp vide', await p.evaluate(() => oppPlan().outcome.text === '' && oppPlan().nodes.length === 0));
   await tab('opportunities');
   ok('Titre du menu : « Discovery · Exploration »', (await txt('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn')).includes('Exploration'));
   const sub = await txt('.page-head-sub');
@@ -36,11 +37,11 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Sans objectif : invitation à le définir', (await txt('#view .opp-hero')).includes('Quel changement voulez-vous obtenir') && await p.locator('[data-opp-in="outcome"]').count() === 1 && await p.locator('.opp-tree').count() === 0);
   await p.screenshot({ path: SHOT + '/01-vide.png' });
   await p.fill('[data-opp-in="outcome"]', '   '); await p.keyboard.press('Enter');
-  ok('Objectif vide refusé', await p.evaluate(() => S.opp.outcome.text === ''));
+  ok('Objectif vide refusé', await p.evaluate(() => oppPlan().outcome.text === ''));
 
   // 2. Objectif puis premier problème
   await p.fill('[data-opp-in="outcome"]', 'Réduire de moitié les abandons de panier'); await p.keyboard.press('Enter');
-  ok('Objectif enregistré', await p.evaluate(() => S.opp.outcome.text === 'Réduire de moitié les abandons de panier'));
+  ok('Objectif enregistré', await p.evaluate(() => oppPlan().outcome.text === 'Réduire de moitié les abandons de panier'));
   ok('Arbre affiché : role="tree", objectif au niveau 1 avec son étiquette OBJECTIF', await p.locator('ul.opp-tree[role="tree"]').count() === 1
     && await p.getAttribute('.opp-li[data-oid="outcome"]', 'aria-level') === '1' && (await txt('.opp-goal .opp-badge')).toLowerCase() === 'objectif');
   ok('Sans problème : invitation et saisie déjà ouverte', (await txt('.opp-empty')).includes('Quels problèmes') && await p.locator('[data-opp-in="add"]').count() === 1 && await p.evaluate(() => document.activeElement.dataset.oppIn === 'add'));
@@ -94,7 +95,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // Objectif : modifier
   await p.locator('[data-act="opp-edit"][data-id="outcome"]').click();
   await p.fill('[data-opp-in="rename"]', 'Réduire les abandons de panier de 50 %'); await p.keyboard.press('Enter');
-  ok('Objectif modifiable', await p.evaluate(() => S.opp.outcome.text === 'Réduire les abandons de panier de 50 %'));
+  ok('Objectif modifiable', await p.evaluate(() => oppPlan().outcome.text === 'Réduire les abandons de panier de 50 %'));
 
   // 6. Menu ⋯ : monter / descendre / déplacer / supprimer
   const openMenu = async t => { await row(t).locator('[data-act="opp-menu"]').click(); };
@@ -105,13 +106,13 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.keyboard.press('Escape');
   ok('Échap ferme le menu', await p.locator('.opp-menu').count() === 0);
   await openMenu('Le paiement mobile échoue'); await p.locator('.opp-menu [data-act="opp-m-up"]').click();
-  ok('Monter : le problème passe avant', await p.evaluate(() => { const t = S.opp.nodes.filter(n => n.kind === 'opp' && !n.parent).sort((a, b) => a.order - b.order).map(n => n.text); return t[0] === 'Le paiement mobile échoue'; }));
+  ok('Monter : le problème passe avant', await p.evaluate(() => { const t = oppPlan().nodes.filter(n => n.kind === 'opp' && !n.parent).sort((a, b) => a.order - b.order).map(n => n.text); return t[0] === 'Le paiement mobile échoue'; }));
   ok('Monter : l’ordre affiché suit', (await p.$$eval('.opp-goal ~ .opp-group > .opp-li.k-opp > .opp-row .opp-txt', e => e.map(x => x.textContent)))[0] === 'Le paiement mobile échoue');
   await openMenu('Le paiement mobile échoue');
   ok('Premier élément : « Monter » désactivé', await p.locator('.opp-menu [data-act="opp-m-up"]').isDisabled());
   await p.keyboard.press('Escape');
   await openMenu('Le paiement mobile échoue'); await p.locator('.opp-menu [data-act="opp-m-down"]').click();
-  ok('Descendre : retour à l’ordre initial', await p.evaluate(() => S.opp.nodes.filter(n => n.kind === 'opp' && !n.parent).sort((a, b) => a.order - b.order)[0].text === 'Les frais de livraison surprennent'));
+  ok('Descendre : retour à l’ordre initial', await p.evaluate(() => oppPlan().nodes.filter(n => n.kind === 'opp' && !n.parent).sort((a, b) => a.order - b.order)[0].text === 'Les frais de livraison surprennent'));
   // Déplacer une idée sous un autre problème
   await openMenu('Calculateur de frais'); await p.locator('.opp-menu [data-act="opp-m-move"]').click();
   await p.screenshot({ path: SHOT + '/09-deplacer.png' });
@@ -129,7 +130,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Problème sans sous-problème : peut passer sous un autre', await p.locator('.opp-menu [data-act="opp-moveto"]').count() >= 1);
   await p.locator('.opp-menu [data-act="opp-moveto"]', { hasText: 'Frais inconnus avant le panier' }).click();
   ok('Problème avec idées devenu sous-problème : ses idées le suivent', (await byText('Les frais de livraison surprennent')).parent === (await byText('Frais inconnus avant le panier')).id && (await byText('Afficher les frais dès la fiche produit')).parent === (await byText('Les frais de livraison surprennent')).id);
-  ok('Profondeur 2 respectée : aucune chaîne de problèmes de plus de 2 niveaux', await p.evaluate(() => S.opp.nodes.filter(n => n.kind === 'opp').every(n => { const q = S.opp.nodes.find(x => x.id === n.parent); return !q || !q.parent; })));
+  ok('Profondeur 2 respectée : aucune chaîne de problèmes de plus de 2 niveaux', await p.evaluate(() => oppPlan().nodes.filter(n => n.kind === 'opp').every(n => { const q = oppPlan().nodes.find(x => x.id === n.parent); return !q || !q.parent; })));
   await openMenu('Frais inconnus avant le panier'); await p.locator('.opp-menu [data-act="opp-m-move"]').click();
   ok('Problème qui a des sous-problèmes : pas de « Déplacer sous » vers un problème', await p.locator('.opp-menu [data-act="opp-moveto"]').count() === 0 && (await txt('.opp-menu')).includes('sous-problème'));
   await p.keyboard.press('Escape');
@@ -190,14 +191,14 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Échap ferme le menu et rend le focus à l’élément', await p.locator('.opp-menu').count() === 0 && await p.evaluate(() => document.activeElement.classList.contains('opp-li')));
 
   // 10. Plafond
-  const cap = await p.evaluate(() => { const st = clone(S); st.opp.nodes = Array.from({ length: 200 }, (_, i) => ({ id: 'n' + i, kind: 'opp', parent: null, text: 'P' + i, interviews: [], fiches: [], order: i, created: 1 })); loadState(st); render(); return S.opp.nodes.length; });
+  const cap = await p.evaluate(() => { const st = clone(S); st.opp.plans[0].nodes = Array.from({ length: 200 }, (_, i) => ({ id: 'n' + i, kind: 'opp', parent: null, text: 'P' + i, interviews: [], fiches: [], order: i, created: 1 })); loadState(st); render(); return oppPlan().nodes.length; });
   await p.locator('[data-act="opp-add"][data-kind="opp"]:not([data-id])').first().click(); await p.fill('[data-opp-in="add"]', 'De trop'); await p.keyboard.press('Enter');
   ok('Plafond de 200 éléments : refus expliqué', cap === 200 && (await nodes()).length === 200 && (await txt('#toast')).includes('200'));
 
   // 11. oppClean sur données abîmées
   const dirty = await p.evaluate(() => {
     const long = 'x'.repeat(500);
-    return JSON.stringify(oppClean({ outcome: { text: long, metric: 5 }, nodes: [
+    return JSON.stringify(oc1({ outcome: { text: long, metric: 5 }, nodes: [
       null, 'x', { id: 'a', kind: 'opp', parent: null, text: '  Problème A  ', order: 'zz' },
       { id: 'a', kind: 'opp', parent: null, text: 'doublon' },
       { id: 'b', kind: 'opp', parent: 'a', text: 'Sous B' },
@@ -222,14 +223,14 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('oppClean : auto-référence défaite', g('j').parent === null);
   ok('oppClean : idée sous une idée sans parent valide', g('i').parent === null);
   ok('oppClean : ordre renumeroté sans trou par groupe', d.nodes.filter(n => n.kind === 'opp' && !n.parent).map(n => n.order).sort((x, y) => x - y).every((o, i) => o === i));
-  const caps = await p.evaluate(() => oppClean({ outcome: {}, nodes: Array.from({ length: 300 }, (_, i) => ({ id: 'z' + i, kind: 'opp', text: 't' + i })) }).nodes.length);
+  const caps = await p.evaluate(() => oc1({ outcome: {}, nodes: Array.from({ length: 300 }, (_, i) => ({ id: 'z' + i, kind: 'opp', text: 't' + i })) }).nodes.length);
   ok('oppClean : plafond de 200', caps === 200);
   const old = await p.evaluate(() => { const st = clone(S); delete st.opp; loadState(st); return JSON.stringify(S.opp); });
-  ok('Ancienne sauvegarde sans arbre : arbre vide', old === '{"outcome":{"text":"","metric":""},"nodes":[]}', old);
+  ok('Ancienne sauvegarde sans arbre : arbre vide', old === '{"plans":[{"id":"p1","outcome":{"text":"","metric":""},"nodes":[]}]}', old);
   const bad = await p.evaluate(() => { const st = clone(S); st.opp = 'abîmé'; loadState(st); const a = JSON.stringify(S.opp); st.opp = { outcome: 'x', nodes: 'y' }; loadState(st); return a + '|' + JSON.stringify(S.opp); });
-  ok('Arbre abîmé : remis à zéro', bad === '{"outcome":{"text":"","metric":""},"nodes":[]}|{"outcome":{"text":"","metric":""},"nodes":[]}', bad);
+  ok('Arbre abîmé : remis à zéro', bad === '{"plans":[{"id":"p1","outcome":{"text":"","metric":""},"nodes":[]}]}|{"plans":[{"id":"p1","outcome":{"text":"","metric":""},"nodes":[]}]}', bad);
   await p.evaluate(() => { const st = clone(S); st.opp = { outcome: { text: 'Objectif <i>A</i>' }, nodes: [{ id: 'a', kind: 'opp', text: 'Problème <u>A</u>' }, { id: 'e', kind: 'idea', parent: 'zz', text: 'Idée orpheline' }] }; loadState(st); tab = 'opportunities'; render(); });
-  ok('Données abîmées : onglet affiché sans erreur, idée orpheline signalée', await p.locator('.opp-li').count() === 3 && (await txt('#view')).includes('Sans problème') && errors.length === 0, errors.join(' | '));
+  ok('Données abîmées : onglet affiché sans erreur, idée orpheline signalée', await p.locator('.opp-li').count() === 3 && (await txt('#view')).includes('Sans problème') && errors.length === 0, errors.join(' | ') + await p.locator('.opp-li').count() + (await txt('#view')).slice(0,200));
   ok('Données abîmées : objectif HTML échappé', await p.locator('#view i').count() === 0 && await p.locator('#view u').count() === 0);
   await p.screenshot({ path: SHOT + '/05-orpheline.png' });
 
@@ -239,14 +240,14 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.waitForTimeout(400);
   const [bk] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);
   const bj = JSON.parse(fs.readFileSync(await bk.path(), 'utf8'));
-  ok('Sauvegarde : l’arbre est inclus', bj.state.opp.outcome.text === 'Objectif sauvegardé' && bj.state.opp.nodes.length === 2);
+  ok('Sauvegarde : l’arbre est inclus', bj.state.opp.plans[0].outcome.text === 'Objectif sauvegardé' && bj.state.opp.plans[0].nodes.length === 2);
   await p.reload(); await p.waitForSelector('text=Connexion à Jira Cloud'); await tab('opportunities');
   ok('Rechargement : arbre conservé', (await txt('.opp-goal')).includes('Objectif sauvegardé') && (await txt('#view')).includes('Idée sauvegardée'));
-  const diff = await p.evaluate(() => { const o = clone(pcPart()); o.opp.nodes[0].text = 'autre'; return pcDiff(pcPart(), o); });
+  const diff = await p.evaluate(() => { const o = clone(pcPart()); o.opp.plans[0].nodes[0].text = 'autre'; return pcDiff(pcPart(), o); });
   ok('Synchronisation : la différence est annoncée', diff.some(t => t.includes('plan d’exploration')), JSON.stringify(diff));
   ok('Synchronisation : aucune différence si l’arbre est identique ou absent à distance', await p.evaluate(() => { const o = clone(pcPart()); return pcDiff(pcPart(), o).length === 0; })
     && await p.evaluate(() => { loadState(emptyState()); const o = clone(pcPart()); delete o.opp; return pcDiff(pcPart(), o).length === 0; }));
-  ok('État vide pour la synchronisation : tient compte de l’arbre', await p.evaluate(() => { loadState(emptyState()); const v = pcEmpty(); S.opp.outcome.text = 'x'; const w = pcEmpty(); S.opp.outcome.text = ''; S.opp.nodes.push({ id: 'q', kind: 'opp', text: 'q' }); return v && !w && !pcEmpty(); }));
+  ok('État vide pour la synchronisation : tient compte de l’arbre', await p.evaluate(() => { loadState(emptyState()); const v = pcEmpty(); oppPlan().outcome.text = 'x'; const w = pcEmpty(); oppPlan().outcome.text = ''; oppPlan().nodes.push({ id: 'q', kind: 'opp', text: 'q' }); return v && !w && !pcEmpty(); }));
 
   // 13. Affichage : pas de défilement horizontal à 1366 px, clair et sombre
   await p.evaluate(() => { const st = clone(S); st.opp = { outcome: { text: 'Un objectif plutôt long pour vérifier que le texte passe à la ligne correctement dans la carte de l’objectif sans déborder', metric: '' }, nodes: [
@@ -277,7 +278,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
     ] };
     loadState(st); tab = 'opportunities'; render();
   });
-  const fi = () => p.evaluate(() => JSON.stringify(S.opp.nodes.map(n => [n.id, n.fiches])));
+  const fi = () => p.evaluate(() => JSON.stringify(oppPlan().nodes.map(n => [n.id, n.fiches])));
   ok('oppClean : une fiche dans une seule idée (la première gardée), doublon retiré, id inconnu conservé', await fi() === '[["p1",[]],["i1",["f1","ghost","f2","f3"]],["i2",[]]]', await fi());
   const tl = i => p.locator(`.opp-li[data-oid="${i}"] > .opp-group > .opp-li.k-test`);
   ok('Idée un : 3 lignes TEST (l’id disparu est ignoré)', await tl('i1').count() === 3);
@@ -326,7 +327,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   // Nouvelle fiche pré-rattachée
   await p.locator('.opp-li[data-oid="i2"] > .opp-row [data-act="opp-test"]').click();
   await p.locator('.opp-menu [data-act="opp-newfiche"]').click();
-  const nf = await p.evaluate(() => ({ tab, sel: DISC.sel, n: S.discovery.length, ideas: S.opp.nodes.find(n => n.id === 'i2').fiches }));
+  const nf = await p.evaluate(() => ({ tab, sel: DISC.sel, n: S.discovery.length, ideas: oppPlan().nodes.find(n => n.id === 'i2').fiches }));
   ok('Nouvelle fiche : créée, ouverte, rattachée à l’idée', nf.tab === 'discovery' && nf.n === 7 && nf.ideas.length === 3 && nf.ideas[2] === nf.sel);
   ok('Nouvelle fiche : le titre a le focus', await p.evaluate(() => document.activeElement && document.activeElement.id === 'disc-title'));
   await p.evaluate(() => { document.getElementById('disc-ctx').open = true; });
@@ -336,7 +337,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.locator('.opp-li[data-oid="fiche:f4"] [data-act="opp-menu"]').click();
   ok('Menu ⋯ du test : Ouvrir la fiche, Détacher de l’idée', (await txt('.opp-menu')).includes('Ouvrir la fiche') && (await txt('.opp-menu')).includes('Détacher de l’idée'));
   await p.locator('.opp-menu [data-act="opp-detach"]').click();
-  ok('Détacher : la fiche revient dans « non rattachées », jamais supprimée', await p.evaluate(() => S.discovery.some(f => f.id === 'f4') && !S.opp.nodes.some(n => n.fiches.includes('f4'))) && (await txt('#opp-free')).includes('Fiche sans Test Card'));
+  ok('Détacher : la fiche revient dans « non rattachées », jamais supprimée', await p.evaluate(() => S.discovery.some(f => f.id === 'f4') && !oppPlan().nodes.some(n => n.fiches.includes('f4'))) && (await txt('#opp-free')).includes('Fiche sans Test Card'));
   // Clavier
   await p.locator('.opp-li[data-oid="fiche:f1"]').focus();
   await p.keyboard.press('ArrowDown');
@@ -347,7 +348,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Clavier : flèche droite descend jusqu’au premier test', await p.evaluate(() => document.activeElement.dataset.oid === 'fiche:f1'));
   ok('Clavier : un seul test dans l’ordre de tabulation', await p.evaluate(() => document.querySelectorAll('.opp-li[tabindex="0"]').length === 1 && document.querySelector('.opp-li[tabindex="0"]').dataset.oid === 'fiche:f1'));
   await p.keyboard.press('Delete');
-  ok('Clavier : Suppr sur un test le détache (sans supprimer la fiche)', await p.evaluate(() => !S.opp.nodes.some(n => n.fiches.includes('f1')) && S.discovery.some(f => f.id === 'f1')));
+  ok('Clavier : Suppr sur un test le détache (sans supprimer la fiche)', await p.evaluate(() => !oppPlan().nodes.some(n => n.fiches.includes('f1')) && S.discovery.some(f => f.id === 'f1')));
   await p.locator('.opp-li[data-oid="fiche:f2"]').focus(); await p.keyboard.press('Enter');
   ok('Clavier : Entrée sur un test ouvre sa fiche sur la bonne hypothèse', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f2' && DISC.hyp === 'h2' && DISC.tab === 'test'));
   await tab('opportunities');
@@ -359,11 +360,11 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const msg = await txt('.modal-back');
   ok('Supprimer une idée avec tests : la confirmation dit que les tests sont détachés, fiches non supprimées', /détachés/.test(msg) && /pas supprimées/.test(msg), msg);
   await confirm();
-  ok('Idée supprimée : ses fiches sont non rattachées et existent toujours', await p.evaluate(() => !S.opp.nodes.some(n => n.id === 'i1') && ['f1', 'f2', 'f3'].every(id => S.discovery.some(f => f.id === id))) && (await txt('#opp-free h3')).includes('(') && (await txt('#opp-free')).includes('Fiche en cours'));
+  ok('Idée supprimée : ses fiches sont non rattachées et existent toujours', await p.evaluate(() => !oppPlan().nodes.some(n => n.id === 'i1') && ['f1', 'f2', 'f3'].every(id => S.discovery.some(f => f.id === id))) && (await txt('#opp-free h3')).includes('(') && (await txt('#opp-free')).includes('Fiche en cours'));
   // Supprimer une fiche Discovery : retirée de l'arbre
   await p.selectOption('#opp-free .opp-free-row:has-text("Fiche en cours") select', 'i2');
   await tab('discovery'); await p.click('.disc-item[data-id="f2"]'); await p.click('[data-act="disc-del"]'); await confirm();
-  ok('Fiche Discovery supprimée : son identifiant disparaît de l’arbre', await p.evaluate(() => !S.discovery.some(f => f.id === 'f2') && !S.opp.nodes.some(n => n.fiches.includes('f2'))));
+  ok('Fiche Discovery supprimée : son identifiant disparaît de l’arbre', await p.evaluate(() => !S.discovery.some(f => f.id === 'f2') && !oppPlan().nodes.some(n => n.fiches.includes('f2'))));
   await tab('opportunities');
   ok('Arbre sans erreur après la suppression de la fiche', await p.locator('.opp-li[data-oid="fiche:f2"]').count() === 0 && errors.length === 0, errors.join(' | '));
   // Sans idée : pas de liste de rattachement, invitation
@@ -375,7 +376,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.evaluate(() => { const st = clone(S); st.opp = { outcome: { text: 'Objectif', metric: '' }, nodes: [{ id: 'p1', kind: 'opp', parent: null, text: 'P', order: 0, created: 1 }, { id: 'i1', kind: 'idea', parent: 'p1', text: 'I', order: 0, created: 1, fiches: ['f5'] }] }; loadState(st); tab = 'opportunities'; render(); });
   ok('Fiche abandonnée déjà rattachée : visible, étiquetée « Abandonnée »', (await txt('.opp-li[data-oid="fiche:f5"] > .opp-row')).includes('Abandonnée'));
   // Données abîmées
-  const dirty2 = await p.evaluate(() => JSON.stringify(oppClean({ outcome: { text: 'o' }, nodes: [
+  const dirty2 = await p.evaluate(() => JSON.stringify(oc1({ outcome: { text: 'o' }, nodes: [
     { id: 'a', kind: 'opp', text: 'Problème', fiches: ['x'] },
     { id: 'b', kind: 'idea', parent: 'a', text: 'Idée b', fiches: ['x', 'y', 'y', 7, null] }, { id: 'c', kind: 'idea', parent: 'a', text: 'Idée c', fiches: ['y', 'z'] }, { id: 'd', kind: 'idea', text: 'Idée d', fiches: 'abîmé' }] })));
   const dd = JSON.parse(dirty2), gg = id => dd.nodes.find(n => n.id === id);
@@ -453,7 +454,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.keyboard.press('Escape');
   ok('Clavier : Échap ferme le menu et rend le focus', await p.locator('.opp-menu').count() === 0 && await p.evaluate(() => document.activeElement.dataset.oid === 'p2'));
   // Sous-problème
-  await p.evaluate(() => { const st = clone(S); st.opp.nodes.push({ id: 'sp1', kind: 'opp', parent: 'p1', text: 'Sous-problème S', order: 0, created: 1, interviews: [] }); loadState(st); tab = 'opportunities'; render(); });
+  await p.evaluate(() => { const st = clone(S); st.opp.plans[0].nodes.push({ id: 'sp1', kind: 'opp', parent: 'p1', text: 'Sous-problème S', order: 0, created: 1, interviews: [] }); loadState(st); tab = 'opportunities'; render(); });
   ok('Sous-problème : entretiens liés et alerte aussi', await p.locator('.opp-li[data-oid="sp1"] > .opp-meta [data-act="opp-itw-open"]').count() === 1 && (await alerts('sp1')).includes('Aucun entretien ne l’étaye'));
   ok('Une idée n’a pas d’entretiens à lier', await p.locator('.opp-li[data-oid="i2"] > .opp-meta [data-act="opp-itw-open"]').count() === 0);
 
@@ -463,14 +464,14 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Menu des thèmes : libellé et participants', (await txt('.opp-menu')).includes('Frais cachés') && (await txt('.opp-menu')).includes('2 participants'));
   await p.screenshot({ path: SHOT + '/33-menu-themes.png' });
   await p.locator('.opp-menu [data-act="opp-theme"]').click();
-  const nv = await p.evaluate(() => S.opp.nodes.filter(n => n.text === 'Frais cachés'));
+  const nv = await p.evaluate(() => oppPlan().nodes.filter(n => n.text === 'Frais cachés'));
   ok('Thème → problème créé avec le seul libellé et les entretiens du thème', nv.length === 1 && nv[0].kind === 'opp' && nv[0].parent === null && JSON.stringify(nv[0].interviews.slice().sort()) === '["t1","t2"]' && nv[0].fiches.length === 0);
-  ok('Le nouveau problème a le focus, aucune citation reprise', await p.evaluate(() => document.activeElement.dataset.oid === S.opp.nodes.find(n => n.text === 'Frais cachés').id) && !(await p.evaluate(() => JSON.stringify(S.opp))).includes('SECRET_CITATION') && !(await p.evaluate(() => JSON.stringify(S.opp))).includes('Paiement trop long'));
+  ok('Le nouveau problème a le focus, aucune citation reprise', await p.evaluate(() => document.activeElement.dataset.oid === oppPlan().nodes.find(n => n.text === 'Frais cachés').id) && !(await p.evaluate(() => JSON.stringify(S.opp))).includes('SECRET_CITATION') && !(await p.evaluate(() => JSON.stringify(S.opp))).includes('Paiement trop long'));
   await p.click('[data-act="opp-theme-open"]'); await p.locator('.opp-menu [data-act="opp-theme"]').click();
-  ok('Même thème une seconde fois : pas de doublon', await p.evaluate(() => S.opp.nodes.filter(n => n.text === 'Frais cachés').length === 1) && (await txt('#toast')).includes('existe déjà'));
-  await p.evaluate(() => { const n = S.opp.nodes.find(x => x.text === 'Frais cachés'); n.text = 'FRAIS cachés'; n.interviews = ['t1']; render(); });
+  ok('Même thème une seconde fois : pas de doublon', await p.evaluate(() => oppPlan().nodes.filter(n => n.text === 'Frais cachés').length === 1) && (await txt('#toast')).includes('existe déjà'));
+  await p.evaluate(() => { const n = oppPlan().nodes.find(x => x.text === 'Frais cachés'); n.text = 'FRAIS cachés'; n.interviews = ['t1']; render(); });
   await p.click('[data-act="opp-theme-open"]'); await p.locator('.opp-menu [data-act="opp-theme"]').click();
-  ok('Texte normalisé (casse) : le problème existant est repris, ses entretiens complétés, pas de doublon', await p.evaluate(() => { const l = S.opp.nodes.filter(n => itwNorm(n.text) === 'frais cachés'); return l.length === 1 && JSON.stringify(l[0].interviews.slice().sort()) === '["t1","t2"]'; }));
+  ok('Texte normalisé (casse) : le problème existant est repris, ses entretiens complétés, pas de doublon', await p.evaluate(() => { const l = oppPlan().nodes.filter(n => itwNorm(n.text) === 'frais cachés'); return l.length === 1 && JSON.stringify(l[0].interviews.slice().sort()) === '["t1","t2"]'; }));
   await seed({ interviews: [] });
   ok('Sans thème : bouton désactivé avec explication visible', await p.locator('[data-act="opp-theme-open"][aria-disabled="true"]').count() === 1 && (await txt('.opp-addhint')).includes('Aucun thème'));
   await p.click('[data-act="opp-theme-open"]', { force: true });
@@ -481,9 +482,9 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await tab('interviews'); await p.click('.itw-item[data-id="t1"]'); await p.click('[data-act="itw-del"]');
   ok('Supprimer un entretien : la confirmation cite les problèmes de l’arbre', (await txt('.modal-back')).includes('retiré de 1 problème'), await txt('.modal-back'));
   await confirm();
-  ok('Entretien supprimé : son id disparaît de l’arbre', await p.evaluate(() => !S.interviews.some(x => x.id === 't1') && !S.opp.nodes.some(n => n.interviews.includes('t1'))));
+  ok('Entretien supprimé : son id disparaît de l’arbre', await p.evaluate(() => !S.interviews.some(x => x.id === 't1') && !oppPlan().nodes.some(n => n.interviews.includes('t1'))));
   // oppClean sur données abîmées
-  const dirty3 = await p.evaluate(() => oppClean({ outcome: { text: 'o' }, nodes: [
+  const dirty3 = await p.evaluate(() => oc1({ outcome: { text: 'o' }, nodes: [
     { id: 'a', kind: 'opp', text: 'P', interviews: ['t1', 't1', 7, null, '', 't2'] }, { id: 'b', kind: 'idea', parent: 'a', text: 'I', interviews: ['t1'] },
     { id: 'c', kind: 'opp', text: 'Q', interviews: 'abîmé' }, { id: 'd', kind: 'opp', text: 'R' }] }));
   const dg = id => dirty3.nodes.find(n => n.id === id);
@@ -508,7 +509,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const mtr = { id: 'ad', name: 'Adoption <b id="xm">x</b>', persp: 'value', unit: '%', dir: 'up', question: 'Q ?', target: 60, threshold: 30, scope: { type: 'product', key: '' }, readings: [{ date: '2026-10-01', value: 30, note: '' }, { date: '2026-10-05', value: 40, note: '' }] };
   const seedM = (metric, items = [mtr]) => seed({ metrics: { items, decisions: [], calc: {} }, opp: { outcome: { text: 'Objectif', metric }, nodes: [{ id: 'p1', kind: 'opp', parent: null, text: 'Un problème', order: 0, created: 1, interviews: [] }] } });
   const mbox = '.opp-li[data-oid="outcome"] > .opp-metric';
-  const metric = () => p.evaluate(() => S.opp.outcome.metric);
+  const metric = () => p.evaluate(() => oppPlan().outcome.metric);
   const lines0 = () => p.evaluate(() => localStorage.getItem('opo-pilot-seg'));
   await seedM('');
   const pick = () => p.click(mbox + ' [data-act="opp-met-pick"]');
@@ -532,7 +533,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Nom piégé échappé dans la carte', await p.locator(mbox + ' b#xm').count() === 0 && await p.locator(mbox + ' .opp-mcard .met-spark').count() === 1);
   await p.screenshot({ path: SHOT + '/42-indicateur-saisi.png' });
   await p.reload(); await p.waitForSelector('nav.tabs');
-  ok('Sauvegarde : le lien survit au rechargement', await p.evaluate(() => S.opp.outcome.metric) === 'item:ad');
+  ok('Sauvegarde : le lien survit au rechargement', await p.evaluate(() => oppPlan().outcome.metric) === 'item:ad');
   await seedM('item:ad');
   // Voir dans Pilotage
   await p.click(mbox + ' [data-act="opp-met-go"]');
@@ -553,7 +554,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await choose('item:ad');
   ok('Changer : le nouvel indicateur remplace l’ancien', await metric() === 'item:ad');
   await p.click(mbox + ' [data-act="opp-met-off"]');
-  ok('Délier : métrique vide, invitation de retour, objectif intact', await metric() === '' && (await txt(mbox)).includes('Suivre avec un indicateur') && await p.evaluate(() => S.opp.outcome.text === 'Objectif' && S.opp.nodes.length === 1));
+  ok('Délier : métrique vide, invitation de retour, objectif intact', await metric() === '' && (await txt(mbox)).includes('Suivre avec un indicateur') && await p.evaluate(() => oppPlan().outcome.text === 'Objectif' && oppPlan().nodes.length === 1));
   await pick(); await choose('');
   ok('« Aucun » dans la liste délie aussi', await metric() === '');
   // Disparu ou archivé : signalé, jamais perdu
@@ -588,10 +589,10 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.keyboard.press('Enter');
   ok('Clavier : flèches puis Entrée lient l’indicateur visé, focus rendu à l’objectif', await metric() === foc && foc !== '' && await p.evaluate(() => document.activeElement.dataset.oid === 'outcome'), `${foc} ${await metric()}`);
   // oppClean sur valeurs abîmées
-  const dm = await p.evaluate(() => [oppClean({ outcome: { text: 'o', metric: 'item:' + 'x'.repeat(200) } }).outcome.metric.length, oppClean({ outcome: { text: 'o', metric: 12 } }).outcome.metric, oppClean({ outcome: { text: 'o', metric: ['a'] } }).outcome.metric,
-    oppClean({ outcome: { text: 'o', metric: null } }).outcome.metric, oppClean({ outcome: { text: 'o' } }).outcome.metric, oppClean({ outcome: { text: 'o', metric: '  lead ' } }).outcome.metric, oppClean(null).outcome.metric, oppClean({ outcome: { text: 'o', metric: 'a'.repeat(300) } }).outcome.text]);
+  const dm = await p.evaluate(() => [oc1({ outcome: { text: 'o', metric: 'item:' + 'x'.repeat(200) } }).outcome.metric.length, oc1({ outcome: { text: 'o', metric: 12 } }).outcome.metric, oc1({ outcome: { text: 'o', metric: ['a'] } }).outcome.metric,
+    oc1({ outcome: { text: 'o', metric: null } }).outcome.metric, oc1({ outcome: { text: 'o' } }).outcome.metric, oc1({ outcome: { text: 'o', metric: '  lead ' } }).outcome.metric, oc1(null).outcome.metric, oc1({ outcome: { text: 'o', metric: 'a'.repeat(300) } }).outcome.text]);
   ok('oppClean : métrique de 80 caractères au plus, chaîne seulement, absente = vide, espaces retirés', dm[0] === 80 && dm[1] === '' && dm[2] === '' && dm[3] === '' && dm[4] === '' && dm[5] === 'lead' && dm[6] === '', JSON.stringify(dm));
-  ok('pcDiff voit un changement d’indicateur lié', await p.evaluate(() => { const a = clone(S), b = clone(S); b.opp.outcome.metric = 'lead'; return JSON.stringify(pcDiff(a, b)).includes('plan d’exploration'); }));
+  ok('pcDiff voit un changement d’indicateur lié', await p.evaluate(() => { const a = clone(S), b = clone(S); b.opp.plans[0].outcome.metric = 'lead'; return JSON.stringify(pcDiff(a, b)).includes('plan d’exploration'); }));
   ok('Aucune donnée personnelle : la carte n’affiche ni assigné ni auteur', await seedM('item:ad').then(() => p.evaluate(() => !/assign|auteur|reporter/i.test(document.querySelector('.opp-metric').textContent))));
   await seedM('item:ad'); await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
   await p.screenshot({ path: SHOT + '/44-indicateur-sombre.png' });
@@ -599,7 +600,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
 
   // Aide « Comment ça marche ? » : parcours complet, avec et sans objectif
   for (const withGoal of [true, false]) {
-    if (!withGoal) await p.evaluate(() => { S.opp.outcome.text = ''; S.opp.nodes = []; render(); });
+    if (!withGoal) await p.evaluate(() => { oppPlan().outcome.text = ''; oppPlan().nodes = []; render(); });
     await p.click('#view .page-head-top > [data-act="opp-help"]');
     await p.waitForSelector('#opp-help');
     const tabs = await p.$$eval('#opp-help [role="tab"]', bs => bs.map(x => x.textContent.trim()));
@@ -611,6 +612,95 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
     await p.keyboard.press('Escape');
     ok('Aide du plan : Échap la ferme', await p.locator('#opp-help').count() === 0);
   }
+
+  // 20. Plusieurs plans d'exploration (un par objectif), sans plafond
+  // 20.1 Migration sans perte de l'ancienne forme { outcome, nodes } (sauvegardes et synchronisation d'avant)
+  const mig = await p.evaluate(() => { const st = clone(S); st.opp = { outcome: { text: 'Ancien objectif', metric: 'lead' }, nodes: [{ id: 'm1', kind: 'opp', parent: null, text: 'Ancien problème', order: 0, created: 1, interviews: ['t9'] }, { id: 'm2', kind: 'idea', parent: 'm1', text: 'Ancienne idée', order: 0, created: 1, fiches: ['fx'] }] }; loadState(st); const o = S.opp;
+    return JSON.stringify([Object.keys(o), o.plans.length, o.plans[0].id, o.plans[0].outcome, o.plans[0].nodes.map(n => [n.id, n.parent, n.interviews, n.fiches])]); });
+  ok('Migration : l’ancienne forme devient le premier plan, sans perte', mig === '[["plans"],1,"p1",{"text":"Ancien objectif","metric":"lead"},[["m1",null,["t9"],[]],["m2","m1",[],["fx"]]]]', mig);
+  const fm = await p.evaluate(() => JSON.stringify([oppClean({ plans: [{ id: 'a', outcome: { text: 'A' }, nodes: [] }, { id: 'a', outcome: { text: 'B' }, nodes: [] }, { outcome: { text: 'C' } }, 'x', null] }).plans.map(q => [q.id, q.outcome.text]), oppClean(null).plans.length, oppClean('abîmé').plans.length, oppClean({ plans: [] }).plans.length, oppClean({ plans: 'x' }).plans[0].id]));
+  ok('oppClean : identifiants de plans uniques, plan sans id nommé, jamais zéro plan', fm === '[[["a","A"],["p2","B"],["p3","C"]],1,1,1,"p1"]', fm);
+  ok('Aucun plafond de plans (300 plans conservés)', await p.evaluate(() => oppClean({ plans: Array.from({ length: 300 }, (_, i) => ({ id: 'q' + i, outcome: { text: 'O' + i }, nodes: [] })) }).plans.length === 300));
+  const cross = await p.evaluate(() => JSON.stringify(oppClean({ plans: [
+    { id: 'a', outcome: { text: 'A' }, nodes: [{ id: 'n1', kind: 'opp', text: 'P1' }, { id: 'n2', kind: 'idea', parent: 'n1', text: 'I1', fiches: ['f1', 'f2'] }] },
+    { id: 'b', outcome: { text: 'B' }, nodes: [{ id: 'n3', kind: 'opp', text: 'P2' }, { id: 'n4', kind: 'idea', parent: 'n3', text: 'I2', fiches: ['f2', 'f3'] }, { id: 'n1', kind: 'opp', text: 'doublon d’identifiant' }] }] }).plans.map(q => q.nodes.map(n => [n.id, n.fiches]))));
+  ok('oppClean : une fiche dans une seule idée, tous plans confondus (la première gardée) ; identifiant de nœud unique', cross === '[[["n1",[]],["n2",["f1","f2"]]],[["n3",[]],["n4",["f3"]]]]', cross);
+  ok('Plan vide pour la synchronisation : plusieurs plans vides = vide, un objectif ou un élément dans un autre plan = pas vide', await p.evaluate(() => { loadState(emptyState()); S.opp.plans.push({ id: 'z', outcome: { text: '', metric: '' }, nodes: [] }); const v = pcEmpty(); S.opp.plans[1].outcome.text = 'x'; const w = pcEmpty(); S.opp.plans[1].outcome.text = ''; S.opp.plans[1].nodes.push({ id: 'q', kind: 'opp', text: 'q' }); return v && !w && !pcEmpty(); }));
+  ok('Synchronisation : un plan de plus ou un objectif changé est annoncé, ancienne forme identique = aucune différence', await p.evaluate(() => {
+    loadState(emptyState()); S.opp.plans[0].outcome.text = 'O'; const a = clone(pcPart()), b = clone(a); b.opp.plans.push({ id: 'z', outcome: { text: 'Autre', metric: '' }, nodes: [{ id: 'k', kind: 'opp', text: 'k' }] });
+    const c = clone(a); c.opp = { outcome: { text: 'O', metric: '' }, nodes: [] }; const d = clone(a); d.opp.plans[0].outcome.text = 'O2';
+    return pcDiff(a, b).some(t => t.includes('plan d’exploration')) && pcDiff(a, d).some(t => t.includes('plan d’exploration')) && pcDiff(a, c).length === 0; }));
+
+  // 20.2 Interface : deux plans, onglets, contenu propre à chaque plan
+  await p.evaluate(() => { localStorage.removeItem('opo-opp-cur'); OPP_UI.plan = undefined; const st = clone(emptyState()); st.discovery = [
+    { id: 'f1', title: 'Fiche un', status: 'explore', hypotheses: [{ id: 'h1', text: 'Nous pensons que A', verdict: 'open' }] },
+    { id: 'f2', title: 'Fiche deux', status: 'explore', hypotheses: [{ id: 'h2', text: 'Nous pensons que B', verdict: 'open' }] }];
+    st.interviews = [{ id: 'it1', who: 'Camille', date: '2026-10-01' }];
+    st.opp = { plans: [{ id: 'pa', outcome: { text: 'Réduire les abandons', metric: '' }, nodes: [{ id: 'a1', kind: 'opp', text: 'Problème alpha', order: 0, created: 1, interviews: ['it1'] }, { id: 'a2', kind: 'idea', parent: 'a1', text: 'Idée alpha', order: 0, created: 1, fiches: ['f1'] }] }] };
+    loadState(st); tab = 'opportunities'; render(); });
+  ok('Un seul plan : pas d’onglets, « + Nouveau plan » proposé', await p.locator('.opp-ptab').count() === 0 && await p.locator('[data-act="opp-plan-new"]').count() === 1, await txt('#view').then(t => t.slice(0, 300)));
+  await p.click('[data-act="opp-plan-new"]');
+  ok('Nouveau plan : deux plans, le nouveau est affiché, invitation à poser son objectif', await p.evaluate(() => S.opp.plans.length === 2 && oppPlan().id === S.opp.plans[1].id) && await p.locator('[data-opp-in="outcome"]').count() === 1 && await p.locator('.opp-ptab').count() === 2);
+  ok('Onglets accessibles : tablist, tab sélectionné, panneau relié', await p.locator('[role="tablist"] [role="tab"]').count() === 2 && await p.locator('[role="tab"][aria-selected="true"]').count() === 1 && await p.evaluate(() => { const t = document.querySelector('[role="tab"][aria-selected="true"]'), pn = document.getElementById('opp-pview'); return !!pn && pn.getAttribute('role') === 'tabpanel' && pn.getAttribute('aria-labelledby') === t.id && t.getAttribute('aria-controls') === 'opp-pview'; }));
+  ok('Nouveau plan sans objectif : nommé en clair dans l’onglet', (await p.locator('.opp-ptab[aria-selected="true"]').textContent()).includes('objectif à définir'));
+  await p.fill('[data-opp-in="outcome"]', 'Améliorer la rétention <b id="xss3">x</b>'); await p.keyboard.press('Enter');
+  ok('Objectif du second plan posé : renommer un plan = modifier son objectif (onglet à jour, texte échappé)', (await p.locator('.opp-ptab[aria-selected="true"]').textContent()).includes('Améliorer la rétention') && await p.locator('#xss3').count() === 0);
+  await p.keyboard.press('Escape'); await addTop('Problème bêta');
+  ok('Le problème est ajouté au plan affiché seulement', await p.evaluate(() => S.opp.plans[1].nodes.some(n => n.text === 'Problème bêta') && !S.opp.plans[0].nodes.some(n => n.text === 'Problème bêta')));
+  await p.locator('.opp-ptab', { hasText: 'Réduire les abandons' }).click();
+  ok('Premier plan : son contenu propre, intact', (await txt('#view')).includes('Problème alpha') && !(await txt('#view')).includes('Problème bêta') && await p.locator('.opp-ptab[aria-selected="true"]', { hasText: 'Réduire' }).count() === 1);
+  await p.screenshot({ path: SHOT + '/plans-onglets.png' });
+  ok('Plan courant mémorisé hors des données (localStorage), pas dans S', await p.evaluate(() => localStorage.getItem('opo-opp-cur') === 'pa' && JSON.stringify(S.opp).indexOf('opo-opp-cur') < 0 && !('cur' in S.opp)));
+  await p.locator('.opp-ptab[aria-selected="true"]').focus(); await p.keyboard.press('ArrowRight');
+  ok('Clavier : flèche droite sélectionne le plan suivant et garde le focus sur l’onglet', await p.evaluate(() => oppPlan().id === S.opp.plans[1].id && document.activeElement.getAttribute('role') === 'tab' && document.activeElement.getAttribute('aria-selected') === 'true'));
+  await p.keyboard.press('ArrowRight');
+  ok('Clavier : flèche droite au dernier plan revient au premier', await p.evaluate(() => oppPlan().id === 'pa'));
+  await p.keyboard.press('End'); await p.keyboard.press('Home');
+  ok('Clavier : Fin puis Début', await p.evaluate(() => oppPlan().id === 'pa'));
+  ok('Un seul onglet dans l’ordre de tabulation', await p.locator('.opp-ptab[tabindex="0"]').count() === 1 && await p.locator('.opp-ptab[tabindex="-1"]').count() === 1);
+  // Indicateur et points d'attention propres à chaque plan
+  ok('Points d’attention du plan affiché seulement', await p.evaluate(() => { oppPlan().nodes.forEach(n => { n.created = 1; }); S.opp.plans[1].nodes.forEach(n => { n.created = 1; }); render(); const a = oppAttention(); oppPlanStore(S.opp.plans[1].id); const b = oppAttention(); oppPlanStore('pa'); render(); return a === 2 && b === 1; }));
+  await p.evaluate(() => { oppMetSet('lead'); });
+  ok('Indicateur lié au plan affiché seulement', await p.evaluate(() => S.opp.plans[0].outcome.metric === 'lead' && S.opp.plans[1].outcome.metric === ''));
+
+  // 20.3 Une fiche ne vérifie qu'une idée, tous plans confondus : « Fiches non rattachées » et fiche Discovery proposent les idées de tous les plans
+  await p.evaluate(() => { S.opp.plans[1].nodes.push({ id: 'b2', kind: 'idea', parent: S.opp.plans[1].nodes.find(n => n.kind === 'opp').id, text: 'Idée bêta', order: 0, created: 1, interviews: [], fiches: [] }); save(); render(); });
+  const opts = await p.$$eval('#opp-free [data-opp-idea="f2"] optgroup', gs => gs.map(g => g.label));
+  ok('Fiches non rattachées : idées des deux plans, groupes préfixés du nom du plan', opts.length === 2 && opts.some(l => l.startsWith('Réduire les abandons › Problème alpha')) && opts.some(l => l.startsWith('Améliorer la rétention') && l.includes('Problème bêta')), JSON.stringify(opts));
+  await p.selectOption('#opp-free [data-opp-idea="f2"]', 'b2');
+  ok('Rattachement à une idée d’un autre plan : une seule idée porte la fiche, l’utilisateur est prévenu, le plan affiché ne change pas', await p.evaluate(() => S.opp.plans.flatMap(q => q.nodes).filter(n => n.fiches.includes('f2')).map(n => n.id).join() === 'b2' && oppPlan().id === 'pa') && (await txt('#toast')).includes('Améliorer la rétention') && await p.locator('#opp-free').count() === 0);
+  await p.evaluate(() => { tab = 'discovery'; DISC.sel = 'f1'; render(); });
+  const dopts = await p.$$eval('#disc-idea option', os => os.map(o => o.textContent));
+  ok('Fiche Discovery : le champ « Idée du plan d’exploration » propose les idées de tous les plans', dopts.includes('Idée alpha') && dopts.includes('Idée bêta') && await p.locator('#disc-idea optgroup').count() === 2 && (await p.$$eval('#disc-idea optgroup', gs => gs.map(g => g.label))).some(l => l.startsWith('Améliorer la rétention')), JSON.stringify(dopts));
+  await p.evaluate(() => { DISC.sel = 'f2'; render(); });
+  ok('Fiche Discovery rattachée à un autre plan : la puce d’idée nomme le plan', (await p.getAttribute('.disc-item[data-id="f2"] .disc-idea-chip', 'title')).includes('Plan : Améliorer la rétention'));
+  await p.evaluate(() => { document.getElementById('disc-ctx').open = true; });
+  await p.click('#disc-idea-box [data-act="opp-show"]');
+  ok('« Voir dans le plan d’exploration » ouvre le plan de l’idée', await p.evaluate(() => tab === 'opportunities' && oppPlan().id === S.opp.plans[1].id) && await p.locator('.opp-li[data-oid="fiche:f2"]').count() === 1);
+  // Entretiens et fiches supprimés : retirés de tous les plans
+  ok('Fiche et entretien supprimés : identifiants retirés de tous les plans', await p.evaluate(() => { S.opp.plans[1].nodes.find(n => n.kind === 'opp').interviews = ['it1']; oppForgetItw('it1'); oppForget('f1'); oppForget('f2'); return oppAll().every(n => !n.interviews.includes('it1') && !n.fiches.includes('f1') && !n.fiches.includes('f2')) && oppOfItw('it1').length === 0; }));
+
+  // 20.4 Supprimer un plan : confirmation, tests détachés, fiches intactes
+  await p.evaluate(() => { oppAttach('f1', 'a2'); oppAttach('f2', 'b2'); oppPlanStore('pa'); render(); });
+  await p.click('[data-act="opp-plan-del"]');
+  const cm = await txt('.modal-back');
+  ok('Suppression d’un plan : la confirmation nomme le plan et dit que le test est détaché, la fiche conservée', cm.includes('Réduire les abandons') && cm.includes('Son test sera détaché') && cm.includes('la fiche n’est pas supprimée') && cm.includes('1 problème') && cm.includes('1 idée'), cm);
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).last().click();
+  ok('Annuler : le plan reste', await p.evaluate(() => S.opp.plans.length === 2));
+  await p.click('[data-act="opp-plan-del"]'); await confirm();
+  ok('Plan supprimé : l’autre plan s’affiche, la fiche existe toujours et revient dans les non rattachées', await p.evaluate(() => S.opp.plans.length === 1 && S.opp.plans[0].id !== 'pa' && oppPlan().id === S.opp.plans[0].id && S.discovery.some(f => f.id === 'f1') && !oppIdeaOfFiche('f1')) && (await txt('#opp-free')).includes('Fiche un') && await p.locator('.opp-ptab').count() === 0);
+  await p.click('[data-act="opp-plan-del"]'); await confirm();
+  ok('Dernier plan supprimé : un plan vide le remplace, invitation à poser un objectif, aucune fiche perdue', await p.evaluate(() => S.opp.plans.length === 1 && !oppPlan().outcome.text && oppPlan().nodes.length === 0 && S.discovery.length === 2) && await p.locator('[data-opp-in="outcome"]').count() === 1);
+
+  // 20.5 Beaucoup de plans : liste de choix à la place des onglets
+  await p.evaluate(() => { const st = clone(S); st.opp = { plans: Array.from({ length: 9 }, (_, i) => ({ id: 'w' + i, outcome: { text: 'Objectif ' + (i + 1) }, nodes: [{ id: 'x' + i, kind: 'opp', text: 'Problème du plan ' + (i + 1), order: 0, created: 1 }] })) }; loadState(st); OPP_UI.plan = undefined; localStorage.removeItem('opo-opp-cur'); tab = 'opportunities'; render(); });
+  ok('Neuf plans conservés, affichés dans une liste de choix accessible (étiquetée)', await p.locator('.opp-ptab').count() === 0 && await p.locator('select#opp-plan-sel option').count() === 9 && await p.locator('label[for="opp-plan-sel"]').count() === 1);
+  await p.selectOption('#opp-plan-sel', 'w4');
+  ok('Choisir un plan dans la liste l’affiche', (await txt('#view')).includes('Problème du plan 5') && await p.evaluate(() => oppPlan().id === 'w4' && localStorage.getItem('opo-opp-cur') === 'w4'));
+  ok('Plan courant inconnu (supprimé ailleurs) : repli sur le premier', await p.evaluate(() => { oppPlanStore('disparu'); return oppPlan().id === 'w0'; }));
+  // Sauvegarde : les plans survivent à l'export et au rechargement
+  await p.evaluate(() => { oppPlanStore('w2'); render(); });
+  ok('Sauvegarde : tous les plans sont inclus', await p.evaluate(() => { const j = JSON.parse(JSON.stringify(S)); return j.opp.plans.length === 9 && oppClean(j.opp).plans.length === 9; }));
 
   const L = await log();
   ok('Aucune écriture vers Jira', !L.some(l => l.p === '/api/jira/wsjf' || l.p === '/api/jira/sprint') && L.filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));

@@ -733,8 +733,8 @@ const DISC_FILTERS = [['all', 'Toutes'], ['test', 'À tester'], ['learned', 'App
 // Puce discrète : l'idée de l'arbre (et son problème) que la fiche vérifie
 function discIdeaChip(f) {
   const n = oppIdeaOfFiche(f.id); if (!n) return '';
-  const p = n.parent ? oppOf(n.parent) : null;
-  return `<small class="disc-idea-chip muted" title="${esc(p ? 'Problème : ' + p.text : 'Idée sans problème')}">Idée : ${esc(short(n.text, 70))}</small>`;
+  const p = n.parent ? oppOf(n.parent) : null, pl = S.opp.plans.length > 1 ? oppPlanOfNode(n.id) : null;
+  return `<small class="disc-idea-chip muted" title="${esc((pl ? 'Plan : ' + oppPlanLabel(pl) + ' · ' : '') + (p ? 'Problème : ' + p.text : 'Idée sans problème'))}">Idée : ${esc(short(n.text, 70))}</small>`;
 }
 // Après un changement d'idée depuis la fiche : liste et bouton « Voir dans l'arbre » (sans redessiner la fiche, le focus reste sur la liste)
 function discIdeaPaint(f) {
@@ -762,7 +762,7 @@ function viewDiscovery() {
   const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}"${tt(k)}>${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"${tt(k)}></div>`;
   const cards = h ? discCardsHTML(f, h, hs.indexOf(h))
     : `<div class="empty" id="disc-nocard">Aucune Test Card sur cette fiche.<br><br><button class="btn primary" data-act="disc-hyp-add">+ Écrire la Test Card</button></div>`;
-  const idea = oppIdeaOfFiche(f.id), noIdea = !oppCount('idea') && !idea;
+  const idea = oppIdeaOfFiche(f.id), noIdea = !oppIdeaTotal() && !idea;
   const ideaField = `<div class="disc-idea" id="disc-idea-box"><div><label class="f" for="disc-idea">Idée du plan d’exploration</label>
       <select class="f-input" id="disc-idea" data-opp-idea="${esc(f.id)}"${noIdea ? ' disabled' : ''}><option value="">${noIdea ? 'Aucune idée dans le plan d’exploration' : 'Aucune : fiche non rattachée'}</option>${oppIdeaOptions(idea ? idea.id : '')}</select></div>
       <button type="button" class="btn small" data-act="opp-show" data-id="${esc(f.id)}"${idea ? '' : ' hidden'} title="Ouvrir le plan d’exploration sur ce test">Voir dans le plan d’exploration</button></div>
