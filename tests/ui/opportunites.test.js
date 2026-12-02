@@ -257,6 +257,131 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Thème sombre : pas de défilement horizontal', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await p.screenshot({ path: SHOT + '/07-long-sombre.png' });
 
+  // 14. Fiches Discovery rattachées aux idées (tests)
+  await p.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+  const hyp = (id, o) => Object.assign({ id, text: 'Nous pensons que ' + id, verdict: 'open' }, o);
+  await p.evaluate(h => {
+    const st = clone(S);
+    st.discovery = [
+      { id: 'f1', title: 'Fiche à tester', status: 'explore', hypotheses: [{ id: 'h1', text: 'Nous pensons que A', verdict: 'open' }] },
+      { id: 'f2', title: 'Fiche en cours', status: 'test', hypotheses: [{ id: 'h2', text: 'Nous pensons que B', verdict: 'open', start: '2026-12-01' }] },
+      { id: 'f3', title: 'Fiche apprise', status: 'explore', hypotheses: [{ id: 'h3', text: 'Nous pensons que C', verdict: 'confirmed', learned: 'Oui' }] },
+      { id: 'f4', title: 'Fiche sans Test Card', status: 'explore', hypotheses: [] },
+      { id: 'f5', title: 'Fiche abandonnée', status: 'drop', hypotheses: [{ id: 'h5', text: 'Nous pensons que E', verdict: 'open' }] },
+      { id: 'f6', title: '<b id="xss2">Fiche piégée</b>', status: 'explore', hypotheses: [{ id: 'h6', text: 'Nous pensons que F', verdict: 'refuted' }] },
+    ];
+    st.opp = { outcome: { text: 'Objectif des tests', metric: '' }, nodes: [
+      { id: 'p1', kind: 'opp', parent: null, text: 'Problème P', order: 0, created: 1 },
+      { id: 'i1', kind: 'idea', parent: 'p1', text: 'Idée un', order: 0, created: 1, fiches: ['f1', 'ghost', 'f2', 'f3', 'f1'] },
+      { id: 'i2', kind: 'idea', parent: 'p1', text: 'Idée deux', order: 1, created: 1, fiches: ['f2'] },
+    ] };
+    loadState(st); tab = 'opportunities'; render();
+  });
+  const fi = () => p.evaluate(() => JSON.stringify(S.opp.nodes.map(n => [n.id, n.fiches])));
+  ok('oppClean : une fiche dans une seule idée (la première gardée), doublon retiré, id inconnu conservé', await fi() === '[["p1",[]],["i1",["f1","ghost","f2","f3"]],["i2",[]]]', await fi());
+  const tl = i => p.locator(`.opp-li[data-oid="${i}"] > .opp-group > .opp-li.k-test`);
+  ok('Idée un : 3 lignes TEST (l’id disparu est ignoré)', await tl('i1').count() === 3);
+  ok('Étiquette TEST en toutes lettres', (await txt('.opp-li[data-oid="fiche:f1"] .opp-badge')).toLowerCase() === 'test');
+  ok('États : À tester, En cours, Appris + verdict', (await txt('.opp-li[data-oid="fiche:f1"] > .opp-row')).includes('À tester') && (await txt('.opp-li[data-oid="fiche:f2"] > .opp-row')).includes('En cours')
+    && (await txt('.opp-li[data-oid="fiche:f3"] > .opp-row')).includes('Appris') && (await txt('.opp-li[data-oid="fiche:f3"] > .opp-row')).includes('Confirmée'));
+  ok('Niveau ARIA du test = idée + 1, role treeitem, libellé complet', await p.getAttribute('.opp-li[data-oid="fiche:f1"]', 'aria-level') === '4' && await p.getAttribute('.opp-li[data-oid="fiche:f1"]', 'role') === 'treeitem'
+    && (await p.getAttribute('.opp-li[data-oid="fiche:f3"]', 'aria-label')) === 'Test : Fiche apprise, Appris, confirmée');
+  ok('Idée un : compteur « 3 tests », barre « 3 tests »', (await txt('.opp-li[data-oid="i1"] > .opp-row .opp-n')).includes('3 tests') && (await txt('.opp-bar')).includes('3 tests'));
+  ok('Fiches non rattachées : f4 et f6, pas la fiche abandonnée ni les rattachées', (await txt('#opp-free h3')).includes('(2)') && await p.locator('#opp-free .opp-free-row').count() === 2 && !(await txt('#opp-free')).includes('abandonnée'));
+  ok('Titre de fiche échappé', await p.locator('#view b#xss2').count() === 0 && (await txt('#opp-free')).includes('<b id="xss2">Fiche piégée</b>'));
+  await p.screenshot({ path: SHOT + '/20-tests.png' });
+  // Ouvrir la fiche sur la bonne hypothèse
+  await p.locator('.opp-li[data-oid="fiche:f3"] .opp-link').click();
+  ok('Clic sur un test : onglet Discovery, bonne fiche, Learning Card (verdict rendu)', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f3' && DISC.hyp === 'h3' && DISC.tab === 'learn'));
+  // Champ « Idée de l'arbre » sur la fiche
+  await p.evaluate(() => { document.getElementById('disc-ctx').open = true; });
+  ok('Fiche rattachée : le champ reflète l’idée, « Voir dans l’arbre » visible', await p.inputValue('#disc-idea') === 'i1' && await p.locator('#disc-idea-box [data-act="opp-show"]:visible').count() === 1);
+  ok('Liste des fiches : puce « Idée : … » discrète, absente des non rattachées', (await txt('.disc-item[data-id="f3"] .disc-idea-chip')).startsWith('Idée : Idée un') && await p.locator('.disc-item[data-id="f4"] .disc-idea-chip').count() === 0
+    && (await p.getAttribute('.disc-item[data-id="f3"] .disc-idea-chip', 'title')) === 'Problème : Problème P');
+  await p.screenshot({ path: SHOT + '/21-fiche-idee.png' });
+  await p.selectOption('#disc-idea', 'i2');
+  ok('Fiche : changer d’idée déplace le test (une seule idée)', await fi() === '[["p1",[]],["i1",["f1","ghost","f2"]],["i2",["f3"]]]', await fi());
+  ok('Fiche : la puce de la liste suit', (await txt('.disc-item[data-id="f3"] .disc-idea-chip')).startsWith('Idée : Idée deux'));
+  await p.selectOption('#disc-idea', '');
+  ok('Fiche : « aucune » détache sans supprimer la fiche', await fi() === '[["p1",[]],["i1",["f1","ghost","f2"]],["i2",[]]]' && await p.evaluate(() => S.discovery.length === 6) && await p.locator('#disc-idea-box [data-act="opp-show"]:visible').count() === 0);
+  ok('Rien d’autre n’a changé sur la fiche (pas de champ ajouté)', await p.evaluate(() => !('idea' in S.discovery.find(f => f.id === 'f3')) && Object.keys(S.discovery.find(f => f.id === 'f3')).every(k => k !== 'oppIdea')));
+  await p.selectOption('#disc-idea', 'i1');
+  await p.click('#disc-idea-box [data-act="opp-show"]');
+  ok('« Voir dans l’arbre » : onglet Opportunités, le test reçoit le focus', await p.evaluate(() => tab === 'opportunities' && document.activeElement.dataset.oid === 'fiche:f3'));
+  // Rattacher depuis le bloc « non rattachées »
+  await p.selectOption('#opp-free .opp-free-row:has-text("sans Test Card") select', 'i2');
+  ok('Bloc non rattachées : choisir une idée rattache et le test apparaît sous l’idée', await fi() === '[["p1",[]],["i1",["f1","ghost","f2","f3"]],["i2",["f4"]]]' && await tl('i2').count() === 1 && (await txt('#opp-free h3')).includes('(1)'));
+  ok('Fiche sans Test Card : état « Test Card à écrire »', (await txt('.opp-li[data-oid="fiche:f4"] > .opp-row')).includes('Test Card à écrire'));
+  // « + Test » : fiche existante
+  await p.locator('.opp-li[data-oid="i2"] > .opp-row [data-act="opp-test"]').click();
+  ok('« + Test » : menu avec Nouvelle fiche et Rattacher une fiche existante', (await txt('.opp-menu')).includes('Nouvelle fiche') && (await txt('.opp-menu')).includes('Rattacher une fiche existante') && await p.locator('.opp-menu[role="menu"] [role="menuitem"]').count() === 2);
+  await p.screenshot({ path: SHOT + '/22-menu-test.png' });
+  await p.locator('.opp-menu [data-act="opp-pickfiche"]').click();
+  ok('Rattacher une fiche existante : liste des fiches non rattachées (titre et état)', await p.locator('.opp-menu [data-act="opp-attach"]').count() === 1 && (await txt('.opp-menu')).includes('Fiche piégée'));
+  await p.screenshot({ path: SHOT + '/23-menu-rattacher.png' });
+  await p.locator('.opp-menu [data-act="opp-attach"]').click();
+  ok('Fiche choisie rattachée à l’idée, plus aucun bloc « non rattachées »', await fi() === '[["p1",[]],["i1",["f1","ghost","f2","f3"]],["i2",["f4","f6"]]]' && await p.locator('#opp-free').count() === 0);
+  ok('Verdict infirmé affiché', (await txt('.opp-li[data-oid="fiche:f6"] > .opp-row')).includes('Infirmée'));
+  // Nouvelle fiche pré-rattachée
+  await p.locator('.opp-li[data-oid="i2"] > .opp-row [data-act="opp-test"]').click();
+  await p.locator('.opp-menu [data-act="opp-newfiche"]').click();
+  const nf = await p.evaluate(() => ({ tab, sel: DISC.sel, n: S.discovery.length, ideas: S.opp.nodes.find(n => n.id === 'i2').fiches }));
+  ok('Nouvelle fiche : créée, ouverte, rattachée à l’idée', nf.tab === 'discovery' && nf.n === 7 && nf.ideas.length === 3 && nf.ideas[2] === nf.sel);
+  ok('Nouvelle fiche : le titre a le focus', await p.evaluate(() => document.activeElement && document.activeElement.id === 'disc-title'));
+  await p.evaluate(() => { document.getElementById('disc-ctx').open = true; });
+  ok('Nouvelle fiche : le champ « Idée de l’arbre » indique l’idée', await p.inputValue('#disc-idea') === 'i2');
+  // Menu ⋯ d'un test : détacher
+  await tab('opportunities');
+  await p.locator('.opp-li[data-oid="fiche:f4"] [data-act="opp-menu"]').click();
+  ok('Menu ⋯ du test : Ouvrir la fiche, Détacher de l’idée', (await txt('.opp-menu')).includes('Ouvrir la fiche') && (await txt('.opp-menu')).includes('Détacher de l’idée'));
+  await p.locator('.opp-menu [data-act="opp-detach"]').click();
+  ok('Détacher : la fiche revient dans « non rattachées », jamais supprimée', await p.evaluate(() => S.discovery.some(f => f.id === 'f4') && !S.opp.nodes.some(n => n.fiches.includes('f4'))) && (await txt('#opp-free')).includes('Fiche sans Test Card'));
+  // Clavier
+  await p.locator('.opp-li[data-oid="fiche:f1"]').focus();
+  await p.keyboard.press('ArrowDown');
+  ok('Clavier : flèche bas passe au test suivant', await p.evaluate(() => document.activeElement.dataset.oid === 'fiche:f2'));
+  await p.keyboard.press('ArrowLeft');
+  ok('Clavier : flèche gauche sur un test remonte à son idée', await p.evaluate(() => document.activeElement.dataset.oid === 'i1'));
+  await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
+  ok('Clavier : flèche droite descend jusqu’au premier test', await p.evaluate(() => document.activeElement.dataset.oid === 'fiche:f1'));
+  ok('Clavier : un seul test dans l’ordre de tabulation', await p.evaluate(() => document.querySelectorAll('.opp-li[tabindex="0"]').length === 1 && document.querySelector('.opp-li[tabindex="0"]').dataset.oid === 'fiche:f1'));
+  await p.keyboard.press('Delete');
+  ok('Clavier : Suppr sur un test le détache (sans supprimer la fiche)', await p.evaluate(() => !S.opp.nodes.some(n => n.fiches.includes('f1')) && S.discovery.some(f => f.id === 'f1')));
+  await p.locator('.opp-li[data-oid="fiche:f2"]').focus(); await p.keyboard.press('Enter');
+  ok('Clavier : Entrée sur un test ouvre sa fiche sur la bonne hypothèse', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f2' && DISC.hyp === 'h2' && DISC.tab === 'test'));
+  await tab('opportunities');
+  await p.locator('.opp-li[data-oid="fiche:f2"]').focus(); await p.keyboard.press('Shift+F10');
+  ok('Clavier : Maj + F10 sur un test ouvre son menu', await p.locator('.opp-menu [data-act="opp-detach"]').count() === 1);
+  await p.keyboard.press('Escape');
+  // Supprimer une idée qui a des tests : confirmation explicite, fiches détachées et conservées
+  await p.locator('.opp-li[data-oid="i1"] > .opp-row [data-act="opp-menu"]').click(); await p.locator('.opp-menu [data-act="opp-m-del"]').click();
+  const msg = await txt('.modal-back');
+  ok('Supprimer une idée avec tests : la confirmation dit que les tests sont détachés, fiches non supprimées', /détachés/.test(msg) && /pas supprimées/.test(msg), msg);
+  await confirm();
+  ok('Idée supprimée : ses fiches sont non rattachées et existent toujours', await p.evaluate(() => !S.opp.nodes.some(n => n.id === 'i1') && ['f1', 'f2', 'f3'].every(id => S.discovery.some(f => f.id === id))) && (await txt('#opp-free h3')).includes('(') && (await txt('#opp-free')).includes('Fiche en cours'));
+  // Supprimer une fiche Discovery : retirée de l'arbre
+  await p.selectOption('#opp-free .opp-free-row:has-text("Fiche en cours") select', 'i2');
+  await tab('discovery'); await p.click('.disc-item[data-id="f2"]'); await p.click('[data-act="disc-del"]'); await confirm();
+  ok('Fiche Discovery supprimée : son identifiant disparaît de l’arbre', await p.evaluate(() => !S.discovery.some(f => f.id === 'f2') && !S.opp.nodes.some(n => n.fiches.includes('f2'))));
+  await tab('opportunities');
+  ok('Arbre sans erreur après la suppression de la fiche', await p.locator('.opp-li[data-oid="fiche:f2"]').count() === 0 && errors.length === 0, errors.join(' | '));
+  // Sans idée : pas de liste de rattachement, invitation
+  await p.evaluate(() => { const st = clone(S); st.opp = { outcome: { text: 'Objectif', metric: '' }, nodes: [{ id: 'p1', kind: 'opp', parent: null, text: 'Seul problème', order: 0, created: 1 }] }; loadState(st); tab = 'opportunities'; render(); });
+  ok('Sans idée : les fiches non rattachées invitent à ajouter une idée, sans liste', (await txt('#opp-free')).includes('Ajoutez d’abord une idée') && await p.locator('#opp-free select').count() === 0);
+  await tab('discovery'); await p.click('.disc-item >> nth=0'); await p.evaluate(() => { document.getElementById('disc-ctx').open = true; });
+  ok('Fiche sans aucune idée dans l’arbre : champ désactivé avec explication', await p.locator('#disc-idea[disabled]').count() === 1 && (await txt('.disc-idea-help')).includes('Ajoutez d’abord une idée'));
+  // Une fiche rattachée puis abandonnée reste visible, étiquetée
+  await p.evaluate(() => { const st = clone(S); st.opp = { outcome: { text: 'Objectif', metric: '' }, nodes: [{ id: 'p1', kind: 'opp', parent: null, text: 'P', order: 0, created: 1 }, { id: 'i1', kind: 'idea', parent: 'p1', text: 'I', order: 0, created: 1, fiches: ['f5'] }] }; loadState(st); tab = 'opportunities'; render(); });
+  ok('Fiche abandonnée déjà rattachée : visible, étiquetée « Abandonnée »', (await txt('.opp-li[data-oid="fiche:f5"] > .opp-row')).includes('Abandonnée'));
+  // Données abîmées
+  const dirty2 = await p.evaluate(() => JSON.stringify(oppClean({ outcome: { text: 'o' }, nodes: [
+    { id: 'a', kind: 'opp', text: 'Problème', fiches: ['x'] },
+    { id: 'b', kind: 'idea', parent: 'a', text: 'Idée b', fiches: ['x', 'y', 'y', 7, null] }, { id: 'c', kind: 'idea', parent: 'a', text: 'Idée c', fiches: ['y', 'z'] }, { id: 'd', kind: 'idea', text: 'Idée d', fiches: 'abîmé' }] })));
+  const dd = JSON.parse(dirty2), gg = id => dd.nodes.find(n => n.id === id);
+  ok('oppClean : fiches seulement sur les idées, sans doublon, une seule idée par fiche', JSON.stringify(gg('a').fiches) === '[]' && JSON.stringify(gg('b').fiches) === '["x","y"]' && JSON.stringify(gg('c').fiches) === '["z"]' && JSON.stringify(gg('d').fiches) === '[]', dirty2);
+  await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
+  await p.screenshot({ path: SHOT + '/24-tests-sombre.png' });
+
   const L = await log();
   ok('Aucune écriture vers Jira', !L.some(l => l.p === '/api/jira/wsjf' || l.p === '/api/jira/sprint') && L.filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucun appel à l’IA', !L.some(l => l.p.startsWith('/api/invest/') || l.p.startsWith('/api/ai')));

@@ -240,6 +240,14 @@ const ACT = {
   'opp-m-back': a => oppDo('opp-m-back', a.dataset.id),
   'opp-moveto': a => oppDo('opp-moveto', a.dataset.id, a.dataset.to),
   'opp-m-del': a => oppDo('opp-m-del', a.dataset.id),
+  'opp-test': a => oppTestMenu(a.dataset.id),
+  'opp-newfiche': a => oppDo('opp-newfiche', a.dataset.id),
+  'opp-pickfiche': a => oppDo('opp-pickfiche', a.dataset.id),
+  'opp-test-back': a => oppDo('opp-test-back', a.dataset.id),
+  'opp-attach': a => oppDo('opp-attach', a.dataset.id, a.dataset.to),
+  'opp-open': a => { OPP_UI.menu = null; OPP_UI.test = null; oppOpenFiche(a.dataset.id); },
+  'opp-detach': a => oppDetach(a.dataset.id),
+  'opp-show': a => { const n = oppIdeaOfFiche(a.dataset.id); if (n) { for (let q = n; q; q = q.parent ? oppOf(q.parent) : null) oppFoldSet(q.id, true); OPP_UI.focus = oppTid(a.dataset.id); OPP_UI.cur = oppTid(a.dataset.id); go('opportunities'); } },
   'ref-new': () => refNew(),
   'ref-sel': a => { REF.sel = a.dataset.id; REF.cur = null; REF.q = ''; render(); },
   'ref-del': () => refDelete(),
@@ -338,6 +346,7 @@ document.addEventListener('change', async e => {
   if (d.iv === 'input') { paintInvest(); return; }
   if (d.td === 'due') { tdDraft().due = el.value; $('#td-date').hidden = el.value !== 'date'; return; }
   if (d.tdCheck) { todoCheck(d.tdCheck, el.checked); return; }
+  if (d.oppIdea !== undefined) { oppIdeaChange(el); return; }
   if (d.disc) { discChange(el); return; }
   if (d.hyp) { discHypChange(el); return; }
   if (d.bil) { discRevChange(el); return; }

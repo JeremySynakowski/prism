@@ -41,8 +41,8 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
     // Arbre d'opportunités : un objectif, des problèmes, un sous-problème, des idées
     S.opp = oppClean({ outcome: { text: 'Réduire de moitié les abandons de panier d’ici la fin du trimestre' }, nodes: [
       { id: 'o1', kind: 'opp', parent: null, text: 'Les clients découvrent les frais de livraison trop tard', order: 0 }, { id: 'o1a', kind: 'opp', parent: 'o1', text: 'Les frais ne sont visibles qu’à la dernière étape', order: 0 },
-      { id: 'i1', kind: 'idea', parent: 'o1a', text: 'Afficher une estimation des frais dès la fiche produit', order: 0 }, { id: 'i2', kind: 'idea', parent: 'o1', text: 'Livraison offerte au-delà d’un seuil de panier', order: 0 },
-      { id: 'o2', kind: 'opp', parent: null, text: 'Le paiement échoue souvent sur mobile', order: 1 }, { id: 'i3', kind: 'idea', parent: 'o2', text: 'Paiement en un clic avec le portefeuille du téléphone', order: 0 },
+      { id: 'i1', kind: 'idea', parent: 'o1a', text: 'Afficher une estimation des frais dès la fiche produit', order: 0, fiches: ['f2'] }, { id: 'i2', kind: 'idea', parent: 'o1', text: 'Livraison offerte au-delà d’un seuil de panier', order: 0 },
+      { id: 'o2', kind: 'opp', parent: null, text: 'Le paiement échoue souvent sur mobile', order: 1 }, { id: 'i3', kind: 'idea', parent: 'o2', text: 'Paiement en un clic avec le portefeuille du téléphone', order: 0, fiches: ['f1'] },
       { id: 'o3', kind: 'opp', parent: null, text: 'Les clients hésitent à payer en une seule fois', order: 2 }] });
     big.forEach((i, n) => Object.assign(LV(i.key), { bv: [8, 13, 5, 3, 20, 8][n % 6], tc: [5, 8, 3, 2, 13, 1][n % 6], rr: [3, 2, 1, 5, 8, 2][n % 6], jd: [5, 8, 3, 13, 8, 2][n % 6] }));
     S.milestones.push({ id: 'ms-a', date: addDays(t, 12), label: 'PI Planning 4', kind: 'PI Planning' }, { id: 'ms-b', date: addDays(t, 3), label: 'MEP v2.3', kind: 'Release' });

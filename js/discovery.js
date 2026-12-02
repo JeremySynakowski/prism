@@ -62,10 +62,13 @@ const discCur = () => S.discovery.find(f => f.id === DISC.sel) || S.discovery[0]
 const discOf = k => S.discovery.filter(f => k && f.jiraKey === k);
 const discLines = s => String(s || '').split(/\r?\n/).map(x => x.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
 
-function discNew() {
+// ideaId : idée de l'arbre d'opportunités à laquelle rattacher la fiche (depuis « + Test » de l'onglet Opportunités) ; la fiche s'ouvre alors
+function discNew(ideaId) {
   const f = { id: uid(), title: '', problem: '', persona: '', job: { when: '', want: '', so: '' }, outcome: '', solution: '', behaviors: '', outOfScope: '', success: '',
     hypotheses: [], decisions: [], status: 'explore', jiraKey: '', analysisKey: '', created: Date.now(), updated: Date.now() };
-  S.discovery.unshift(f); DISC.sel = f.id; DISC.hyp = null; DISC.tab = 'test'; DISC.cards = true; save(); render();
+  S.discovery.unshift(f); DISC.sel = f.id; DISC.hyp = null; DISC.tab = 'test'; DISC.cards = true;
+  const idea = ideaId ? oppOf(ideaId) : null; if (idea && idea.kind === 'idea') idea.fiches.push(f.id);
+  save(); if (idea) { drawerKey = null; drawerFrom = null; $('#drawer-root').innerHTML = ''; go('discovery'); } else render();
   const t = $('[data-disc="title"]'); if (t) t.focus();
 }
 // « Quand…, je veux…, afin de… » : les mots déjà tapés par l'utilisateur ne sont pas doublés
@@ -144,7 +147,7 @@ function discOpen(id, hid) { drawerKey = null; drawerFrom = null; $('#drawer-roo
 async function discDelete() {
   const f = discCur(); if (!f) return;
   if (!await confirmBox(`Supprimer la fiche « ${f.title || 'Sans titre'} » ?\nLe découpage INVEST éventuel reste dans les analyses enregistrées.`)) return;
-  S.discovery = S.discovery.filter(x => x !== f); DISC.sel = null; DISC.hyp = null; save(); render();
+  S.discovery = S.discovery.filter(x => x !== f); oppForget(f.id); DISC.sel = null; DISC.hyp = null; save(); render();
 }
 // Saisie : enregistrée pendant la frappe, sans redessiner l'onglet (le curseur reste en place)
 function discInput(el) {
@@ -727,12 +730,23 @@ function bindDiscovery() {}
 /* ---- Rendu de l'onglet ---- */
 const DISC_IMPORT_TIP = 'Ajouter une fiche exportée depuis Prism (fichier .json)';
 const DISC_FILTERS = [['all', 'Toutes'], ['test', 'À tester'], ['learned', 'Appris']];
+// Puce discrète : l'idée de l'arbre (et son problème) que la fiche vérifie
+function discIdeaChip(f) {
+  const n = oppIdeaOfFiche(f.id); if (!n) return '';
+  const p = n.parent ? oppOf(n.parent) : null;
+  return `<small class="disc-idea-chip muted" title="${esc(p ? 'Problème : ' + p.text : 'Idée sans problème')}">Idée : ${esc(short(n.text, 70))}</small>`;
+}
+// Après un changement d'idée depuis la fiche : liste et bouton « Voir dans l'arbre » (sans redessiner la fiche, le focus reste sur la liste)
+function discIdeaPaint(f) {
+  const l = $('#disc-fiches'); if (l) l.innerHTML = discListHTML();
+  const b = $('#disc-idea-box [data-act="opp-show"]'); if (b) b.hidden = !oppIdeaOfFiche(f.id);
+}
 function discListHTML() {
   const list = S.discovery.filter(x => DISC.list === 'all' || discPhase(x) === DISC.list), f = discCur();
   const empty = DISC.list === 'test' ? 'Aucune fiche à tester : toutes ont leur verdict.' : 'Aucune fiche apprise pour l’instant : elles apparaissent ici dès qu’une Learning Card a son verdict, ou que la fiche est validée ou abandonnée.';
   return `<div class="seg disc-filter" role="group" aria-label="Filtrer les fiches">${DISC_FILTERS.map(([v, l]) => `<button type="button" class="${DISC.list === v ? 'on' : ''}" data-act="disc-filter" data-v="${v}" aria-pressed="${DISC.list === v}">${l}</button>`).join('')}</div>
     ${list.length ? list.map(x => `<button class="disc-item ${x === f ? 'on' : ''}" data-act="disc-sel" data-id="${esc(x.id)}"><span class="disc-t">${esc(x.title || 'Sans titre')}</span>
-      <span class="chips">${discChipsHTML(x)}</span>${DISC.list === 'learned' && discLearned(x) ? `<small class="disc-learn">Appris : ${esc(short(discLearned(x), 200))}</small>` : ''}</button>`).join('') : `<p class="muted">${empty}</p>`}`;
+      <span class="chips">${discChipsHTML(x)}</span>${discIdeaChip(x)}${DISC.list === 'learned' && discLearned(x) ? `<small class="disc-learn">Appris : ${esc(short(discLearned(x), 200))}</small>` : ''}</button>`).join('') : `<p class="muted">${empty}</p>`}`;
 }
 function viewDiscovery() {
   const f = discCur(); if (f) DISC.sel = f.id;
@@ -748,10 +762,16 @@ function viewDiscovery() {
   const jobIn = (k, label, ph) => `<div><label class="f" for="disc-${k}"${tt(k)}>${label}</label><input type="text" class="f-input" id="disc-${k}" data-disc="${k}" value="${esc(j[k] || '')}" placeholder="${esc(ph)}"${tt(k)}></div>`;
   const cards = h ? discCardsHTML(f, h, hs.indexOf(h))
     : `<div class="empty" id="disc-nocard">Aucune Test Card sur cette fiche.<br><br><button class="btn primary" data-act="disc-hyp-add">+ Écrire la Test Card</button></div>`;
+  const idea = oppIdeaOfFiche(f.id), noIdea = !oppCount('idea') && !idea;
+  const ideaField = `<div class="disc-idea" id="disc-idea-box"><div><label class="f" for="disc-idea">Idée de l’arbre</label>
+      <select class="f-input" id="disc-idea" data-opp-idea="${esc(f.id)}"${noIdea ? ' disabled' : ''}><option value="">${noIdea ? 'Aucune idée dans l’arbre' : 'Aucune : fiche non rattachée'}</option>${oppIdeaOptions(idea ? idea.id : '')}</select></div>
+      <button type="button" class="btn small" data-act="opp-show" data-id="${esc(f.id)}"${idea ? '' : ' hidden'} title="Ouvrir l’onglet Opportunités sur ce test">Voir dans l’arbre</button></div>
+    <p class="muted disc-idea-help">${noIdea ? 'Ajoutez d’abord une idée dans l’onglet Opportunités : cette fiche pourra la vérifier.' : 'L’idée de l’onglet Opportunités que cette fiche vérifie. Elle apparaît alors comme un test sous cette idée.'}</p>`;
   const cardsBlock = `<details class="disc-ctx disc-cards" id="disc-cards"${DISC.cards ? ' open' : ''}><summary><b>Test Card et Learning Card</b> <span class="muted" id="disc-cards-sum">${discCardsSum(f)}</span></summary>
       <div class="disc-cards-body">${cards}</div></details>`;
   const frame = `<details class="disc-ctx disc-frame" id="disc-ctx"${DISC.ctx ? ' open' : ''}><summary><b>Cadrage du problème</b> <span class="muted" id="disc-ctx-sum">${discFrameSum(f)}</span></summary>
         <p class="muted" style="margin:8px 0">À remplir quand vous en savez assez ; rien n’est obligatoire pour tester une hypothèse. Ces rubriques alimentent « Copier pour Jira » et le découpage.</p>
+        ${ideaField}
         ${txt(...DISC_TEXT[0])}${txt(...DISC_TEXT[1])}
         <h4 class="disc-h4">Ce que la personne cherche à faire</h4>
         <div class="grid3">${jobIn('when', 'Quand…', 'la situation')}${jobIn('want', 'je veux…', 'la motivation')}${jobIn('so', 'afin de…', 'le bénéfice attendu')}</div>
