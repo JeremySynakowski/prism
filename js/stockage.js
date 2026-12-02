@@ -116,9 +116,9 @@ function ivcClean(v) {
 // Arbre d'opportunités : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
 // Tableau plat de { id, kind: 'opp' (problème à résoudre) | 'idea', parent, text, interviews, fiches, order, created } :
 // un problème a pour parent null ou un autre problème de premier niveau (un seul niveau de sous-problème), une idée un problème (null = « sans problème », jamais perdue) ;
-// `fiches` : identifiants de fiches Discovery (les tests de l'idée), une fiche dans une seule idée ; un identifiant de fiche disparue est ignoré à l'affichage.
+// `interviews` : identifiants d'entretiens (S.interviews, chaînes sans doublon) qui étayent un problème (ignorés sur une idée, et si l'entretien a disparu) ; `fiches` : identifiants de fiches Discovery (les tests de l'idée), une fiche dans une seule idée ; un identifiant de fiche disparue est ignoré à l'affichage.
 function oppClean(v) {
-  const o = x => x && typeof x === 'object' && !Array.isArray(x), t = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 300) : '', ids = x => (Array.isArray(x) ? x : []).filter(i => typeof i === 'string').slice(0, 200);
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), t = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 300) : '', ids = x => [...new Set((Array.isArray(x) ? x : []).filter(i => typeof i === 'string' && i).map(i => i.slice(0, 80)))].slice(0, 200);
   const seen = new Set(), raw = (o(v) && Array.isArray(v.nodes) ? v.nodes : []).filter(n => o(n) && typeof n.id === 'string' && n.id && (n.kind === 'opp' || n.kind === 'idea') && t(n.text) && !seen.has(n.id) && seen.add(n.id)).slice(0, 200);
   const nodes = raw.map((n, i) => ({ id: n.id.slice(0, 80), kind: n.kind, parent: typeof n.parent === 'string' && n.parent ? n.parent : null, text: t(n.text), interviews: ids(n.interviews), fiches: ids(n.fiches),
     order: Number.isFinite(n.order) ? n.order : i, created: Number.isFinite(n.created) ? n.created : 0 }));
