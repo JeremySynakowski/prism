@@ -1,4 +1,4 @@
-/* Prism — Onglet Opportunités (menu Discovery) : de l'objectif aux idées, en arbre. */
+/* Prism — Onglet Plan d'exploration (menu Discovery ; nom interne : opportunités) : de l'objectif aux idées, en arbre. */
 'use strict';
 
 /* =====================================================================
@@ -134,7 +134,7 @@ function oppFromTheme(tid) {
   for (let q = n.parent ? oppOf(n.parent) : null; q; q = q.parent ? oppOf(q.parent) : null) oppFoldSet(q.id, true);
   OPP_UI.attn = false; OPP_UI.focus = n.id; OPP_UI.cur = n.id;
   toast(made ? `Problème « ${short(n.text, 50)} » créé, ${plural(added, 'entretien')} lié${added > 1 ? 's' : ''}.`
-    : `Ce problème existe déjà dans l’arbre : ${added ? `${plural(added, 'entretien')} lié${added > 1 ? 's' : ''} en plus.` : 'ses entretiens y sont déjà liés.'}`, made || added ? 'ok' : undefined);
+    : `Ce problème existe déjà dans le plan d’exploration : ${added ? `${plural(added, 'entretien')} lié${added > 1 ? 's' : ''} en plus.` : 'ses entretiens y sont déjà liés.'}`, made || added ? 'ok' : undefined);
   render();
 }
 
@@ -148,7 +148,7 @@ function oppCanHold(parent, kind, self) {
 }
 function oppAdd(parent, kind, text) {
   text = oppText(text); if (!text) return null;
-  if (S.opp.nodes.length >= OPP_MAX) { toast(`L’arbre a atteint ses ${OPP_MAX} éléments : supprimez-en avant d’en ajouter.`, 'err'); return null; }
+  if (S.opp.nodes.length >= OPP_MAX) { toast(`Le plan d’exploration a atteint ses ${OPP_MAX} éléments : supprimez-en avant d’en ajouter.`, 'err'); return null; }
   if (!oppCanHold(parent, kind)) return null;
   const sib = oppSib(parent || null, kind);
   const n = { id: uid(), kind, parent: parent || null, text, interviews: [], fiches: [], order: sib.length ? sib[sib.length - 1].order + 1 : 0, created: Date.now() };
@@ -230,7 +230,7 @@ function oppBlur(e) {
 }
 
 /* ---- Rendu ---- */
-const OPP_TIPS = { test: 'Un test : la fiche de Discovery qui vérifie l’idée (une hypothèse, ce qu’on mesure, ce qu’on en apprend).', opp: 'Un problème à résoudre : un obstacle, un besoin non satisfait ou une douleur observée. En Discovery, on parle d’« opportunité ».', sub: 'Un sous-problème : une partie du problème au-dessus, plus précise.', idea: 'Une idée de solution, à vérifier par un test avant de la construire.' };
+const OPP_TIPS = { test: 'Un test : la fiche de Discovery qui vérifie l’idée (une hypothèse, ce qu’on mesure, ce qu’on en apprend).', opp: 'Un problème à résoudre : un obstacle, un besoin non satisfait ou une douleur observée. En Discovery, on parle aussi d’« opportunité ».', sub: 'Un sous-problème : une partie du problème au-dessus, plus précise.', idea: 'Une idée de solution, à vérifier par un test avant de la construire.' };
 const oppKindLabel = n => n.kind === 'idea' ? 'Idée' : n.parent ? 'Sous-problème' : 'Problème';
 const oppKindCls = n => n.kind === 'idea' ? 'idea' : n.parent ? 'sub' : 'opp';
 function oppCountTxt(n) {
@@ -330,7 +330,7 @@ function oppFreeHTML() {
   const free = oppFree(); if (!free.length) return '';
   const ideas = oppCount('idea');
   return `<section class="panel opp-free" id="opp-free"><h3>Fiches non rattachées <span class="muted">(${free.length})</span></h3>
-    <p class="muted">Ces fiches de Discovery ne vérifient encore aucune idée de l’arbre.${ideas ? ' Choisissez l’idée qu’elles testent.' : ' Ajoutez d’abord une idée à l’arbre pour pouvoir les rattacher.'}</p>
+    <p class="muted">Ces fiches de Discovery ne vérifient encore aucune idée du plan d’exploration.${ideas ? ' Choisissez l’idée qu’elles testent.' : ' Ajoutez d’abord une idée au plan d’exploration pour pouvoir les rattacher.'}</p>
     <ul class="opp-free-list">${free.map(f => `<li class="opp-free-row"><button type="button" class="opp-txt opp-link" data-act="opp-open" data-id="${esc(f.id)}" title="Ouvrir la fiche">${esc(oppTitle(f))}</button>${oppPills(oppTestState(f))}
       ${ideas ? `<select class="f-input opp-sel" data-opp-idea="${esc(f.id)}" aria-label="${esc('Rattacher « ' + oppTitle(f) + ' » à une idée')}"><option value="" selected>Rattacher à une idée…</option>${oppIdeaOptions('')}</select>` : ''}</li>`).join('')}</ul></section>`;
 }
@@ -364,7 +364,7 @@ function oppHeroHTML() {
   </section>`;
 }
 function viewOpportunities() {
-  const head = pageHead({ title: 'Opportunités', sub: 'De l’objectif aux tests : ce que vous voulez changer, les problèmes à résoudre pour y arriver, les idées, et comment vous les vérifiez.' });
+  const head = pageHead({ title: 'Plan d’exploration', sub: 'De l’objectif aux tests : ce que vous voulez changer, les problèmes à résoudre pour y arriver, les idées, et comment vous les vérifiez.' });
   const o = S.opp.outcome;
   if (!o.text) { if (!OPP_UI.edit || OPP_UI.edit.mode !== 'outcome') OPP_UI.edit = { mode: 'outcome', n: ++OPP_UI.n }; return head + oppHeroHTML(); }
   if (OPP_UI.edit && OPP_UI.edit.mode === 'outcome') OPP_UI.edit = null;
@@ -373,7 +373,7 @@ function viewOpportunities() {
   const np = oppCount('opp'), ni = oppCount('idea'), nt = oppTests(), na = oppAttention();
   if (!na) OPP_UI.attn = false;
   const on = oppAttnOn(), shown = list => on ? list.filter(oppHas) : list;
-  const attnBtn = na ? `<button type="button" class="opp-attn${on ? ' on' : ''}" data-act="opp-attn" aria-pressed="${on}" title="${on ? 'Revenir à tout l’arbre' : 'Ne montrer que ce qui demande votre attention'}">${ico('warn')}${na} point${na > 1 ? 's' : ''} d’attention${on ? ' · tout afficher' : ''}</button>` : '';
+  const attnBtn = na ? `<button type="button" class="opp-attn${on ? ' on' : ''}" data-act="opp-attn" aria-pressed="${on}" title="${on ? 'Revenir à tout le plan d’exploration' : 'Ne montrer que ce qui demande votre attention'}">${ico('warn')}${na} point${na > 1 ? 's' : ''} d’attention${on ? ' · tout afficher' : ''}</button>` : '';
   const bar = !S.opp.nodes.length ? '' : `<div class="opp-bar"><span class="muted">${np || ni ? `${plural(np, 'problème')} · ${plural(ni, 'idée')} · ${plural(nt, 'test')}` : ''}</span>${attnBtn}<span class="grow"></span>
     ${S.opp.nodes.length ? '<button type="button" class="btn small" data-act="opp-fold" data-v="0">Tout replier</button><button type="button" class="btn small" data-act="opp-fold" data-v="1">Tout déplier</button>' : ''}</div>`;
   const empty = !S.opp.nodes.length ? `<li class="opp-empty" role="none"><b>Quels problèmes vous empêchent d’atteindre cet objectif ?</b><span class="muted">Un obstacle, un besoin non satisfait, une douleur observée en entretien. Ajoutez-en un, vous pourrez en ajouter d’autres ensuite.</span></li>` : '';

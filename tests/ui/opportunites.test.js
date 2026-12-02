@@ -26,11 +26,11 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
 
   // 1. Menu, état sans objectif
-  ok('Menu Discovery : Cadrage, Entretiens, Opportunités, Expériences dans cet ordre', (await p.$$eval('nav.tabs .tab-group[data-group="discovery"] button[data-tab]', bs => bs.map(x => x.dataset.tab).join(','))) === 'discovery,interviews,opportunities,experiences');
-  ok('Entrée « Opportunités » : libellé et libellé court', (await p.textContent('nav.tabs button[data-tab="opportunities"]')).trim() === 'Opportunités' && await p.getAttribute('nav.tabs button[data-tab="opportunities"]', 'data-short') === 'Opportunités');
+  ok('Menu Discovery : Cadrage, Entretiens, Plan d’exploration, Expériences dans cet ordre', (await p.$$eval('nav.tabs .tab-group[data-group="discovery"] button[data-tab]', bs => bs.map(x => x.dataset.tab).join(','))) === 'discovery,interviews,opportunities,experiences');
+  ok('Entrée « Plan d’exploration » : libellé et libellé court', (await p.textContent('nav.tabs button[data-tab="opportunities"]')).trim() === 'Plan d’exploration' && await p.getAttribute('nav.tabs button[data-tab="opportunities"]', 'data-short') === 'Exploration');
   ok('État de départ : S.opp vide', await p.evaluate(() => S.opp.outcome.text === '' && S.opp.nodes.length === 0));
   await tab('opportunities');
-  ok('Titre du menu : « Discovery · Opportunités »', (await txt('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn')).includes('Opportunités'));
+  ok('Titre du menu : « Discovery · Exploration »', (await txt('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn')).includes('Exploration'));
   const sub = await txt('.page-head-sub');
   ok('Aide courte, sans jargon', sub === 'De l’objectif aux tests : ce que vous voulez changer, les problèmes à résoudre pour y arriver, les idées, et comment vous les vérifiez.' && !/opportunity solution tree/i.test(await txt('#view')), sub);
   ok('Sans objectif : invitation à le définir', (await txt('#view .opp-hero')).includes('Quel changement voulez-vous obtenir') && await p.locator('[data-opp-in="outcome"]').count() === 1 && await p.locator('.opp-tree').count() === 0);
@@ -243,7 +243,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.reload(); await p.waitForSelector('text=Connexion à Jira Cloud'); await tab('opportunities');
   ok('Rechargement : arbre conservé', (await txt('.opp-goal')).includes('Objectif sauvegardé') && (await txt('#view')).includes('Idée sauvegardée'));
   const diff = await p.evaluate(() => { const o = clone(pcPart()); o.opp.nodes[0].text = 'autre'; return pcDiff(pcPart(), o); });
-  ok('Synchronisation : la différence est annoncée', diff.some(t => t.includes('arbre')), JSON.stringify(diff));
+  ok('Synchronisation : la différence est annoncée', diff.some(t => t.includes('plan d’exploration')), JSON.stringify(diff));
   ok('Synchronisation : aucune différence si l’arbre est identique ou absent à distance', await p.evaluate(() => { const o = clone(pcPart()); return pcDiff(pcPart(), o).length === 0; })
     && await p.evaluate(() => { loadState(emptyState()); const o = clone(pcPart()); delete o.opp; return pcDiff(pcPart(), o).length === 0; }));
   ok('État vide pour la synchronisation : tient compte de l’arbre', await p.evaluate(() => { loadState(emptyState()); const v = pcEmpty(); S.opp.outcome.text = 'x'; const w = pcEmpty(); S.opp.outcome.text = ''; S.opp.nodes.push({ id: 'q', kind: 'opp', text: 'q' }); return v && !w && !pcEmpty(); }));
@@ -295,7 +295,8 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Clic sur un test : onglet Discovery, bonne fiche, Learning Card (verdict rendu)', await p.evaluate(() => tab === 'discovery' && DISC.sel === 'f3' && DISC.hyp === 'h3' && DISC.tab === 'learn'));
   // Champ « Idée de l'arbre » sur la fiche
   await p.evaluate(() => { document.getElementById('disc-ctx').open = true; });
-  ok('Fiche rattachée : le champ reflète l’idée, « Voir dans l’arbre » visible', await p.inputValue('#disc-idea') === 'i1' && await p.locator('#disc-idea-box [data-act="opp-show"]:visible').count() === 1);
+  ok('Fiche rattachée : le champ reflète l’idée, « Voir dans le plan d’exploration » visible', await p.inputValue('#disc-idea') === 'i1' && await p.locator('#disc-idea-box [data-act="opp-show"]:visible').count() === 1);
+  ok('Vocabulaire : « Titre de la fiche », plus aucun « Titre de l’opportunité » ni « Opportunités » visible dans la fiche', (await txt('#view')).includes('Titre de la fiche') && !/Titre de l’opportunité|Opportunités/.test(await txt('#view')) && !/Titre de l’opportunité|Opportunités/.test(await txt('nav.tabs')), await txt('nav.tabs'));
   ok('Liste des fiches : puce « Idée : … » discrète, absente des non rattachées', (await txt('.disc-item[data-id="f3"] .disc-idea-chip')).startsWith('Idée : Idée un') && await p.locator('.disc-item[data-id="f4"] .disc-idea-chip').count() === 0
     && (await p.getAttribute('.disc-item[data-id="f3"] .disc-idea-chip', 'title')) === 'Problème : Problème P');
   await p.screenshot({ path: SHOT + '/21-fiche-idee.png' });
@@ -307,7 +308,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Rien d’autre n’a changé sur la fiche (pas de champ ajouté)', await p.evaluate(() => !('idea' in S.discovery.find(f => f.id === 'f3')) && Object.keys(S.discovery.find(f => f.id === 'f3')).every(k => k !== 'oppIdea')));
   await p.selectOption('#disc-idea', 'i1');
   await p.click('#disc-idea-box [data-act="opp-show"]');
-  ok('« Voir dans l’arbre » : onglet Opportunités, le test reçoit le focus', await p.evaluate(() => tab === 'opportunities' && document.activeElement.dataset.oid === 'fiche:f3'));
+  ok('« Voir dans le plan d’exploration » : onglet Plan d’exploration, le test reçoit le focus', await p.evaluate(() => tab === 'opportunities' && document.activeElement.dataset.oid === 'fiche:f3'));
   // Rattacher depuis le bloc « non rattachées »
   await p.selectOption('#opp-free .opp-free-row:has-text("sans Test Card") select', 'i2');
   ok('Bloc non rattachées : choisir une idée rattache et le test apparaît sous l’idée', await fi() === '[["p1",[]],["i1",["f1","ghost","f2","f3"]],["i2",["f4"]]]' && await tl('i2').count() === 1 && (await txt('#opp-free h3')).includes('(1)'));
@@ -329,7 +330,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Nouvelle fiche : créée, ouverte, rattachée à l’idée', nf.tab === 'discovery' && nf.n === 7 && nf.ideas.length === 3 && nf.ideas[2] === nf.sel);
   ok('Nouvelle fiche : le titre a le focus', await p.evaluate(() => document.activeElement && document.activeElement.id === 'disc-title'));
   await p.evaluate(() => { document.getElementById('disc-ctx').open = true; });
-  ok('Nouvelle fiche : le champ « Idée de l’arbre » indique l’idée', await p.inputValue('#disc-idea') === 'i2');
+  ok('Nouvelle fiche : le champ « Idée du plan d’exploration » indique l’idée', await p.inputValue('#disc-idea') === 'i2');
   // Menu ⋯ d'un test : détacher
   await tab('opportunities');
   await p.locator('.opp-li[data-oid="fiche:f4"] [data-act="opp-menu"]').click();

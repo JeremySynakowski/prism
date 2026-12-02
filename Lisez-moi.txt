@@ -196,7 +196,7 @@ En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). Les autres onglets sont rangés par moment du
 travail du PO, en cinq menus : « Discovery » (Fiches de cadrage, Entretiens,
-Opportunités, Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage INVEST,
+Plan d'exploration, Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage INVEST,
 Refinement),
 « Roadmap & releases » (Roadmap, Releases, Story map), « Sprint » (Sprint
 planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
@@ -974,7 +974,7 @@ DISCOVERY
 - Une fiche = une hypothèse, suivie dans deux onglets de la fiche, d'après
   la Test Card et la Learning Card de Strategyzer. « + Nouvelle fiche »
   crée une fiche sans Test Card (« + Écrire la Test Card » la crée) ; la saisie est enregistrée au fil
-  de la frappe. Un titre (l'opportunité) et un statut (à explorer, en
+  de la frappe. Un titre (ce que vous voulez vérifier) et un statut (à explorer, en
   test, validée, abandonnée) sont en haut de la fiche, avec le bouton
   « Découper ».
 - 1 · Test Card (la fiche s'ouvre dessus) : nom du test, échéance,
@@ -1046,7 +1046,7 @@ DISCOVERY
   le nombre d'entretiens sont du texte discret.
 - Aide : « Comment ça marche ? », en haut de l'onglet (et de l'onglet
   Expériences), ouvre une seule fenêtre « Test Card et Learning Card » :
-  pourquoi, le parcours complet (de l'opportunité au bilan après
+  pourquoi, le parcours complet (du sujet au bilan après
   livraison), la Test Card, la Learning Card, un exemple (le badge
   « vérifié »), l'après (statut, découpage, Copier pour Jira), le contexte,
   plusieurs hypothèses, entretiens et export, erreurs courantes. Échap
@@ -1121,7 +1121,7 @@ DISCOVERY
   journal des décisions et le bilan après livraison voyagent avec la
   fiche.
 - Exemple prêt à importer : exemples\fiche-cadrage-paiement-fractionne.json
-  (opportunité « Paiement fractionné », statut Validée). Importez-la, puis
+  (sujet « Paiement fractionné », statut Validée). Importez-la, puis
   suivez le parcours : Copier pour Jira, clé de la Feature, découpage
   INVEST, puis WSJF, Roadmap et Story map une fois la Feature et ses
   stories lues dans Jira.
@@ -1182,7 +1182,7 @@ ENTRETIENS (menu Discovery)
 - Une synthèse d'une page par entretien utilisateur : participant sous
   pseudonyme (« P7 » ; « + Nouvel entretien » propose le numéro
   suivant), date, segment (ex. « Client particulier, panier > 300 € »),
-  citations marquantes, douleurs, besoins et opportunités repérées (une
+  citations marquantes, douleurs, besoins et pistes repérées (une
   par ligne). La liste de gauche, de la plus récente à la plus ancienne,
   ouvre un entretien. Sans entretien, l'onglet explique à quoi il sert
   et propose « + Nouvel entretien ».
@@ -1205,7 +1205,7 @@ ENTRETIENS (menu Discovery)
 - « Exporter la fiche » n'emporte pas les entretiens (ils restent sur
   vos postes) : une fiche importée arrive sans preuves citées.
 - « Synthèse » (en haut de l'onglet) : toutes les douleurs, besoins et
-  opportunités repérées de tous vos entretiens, une ligne par ligne
+  pistes repérées de tous vos entretiens, une ligne par ligne
   saisie (les citations n'y sont pas). Donnez un thème à chaque ligne :
   choisissez un thème déjà utilisé ou tapez-en un nouveau, puis Entrée
   (effacez-le pour le retirer ; majuscules et espaces ne comptent pas).
@@ -1222,17 +1222,17 @@ ENTRETIENS (menu Discovery)
   de participant n'y est recopié : rien ne part dans l'export de la
   fiche ni chez le fournisseur d'IA lors d'un découpage INVEST.
 
-OPPORTUNITÉS (menu Discovery)
-- Un arbre qui va de l'objectif aux idées : le changement que vous
+PLAN D'EXPLORATION (menu Discovery)
+- Un plan qui va de l'objectif aux idées : le changement que vous
   voulez obtenir, les problèmes à résoudre pour y arriver, les idées
   de solution, puis les tests (fiches de Discovery) qui les vérifient. Il se lit de
   haut en bas : OBJECTIF, puis PROBLÈME (ce que la Discovery appelle
-  une « opportunité »), SOUS-PROBLÈME (un seul niveau) et IDÉE, avec
+  aussi une « opportunité »), SOUS-PROBLÈME (un seul niveau) et IDÉE, avec
   des traits fins qui relient chaque élément à son parent.
 - Au départ, l'onglet vous invite à écrire votre objectif (une phrase,
   300 caractères au plus), puis à ajouter un premier problème. « + Idée »
   et « + Sous-problème » sur un problème, « + Ajouter un problème » en
-  bas de l'arbre : tapez, Entrée pour valider (la saisie reste ouverte
+  bas du plan : tapez, Entrée pour valider (la saisie reste ouverte
   pour en ajouter un autre), Échap pour annuler. Le texte tapé n'est
   jamais perdu si vous cliquez ailleurs.
 - Le bouton ⋯ de chaque ligne ouvre un menu : Renommer, Ajouter une
@@ -1257,11 +1257,11 @@ OPPORTUNITÉS (menu Discovery)
   Le menu ⋯ d'un test (ou Suppr) le DÉTACHE : la fiche n'est jamais
   supprimée, elle retourne dans « Fiches non rattachées ». Supprimer une
   idée détache ses tests (la confirmation le rappelle) ; supprimer une
-  fiche dans Discovery la retire de l'arbre.
-- Sous l'arbre, « Fiches non rattachées (n) » liste vos fiches encore
+  fiche dans Discovery la retire du plan d'exploration.
+- Sous le plan, « Fiches non rattachées (n) » liste vos fiches encore
   libres (hors abandonnées) : choisissez dans la liste l'idée qu'elles
   vérifient. Rien n'est modifié sur vos fiches existantes. Sur la fiche
-  elle-même, le champ « Idée de l'arbre » (dans « Cadrage du problème »)
+  elle-même, le champ « Idée du plan d'exploration » (dans « Cadrage du problème »)
   fait la même chose ; la liste des fiches affiche « Idée : … » sous
   celles qui sont rattachées.
 - ENTRETIENS LIÉS : sous chaque problème et sous-problème, la ligne
@@ -1269,8 +1269,8 @@ OPPORTUNITÉS (menu Discovery)
   l'étayent. « + Lier un entretien » ouvre une liste à cocher (pseudonyme
   et date, jamais un propos d'entretien) ; un clic sur une puce retire le
   lien. Supprimer un entretien dans l'onglet Entretiens le retire aussi
-  de l'arbre (la confirmation le dit).
-- « + Problème depuis un thème d'entretien » (en bas de l'arbre) propose
+  du plan d'exploration (la confirmation le dit).
+- « + Problème depuis un thème d'entretien » (en bas du plan) propose
   les thèmes de la Synthèse des entretiens : Prism crée un problème qui
   reprend seulement le libellé du thème et le relie aux entretiens
   concernés, sans propos recopiés. Si le problème existe déjà (même
@@ -1282,10 +1282,10 @@ OPPORTUNITÉS (menu Discovery)
   « Pas encore testée » (idée sans test terminé). Un élément créé depuis
   moins de 7 jours ne signale rien. En haut, « n points d'attention »
   montre le total ; un clic n'affiche plus que les éléments concernés,
-  un second clic rend tout l'arbre.
+  un second clic rend tout le plan.
 - Une idée sans problème (données abîmées seulement) reste visible avec
   la mention « Sans problème » : « Déplacer sous… » la rattache.
-- L'arbre reste sur ce poste : il part dans les sauvegardes et la
+- Le plan d'exploration reste sur ce poste : il part dans les sauvegardes et la
   synchronisation entre postes, jamais vers Jira ni vers l'IA.
 
 EXPÉRIENCES (menu Discovery)

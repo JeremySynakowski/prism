@@ -38,7 +38,7 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
   // Données de démonstration saisies dans Prism : notes WSJF, jalons, release, fiches de cadrage, changements
   await p.evaluate(() => {
     const t = todayS(), big = ordered().filter(i => !i.subtask && famOf(i) === 'big');
-    // Arbre d'opportunités : un objectif, des problèmes, un sous-problème, des idées
+    // Plan d'exploration : un objectif, des problèmes, un sous-problème, des idées
     S.opp = oppClean({ outcome: { text: 'Réduire de moitié les abandons de panier d’ici la fin du trimestre' }, nodes: [
       { id: 'o1', kind: 'opp', parent: null, text: 'Les clients découvrent les frais de livraison trop tard', order: 0 }, { id: 'o1a', kind: 'opp', parent: 'o1', text: 'Les frais ne sont visibles qu’à la dernière étape', order: 0 },
       { id: 'i1', kind: 'idea', parent: 'o1a', text: 'Afficher une estimation des frais dès la fiche produit', order: 0, fiches: ['f2'] }, { id: 'i2', kind: 'idea', parent: 'o1', text: 'Livraison offerte au-delà d’un seuil de panier', order: 0 },

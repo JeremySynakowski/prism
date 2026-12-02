@@ -158,7 +158,7 @@ function pcDiff(a, b) {
     [n(byId(obj(a.refinement).sessions), byId(obj(b.refinement).sessions)), ['séance de refinement', 'séances de refinement']],
     [n(obj(obj(a.refinement).maps), obj(obj(b.refinement).maps)), ['Story à l’Example Mapping différent', 'Stories à l’Example Mapping différent']],
     [n(byId(a.interviews), byId(b.interviews)), ['entretien', 'entretiens']],
-    [n(byId(obj(a.opp).nodes), byId(obj(b.opp).nodes)) + (oppOut(a) !== oppOut(b) ? 1 : 0), ['élément de l’arbre d’opportunités différent', 'éléments de l’arbre d’opportunités différents']],
+    [n(byId(obj(a.opp).nodes), byId(obj(b.opp).nodes)) + (oppOut(a) !== oppOut(b) ? 1 : 0), ['élément du plan d’exploration différent', 'éléments du plan d’exploration différents']],
     [n(byId(a.invClosed), byId(b.invClosed)), ['découpage INVEST terminé', 'découpages INVEST terminés']],
     [n(bySprint(obj(a.scrum).plans), bySprint(obj(b.scrum).plans)), ['préparation de sprint planning', 'préparations de sprint planning']],
     [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), ['sprint review', 'sprint reviews']],
