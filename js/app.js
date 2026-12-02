@@ -38,6 +38,7 @@ const ACT = {
   'changes': () => openChanges(),
   'chg-scope': a => { S.settings.changes.scope = a.dataset.v; save(); renderDrawer(); },
   'health': () => openHealth(),
+  'palette': () => palOpen(),
   'sprint': () => openSprint(),
   'pl-open': a => plOpen(a.dataset.name),
   'pl-new': () => plNew(),
@@ -480,6 +481,8 @@ document.addEventListener('pointermove', homePtrMove);
 document.addEventListener('pointerup', homePtrUp);
 document.addEventListener('pointercancel', homePtrCancel);
 document.addEventListener('keydown', homeKeyDown);
+// Recherche globale : Ctrl + K (recherche.js)
+document.addEventListener('keydown', palKey);
 // Onglet Opportunités : arbre au clavier, saisie en place, menu ⋯ (opportunites.js)
 document.addEventListener('keydown', oppKey);
 document.addEventListener('focusin', oppFocusIn);

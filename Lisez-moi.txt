@@ -249,6 +249,27 @@ droite, trois au plus ; un même message n'est pas répété. Les messages
 de réussite disparaissent vite ; les erreurs, en rouge, restent plus
 longtemps : cliquez dessus (ou sur ×) pour les fermer.
 
+RECHERCHE GLOBALE (loupe du bandeau, ou Ctrl + K)
+- Pour retrouver vite n'importe quel élément et y aller : appuyez sur
+  Ctrl + K (ou cliquez sur la loupe, à gauche du bouton de lecture Jira),
+  tapez quelques lettres, choisissez avec les flèches haut et bas, puis
+  Entrée. Échap referme la recherche et vous ramène où vous étiez.
+- La recherche ne tient compte ni des majuscules ni des accents
+  (« reglages » trouve « Réglages »). Plusieurs mots : tous doivent
+  se retrouver (« sprint 12 »).
+- Elle cherche dans : les onglets, les tickets Jira lus (clé ou titre),
+  les fiches de cadrage, les entretiens (pseudonyme et thèmes
+  seulement : jamais ce que disent les personnes), le plan d'exploration
+  (problèmes, idées, tests), les releases, les sprints, les indicateurs
+  de Pilotage, les décisions du journal, vos tâches « À faire », vos
+  documents, et quelques actions (changer de thème, santé du backlog,
+  changements, prochain sprint, À propos).
+- Les résultats sont rangés par type, huit au plus par type (« + 4
+  autres : précisez la recherche »). Sans saisie, la recherche propose
+  vos six derniers choix, puis des raccourcis.
+- Tout se passe sur votre poste : rien n'est envoyé à Jira, à l'IA ni
+  ailleurs, et la recherche n'ajoute rien à vos sauvegardes.
+
 ACCUEIL
 - En tête : « Bonjour » suivi de votre nom (celui de votre compte Jira),
   la date du jour, le numéro de semaine et, s'il y a un sprint en cours,

@@ -113,9 +113,13 @@ function oppDetach(fid) {
 // Ouvre le plan d'exploration sur le test d'une fiche (dans le plan de son idée)
 function oppShow(fid) {
   const n = oppIdeaOfFiche(fid); if (!n) return;
+  oppReveal(n, oppTid(fid));
+}
+// Ouvre le plan d'exploration sur un élément : bascule sur son plan, déplie ses ancêtres (et lui-même), met le focus sur focusId (par défaut le nœud)
+function oppReveal(n, focusId) {
   const pl = oppPlanOfNode(n.id); if (pl && pl !== oppPlan()) { oppPlanStore(pl.id); OPP_UI.edit = null; OPP_UI.attn = false; }
   for (let q = n; q; q = q.parent ? oppOf(q.parent) : null) oppFoldSet(q.id, true);
-  OPP_UI.focus = oppTid(fid); OPP_UI.cur = oppTid(fid); go('opportunities');
+  OPP_UI.focus = focusId || n.id; OPP_UI.cur = focusId || n.id; go('opportunities');
 }
 function oppIdeaChange(el) {
   const fid = el.dataset.oppIdea, f = oppFicheOf(fid); if (!f) return;
