@@ -1235,6 +1235,22 @@ PLAN D'EXPLORATION (menu Discovery)
   bas du plan : tapez, Entrée pour valider (la saisie reste ouverte
   pour en ajouter un autre), Échap pour annuler. Le texte tapé n'est
   jamais perdu si vous cliquez ailleurs.
+- PLUSIEURS PLANS : « + Nouveau plan » (en haut de la page) crée un
+  autre plan, avec son propre objectif, ses problèmes, ses idées et ses
+  tests. Les plans s'affichent en onglets (← → pour passer de l'un à
+  l'autre au clavier ; au-delà de six plans, une liste de choix) et il
+  n'y a pas de limite de nombre. Le nom d'un plan est son objectif :
+  pour le renommer, modifiez l'objectif. « Supprimer ce plan » demande
+  confirmation : ses problèmes et ses idées sont supprimés, ses tests
+  sont détachés, mais les fiches de Discovery ne sont jamais supprimées
+  (elles reviennent dans « Fiches non rattachées »). Le dernier plan
+  consulté se rouvre à votre retour (retenu sur ce poste). Une fiche ne
+  vérifie qu'une seule idée, tous plans confondus : pour la rattacher,
+  « Fiches non rattachées » et le champ « Idée du plan d'exploration »
+  de la fiche proposent les idées de tous les plans, précédées du nom du
+  plan quand il y en a plusieurs. Une sauvegarde faite avant cette
+  évolution (un seul objectif) s'importe sans perte : son objectif
+  devient le premier plan.
 - INDICATEUR DE L'OBJECTIF (facultatif) : sous l'objectif, « + Suivre
   avec un indicateur de Pilotage » ouvre une liste : « Aucun », puis les
   indicateurs calculés classés par perspective (Prévisibilité, Équipe,
