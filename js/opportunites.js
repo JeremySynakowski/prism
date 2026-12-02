@@ -7,7 +7,10 @@
    Un seul objectif (le changement que le PO veut obtenir), des « problèmes à résoudre » (kind 'opp' : ce que la Discovery
    appelle des opportunités), un seul niveau de sous-problème (parent = un problème de premier niveau) et des idées sous un
    problème (kind 'idea'). Une idée sans problème (parent null) ne vient que de données abîmées : elle reste visible, « Sans problème ».
-   `outcome.metric` est dans le modèle mais pas encore dans l'interface.
+   `outcome.metric` : indicateur de Pilotage qui suit l'objectif (facultatif) : '' | id d'un indicateur calculé (MET_CALC) | `item:<id>` d'un indicateur
+   saisi (S.metrics.items). Lecture seule sous l'objectif (oppMetricHTML, mêmes cartes que Pilotage : metCards / metItemCard, metSpark, metState) ;
+   « Données insuffisantes » rendu tel quel ; indicateur supprimé ou archivé : « introuvable », la valeur reste en place (jamais effacée en silence,
+   il revient s'il est restauré). Mesures collectives, aucun appel à Jira ni à l'IA ; « Voir dans Pilotage » = homeMetGo.
    `interviews` d'un problème ou sous-problème : identifiants d'entretiens (S.interviews) qui l'étayent, liés à la main (menu « Lier un entretien »).
    Seul le pseudonyme (itwName) est affiché, jamais un propos d'entretien ; un identifiant disparu est ignoré à l'affichage, supprimer un
    entretien le retire de l'arbre (oppForgetItw, appelée par itwDelete). « + Problème depuis un thème d'entretien » (oppFromTheme) ne reprend
@@ -100,7 +103,7 @@ const oppIsOpen = id => oppFoldMap()[id] !== false;
 function oppFoldSet(id, open) { const o = oppFoldMap(); if (open) delete o[id]; else o[id] = false; try { localStorage.setItem(OPP_STORE, JSON.stringify(o)); } catch {} }
 
 /* ---- Entretiens liés, thèmes et alertes ---- */
-const OPP_THEMES = '@themes';
+const OPP_THEMES = '@themes', OPP_METRIC = '@metric';
 const oppItws = n => n.kind === 'opp' ? n.interviews.map(itwOf).filter(Boolean).sort((a, b) => itwName(a).localeCompare(itwName(b), 'fr', { numeric: true })) : [];   // entretiens liés qui existent encore
 const oppOfItw = id => S.opp.nodes.filter(n => n.interviews.includes(id));
 function oppItwSet(id, itwId, on) {
@@ -352,8 +355,58 @@ function oppGoalHTML() {
   const ed = OPP_UI.edit, o = S.opp.outcome, editing = ed && ed.mode === 'rename' && ed.id === 'outcome';
   return `<div class="opp-row opp-goal"><span class="opp-tg-sp"></span><span class="opp-badge b-goal">Objectif</span>
     ${editing ? oppIn('rename', 'Le changement que vous voulez obtenir', 'Objectif', o.text) : `<span class="opp-txt">${esc(o.text)}</span>
-    <span class="opp-act"><button type="button" class="opp-b" tabindex="${OPP_UI.cur === 'outcome' ? 0 : -1}" data-act="opp-edit" data-id="outcome" aria-label="Modifier l’objectif">Modifier</button></span>`}</div>`;
+    <span class="opp-act"><button type="button" class="opp-b" tabindex="${OPP_UI.cur === 'outcome' ? 0 : -1}" data-act="opp-edit" data-id="outcome" aria-label="Modifier l’objectif">Modifier</button></span>`}</div>${editing ? '' : oppMetricHTML()}`;
 }
+// Indicateur de Pilotage de l'objectif : carte d'un indicateur calculé ou saisi non archivé, ou null (aucun, supprimé, archivé)
+function oppMetCard(m) {
+  if (!m) return null;
+  if (m.startsWith('item:')) { const it = S.metrics.items.find(x => x.id === m.slice(5) && !x.archived); return it ? metItemCard(it) : null; }
+  const d = MET_CALC.find(x => x.id === m);
+  return d ? metCards(d.persp, true).find(c => c.id === m && c.kind !== 'manual') || null : null;
+}
+// Choix proposés, groupés par perspective (calculés, dans l'ordre de Pilotage) puis « Mes indicateurs » (saisis non archivés)
+function oppMetGroups() {
+  const g = MET_PERSP.map(([k, l]) => ({ label: l, items: MET_CALC.filter(m => m.persp === k).map(m => ['' + m.id, m.label]) }));
+  g.push({ label: 'Mes indicateurs (saisis)', items: S.metrics.items.filter(x => !x.archived).map(x => ['item:' + x.id, x.name]) });
+  return g.filter(x => x.items.length);
+}
+// Menu de choix (même mécanique que les autres menus du plan : flèches, Entrée, Échap) : « Aucun », puis les indicateurs par perspective
+function oppMetMenuHTML(groups, cur, found) {
+  const mi = (v, l) => oppMi(v, 'opp-met-set', esc(l) + (v && v === cur ? ' <span class="muted">· actuel</span>' : ''), v === cur ? 'aria-current="true"' : '');
+  return `<div class="opp-menu left" role="menu" aria-label="Indicateur de Pilotage de l’objectif">${mi('', 'Aucun')}
+    ${cur && !found ? mi(cur, 'Indicateur introuvable') : ''}${groups.map(x => `<p class="opp-mn" role="presentation">${esc(x.label)}</p>${x.items.map(([v, l]) => mi(v, l)).join('')}`).join('')}</div>`;
+}
+function oppMetCardHTML(c) {
+  const st = c.setting, op = c.dir === 'up' ? '≥' : '≤', fmt = v => c.kind === 'manual' ? metFmtVal(v, c.item.unit) : metFr(v) + metUnit(c);
+  const none = c.kind === 'manual' ? 'Aucun relevé' : 'Données insuffisantes';
+  const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : 'Pas assez de tickets ou de sprints lus pour une mesure fiable.'));
+  const target = st.target !== null || st.threshold !== null ? `<span class="muted">${st.target !== null ? `Cible ${op} ${esc(fmt(st.target))}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${esc(fmt(st.threshold))}` : ''}</span>` : '';
+  return `<div class="opp-mcard ${c.state}"><span class="opp-mname">${esc(c.label)}${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</span>
+    ${c.res ? `<span class="opp-mv">${esc(c.res.value)}</span>${metSpark(c.res.series)}` : `<span class="opp-mv none muted">${none}</span>`}
+    <span class="opp-msub muted">${esc(sub)}</span>${target}</div>`;
+}
+// Sous l'objectif : lien facultatif vers un indicateur de Pilotage (lecture seule, rien n'est calculé ni stocké ici)
+function oppMetricHTML() {
+  const cur = S.opp.outcome.metric, groups = oppMetGroups(), c = oppMetCard(cur), t0 = OPP_UI.cur === 'outcome' ? 0 : -1, open = OPP_UI.menu === OPP_METRIC;
+  const b = (act, txt, extra = '') => `<button type="button" class="opp-b" tabindex="${t0}" data-act="${act}"${extra}>${txt}</button>`;
+  const pick = (txt, cls) => `<span class="opp-menu-wrap"><button type="button" class="${cls}" tabindex="${t0}" data-act="opp-met-pick" aria-haspopup="menu" aria-expanded="${open}">${txt}</button>${open ? oppMetMenuHTML(groups, cur, !!c) : ''}</span>`;
+  let h;
+  if (cur && c) h = `<span class="opp-meta-l">Indicateur suivi</span>${oppMetCardHTML(c)}<span class="opp-mbtns">${b('opp-met-go', 'Voir dans Pilotage')}${pick('Changer', 'opp-b')}${b('opp-met-off', 'Délier')}</span>`;
+  else if (cur) h = `<span class="opp-meta-l">Indicateur suivi</span><span class="opp-mgone">${ico('warn')} Indicateur introuvable : supprimé ou archivé dans Pilotage. Il reste lié et réapparaîtra s’il est restauré.</span><span class="opp-mbtns">${pick('Changer', 'opp-b')}${b('opp-met-off', 'Délier')}</span>`;
+  else if (!groups.length) h = `<span class="opp-meta-l">Indicateur de Pilotage</span><span class="muted">Aucun indicateur disponible pour l’instant : créez-en un dans Pilotage, puis revenez le lier à votre objectif.</span><span class="opp-mbtns">${b('opp-met-go', 'Ouvrir Pilotage')}</span>`;
+  else h = `${pick('+ Suivre avec un indicateur de Pilotage', 'opp-addbtn')}<span class="muted">facultatif : voir l’objectif évoluer au même endroit que vos autres mesures</span>`;
+  return `<div class="opp-meta opp-metric">${h}</div>`;
+}
+// Lier ou délier : '' = aucun ; une valeur abîmée est ramenée à une chaîne de 80 caractères au plus (comme oppClean)
+function oppMetSet(v) {
+  v = typeof v === 'string' ? v.trim().slice(0, 80) : '';
+  OPP_UI.menu = null; OPP_UI.focus = 'outcome'; OPP_UI.cur = 'outcome';
+  const was = S.opp.outcome.metric;
+  if (was !== v) { S.opp.outcome.metric = v; save(); toast(v ? 'Indicateur lié à l’objectif' : 'Indicateur délié de l’objectif'); }
+  render();
+}
+function oppMetPick() { if (OPP_UI.menu === OPP_METRIC) return oppMenuClose(true); OPP_UI.menu = OPP_METRIC; OPP_UI.move = false; OPP_UI.test = null; OPP_UI.cur = 'outcome'; render(); }
+function oppMetGo() { const c = oppMetCard(S.opp.outcome.metric); homeMetGo(c ? c.persp : 'syn'); }
 function oppHeroHTML() {
   return `<section class="panel opp-hero">
     <div class="opp-hero-ico">${ico('idea')}</div>
@@ -385,7 +438,7 @@ function viewOpportunities() {
 function bindOpportunities(v) {
   const inp = $('[data-opp-in]', v);
   if (inp) { inp.focus(); inp.select(); inp.scrollIntoView({ block: 'nearest' }); }
-  else if (OPP_UI.menu) { const m = (OPP_UI.mfocus && $(`.opp-mi[data-itw="${CSS.escape(OPP_UI.mfocus)}"]`, v)) || $('.opp-mi:not([disabled])', v); if (m) m.focus(); OPP_UI.mfocus = null; }
+  else if (OPP_UI.menu) { const m = (OPP_UI.mfocus && $(`.opp-mi[data-itw="${CSS.escape(OPP_UI.mfocus)}"]`, v)) || $('.opp-mi[aria-current]', v) || $('.opp-mi:not([disabled])', v); if (m) m.focus(); OPP_UI.mfocus = null; }
   else if (OPP_UI.focus) { const li = $(`.opp-li[data-oid="${CSS.escape(OPP_UI.focus)}"]`, v); if (li) li.focus(); }
   OPP_UI.focus = null;
 }
@@ -432,7 +485,7 @@ function oppRove(id) {
   li.tabIndex = 0; $$(':scope > .opp-row button:not(.opp-mi), :scope > .opp-meta button:not(.opp-mi)', li).forEach(b => { b.tabIndex = 0; }); OPP_UI.cur = id;
 }
 function oppFocusIn(e) { const li = e.target.closest && e.target.closest('.opp-li[data-oid]'); if (li && !e.target.closest('.opp-menu')) oppRove(li.dataset.oid); }
-function oppClickAway(e) { if (OPP_UI.menu && !e.target.closest('.opp-menu, [data-act="opp-menu"], [data-act="opp-test"], [data-act="opp-itw-open"], [data-act="opp-theme-open"]')) { OPP_UI.menu = null; OPP_UI.move = false; OPP_UI.test = null; render(); } }
+function oppClickAway(e) { if (OPP_UI.menu && !e.target.closest('.opp-menu, [data-act="opp-menu"], [data-act="opp-test"], [data-act="opp-itw-open"], [data-act="opp-theme-open"], [data-act="opp-met-pick"]')) { OPP_UI.menu = null; OPP_UI.move = false; OPP_UI.test = null; render(); } }
 function oppKey(e) {
   if (tab !== 'opportunities' || e.defaultPrevented) return false;
   const t = e.target, k = e.key;

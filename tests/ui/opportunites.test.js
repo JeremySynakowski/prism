@@ -503,6 +503,100 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
   await p.screenshot({ path: SHOT + '/24-tests-sombre.png' });
 
+  // ===== Étape 4 : l'objectif suit un indicateur de Pilotage =====
+  await p.evaluate(() => { document.documentElement.removeAttribute('data-theme'); });
+  const mtr = { id: 'ad', name: 'Adoption <b id="xm">x</b>', persp: 'value', unit: '%', dir: 'up', question: 'Q ?', target: 60, threshold: 30, scope: { type: 'product', key: '' }, readings: [{ date: '2026-10-01', value: 30, note: '' }, { date: '2026-10-05', value: 40, note: '' }] };
+  const seedM = (metric, items = [mtr]) => seed({ metrics: { items, decisions: [], calc: {} }, opp: { outcome: { text: 'Objectif', metric }, nodes: [{ id: 'p1', kind: 'opp', parent: null, text: 'Un problème', order: 0, created: 1, interviews: [] }] } });
+  const mbox = '.opp-li[data-oid="outcome"] > .opp-metric';
+  const metric = () => p.evaluate(() => S.opp.outcome.metric);
+  const lines0 = () => p.evaluate(() => localStorage.getItem('opo-pilot-seg'));
+  await seedM('');
+  const pick = () => p.click(mbox + ' [data-act="opp-met-pick"]');
+  const choose = v => p.click(`.opp-menu [data-act="opp-met-set"][data-id="${v}"]`);
+  ok('Sans indicateur : invitation facultative sous l’objectif, aucune valeur affichée', (await txt(mbox)).includes('Suivre avec un indicateur de Pilotage') && (await txt(mbox)).includes('facultatif') && await p.locator(mbox + ' .opp-mcard').count() === 0);
+  await p.screenshot({ path: SHOT + '/40-indicateur-invitation.png' });
+  await pick();
+  ok('Menu ouvert, focus sur « Aucun »', await p.evaluate(() => document.activeElement.matches('.opp-mi[data-act="opp-met-set"]') && document.activeElement.textContent.startsWith('Aucun')) && await p.getAttribute(mbox + ' [data-act="opp-met-pick"]', 'aria-expanded') === 'true');
+  const groups = await p.$$eval('.opp-menu .opp-mn', g => g.map(x => x.textContent));
+  ok('Menu groupé par perspective puis indicateurs saisis, « Aucun » en premier', groups.join('|') === 'Prévisibilité|Équipe / flux|Technique / qualité|Fonctionnel / valeur|Mes indicateurs (saisis)' && (await p.$eval('.opp-menu .opp-mi', o => o.textContent)).startsWith('Aucun'), groups.join('|'));
+  ok('Nom saisi échappé dans le menu', await p.locator('.opp-menu b#xm').count() === 0 && (await p.$$eval('.opp-menu .opp-mi', o => o.some(x => x.textContent.includes('<b id="xm">')))));
+  await p.screenshot({ path: SHOT + '/41-indicateur-choix.png' });
+  await p.keyboard.press('Escape');
+  ok('Échap referme le menu sans rien lier, focus rendu à l’objectif', await p.locator('.opp-menu').count() === 0 && await metric() === '' && await p.evaluate(() => document.activeElement.dataset.oid === 'outcome'));
+  await pick(); await p.click('#view h2, #view .page-head', { position: { x: 5, y: 5 } }).catch(() => {});
+  ok('Clic ailleurs referme le menu sans rien lier', await p.locator('.opp-menu').count() === 0 && await metric() === '');
+  await pick(); await choose('item:ad');
+  ok('Lier un indicateur saisi : id enregistré, menu refermé', await metric() === 'item:ad' && await p.locator('.opp-menu').count() === 0);
+  const card = await txt(mbox);
+  ok('Indicateur saisi : nom, dernier relevé, cible et état', card.includes('Adoption <b id="xm">x</b>') && card.includes('40 %') && card.includes('relevé du') && card.includes('Cible ≥ 60 %') && card.includes('seuil 30 %') && card.includes('À surveiller'), card);
+  ok('Nom piégé échappé dans la carte', await p.locator(mbox + ' b#xm').count() === 0 && await p.locator(mbox + ' .opp-mcard .met-spark').count() === 1);
+  await p.screenshot({ path: SHOT + '/42-indicateur-saisi.png' });
+  await p.reload(); await p.waitForSelector('nav.tabs');
+  ok('Sauvegarde : le lien survit au rechargement', await p.evaluate(() => S.opp.outcome.metric) === 'item:ad');
+  await seedM('item:ad');
+  // Voir dans Pilotage
+  await p.click(mbox + ' [data-act="opp-met-go"]');
+  ok('« Voir dans Pilotage » ouvre la perspective de l’indicateur', await p.evaluate(() => tab) === 'pilot' && await lines0() === 'value' && (await p.locator('#met-ad').count()) === 1);
+  // Indicateur calculé : même valeur que la carte de Pilotage, ou « Données insuffisantes » tel quel
+  await seedM('lead');
+  const calc = await p.evaluate(() => { const c = metCards('team', true).find(x => x.id === 'lead'); return { none: !c.res, why: c.why }; });
+  ok('Indicateur calculé sous le seuil : « Données insuffisantes » rendu tel quel, sans valeur inventée', calc.none && (await txt(mbox)).includes('Données insuffisantes') && (await txt(mbox)).includes('Lead time'), await txt(mbox));
+  await seedM('hyp-verdicts');
+  const hv = await p.evaluate(() => { const c = metCards('value', true).find(x => x.id === 'hyp-verdicts'); return c.res ? c.res.value : null; });
+  ok('Indicateur calculé : la valeur affichée est celle de la carte de Pilotage', hv !== null ? (await txt(mbox)).includes(hv) : (await txt(mbox)).includes('Données insuffisantes'), `${hv}`);
+  await p.click(mbox + ' [data-act="opp-met-go"]');
+  ok('Voir dans Pilotage (calculé) : perspective « value »', await lines0() === 'value' && await p.evaluate(() => tab) === 'pilot');
+  // Changer puis délier
+  await seedM('lead');
+  await pick();
+  ok('Changer : l’indicateur actuel est marqué et a le focus', await p.evaluate(() => document.activeElement.dataset.id === 'lead' && document.activeElement.getAttribute('aria-current') === 'true'));
+  await choose('item:ad');
+  ok('Changer : le nouvel indicateur remplace l’ancien', await metric() === 'item:ad');
+  await p.click(mbox + ' [data-act="opp-met-off"]');
+  ok('Délier : métrique vide, invitation de retour, objectif intact', await metric() === '' && (await txt(mbox)).includes('Suivre avec un indicateur') && await p.evaluate(() => S.opp.outcome.text === 'Objectif' && S.opp.nodes.length === 1));
+  await pick(); await choose('');
+  ok('« Aucun » dans la liste délie aussi', await metric() === '');
+  // Disparu ou archivé : signalé, jamais perdu
+  await seedM('item:ad', []);
+  const gone = await txt(mbox);
+  ok('Indicateur supprimé : « introuvable », valeur conservée, rien d’inventé', gone.includes('introuvable') && gone.includes('Changer') && gone.includes('Délier') && await metric() === 'item:ad' && await p.locator(mbox + ' .opp-mcard').count() === 0, gone);
+  await p.screenshot({ path: SHOT + '/43-indicateur-introuvable.png' });
+  await pick();
+  ok('Menu avec un indicateur introuvable : entrée « introuvable » marquée actuelle', await p.evaluate(() => document.activeElement.dataset.id === 'item:ad' && document.activeElement.textContent.includes('introuvable')));
+  await p.keyboard.press('Escape');
+  ok('Fermer le menu ne perd pas la valeur', await metric() === 'item:ad');
+  await seedM('item:ad', [{ ...mtr, archived: true }]);
+  ok('Indicateur archivé : signalé « introuvable », valeur conservée', (await txt(mbox)).includes('introuvable') && await metric() === 'item:ad');
+  await p.evaluate(() => { S.metrics.items[0].archived = false; render(); });
+  ok('Restauré : l’indicateur réapparaît tout seul', (await txt(mbox)).includes('40 %') && !(await txt(mbox)).includes('introuvable'));
+  await seedM('met-inconnu');
+  ok('Identifiant calculé inconnu : « introuvable » aussi, valeur conservée', (await txt(mbox)).includes('introuvable') && await metric() === 'met-inconnu');
+  // Sans aucun indicateur disponible
+  await seedM('', []);
+  await p.evaluate(() => { window.__calc = MET_CALC.splice(0, MET_CALC.length); render(); });
+  ok('Sans aucun indicateur : explication claire et renvoi vers Pilotage, pas de liste vide', (await txt(mbox)).includes('Aucun indicateur disponible') && await p.locator(mbox + ' [data-act="opp-met-pick"]').count() === 0 && await p.locator(mbox + ' [data-act="opp-met-go"]').count() === 1);
+  await p.evaluate(() => { MET_CALC.push(...window.__calc); render(); });
+  // Clavier
+  await seedM('');
+  await p.focus('.opp-li[data-oid="outcome"]');
+  await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
+  ok('Clavier : le bouton « Suivre… » est atteignable', await p.evaluate(() => document.activeElement.dataset.act === 'opp-met-pick'), await p.evaluate(() => document.activeElement.outerHTML.slice(0, 80)));
+  await p.keyboard.press('Enter');
+  ok('Clavier : Entrée ouvre le menu, « Aucun » a le focus', await p.evaluate(() => document.activeElement.classList.contains('opp-mi')));
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown');
+  const foc = await p.evaluate(() => document.activeElement.dataset.id);
+  await p.keyboard.press('Enter');
+  ok('Clavier : flèches puis Entrée lient l’indicateur visé, focus rendu à l’objectif', await metric() === foc && foc !== '' && await p.evaluate(() => document.activeElement.dataset.oid === 'outcome'), `${foc} ${await metric()}`);
+  // oppClean sur valeurs abîmées
+  const dm = await p.evaluate(() => [oppClean({ outcome: { text: 'o', metric: 'item:' + 'x'.repeat(200) } }).outcome.metric.length, oppClean({ outcome: { text: 'o', metric: 12 } }).outcome.metric, oppClean({ outcome: { text: 'o', metric: ['a'] } }).outcome.metric,
+    oppClean({ outcome: { text: 'o', metric: null } }).outcome.metric, oppClean({ outcome: { text: 'o' } }).outcome.metric, oppClean({ outcome: { text: 'o', metric: '  lead ' } }).outcome.metric, oppClean(null).outcome.metric, oppClean({ outcome: { text: 'o', metric: 'a'.repeat(300) } }).outcome.text]);
+  ok('oppClean : métrique de 80 caractères au plus, chaîne seulement, absente = vide, espaces retirés', dm[0] === 80 && dm[1] === '' && dm[2] === '' && dm[3] === '' && dm[4] === '' && dm[5] === 'lead' && dm[6] === '', JSON.stringify(dm));
+  ok('pcDiff voit un changement d’indicateur lié', await p.evaluate(() => { const a = clone(S), b = clone(S); b.opp.outcome.metric = 'lead'; return JSON.stringify(pcDiff(a, b)).includes('plan d’exploration'); }));
+  ok('Aucune donnée personnelle : la carte n’affiche ni assigné ni auteur', await seedM('item:ad').then(() => p.evaluate(() => !/assign|auteur|reporter/i.test(document.querySelector('.opp-metric').textContent))));
+  await seedM('item:ad'); await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
+  await p.screenshot({ path: SHOT + '/44-indicateur-sombre.png' });
+  await p.evaluate(() => { document.documentElement.removeAttribute('data-theme'); });
+
   const L = await log();
   ok('Aucune écriture vers Jira', !L.some(l => l.p === '/api/jira/wsjf' || l.p === '/api/jira/sprint') && L.filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucun appel à l’IA', !L.some(l => l.p.startsWith('/api/invest/') || l.p.startsWith('/api/ai')));
