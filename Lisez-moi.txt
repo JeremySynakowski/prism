@@ -1225,7 +1225,7 @@ ENTRETIENS (menu Discovery)
 OPPORTUNITÉS (menu Discovery)
 - Un arbre qui va de l'objectif aux idées : le changement que vous
   voulez obtenir, les problèmes à résoudre pour y arriver, les idées
-  de solution, et plus tard les tests qui les vérifient. Il se lit de
+  de solution, puis les tests (fiches de Discovery) qui les vérifient. Il se lit de
   haut en bas : OBJECTIF, puis PROBLÈME (ce que la Discovery appelle
   une « opportunité »), SOUS-PROBLÈME (un seul niveau) et IDÉE, avec
   des traits fins qui relient chaque élément à son parent.
@@ -1247,6 +1247,23 @@ OPPORTUNITÉS (menu Discovery)
   → ← pour déplier et replier (← remonte au parent), Entrée ou F2 pour
   renommer, Suppr pour supprimer, Alt + ↑ ↓ pour monter ou descendre,
   Maj + F10 pour le menu ⋯, Échap pour le fermer.
+- TESTS : sous chaque idée, « + Test » propose « Nouvelle fiche » (la
+  fiche de Discovery est créée déjà rattachée à l'idée et s'ouvre) ou
+  « Rattacher une fiche existante… » (la liste des fiches pas encore
+  rattachées). Chaque test s'affiche en ligne TEST avec son état : À
+  tester, En cours, ou Appris avec le verdict (Confirmée, Infirmée, Non
+  concluante). Cliquez le titre (ou Entrée au clavier) : la fiche
+  s'ouvre sur la bonne hypothèse. Une fiche ne vérifie qu'une seule idée.
+  Le menu ⋯ d'un test (ou Suppr) le DÉTACHE : la fiche n'est jamais
+  supprimée, elle retourne dans « Fiches non rattachées ». Supprimer une
+  idée détache ses tests (la confirmation le rappelle) ; supprimer une
+  fiche dans Discovery la retire de l'arbre.
+- Sous l'arbre, « Fiches non rattachées (n) » liste vos fiches encore
+  libres (hors abandonnées) : choisissez dans la liste l'idée qu'elles
+  vérifient. Rien n'est modifié sur vos fiches existantes. Sur la fiche
+  elle-même, le champ « Idée de l'arbre » (dans « Cadrage du problème »)
+  fait la même chose ; la liste des fiches affiche « Idée : … » sous
+  celles qui sont rattachées.
 - Une idée sans problème (données abîmées seulement) reste visible avec
   la mention « Sans problème » : « Déplacer sous… » la rattache.
 - L'arbre reste sur ce poste : il part dans les sauvegardes et la

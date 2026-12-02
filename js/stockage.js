@@ -115,12 +115,16 @@ function ivcClean(v) {
 }
 // Arbre d'opportunités : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
 // Tableau plat de { id, kind: 'opp' (problème à résoudre) | 'idea', parent, text, interviews, fiches, order, created } :
-// un problème a pour parent null ou un autre problème de premier niveau (un seul niveau de sous-problème), une idée un problème (null = « sans problème », jamais perdue).
+// un problème a pour parent null ou un autre problème de premier niveau (un seul niveau de sous-problème), une idée un problème (null = « sans problème », jamais perdue) ;
+// `fiches` : identifiants de fiches Discovery (les tests de l'idée), une fiche dans une seule idée ; un identifiant de fiche disparue est ignoré à l'affichage.
 function oppClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), t = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 300) : '', ids = x => (Array.isArray(x) ? x : []).filter(i => typeof i === 'string').slice(0, 200);
   const seen = new Set(), raw = (o(v) && Array.isArray(v.nodes) ? v.nodes : []).filter(n => o(n) && typeof n.id === 'string' && n.id && (n.kind === 'opp' || n.kind === 'idea') && t(n.text) && !seen.has(n.id) && seen.add(n.id)).slice(0, 200);
   const nodes = raw.map((n, i) => ({ id: n.id.slice(0, 80), kind: n.kind, parent: typeof n.parent === 'string' && n.parent ? n.parent : null, text: t(n.text), interviews: ids(n.interviews), fiches: ids(n.fiches),
     order: Number.isFinite(n.order) ? n.order : i, created: Number.isFinite(n.created) ? n.created : 0 }));
+  // Fiches de Discovery rattachées : seulement à une idée, sans doublon, et une fiche n'appartient qu'à une seule idée (la première gardée)
+  const used = new Set();
+  nodes.forEach(n => { n.fiches = n.kind === 'idea' ? n.fiches.filter(i => !used.has(i) && used.add(i)) : []; });
   const by = Object.fromEntries(nodes.map(n => [n.id, n]));
   nodes.forEach(n => { const p = by[n.parent]; if (!p || p === n || p.kind !== 'opp') n.parent = null; });
   // Un problème : au plus un niveau de sous-problème, pas de cycle (un ancêtre de plus se rattache au premier niveau de sa chaîne)
