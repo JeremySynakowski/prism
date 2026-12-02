@@ -225,6 +225,21 @@ const ACT = {
   'itw-uncite': a => itwUnciteOne(a.dataset.hid, a.dataset.id),
   'itw-synth': () => { ITW.synth = !ITW.synth; render(); window.scrollTo(0, 0); },
   'itw-theme-fiche': a => itwThemeFiche(a.dataset.theme),
+  'opp-goal': () => { const i = $('[data-opp-in="outcome"]'); if (i) oppCommit(i, true); },
+  'opp-add': a => oppAddAt(a.dataset.id, a.dataset.kind),
+  'opp-toggle': a => oppToggle(a.dataset.id),
+  'opp-fold': a => oppFoldAll(a.dataset.v === '1'),
+  'opp-menu': a => OPP_UI.menu === a.dataset.id ? oppMenuClose(true) : oppMenuOpen(a.dataset.id),
+  'opp-edit': a => oppDo('opp-edit', a.dataset.id),
+  'opp-m-rename': a => oppDo('opp-m-rename', a.dataset.id),
+  'opp-m-addidea': a => oppDo('opp-m-addidea', a.dataset.id),
+  'opp-m-addsub': a => oppDo('opp-m-addsub', a.dataset.id),
+  'opp-m-up': a => oppDo('opp-m-up', a.dataset.id),
+  'opp-m-down': a => oppDo('opp-m-down', a.dataset.id),
+  'opp-m-move': a => oppDo('opp-m-move', a.dataset.id),
+  'opp-m-back': a => oppDo('opp-m-back', a.dataset.id),
+  'opp-moveto': a => oppDo('opp-moveto', a.dataset.id, a.dataset.to),
+  'opp-m-del': a => oppDo('opp-m-del', a.dataset.id),
   'ref-new': () => refNew(),
   'ref-sel': a => { REF.sel = a.dataset.id; REF.cur = null; REF.q = ''; render(); },
   'ref-del': () => refDelete(),
@@ -439,6 +454,11 @@ document.addEventListener('pointermove', homePtrMove);
 document.addEventListener('pointerup', homePtrUp);
 document.addEventListener('pointercancel', homePtrCancel);
 document.addEventListener('keydown', homeKeyDown);
+// Onglet Opportunités : arbre au clavier, saisie en place, menu ⋯ (opportunites.js)
+document.addEventListener('keydown', oppKey);
+document.addEventListener('focusin', oppFocusIn);
+document.addEventListener('focusout', oppBlur);
+document.addEventListener('click', oppClickAway);
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ref === 'q') { e.preventDefault(); return refAddFirst(); }
   // Liste « À faire » de l'Accueil : Entrée ajoute la tâche, Échap ferme la saisie
@@ -463,8 +483,8 @@ let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
 
-const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings, pilot: viewPilotage };
-const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
+const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, opportunities: viewOpportunities, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings, pilot: viewPilotage };
+const BIND = { opportunities: bindOpportunities, roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Thème clair / sombre ------------------------------ */
 // Choix du PO dans le bandeau (localStorage « opo-theme » : 'light' ou 'dark') ; sans choix, Prism suit le thème du système.

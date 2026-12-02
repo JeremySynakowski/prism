@@ -37,7 +37,7 @@ async function pcHash(part) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon(part)));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-const pcEmpty = () => !Object.keys(S.local).length && !S.milestones.length && !S.discovery.length && !S.refinement.sessions.length && !Object.keys(S.refinement.maps).length && !S.interviews.length && !S.invClosed.length && !S.scrum.plans.length && !S.scrum.reviews.length && !S.metrics.items.length && !S.metrics.decisions.length && !Object.keys(S.metrics.calc).length && !S.todo.items.length && !S.home.layout && !(S.home.saved || []).length && !S.docs.length && !Object.keys(S.analyses).length;
+const pcEmpty = () => !Object.keys(S.local).length && !S.milestones.length && !S.discovery.length && !S.refinement.sessions.length && !Object.keys(S.refinement.maps).length && !S.interviews.length && !S.opp.outcome.text && !S.opp.outcome.metric && !S.opp.nodes.length && !S.invClosed.length && !S.scrum.plans.length && !S.scrum.reviews.length && !S.metrics.items.length && !S.metrics.decisions.length && !Object.keys(S.metrics.calc).length && !S.todo.items.length && !S.home.layout && !(S.home.saved || []).length && !S.docs.length && !Object.keys(S.analyses).length;
 // En-tête d'abord, « state » en dernier : le serveur lit l'en-tête sans analyser tout le fichier.
 // « exported » : date lue par « Restaurer une sauvegarde », qui accepte aussi ce fichier.
 function pcFile(part, parentRev) {
@@ -150,6 +150,7 @@ function pcDiff(a, b) {
   const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   const bySprint = v => Object.fromEntries((Array.isArray(v) ? v : []).map(x => [x && x.sprint, x]));
   const n = (x, y) => new Set([...Object.keys(x), ...Object.keys(y)].filter(k => canon(x[k]) !== canon(y[k]))).size;
+  const oppOut = x => { const c = obj(obj(x.opp).outcome); return String(c.text || '') + '|' + String(c.metric || ''); };
   const set = v => canon(deepMerge(clone(DEFAULT_SETTINGS), obj(v)));
   return [
     [n(obj(a.local), obj(b.local)), ['ticket annoté différemment (WSJF, dates, release, notes)', 'tickets annotés différemment (WSJF, dates, release, notes)']],
@@ -157,6 +158,7 @@ function pcDiff(a, b) {
     [n(byId(obj(a.refinement).sessions), byId(obj(b.refinement).sessions)), ['séance de refinement', 'séances de refinement']],
     [n(obj(obj(a.refinement).maps), obj(obj(b.refinement).maps)), ['Story à l’Example Mapping différent', 'Stories à l’Example Mapping différent']],
     [n(byId(a.interviews), byId(b.interviews)), ['entretien', 'entretiens']],
+    [n(byId(obj(a.opp).nodes), byId(obj(b.opp).nodes)) + (oppOut(a) !== oppOut(b) ? 1 : 0), ['élément de l’arbre d’opportunités différent', 'éléments de l’arbre d’opportunités différents']],
     [n(byId(a.invClosed), byId(b.invClosed)), ['découpage INVEST terminé', 'découpages INVEST terminés']],
     [n(bySprint(obj(a.scrum).plans), bySprint(obj(b.scrum).plans)), ['préparation de sprint planning', 'préparations de sprint planning']],
     [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), ['sprint review', 'sprint reviews']],
