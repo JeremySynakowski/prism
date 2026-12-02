@@ -739,7 +739,7 @@ function discIdeaChip(f) {
 // Après un changement d'idée depuis la fiche : liste et bouton « Voir dans l'arbre » (sans redessiner la fiche, le focus reste sur la liste)
 function discIdeaPaint(f) {
   const l = $('#disc-fiches'); if (l) l.innerHTML = discListHTML();
-  const b = $('#disc-idea-box [data-act="opp-show"]'); if (b) b.hidden = !oppIdeaOfFiche(f.id);
+  $$('#disc-idea-box [data-act="opp-show"], #disc-idea-box [data-act="fr-show"]').forEach(b => { b.hidden = !oppIdeaOfFiche(f.id); });
 }
 function discListHTML() {
   const list = S.discovery.filter(x => DISC.list === 'all' || discPhase(x) === DISC.list), f = discCur();
@@ -765,7 +765,8 @@ function viewDiscovery() {
   const idea = oppIdeaOfFiche(f.id), noIdea = !oppIdeaTotal() && !idea;
   const ideaField = `<div class="disc-idea" id="disc-idea-box"><div><label class="f" for="disc-idea">Idée du plan d’exploration</label>
       <select class="f-input" id="disc-idea" data-opp-idea="${esc(f.id)}"${noIdea ? ' disabled' : ''}><option value="">${noIdea ? 'Aucune idée dans le plan d’exploration' : 'Aucune : fiche non rattachée'}</option>${oppIdeaOptions(idea ? idea.id : '')}</select></div>
-      <button type="button" class="btn small" data-act="opp-show" data-id="${esc(f.id)}"${idea ? '' : ' hidden'} title="Ouvrir le plan d’exploration sur ce test">Voir dans le plan d’exploration</button></div>
+      <button type="button" class="btn small" data-act="opp-show" data-id="${esc(f.id)}"${idea ? '' : ' hidden'} title="Ouvrir le plan d’exploration sur ce test">Voir dans le plan d’exploration</button>
+      <button type="button" class="btn small" data-act="fr-show" data-id="${esc(f.id)}"${idea ? '' : ' hidden'} title="De l’objectif à la mesure : la suite de ce test (ticket, release, bilan)">Voir le fil rouge</button></div>
     <p class="muted disc-idea-help">${noIdea ? 'Ajoutez d’abord une idée dans le plan d’exploration : cette fiche pourra la vérifier.' : 'L’idée du plan d’exploration que cette fiche vérifie. Elle apparaît alors comme un test sous cette idée.'}</p>`;
   const cardsBlock = `<details class="disc-ctx disc-cards" id="disc-cards"${DISC.cards ? ' open' : ''}><summary><b>Test Card et Learning Card</b> <span class="muted" id="disc-cards-sum">${discCardsSum(f)}</span></summary>
       <div class="disc-cards-body">${cards}</div></details>`;

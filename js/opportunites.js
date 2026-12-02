@@ -464,6 +464,8 @@ const OPP_HELP = () => [
     <p>Chaque ligne TEST affiche l’état de la fiche : À tester, En cours, Appris et verdict. Un clic l’ouvre. Une fiche ne vérifie qu’une idée. La détacher ne la supprime jamais.</p>`],
   ['attention', '6. Suivre les points d’attention', `<p>Le compteur « n points d’attention » signale, sans jamais bloquer : un problème sans entretien, un problème qui n’a qu’une idée, une idée sans test terminé. Cliquez dessus pour ne voir que ce qui est concerné.</p>
     <p>Un élément créé depuis moins de 7 jours ne signale rien : l’arbre a le temps de naître.</p>`],
+  ['thread', '7. Suivre le fil rouge', `<p>« Fil rouge », à côté de « Plan », déroule le même plan <b>de l’objectif à la mesure</b> : pour chaque test, la fiche, le ticket Jira, le découpage, la release, le bilan après livraison et l’impact. Chaque élément s’ouvre dans l’onglet concerné.</p>
+    <p>Ce qui manque est dit simplement (« pas de ticket Jira », « pas de bilan »), sans rien bloquer : c’est un état des lieux, pas un reproche.</p>`],
   ['tips', 'Au quotidien', `<dl class="disc-help-dl"><dt>Saisir, renommer</dt><dd>Saisie en place : Entrée valide, Échap annule.</dd>
     <dt>Réorganiser</dt><dd>Menu ⋯ : renommer, monter, descendre, déplacer sous…, supprimer (après confirmation).</dd>
     <dt>Au clavier</dt><dd>Flèches pour parcourir et déplier, Entrée ou F2 pour renommer, Suppr, Alt + flèches pour déplacer, Maj + F10 pour le menu.</dd>
@@ -506,6 +508,7 @@ function viewOpportunities() {
   const pa = many ? ` id="opp-pview" role="tabpanel" aria-labelledby="opp-ptab-${esc(oppPlan().id)}"` : '';
   if (!o.text) { if (!OPP_UI.edit || OPP_UI.edit.mode !== 'outcome') OPP_UI.edit = { mode: 'outcome', n: ++OPP_UI.n }; return head + oppHeroHTML(pa); }
   if (OPP_UI.edit && OPP_UI.edit.mode === 'outcome') OPP_UI.edit = null;
+  if (oppViewGet() === 'thread') return head + frSegHTML() + frHTML(pa);
   const ed = OPP_UI.edit, tops = oppTop(), orphans = oppSib(null, 'idea'), adding = ed && ed.mode === 'add' && !ed.parent;
   if (!OPP_UI.cur || (OPP_UI.cur !== 'outcome' && !oppOf(OPP_UI.cur) && !(oppIsT(OPP_UI.cur) && oppFicheOf(oppTidOf(OPP_UI.cur)) && oppIdeaOfFiche(oppTidOf(OPP_UI.cur))))) OPP_UI.cur = 'outcome';
   const np = oppCount('opp'), ni = oppCount('idea'), nt = oppTests(), na = oppAttention();
@@ -517,13 +520,15 @@ function viewOpportunities() {
   const empty = !nn ? `<li class="opp-empty" role="none"><b>Quels problèmes vous empêchent d’atteindre cet objectif ?</b><span class="muted">Un obstacle, un besoin non satisfait, une douleur observée en entretien. Ajoutez-en un, vous pourrez en ajouter d’autres ensuite.</span></li>` : '';
   const group = `<ul class="opp-group" role="group">${empty}${shown(tops).map(oppNodeHTML).join('')}${shown(orphans).map(oppNodeHTML).join('')}${adding ? oppAddHTML(null, 'opp') : oppAddRowHTML()}</ul>`;
   const goal = `<li class="opp-li k-goal" role="treeitem" aria-level="1" aria-expanded="true" data-oid="outcome" tabindex="${OPP_UI.cur === 'outcome' ? 0 : -1}" aria-label="${esc('Objectif : ' + o.text)}">${oppGoalHTML()}${group}</li>`;
-  return `${head}<section class="panel opp-panel"${pa}>${bar}<ul class="opp-tree" role="tree" aria-label="De l’objectif aux idées">${goal}</ul>
+  return `${head}${frSegHTML()}<section class="panel opp-panel"${pa}>${bar}<ul class="opp-tree" role="tree" aria-label="De l’objectif aux idées">${goal}</ul>
     <p class="opp-keys muted">Au clavier : flèches haut et bas pour parcourir, flèches droite et gauche pour déplier et replier, Entrée pour renommer (sur un test : pour ouvrir sa fiche), Suppr pour supprimer (sur un test : pour le détacher), Alt + flèche haut ou bas pour déplacer, Maj + F10 pour le menu ⋯.</p></section>${oppFreeHTML()}`;
 }
 function bindOpportunities(v) {
   const inp = $('[data-opp-in]', v), pf = OPP_UI.pfocus && ($(`[data-plan-tab="${CSS.escape(OPP_UI.pfocus)}"]`, v) || $('#opp-plan-sel', v));
   OPP_UI.pfocus = null;
-  if (pf) pf.focus();
+  if (oppViewGet() === 'thread') { if (pf) pf.focus(); else frBind(v); return; }
+  if (OPP_UI.vfocus) frBind(v);
+  else if (pf) pf.focus();
   else if (inp) { inp.focus(); inp.select(); inp.scrollIntoView({ block: 'nearest' }); }
   else if (OPP_UI.menu) { const m = (OPP_UI.mfocus && $(`.opp-mi[data-itw="${CSS.escape(OPP_UI.mfocus)}"]`, v)) || $('.opp-mi[aria-current]', v) || $('.opp-mi:not([disabled])', v); if (m) m.focus(); OPP_UI.mfocus = null; }
   else if (OPP_UI.focus) { const li = $(`.opp-li[data-oid="${CSS.escape(OPP_UI.focus)}"]`, v); if (li) li.focus(); }

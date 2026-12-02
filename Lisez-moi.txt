@@ -1334,6 +1334,17 @@ PLAN D'EXPLORATION (menu Discovery)
   un second clic rend tout le plan.
 - Une idée sans problème (données abîmées seulement) reste visible avec
   la mention « Sans problème » : « Déplacer sous… » la rattache.
+- FIL ROUGE (bouton « Fil rouge » à côté de « Plan », au-dessus de l'arbre) : pour
+  l'objectif affiché, la chaîne de l'objectif à la mesure, en lecture seule :
+  objectif et son indicateur, problèmes, idées, tests (état et verdict), fiche
+  validée, ticket Jira, découpage terminé, release, bilan après livraison et
+  impact. Chaque maillon s'ouvre dans l'onglet concerné ; ce qui manque est dit
+  simplement (« pas encore de test », « pas de ticket Jira », « pas de release »,
+  « pas de bilan »), sans rien bloquer. En tête, un résumé (problèmes, idées,
+  tests appris, tickets liés et livrés, bilans faits), jamais d'avancement chiffré.
+  Les entretiens sont seulement comptés. Sur une fiche rattachée à une idée,
+  « Voir le fil rouge » ouvre ce fil sur son test. Rien n'est enregistré en plus,
+  rien n'est envoyé à Jira ni à l'IA.
 - Le plan d'exploration reste sur ce poste : il part dans les sauvegardes et la
   synchronisation entre postes, jamais vers Jira ni vers l'IA.
 
