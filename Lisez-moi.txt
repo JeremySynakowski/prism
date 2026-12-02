@@ -196,7 +196,7 @@ En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). Les autres onglets sont rangés par moment du
 travail du PO, en cinq menus : « Discovery » (Fiches de cadrage, Entretiens,
-Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage INVEST,
+Opportunités, Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage INVEST,
 Refinement),
 « Roadmap & releases » (Roadmap, Releases, Story map), « Sprint » (Sprint
 planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
@@ -1221,6 +1221,36 @@ ENTRETIENS (menu Discovery)
   titre est le thème, rattachée aux entretiens du thème. Aucun propos
   de participant n'y est recopié : rien ne part dans l'export de la
   fiche ni chez le fournisseur d'IA lors d'un découpage INVEST.
+
+OPPORTUNITÉS (menu Discovery)
+- Un arbre qui va de l'objectif aux idées : le changement que vous
+  voulez obtenir, les problèmes à résoudre pour y arriver, les idées
+  de solution, et plus tard les tests qui les vérifient. Il se lit de
+  haut en bas : OBJECTIF, puis PROBLÈME (ce que la Discovery appelle
+  une « opportunité »), SOUS-PROBLÈME (un seul niveau) et IDÉE, avec
+  des traits fins qui relient chaque élément à son parent.
+- Au départ, l'onglet vous invite à écrire votre objectif (une phrase,
+  300 caractères au plus), puis à ajouter un premier problème. « + Idée »
+  et « + Sous-problème » sur un problème, « + Ajouter un problème » en
+  bas de l'arbre : tapez, Entrée pour valider (la saisie reste ouverte
+  pour en ajouter un autre), Échap pour annuler. Le texte tapé n'est
+  jamais perdu si vous cliquez ailleurs.
+- Le bouton ⋯ de chaque ligne ouvre un menu : Renommer, Ajouter une
+  idée ou un sous-problème, Monter, Descendre, Déplacer sous…, Supprimer
+  (après confirmation). Un problème qui a encore des idées ou des
+  sous-problèmes ne se supprime pas : Prism l'explique, rien n'est perdu.
+  « Déplacer sous… » range une idée sous un autre problème, un
+  sous-problème au premier niveau ou sous un autre problème.
+- Les flèches de la ligne replient et déplient une branche (« Tout
+  replier » / « Tout déplier » en haut) ; l'état est gardé sur ce poste
+  (il n'est pas dans les sauvegardes). Au clavier : ↑ ↓ pour parcourir,
+  → ← pour déplier et replier (← remonte au parent), Entrée ou F2 pour
+  renommer, Suppr pour supprimer, Alt + ↑ ↓ pour monter ou descendre,
+  Maj + F10 pour le menu ⋯, Échap pour le fermer.
+- Une idée sans problème (données abîmées seulement) reste visible avec
+  la mention « Sans problème » : « Déplacer sous… » la rattache.
+- L'arbre reste sur ce poste : il part dans les sauvegardes et la
+  synchronisation entre postes, jamais vers Jira ni vers l'IA.
 
 EXPÉRIENCES (menu Discovery)
 - Les Test Cards de toutes vos fiches de cadrage, en trois colonnes :
