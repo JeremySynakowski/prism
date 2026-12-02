@@ -136,7 +136,7 @@ function palOpen() {
     <div class="pal-top">${ico('search')}<input id="pal-q" type="text" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-activedescendant="" autocomplete="off" spellcheck="false" aria-label="Rechercher dans Prism" placeholder="Rechercher un ticket, une fiche, un onglet…">
       <button type="button" class="hdr-ico" id="pal-x" aria-label="Fermer la recherche" title="Fermer (Échap)">${ico('x')}</button></div>
     <div class="pal-list" id="pal-list" role="listbox" aria-label="Résultats"></div>
-    <div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span><span class="grow"></span><span>Recherche sur ce poste : rien n’est envoyé</span></div>
+    <div class="pal-foot"><span><kbd>Flèches</kbd> choisir</span><span><kbd>Entrée</kbd> ouvrir</span><span><kbd>Échap</kbd> fermer</span><span class="grow"></span><span>Recherche sur ce poste : rien n’est envoyé</span></div>
     <div class="sr-only" id="pal-live" role="status" aria-live="polite"></div></div>`;
   document.body.appendChild(root); PAL.root = root;
   root.addEventListener('mousedown', e => { if (e.target === root) palClose(true); });

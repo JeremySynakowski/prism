@@ -135,7 +135,7 @@ header.top > .btn { padding: 5px 12px; font-size: var(--t-sm); }
 @media (min-width: 1100px) {
   header.top { flex-wrap: nowrap; }
   header.top > * { flex-shrink: 0; }
-  header.top > .spacer { flex-shrink: 1; min-width: 0; }
+  header.top > .spacer, header.top > .hdr-status { flex-shrink: 1; min-width: 0; }   /* l'indicateur d'état cède de la place (loupe de la recherche incluse) */
   .hdr-st-btn { max-width: 100%; }
   #sync-short { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
