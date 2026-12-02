@@ -416,8 +416,31 @@ function oppHeroHTML() {
     <ol class="opp-steps" aria-label="Les étapes"><li><b>1</b> Votre objectif</li><li><b>2</b> Les problèmes à résoudre pour y arriver</li><li><b>3</b> Les idées, puis les tests</li></ol>
   </section>`;
 }
+/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
+const OPP_HELP_BTN = '<button class="btn small disc-help-btn" data-act="opp-help" title="Un parcours complet : objectif, problèmes, entretiens, idées, tests, points d’attention">Comment ça marche ?</button>';
+const OPP_HELP = () => [
+  ['why', 'À quoi ça sert', `<p>Relier ce que vous voulez changer aux problèmes à résoudre, aux idées de solution et aux tests qui les vérifient. Le plan montre d’un coup d’œil <b>où vous avez des preuves</b> et <b>où vous avancez à l’intuition</b>.</p>
+    <p>Il se lit de haut en bas : <b>Objectif</b> → <b>Problèmes</b> (et sous-problèmes) → <b>Idées</b> → <b>Tests</b>.</p>`],
+  ['goal', '1. Poser l’objectif', `<p>Écrivez <b>un seul</b> changement visé, côté utilisateur ou métier : « Réduire les abandons de panier ». Entrée ou « Définir l’objectif » valide ; vous pourrez le renommer ensuite.</p>
+    <p>Facultatif : « + Suivre avec un indicateur de Pilotage » affiche sous l’objectif la valeur, la tendance et la cible d’une mesure, pour savoir si le changement se produit.</p>`],
+  ['problems', '2. Lister les problèmes', `<p>Un problème est un obstacle, un besoin non satisfait ou une douleur observée qui empêche d’atteindre l’objectif. Ajoutez-les avec « + Problème ». Un problème peut avoir <b>un niveau</b> de sous-problèmes, plus précis.</p>
+    <p class="disc-help-tip">Formulez le problème, pas la solution : « Les clients ne retrouvent pas leur panier » plutôt que « Ajouter un bouton Panier ».</p>`],
+  ['evidence', '3. Étayer par les entretiens', `<p>Sur un problème, « + Lier un entretien » rattache les entretiens qui l’étayent (pseudonyme et date seulement, jamais un propos). Retirez un lien d’un clic sur sa puce.</p>
+    <p>Si vous avez classé vos entretiens par thème (Entretiens › Synthèse), « + Problème depuis un thème d’entretien » en crée un d’un coup, déjà relié.</p>`],
+  ['ideas', '4. Imaginer des idées', `<p>Sous chaque problème, ajoutez des idées de solution. Cherchez-en <b>plusieurs</b> : une seule idée est un signal que vous n’avez peut-être pas assez exploré.</p>`],
+  ['tests', '5. Tester avant de construire', `<p>Sous chaque idée, « + Test » : <b>Nouvelle fiche</b> (une fiche Discovery naît rattachée à l’idée et s’ouvre sur sa Test Card) ou <b>Rattacher une fiche existante</b>.</p>
+    <p>Chaque ligne TEST affiche l’état de la fiche : À tester, En cours, Appris et verdict. Un clic l’ouvre. Une fiche ne vérifie qu’une idée. La détacher ne la supprime jamais.</p>`],
+  ['attention', '6. Suivre les points d’attention', `<p>Le compteur « n points d’attention » signale, sans jamais bloquer : un problème sans entretien, un problème qui n’a qu’une idée, une idée sans test terminé. Cliquez dessus pour ne voir que ce qui est concerné.</p>
+    <p>Un élément créé depuis moins de 7 jours ne signale rien : l’arbre a le temps de naître.</p>`],
+  ['tips', 'Au quotidien', `<dl class="disc-help-dl"><dt>Saisir, renommer</dt><dd>Saisie en place : Entrée valide, Échap annule.</dd>
+    <dt>Réorganiser</dt><dd>Menu ⋯ : renommer, monter, descendre, déplacer sous…, supprimer (après confirmation).</dd>
+    <dt>Au clavier</dt><dd>Flèches pour parcourir et déplier, Entrée ou F2 pour renommer, Suppr, Alt + flèches pour déplacer, Maj + F10 pour le menu.</dd>
+    <dt>Fiches non rattachées</dt><dd>En bas du plan : les fiches Discovery encore libres, à ranger sous une idée.</dd></dl>
+    <p>Le plan reste dans ce navigateur (sauvegardes et synchronisation entre postes comprises). Rien n’est envoyé à Jira ni à l’IA.</p>`],
+];
+function oppHelp(start) { helpModal('opp-help', 'Plan d’exploration : comment ça marche', OPP_HELP(), start, [{ label: 'Fermer' }]); }
 function viewOpportunities() {
-  const head = pageHead({ title: 'Plan d’exploration', sub: 'De l’objectif aux tests : ce que vous voulez changer, les problèmes à résoudre pour y arriver, les idées, et comment vous les vérifiez.' });
+  const head = pageHead({ title: 'Plan d’exploration', help: OPP_HELP_BTN, sub: 'De l’objectif aux tests : ce que vous voulez changer, les problèmes à résoudre pour y arriver, les idées, et comment vous les vérifiez.' });
   const o = S.opp.outcome;
   if (!o.text) { if (!OPP_UI.edit || OPP_UI.edit.mode !== 'outcome') OPP_UI.edit = { mode: 'outcome', n: ++OPP_UI.n }; return head + oppHeroHTML(); }
   if (OPP_UI.edit && OPP_UI.edit.mode === 'outcome') OPP_UI.edit = null;
