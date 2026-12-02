@@ -1264,6 +1264,25 @@ OPPORTUNITÉS (menu Discovery)
   elle-même, le champ « Idée de l'arbre » (dans « Cadrage du problème »)
   fait la même chose ; la liste des fiches affiche « Idée : … » sous
   celles qui sont rattachées.
+- ENTRETIENS LIÉS : sous chaque problème et sous-problème, la ligne
+  « Entretiens » affiche les pseudonymes (P3, P7…) des entretiens qui
+  l'étayent. « + Lier un entretien » ouvre une liste à cocher (pseudonyme
+  et date, jamais un propos d'entretien) ; un clic sur une puce retire le
+  lien. Supprimer un entretien dans l'onglet Entretiens le retire aussi
+  de l'arbre (la confirmation le dit).
+- « + Problème depuis un thème d'entretien » (en bas de l'arbre) propose
+  les thèmes de la Synthèse des entretiens : Prism crée un problème qui
+  reprend seulement le libellé du thème et le relie aux entretiens
+  concernés, sans propos recopiés. Si le problème existe déjà (même
+  texte, majuscules et espaces ignorés), il est complété, pas dupliqué.
+  Sans thème, le bouton est grisé et dit pourquoi.
+- POINTS D'ATTENTION (jamais bloquants, simples invitations) : « Aucun
+  entretien ne l'étaye » (problème sans entretien lié), « Une seule
+  idée : en cherchez-vous d'autres ? » (problème qui n'a qu'une idée),
+  « Pas encore testée » (idée sans test terminé). Un élément créé depuis
+  moins de 7 jours ne signale rien. En haut, « n points d'attention »
+  montre le total ; un clic n'affiche plus que les éléments concernés,
+  un second clic rend tout l'arbre.
 - Une idée sans problème (données abîmées seulement) reste visible avec
   la mention « Sans problème » : « Déplacer sous… » la rattache.
 - L'arbre reste sur ce poste : il part dans les sauvegardes et la

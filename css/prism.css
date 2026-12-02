@@ -1343,6 +1343,34 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .disc-idea-help { margin: 6px 0 4px; font-size: var(--t-xs); }
 .disc-idea-chip { font-size: var(--t-xs); overflow-wrap: anywhere; }
 
+/* Étape 3 : entretiens liés, points d'attention, problème depuis un thème */
+.opp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px 0 40px; font-size: var(--t-xs); }
+.opp-meta-l { color: var(--muted); }
+.opp-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 5px 1px 9px; border-radius: 999px; background: var(--info-soft); color: var(--info); border: 1px solid var(--info-line); font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
+.opp-chip .ico { width: 11px; height: 11px; opacity: .7; }
+.opp-chip:hover, .opp-chip:focus-visible { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.opp-chip:hover .ico, .opp-chip:focus-visible .ico { opacity: 1; }
+.opp-lk { padding: 1px 8px; border-color: var(--line); border-style: dashed; }
+.opp-alert { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); font-weight: 600; }
+.opp-alert .ico { width: 13px; height: 13px; flex: none; }
+.opp-meta .opp-alert:not(:first-child) { margin-left: 6px; }
+.opp-attn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; background: var(--warn-soft); color: var(--warn); font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
+.opp-attn .ico { width: 13px; height: 13px; }
+.opp-attn:hover { border-color: var(--warn); }
+.opp-attn.on { background: transparent; border-color: var(--warn); }
+.opp-attn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opp-mi-chk { display: flex; align-items: center; gap: 8px; }
+.opp-ck { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1.5px solid var(--line-strong); border-radius: 5px; color: var(--on-accent); }
+.opp-mi-chk[aria-checked="true"] .opp-ck { background: var(--accent); border-color: var(--accent); }
+.opp-ck .ico { width: 12px; height: 12px; }
+.opp-menu.left { right: auto; left: 0; }
+.opp-addli { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.opp-addtheme { color: var(--muted); }
+.opp-addtheme:hover { color: var(--accent); }
+.opp-addtheme[aria-disabled="true"] { opacity: .65; cursor: default; }
+.opp-addtheme[aria-disabled="true"]:hover { background: transparent; border-color: var(--line-strong); color: var(--muted); }
+.opp-addhint { flex: 1 1 100%; font-size: var(--t-xs); margin-left: 2px; }
+
 /* État de départ : sans objectif */
 .opp-hero { text-align: center; padding: 40px 24px 36px; }
 .opp-hero h3 { margin: 12px 0 6px; font-size: var(--t-xl); }

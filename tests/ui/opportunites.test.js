@@ -379,6 +379,126 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
     { id: 'b', kind: 'idea', parent: 'a', text: 'Idée b', fiches: ['x', 'y', 'y', 7, null] }, { id: 'c', kind: 'idea', parent: 'a', text: 'Idée c', fiches: ['y', 'z'] }, { id: 'd', kind: 'idea', text: 'Idée d', fiches: 'abîmé' }] })));
   const dd = JSON.parse(dirty2), gg = id => dd.nodes.find(n => n.id === id);
   ok('oppClean : fiches seulement sur les idées, sans doublon, une seule idée par fiche', JSON.stringify(gg('a').fiches) === '[]' && JSON.stringify(gg('b').fiches) === '["x","y"]' && JSON.stringify(gg('c').fiches) === '["z"]' && JSON.stringify(gg('d').fiches) === '[]', dirty2);
+
+  // ===== Étape 3 : entretiens liés, thèmes, alertes =====
+  await p.evaluate(() => { document.documentElement.removeAttribute('data-theme'); });
+  const seed = (extra = {}) => p.evaluate(x => {
+    const st = clone(S), now = Date.now();
+    st.discovery = [{ id: 'g1', title: 'Fiche apprise G', status: 'explore', hypotheses: [{ id: 'hg1', text: 'Nous pensons que G', verdict: 'confirmed', learned: 'Oui' }] },
+      { id: 'g2', title: 'Fiche en cours G', status: 'test', hypotheses: [{ id: 'hg2', text: 'Nous pensons que H', verdict: 'open', start: '2026-12-01' }] }];
+    st.interviews = [
+      { id: 't1', date: '2026-10-01', who: 'P1', segment: 'Particulier', quotes: 'SECRET_CITATION', pains: 'Frais cachés\nPaiement trop long', needs: '', opps: '', fiches: [], themes: { 'pains|frais cachés': 'Frais cachés' } },
+      { id: 't2', date: '2026-10-05', who: 'P2', segment: 'Pro', quotes: '', pains: 'Frais cachés', needs: '', opps: '', fiches: [], themes: { 'pains|frais cachés': 'Frais cachés' } },
+      { id: 't3', date: '2026-10-09', who: 'P3', segment: '', quotes: '', pains: '', needs: '', opps: '', fiches: [] }];
+    st.opp = { outcome: { text: 'Objectif', metric: '' }, nodes: [
+      { id: 'p1', kind: 'opp', parent: null, text: 'Frais surprenants', order: 0, created: 1, interviews: ['t1', 'ghost'] },
+      { id: 'p2', kind: 'opp', parent: null, text: 'Paiement mobile', order: 1, created: 1, interviews: [] },
+      { id: 'p3', kind: 'opp', parent: null, text: 'Problème tout neuf', order: 2, created: now, interviews: [] },
+      { id: 'i1', kind: 'idea', parent: 'p2', text: 'Seule idée', order: 0, created: 1, fiches: [] },
+      { id: 'i2', kind: 'idea', parent: 'p1', text: 'Idée testée', order: 0, created: 1, fiches: ['g1'] },
+      { id: 'i3', kind: 'idea', parent: 'p1', text: 'Idée en cours', order: 1, created: 1, fiches: ['g2'] },
+      { id: 'i4', kind: 'idea', parent: 'p3', text: 'Idée neuve', order: 0, created: now, fiches: [] }] };
+    Object.assign(st, x); loadState(st); tab = 'opportunities'; OPP_UI.menu = null; OPP_UI.test = null; OPP_UI.attn = false; render();
+  }, extra);
+  await seed();
+  const meta = id => p.locator(`.opp-li[data-oid="${id}"] > .opp-meta`);
+  const alerts = async id => (await meta(id).locator('.opp-alert').allTextContents()).map(t => t.trim());
+  ok('Problème sans entretien : « Aucun entretien ne l’étaye »', (await alerts('p2')).includes('Aucun entretien ne l’étaye'));
+  ok('Problème étayé : pas cette alerte (identifiant disparu ignoré)', !(await alerts('p1')).includes('Aucun entretien ne l’étaye') && await meta('p1').locator('.opp-chip').count() === 1);
+  ok('Problème avec une seule idée : « Une seule idée… »', (await alerts('p2')).includes('Une seule idée : en cherchez-vous d’autres ?') && !(await alerts('p1')).some(t => t.startsWith('Une seule idée')));
+  ok('Idée sans test : « Pas encore testée »', (await alerts('i1')).includes('Pas encore testée'));
+  ok('Idée avec un test en cours seulement : « Pas encore testée »', (await alerts('i3')).includes('Pas encore testée'));
+  ok('Idée avec un test terminé : aucune alerte', (await alerts('i2')).length === 0);
+  ok('Arbre naissant : éléments récents silencieux', (await alerts('p3')).length === 0 && (await alerts('i4')).length === 0);
+  ok('Alerte : icône et texte, jamais de bandeau ni de blocage', await meta('p2').locator('.opp-alert svg').count() === 2 && await p.locator('.warnbox, .opp-banner').count() === 0);
+  ok('Alertes pures : oppAlerts ne stocke rien dans S', await p.evaluate(() => JSON.stringify(S.opp).indexOf('Aucun entretien') < 0 && oppAlerts(oppOf('p2')).length === 2 && oppAlerts(oppOf('p2'), 1).length === 0));
+  ok('Compteur : « 4 points d’attention » (p2 ×2, i1, i3)', (await txt('.opp-attn')).includes('4 points d’attention'), await txt('.opp-bar'));
+  await p.screenshot({ path: SHOT + '/30-alertes.png' });
+  await p.click('.opp-attn');
+  ok('Compteur : filtre l’arbre sur ce qui demande attention', await p.locator('.opp-li[data-oid="p3"]').count() === 0 && await p.locator('.opp-li[data-oid="p2"]').count() === 1 && await p.locator('.opp-li[data-oid="i2"]').count() === 0 && await p.locator('.opp-li[data-oid="i3"]').count() === 1 && await p.getAttribute('.opp-attn', 'aria-pressed') === 'true');
+  await p.screenshot({ path: SHOT + '/31-filtre.png' });
+  await p.click('.opp-attn');
+  ok('Compteur : second clic, tout l’arbre revient', await p.locator('.opp-li[data-oid="p3"]').count() === 1);
+  // Disparition des alertes
+  await p.locator('.opp-li[data-oid="i1"] > .opp-row [data-act="opp-test"]').click(); await p.locator('.opp-menu [data-act="opp-pickfiche"]').click();
+  ok('Aucune fiche libre ici', (await txt('.opp-menu')).includes('Toutes vos fiches sont déjà rattachées'));
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => { oppAdd('p2', 'idea', 'Deuxième idée'); render(); });
+  ok('Une deuxième idée : « Une seule idée » disparaît', !(await alerts('p2')).some(t => t.startsWith('Une seule idée')));
+  await p.evaluate(() => { oppAttach('g1', 'i1'); render(); });
+  ok('Un test terminé rattaché : « Pas encore testée » disparaît', (await alerts('i1')).length === 0);
+
+  // Lier / délier un entretien
+  await p.locator('.opp-li[data-oid="p2"] > .opp-meta [data-act="opp-itw-open"]').click();
+  const mi = await p.locator('.opp-menu [role="menuitemcheckbox"]').allTextContents();
+  ok('Menu « Lier un entretien » : un choix par entretien, pseudonyme et date', mi.length === 3 && mi[0].includes('P3') && mi[2].includes('P1'), mi.join('|'));
+  ok('Menu : aucune citation ni segment', !(await txt('.opp-menu')).includes('SECRET_CITATION') && !(await txt('.opp-menu')).includes('Particulier'));
+  await p.screenshot({ path: SHOT + '/32-menu-entretiens.png' });
+  await p.locator('.opp-menu [data-itw="t2"]').click();
+  ok('Cocher : lien enregistré, menu resté ouvert, focus gardé sur l’élément', await p.evaluate(() => JSON.stringify(oppOf('p2').interviews) === '["t2"]' && document.activeElement.dataset.itw === 't2' && document.querySelector('.opp-menu [data-itw="t2"]').getAttribute('aria-checked') === 'true'));
+  await p.locator('.opp-menu [data-itw="t3"]').click();
+  await p.locator('.opp-menu [data-itw="t3"]').click();
+  ok('Décocher : lien retiré', await p.evaluate(() => JSON.stringify(oppOf('p2').interviews) === '["t2"]'));
+  await p.locator('.opp-menu [data-act="opp-menu-close"]').click();
+  ok('Terminé : menu fermé, puce « P2 » affichée, alerte « sans entretien » disparue', await p.locator('.opp-menu').count() === 0 && (await txt('.opp-li[data-oid="p2"] > .opp-meta')).includes('P2') && !(await alerts('p2')).includes('Aucun entretien ne l’étaye'));
+  ok('Aucun contenu d’entretien dans la page', !(await p.content()).includes('SECRET_CITATION'));
+  await p.locator('.opp-li[data-oid="p2"] > .opp-meta .opp-chip').click();
+  ok('Retirer d’un clic sur la puce', await p.evaluate(() => oppOf('p2').interviews.length === 0 && document.activeElement.dataset.oid === 'p2') && (await alerts('p2')).includes('Aucun entretien ne l’étaye'));
+  // Clavier
+  await p.locator('.opp-li[data-oid="p2"] > .opp-meta [data-act="opp-itw-open"]').focus(); await p.keyboard.press('Enter');
+  ok('Clavier : Entrée ouvre le menu, le premier choix a le focus', await p.evaluate(() => document.activeElement.classList.contains('opp-mi')));
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+  ok('Clavier : flèche bas puis Entrée coche', await p.evaluate(() => oppOf('p2').interviews.length === 1));
+  await p.keyboard.press('Escape');
+  ok('Clavier : Échap ferme le menu et rend le focus', await p.locator('.opp-menu').count() === 0 && await p.evaluate(() => document.activeElement.dataset.oid === 'p2'));
+  // Sous-problème
+  await p.evaluate(() => { const st = clone(S); st.opp.nodes.push({ id: 'sp1', kind: 'opp', parent: 'p1', text: 'Sous-problème S', order: 0, created: 1, interviews: [] }); loadState(st); tab = 'opportunities'; render(); });
+  ok('Sous-problème : entretiens liés et alerte aussi', await p.locator('.opp-li[data-oid="sp1"] > .opp-meta [data-act="opp-itw-open"]').count() === 1 && (await alerts('sp1')).includes('Aucun entretien ne l’étaye'));
+  ok('Une idée n’a pas d’entretiens à lier', await p.locator('.opp-li[data-oid="i2"] > .opp-meta [data-act="opp-itw-open"]').count() === 0);
+
+  // Thème → problème
+  ok('Bouton « + Problème depuis un thème d’entretien » actif', await p.locator('[data-act="opp-theme-open"]:not([aria-disabled])').count() === 1);
+  await p.click('[data-act="opp-theme-open"]');
+  ok('Menu des thèmes : libellé et participants', (await txt('.opp-menu')).includes('Frais cachés') && (await txt('.opp-menu')).includes('2 participants'));
+  await p.screenshot({ path: SHOT + '/33-menu-themes.png' });
+  await p.locator('.opp-menu [data-act="opp-theme"]').click();
+  const nv = await p.evaluate(() => S.opp.nodes.filter(n => n.text === 'Frais cachés'));
+  ok('Thème → problème créé avec le seul libellé et les entretiens du thème', nv.length === 1 && nv[0].kind === 'opp' && nv[0].parent === null && JSON.stringify(nv[0].interviews.slice().sort()) === '["t1","t2"]' && nv[0].fiches.length === 0);
+  ok('Le nouveau problème a le focus, aucune citation reprise', await p.evaluate(() => document.activeElement.dataset.oid === S.opp.nodes.find(n => n.text === 'Frais cachés').id) && !(await p.evaluate(() => JSON.stringify(S.opp))).includes('SECRET_CITATION') && !(await p.evaluate(() => JSON.stringify(S.opp))).includes('Paiement trop long'));
+  await p.click('[data-act="opp-theme-open"]'); await p.locator('.opp-menu [data-act="opp-theme"]').click();
+  ok('Même thème une seconde fois : pas de doublon', await p.evaluate(() => S.opp.nodes.filter(n => n.text === 'Frais cachés').length === 1) && (await txt('#toast')).includes('existe déjà'));
+  await p.evaluate(() => { const n = S.opp.nodes.find(x => x.text === 'Frais cachés'); n.text = 'FRAIS cachés'; n.interviews = ['t1']; render(); });
+  await p.click('[data-act="opp-theme-open"]'); await p.locator('.opp-menu [data-act="opp-theme"]').click();
+  ok('Texte normalisé (casse) : le problème existant est repris, ses entretiens complétés, pas de doublon', await p.evaluate(() => { const l = S.opp.nodes.filter(n => itwNorm(n.text) === 'frais cachés'); return l.length === 1 && JSON.stringify(l[0].interviews.slice().sort()) === '["t1","t2"]'; }));
+  await seed({ interviews: [] });
+  ok('Sans thème : bouton désactivé avec explication visible', await p.locator('[data-act="opp-theme-open"][aria-disabled="true"]').count() === 1 && (await txt('.opp-addhint')).includes('Aucun thème'));
+  await p.click('[data-act="opp-theme-open"]', { force: true });
+  ok('Sans thème : le clic explique et n’ouvre rien', await p.locator('.opp-menu').count() === 0 && (await txt('#toast')).includes('Aucun thème'));
+  ok('Sans entretien du tout : le menu de liaison renvoie vers les entretiens', await (async () => { await p.locator('.opp-li[data-oid="p2"] > .opp-meta [data-act="opp-itw-open"]').click(); const r = (await txt('.opp-menu')).includes('Aucun entretien saisi') && await p.locator('.opp-menu [data-act="opp-itw-go"]').count() === 1; await p.keyboard.press('Escape'); return r; })());
+  // Suppression d'un entretien
+  await seed();
+  await tab('interviews'); await p.click('.itw-item[data-id="t1"]'); await p.click('[data-act="itw-del"]');
+  ok('Supprimer un entretien : la confirmation cite les problèmes de l’arbre', (await txt('.modal-back')).includes('retiré de 1 problème'), await txt('.modal-back'));
+  await confirm();
+  ok('Entretien supprimé : son id disparaît de l’arbre', await p.evaluate(() => !S.interviews.some(x => x.id === 't1') && !S.opp.nodes.some(n => n.interviews.includes('t1'))));
+  // oppClean sur données abîmées
+  const dirty3 = await p.evaluate(() => oppClean({ outcome: { text: 'o' }, nodes: [
+    { id: 'a', kind: 'opp', text: 'P', interviews: ['t1', 't1', 7, null, '', 't2'] }, { id: 'b', kind: 'idea', parent: 'a', text: 'I', interviews: ['t1'] },
+    { id: 'c', kind: 'opp', text: 'Q', interviews: 'abîmé' }, { id: 'd', kind: 'opp', text: 'R' }] }));
+  const dg = id => dirty3.nodes.find(n => n.id === id);
+  ok('oppClean : entretiens en chaînes sans doublon, forme abîmée → vide, jamais affichés sur une idée', JSON.stringify(dg('a').interviews) === '["t1","t2"]' && JSON.stringify(dg('b').interviews) === '["t1"]' && dg('c').interviews.length === 0 && dg('d').interviews.length === 0, JSON.stringify(dirty3));
+  // Texte piégé
+  await p.evaluate(() => { const st = clone(S); st.interviews = [{ id: 'x1', date: '', who: '<img src=x onerror="window.__xss=1">', segment: '', quotes: '', pains: '', needs: '', opps: '', fiches: [] }];
+    st.opp = { outcome: { text: 'O', metric: '' }, nodes: [{ id: 'q1', kind: 'opp', parent: null, text: 'Q', order: 0, created: 1, interviews: ['x1'] }] }; loadState(st); tab = 'opportunities'; render(); });
+  ok('Pseudonyme piégé échappé (puce et menu)', await p.locator('.opp-chip img').count() === 0 && !(await p.evaluate(() => window.__xss)));
+  await p.locator('[data-act="opp-itw-open"]').click();
+  ok('Pseudonyme piégé échappé dans le menu', await p.locator('.opp-menu img').count() === 0 && !(await p.evaluate(() => window.__xss)));
+  await p.keyboard.press('Escape');
+  await seed();
+  await p.screenshot({ path: SHOT + '/34-clair.png' });
+  await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
+  await p.screenshot({ path: SHOT + '/35-sombre.png' });
+  await p.evaluate(() => { document.documentElement.removeAttribute('data-theme'); });
   await p.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
   await p.screenshot({ path: SHOT + '/24-tests-sombre.png' });
 

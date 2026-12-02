@@ -7,7 +7,12 @@
    Un seul objectif (le changement que le PO veut obtenir), des « problèmes à résoudre » (kind 'opp' : ce que la Discovery
    appelle des opportunités), un seul niveau de sous-problème (parent = un problème de premier niveau) et des idées sous un
    problème (kind 'idea'). Une idée sans problème (parent null) ne vient que de données abîmées : elle reste visible, « Sans problème ».
-   `interviews` et `outcome.metric` sont dans le modèle mais pas encore dans l'interface.
+   `outcome.metric` est dans le modèle mais pas encore dans l'interface.
+   `interviews` d'un problème ou sous-problème : identifiants d'entretiens (S.interviews) qui l'étayent, liés à la main (menu « Lier un entretien »).
+   Seul le pseudonyme (itwName) est affiché, jamais un propos d'entretien ; un identifiant disparu est ignoré à l'affichage, supprimer un
+   entretien le retire de l'arbre (oppForgetItw, appelée par itwDelete). « + Problème depuis un thème d'entretien » (oppFromTheme) ne reprend
+   que le libellé du thème et lie ses entretiens, sans doublon (texte normalisé).
+   Alertes : oppAlerts(n), calculées à chaque rendu, jamais stockées, jamais bloquantes ; un élément créé depuis moins de OPP_GRACE jours se tait.
    `fiches` d'une idée : identifiants de fiches Discovery (S.discovery), ses tests. Une fiche = une hypothèse = un test ; elle
    n'appartient qu'à une seule idée (oppClean garde la première). L'arbre ne copie rien de la fiche : titre et état sont lus à
    l'affichage (oppTestState, d'après expGroup / discHypOpen) ; un identifiant disparu est ignoré. Détacher ne supprime jamais la fiche,
@@ -17,10 +22,11 @@
    Rien n'est envoyé à Jira ni à l'IA. Arbre ARIA (role="tree", treeitem, aria-level, aria-expanded), un seul élément dans
    l'ordre de tabulation à la fois (OPP_UI.cur).
    ===================================================================== */
-const OPP_MAX = 200, OPP_TXT = 300, OPP_STORE = 'opo-opp-open';
+const OPP_MAX = 200, OPP_TXT = 300, OPP_STORE = 'opo-opp-open', OPP_GRACE = 7 * 864e5;   // un élément plus récent ne déclenche aucune alerte (arbre naissant)
 // edit : { mode: 'outcome' | 'add' | 'rename', id, parent, kind, n } (n : numéro de la saisie, ignore un blur tardif) ; menu : id du menu ⋯ ouvert ; move : sous-menu « Déplacer sous »
-// test : sous-menu du bouton « + Test » ('root' : nouvelle fiche ou fiche existante, 'pick' : liste des fiches non rattachées)
-const OPP_UI = { edit: null, menu: null, move: false, test: null, focus: null, cur: null, n: 0 };
+// test : sous-menu du bouton « + Test » ('root' : nouvelle fiche ou fiche existante, 'pick' : liste des fiches non rattachées) ; 'itw' : menu « Lier un entretien » d'un problème
+// attn : n'afficher que les éléments à points d'attention ; mfocus : entretien du menu à refocaliser après une case cochée ; menu '@themes' : menu « depuis un thème »
+const OPP_UI = { edit: null, menu: null, move: false, test: null, focus: null, cur: null, n: 0, attn: false, mfocus: null };
 // Lignes TEST : identifiant d'élément « fiche:<id de la fiche> » (data-oid, OPP_UI.cur, OPP_UI.menu)
 const OPP_TEST = 'fiche:', oppTid = id => OPP_TEST + id, oppIsT = id => typeof id === 'string' && id.startsWith(OPP_TEST), oppTidOf = id => id.slice(OPP_TEST.length);
 
@@ -92,6 +98,45 @@ function oppIdeaChange(el) {
 function oppFoldMap() { try { const o = JSON.parse(localStorage.getItem(OPP_STORE)); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; } }
 const oppIsOpen = id => oppFoldMap()[id] !== false;
 function oppFoldSet(id, open) { const o = oppFoldMap(); if (open) delete o[id]; else o[id] = false; try { localStorage.setItem(OPP_STORE, JSON.stringify(o)); } catch {} }
+
+/* ---- Entretiens liés, thèmes et alertes ---- */
+const OPP_THEMES = '@themes';
+const oppItws = n => n.kind === 'opp' ? n.interviews.map(itwOf).filter(Boolean).sort((a, b) => itwName(a).localeCompare(itwName(b), 'fr', { numeric: true })) : [];   // entretiens liés qui existent encore
+const oppOfItw = id => S.opp.nodes.filter(n => n.interviews.includes(id));
+function oppItwSet(id, itwId, on) {
+  const n = oppOf(id); if (!n || n.kind !== 'opp' || !itwOf(itwId) || n.interviews.includes(itwId) === on) return false;
+  n.interviews = on ? n.interviews.concat(itwId) : n.interviews.filter(i => i !== itwId); save(); return true;
+}
+// Un entretien supprimé disparaît de l'arbre
+function oppForgetItw(id) { S.opp.nodes.forEach(n => { n.interviews = n.interviews.filter(i => i !== id); }); }
+// Alertes d'un élément : [{ id, text }], calculées (jamais stockées). Un élément de moins de OPP_GRACE jours ne déclenche rien.
+function oppAlerts(n, now = Date.now()) {
+  if (!n || (n.created && now - n.created < OPP_GRACE)) return [];
+  const out = [];
+  if (n.kind === 'opp') {
+    if (!oppItws(n).length) out.push({ id: 'no-itw', text: 'Aucun entretien ne l’étaye' });
+    if (oppSib(n.id, 'idea').length === 1) out.push({ id: 'one-idea', text: 'Une seule idée : en cherchez-vous d’autres ?' });
+  } else if (n.kind === 'idea' && !oppFiches(n).some(f => oppTestState(f).cls === 'done')) out.push({ id: 'untested', text: 'Pas encore testée' });
+  return out;
+}
+const oppAttention = () => S.opp.nodes.reduce((a, n) => a + oppAlerts(n).length, 0);
+const oppHas = n => oppAlerts(n).length > 0 || oppKids(n.id).some(oppHas);   // l'élément ou un de ses descendants a un point d'attention
+// Crée un problème depuis un thème d'entretien : seul le libellé du thème est repris, avec les liens vers ses entretiens ; sans doublon
+function oppFromTheme(tid) {
+  OPP_UI.menu = null; OPP_UI.test = null;
+  const t = itwThemes().find(y => y.id === tid); if (!t) return render();
+  const label = oppText(t.label), key = itwNorm(label);
+  let n = S.opp.nodes.find(x => x.kind === 'opp' && itwNorm(x.text) === key), made = false;
+  if (!n) { n = oppAdd(null, 'opp', label); if (!n) return render(); made = true; }
+  const before = n.interviews.length;
+  t.itws.forEach(x => { if (!n.interviews.includes(x.id)) n.interviews.push(x.id); });
+  const added = n.interviews.length - before; if (added) save();
+  for (let q = n.parent ? oppOf(n.parent) : null; q; q = q.parent ? oppOf(q.parent) : null) oppFoldSet(q.id, true);
+  OPP_UI.attn = false; OPP_UI.focus = n.id; OPP_UI.cur = n.id;
+  toast(made ? `Problème « ${short(n.text, 50)} » créé, ${plural(added, 'entretien')} lié${added > 1 ? 's' : ''}.`
+    : `Ce problème existe déjà dans l’arbre : ${added ? `${plural(added, 'entretien')} lié${added > 1 ? 's' : ''} en plus.` : 'ses entretiens y sont déjà liés.'}`, made || added ? 'ok' : undefined);
+  render();
+}
 
 /* ---- Modifications (chacune : save() puis render() par l'appelant) ---- */
 const oppText = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, OPP_TXT);
@@ -208,7 +253,22 @@ function oppTestAddMenuHTML(n) {
 }
 // Menu ⋯ d'une ligne TEST
 const oppTestMenuHTML = f => `<div class="opp-menu" role="menu" aria-label="Actions sur le test « ${esc(short(oppTitle(f), 50))} »">${oppMi(f.id, 'opp-open', 'Ouvrir la fiche')}${oppMi(f.id, 'opp-detach', 'Détacher de l’idée')}</div>`;
+// Menu « Lier un entretien » : pseudonymes seulement, une case par entretien
+function oppItwMenuHTML(n) {
+  const list = itwSorted();
+  return `<div class="opp-menu" role="menu" aria-label="Entretiens liés à « ${esc(short(n.text, 50))} »"><p class="opp-mt">Entretiens qui étayent ce problème</p>
+    ${list.map(x => { const on = n.interviews.includes(x.id); return `<button type="button" role="menuitemcheckbox" aria-checked="${on}" class="opp-mi opp-mi-chk" tabindex="-1" data-act="opp-itw-tog" data-id="${esc(n.id)}" data-itw="${esc(x.id)}"><span class="opp-ck" aria-hidden="true">${on ? ico('check') : ''}</span>${esc(itwLabel(x))}</button>`; }).join('')
+      || '<p class="opp-mn muted">Aucun entretien saisi pour l’instant.</p>'}
+    ${list.length ? oppMi(n.id, 'opp-menu-close', 'Terminé') : oppMi(n.id, 'opp-itw-go', 'Aller aux entretiens')}</div>`;
+}
+// Menu « + Problème depuis un thème d'entretien »
+function oppThemeMenuHTML() {
+  const ts = itwThemes();
+  return `<div class="opp-menu left" role="menu" aria-label="Thèmes d’entretien"><p class="opp-mt">Un thème devient un problème</p>
+    ${ts.map(t => oppMi(t.id, 'opp-theme', `${esc(short(t.label, 70))} <span class="muted">· ${esc(plural(t.who.length, 'participant'))}</span>`, `title="${esc(t.label)}"`)).join('')}</div>`;
+}
 function oppMenuHTML(n) {
+  if (OPP_UI.test === 'itw') return oppItwMenuHTML(n);
   if (OPP_UI.test) return oppTestAddMenuHTML(n);
   const id = esc(n.id), mi = (act, label, extra = '', cls = '') => oppMi(n.id, act, label, extra, cls);
   if (OPP_UI.move) {
@@ -226,8 +286,19 @@ function oppMenuHTML(n) {
     ${mi('opp-m-up', 'Monter', i <= 0 ? 'disabled' : '')}${mi('opp-m-down', 'Descendre', i >= sib.length - 1 ? 'disabled' : '')}${mi('opp-m-move', 'Déplacer sous…')}
     ${mi('opp-m-del', 'Supprimer', '', ' danger')}</div>`;
 }
+// Deuxième ligne d'un élément : entretiens liés (problèmes) et points d'attention
+function oppMetaHTML(n, tab0) {
+  const al = oppAlerts(n); let h = '';
+  if (n.kind === 'opp') {
+    const its = oppItws(n), menu = OPP_UI.menu === n.id && OPP_UI.test === 'itw';
+    h += `<span class="opp-meta-l">Entretiens</span>${its.map(x => `<button type="button" class="opp-chip" tabindex="${tab0}" data-act="opp-itw-off" data-id="${esc(n.id)}" data-itw="${esc(x.id)}" title="Retirer ${esc(itwName(x))} de ce problème" aria-label="${esc('Retirer ' + itwName(x) + ' de « ' + n.text + ' »')}">${esc(itwName(x))}<span aria-hidden="true">${ico('x')}</span></button>`).join('')}
+      <span class="opp-menu-wrap"><button type="button" class="opp-b opp-lk" tabindex="${tab0}" data-act="opp-itw-open" data-id="${esc(n.id)}" aria-haspopup="menu" aria-expanded="${menu}" title="Choisir les entretiens qui étayent ce problème (pseudonymes seulement)" aria-label="${esc('Lier un entretien à « ' + n.text + ' »')}">+ Lier un entretien</button>${menu ? oppItwMenuHTML(n) : ''}</span>`;
+  }
+  h += al.map(a => `<span class="opp-alert" data-alert="${a.id}">${ico('warn')}${esc(a.text)}</span>`).join('');
+  return h ? `<div class="opp-meta">${h}</div>` : '';
+}
 function oppNodeHTML(n) {
-  const kids = oppKids(n.id), tests = oppFiches(n), nk = kids.length + tests.length, open = oppIsOpen(n.id), ed = OPP_UI.edit, tab0 = OPP_UI.cur === n.id ? 0 : -1, id = esc(n.id);
+  const attn = oppAttnOn(), allKids = oppKids(n.id), nk = allKids.length + oppFiches(n).length, kids = attn ? allKids.filter(oppHas) : allKids, tests = attn ? [] : oppFiches(n), open = attn || oppIsOpen(n.id), ed = OPP_UI.edit, tab0 = OPP_UI.cur === n.id ? 0 : -1, id = esc(n.id);
   const renaming = ed && ed.mode === 'rename' && ed.id === n.id, adding = ed && ed.mode === 'add' && ed.parent === n.id;
   const cls = oppKindCls(n), tip = OPP_TIPS[cls];
   const btn = (act, label, aria, extra = '') => `<button type="button" class="opp-b" tabindex="${tab0}" data-act="${act}" data-id="${id}" ${extra} aria-label="${esc(aria)}">${label}</button>`;
@@ -241,7 +312,7 @@ function oppNodeHTML(n) {
     ${!renaming && !n.parent && n.kind === 'idea' ? '<span class="opp-orph" title="Cette idée n’est rattachée à aucun problème : choisissez « Déplacer sous… » dans le menu ⋯.">Sans problème</span>' : ''}
     ${!renaming && nk ? `<span class="opp-n muted">${esc(oppCountTxt(n))}</span>` : ''}
     ${renaming ? '' : `<span class="opp-act">${acts}<span class="opp-menu-wrap">${btn('opp-menu', '⋯', `Actions sur « ${n.text} »`, `aria-haspopup="menu" aria-expanded="${menu}" title="Renommer, déplacer, supprimer…"`)}${menu && !tmenu ? oppMenuHTML(n) : ''}</span></span>`}
-  </div>`;
+  </div>${oppMetaHTML(n, tab0)}`;
   const group = (nk && open) || adding ? `<ul class="opp-group" role="group">${open ? kids.map(oppNodeHTML).join('') + tests.map(f => oppTestHTML(f, n)).join('') : ''}${adding ? oppAddHTML(n.id, ed.kind) : ''}</ul>` : '';
   return `<li class="opp-li k-${cls}" role="treeitem" aria-level="${oppLevel(n)}"${nk ? ` aria-expanded="${open}"` : ''} data-oid="${id}" tabindex="${tab0}" aria-label="${esc(oppKindLabel(n) + ' : ' + n.text)}">${row}${group}</li>`;
 }
@@ -270,6 +341,13 @@ function oppAddHTML(parent, kind) {
   const ph = idea ? 'Décrivez l’idée de solution…' : sub ? 'Décrivez le sous-problème…' : 'Décrivez le problème à résoudre…';
   return `<li class="opp-li opp-new" role="none"><div class="opp-row k-${c}"><span class="opp-tg-sp"></span><span class="opp-badge b-${c}">${word}</span>${oppIn('add', ph, `Nouveau : ${word.toLowerCase()}`)}</div></li>`;
 }
+// Bas de l'arbre : ajouter un problème, ou en créer un depuis un thème d'entretien (désactivé, avec explication, sans thème)
+function oppAddRowHTML() {
+  const ts = itwThemes(), menu = OPP_UI.menu === OPP_THEMES;
+  return `<li class="opp-addli" role="none"><button type="button" class="opp-addbtn" data-act="opp-add" data-kind="opp">+ ${S.opp.nodes.length ? 'Ajouter un problème' : 'Ajouter un premier problème'}</button>
+    <span class="opp-menu-wrap"><button type="button" class="opp-addbtn opp-addtheme" data-act="opp-theme-open" aria-haspopup="menu" aria-expanded="${menu}"${ts.length ? '' : ' aria-disabled="true"'} title="${ts.length ? 'Créer un problème à partir d’un thème de vos entretiens (seul le libellé du thème est repris)' : 'Aucun thème d’entretien pour l’instant'}">+ Problème depuis un thème d’entretien</button>${menu && ts.length ? oppThemeMenuHTML() : ''}</span>
+    ${ts.length ? '' : '<span class="opp-addhint muted">Aucun thème pour l’instant : classez les lignes de vos entretiens dans « Entretiens › Synthèse ».</span>'}</li>`;
+}
 function oppGoalHTML() {
   const ed = OPP_UI.edit, o = S.opp.outcome, editing = ed && ed.mode === 'rename' && ed.id === 'outcome';
   return `<div class="opp-row opp-goal"><span class="opp-tg-sp"></span><span class="opp-badge b-goal">Objectif</span>
@@ -292,11 +370,14 @@ function viewOpportunities() {
   if (OPP_UI.edit && OPP_UI.edit.mode === 'outcome') OPP_UI.edit = null;
   const ed = OPP_UI.edit, tops = oppTop(), orphans = oppSib(null, 'idea'), adding = ed && ed.mode === 'add' && !ed.parent;
   if (!OPP_UI.cur || (OPP_UI.cur !== 'outcome' && !oppOf(OPP_UI.cur) && !(oppIsT(OPP_UI.cur) && oppFicheOf(oppTidOf(OPP_UI.cur)) && oppIdeaOfFiche(oppTidOf(OPP_UI.cur))))) OPP_UI.cur = 'outcome';
-  const np = oppCount('opp'), ni = oppCount('idea'), nt = oppTests();
-  const bar = !S.opp.nodes.length ? '' : `<div class="opp-bar"><span class="muted">${np || ni ? `${plural(np, 'problème')} · ${plural(ni, 'idée')} · ${plural(nt, 'test')}` : ''}</span><span class="grow"></span>
+  const np = oppCount('opp'), ni = oppCount('idea'), nt = oppTests(), na = oppAttention();
+  if (!na) OPP_UI.attn = false;
+  const on = oppAttnOn(), shown = list => on ? list.filter(oppHas) : list;
+  const attnBtn = na ? `<button type="button" class="opp-attn${on ? ' on' : ''}" data-act="opp-attn" aria-pressed="${on}" title="${on ? 'Revenir à tout l’arbre' : 'Ne montrer que ce qui demande votre attention'}">${ico('warn')}${na} point${na > 1 ? 's' : ''} d’attention${on ? ' · tout afficher' : ''}</button>` : '';
+  const bar = !S.opp.nodes.length ? '' : `<div class="opp-bar"><span class="muted">${np || ni ? `${plural(np, 'problème')} · ${plural(ni, 'idée')} · ${plural(nt, 'test')}` : ''}</span>${attnBtn}<span class="grow"></span>
     ${S.opp.nodes.length ? '<button type="button" class="btn small" data-act="opp-fold" data-v="0">Tout replier</button><button type="button" class="btn small" data-act="opp-fold" data-v="1">Tout déplier</button>' : ''}</div>`;
   const empty = !S.opp.nodes.length ? `<li class="opp-empty" role="none"><b>Quels problèmes vous empêchent d’atteindre cet objectif ?</b><span class="muted">Un obstacle, un besoin non satisfait, une douleur observée en entretien. Ajoutez-en un, vous pourrez en ajouter d’autres ensuite.</span></li>` : '';
-  const group = `<ul class="opp-group" role="group">${empty}${tops.map(oppNodeHTML).join('')}${orphans.map(oppNodeHTML).join('')}${adding ? oppAddHTML(null, 'opp') : `<li class="opp-addli" role="none"><button type="button" class="opp-addbtn" data-act="opp-add" data-kind="opp">+ ${S.opp.nodes.length ? 'Ajouter un problème' : 'Ajouter un premier problème'}</button></li>`}</ul>`;
+  const group = `<ul class="opp-group" role="group">${empty}${shown(tops).map(oppNodeHTML).join('')}${shown(orphans).map(oppNodeHTML).join('')}${adding ? oppAddHTML(null, 'opp') : oppAddRowHTML()}</ul>`;
   const goal = `<li class="opp-li k-goal" role="treeitem" aria-level="1" aria-expanded="true" data-oid="outcome" tabindex="${OPP_UI.cur === 'outcome' ? 0 : -1}" aria-label="${esc('Objectif : ' + o.text)}">${oppGoalHTML()}${group}</li>`;
   return `${head}<section class="panel opp-panel">${bar}<ul class="opp-tree" role="tree" aria-label="De l’objectif aux idées">${goal}</ul>
     <p class="opp-keys muted">Au clavier : flèches haut et bas pour parcourir, flèches droite et gauche pour déplier et replier, Entrée pour renommer (sur un test : pour ouvrir sa fiche), Suppr pour supprimer (sur un test : pour le détacher), Alt + flèche haut ou bas pour déplacer, Maj + F10 pour le menu ⋯.</p></section>${oppFreeHTML()}`;
@@ -304,12 +385,13 @@ function viewOpportunities() {
 function bindOpportunities(v) {
   const inp = $('[data-opp-in]', v);
   if (inp) { inp.focus(); inp.select(); inp.scrollIntoView({ block: 'nearest' }); }
-  else if (OPP_UI.menu) { const m = $('.opp-mi:not([disabled])', v); if (m) m.focus(); }
+  else if (OPP_UI.menu) { const m = (OPP_UI.mfocus && $(`.opp-mi[data-itw="${CSS.escape(OPP_UI.mfocus)}"]`, v)) || $('.opp-mi:not([disabled])', v); if (m) m.focus(); OPP_UI.mfocus = null; }
   else if (OPP_UI.focus) { const li = $(`.opp-li[data-oid="${CSS.escape(OPP_UI.focus)}"]`, v); if (li) li.focus(); }
   OPP_UI.focus = null;
 }
 
 /* ---- Actions et clavier ---- */
+const oppAttnOn = () => OPP_UI.attn && oppAttention() > 0;
 function oppToggle(id) { oppFoldSet(id, !oppIsOpen(id)); OPP_UI.focus = id; OPP_UI.cur = id; render(); }
 function oppFoldAll(open) { S.opp.nodes.forEach(n => { if (oppNKids(n)) oppFoldSet(n.id, open); }); render(); }
 function oppMenuOpen(id, move) { OPP_UI.menu = id; OPP_UI.move = !!move; OPP_UI.test = null; OPP_UI.cur = id; render(); }
@@ -318,6 +400,18 @@ function oppAfter(id) { OPP_UI.menu = null; OPP_UI.move = false; OPP_UI.test = n
 function oppAddAt(parent, kind) { OPP_UI.cur = parent || OPP_UI.cur; oppEdit({ mode: 'add', parent: parent || null, kind }); }
 // « + Test » : ouvre (ou ferme) le petit menu de l'idée
 function oppTestMenu(id) { if (OPP_UI.menu === id && OPP_UI.test) return oppMenuClose(true); OPP_UI.menu = id; OPP_UI.move = false; OPP_UI.test = 'root'; OPP_UI.cur = id; render(); }
+function oppItwOpen(id) { if (OPP_UI.menu === id && OPP_UI.test === 'itw') return oppMenuClose(true); OPP_UI.menu = id; OPP_UI.move = false; OPP_UI.test = 'itw'; OPP_UI.cur = id; render(); }
+function oppItwTog(id, itwId) {
+  const n = oppOf(id); if (!n) return;
+  oppItwSet(id, itwId, !n.interviews.includes(itwId)); OPP_UI.mfocus = itwId; render();
+}
+function oppItwOff(id, itwId) { if (oppItwSet(id, itwId, false)) { OPP_UI.focus = id; OPP_UI.cur = id; render(); } }
+function oppThemeOpen() {
+  if (!itwThemes().length) return toast('Aucun thème d’entretien pour l’instant : classez d’abord les lignes de vos entretiens par thème (Entretiens › Synthèse).');
+  if (OPP_UI.menu === OPP_THEMES) return oppMenuClose(true);
+  OPP_UI.menu = OPP_THEMES; OPP_UI.move = false; OPP_UI.test = null; render();
+}
+function oppAttnToggle() { OPP_UI.attn = !OPP_UI.attn; render(); }
 function oppDo(act, id, to) {
   if (act === 'opp-newfiche') return oppNewFiche(id);
   if (act === 'opp-pickfiche') { OPP_UI.test = 'pick'; return render(); }
@@ -333,12 +427,12 @@ function oppDo(act, id, to) {
   if (act === 'opp-m-del') { OPP_UI.menu = null; OPP_UI.move = false; OPP_UI.test = null; return oppDelete(id); }
 }
 function oppRove(id) {
-  $$('.opp-li[data-oid]').forEach(li => { li.tabIndex = -1; $$(':scope > .opp-row button', li).forEach(b => { b.tabIndex = -1; }); });
+  $$('.opp-li[data-oid]').forEach(li => { li.tabIndex = -1; $$(':scope > .opp-row button, :scope > .opp-meta button', li).forEach(b => { b.tabIndex = -1; }); });
   const li = $(`.opp-li[data-oid="${CSS.escape(id)}"]`); if (!li) return;
-  li.tabIndex = 0; $$(':scope > .opp-row button:not(.opp-mi)', li).forEach(b => { b.tabIndex = 0; }); OPP_UI.cur = id;
+  li.tabIndex = 0; $$(':scope > .opp-row button:not(.opp-mi), :scope > .opp-meta button:not(.opp-mi)', li).forEach(b => { b.tabIndex = 0; }); OPP_UI.cur = id;
 }
 function oppFocusIn(e) { const li = e.target.closest && e.target.closest('.opp-li[data-oid]'); if (li && !e.target.closest('.opp-menu')) oppRove(li.dataset.oid); }
-function oppClickAway(e) { if (OPP_UI.menu && !e.target.closest('.opp-menu, [data-act="opp-menu"], [data-act="opp-test"]')) { OPP_UI.menu = null; OPP_UI.move = false; OPP_UI.test = null; render(); } }
+function oppClickAway(e) { if (OPP_UI.menu && !e.target.closest('.opp-menu, [data-act="opp-menu"], [data-act="opp-test"], [data-act="opp-itw-open"], [data-act="opp-theme-open"]')) { OPP_UI.menu = null; OPP_UI.move = false; OPP_UI.test = null; render(); } }
 function oppKey(e) {
   if (tab !== 'opportunities' || e.defaultPrevented) return false;
   const t = e.target, k = e.key;
