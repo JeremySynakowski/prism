@@ -345,7 +345,7 @@ function oppAddHTML(parent, kind) {
 function oppAddRowHTML() {
   const ts = itwThemes(), menu = OPP_UI.menu === OPP_THEMES;
   return `<li class="opp-addli" role="none"><button type="button" class="opp-addbtn" data-act="opp-add" data-kind="opp">+ ${S.opp.nodes.length ? 'Ajouter un problème' : 'Ajouter un premier problème'}</button>
-    <span class="opp-menu-wrap"><button type="button" class="opp-addbtn opp-addtheme" data-act="opp-theme-open" aria-haspopup="menu" aria-expanded="${menu}"${ts.length ? '' : ' aria-disabled="true"'} title="${ts.length ? 'Créer un problème à partir d’un thème de vos entretiens (seul le libellé du thème est repris)' : 'Aucun thème d’entretien pour l’instant'}">+ Problème depuis un thème d’entretien ▾</button>${menu && ts.length ? oppThemeMenuHTML() : ''}</span>
+    <span class="opp-menu-wrap"><button type="button" class="opp-addbtn opp-addtheme" data-act="opp-theme-open" aria-haspopup="menu" aria-expanded="${menu}"${ts.length ? '' : ' aria-disabled="true"'} title="${ts.length ? 'Créer un problème à partir d’un thème de vos entretiens (seul le libellé du thème est repris)' : 'Aucun thème d’entretien pour l’instant'}">+ Problème depuis un thème d’entretien</button>${menu && ts.length ? oppThemeMenuHTML() : ''}</span>
     ${ts.length ? '' : '<span class="opp-addhint muted">Aucun thème pour l’instant : classez les lignes de vos entretiens dans « Entretiens › Synthèse ».</span>'}</li>`;
 }
 function oppGoalHTML() {

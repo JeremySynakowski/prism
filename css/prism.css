@@ -1351,7 +1351,7 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .opp-chip:hover, .opp-chip:focus-visible { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 .opp-chip:hover .ico, .opp-chip:focus-visible .ico { opacity: 1; }
 .opp-lk { padding: 1px 8px; border-color: var(--line); border-style: dashed; }
-.opp-alert { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); font-weight: 500; }
+.opp-alert { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); font-weight: 600; }
 .opp-alert .ico { width: 13px; height: 13px; flex: none; }
 .opp-meta .opp-alert:not(:first-child) { margin-left: 6px; }
 .opp-attn { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; background: var(--warn-soft); color: var(--warn); font-size: var(--t-xs); font-weight: 600; cursor: pointer; }
