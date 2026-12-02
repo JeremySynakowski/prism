@@ -210,6 +210,7 @@ const ACT = {
   'iv-help': () => ivHelp(),
   'ref-help': () => refHelp(),
   'itw-help': () => itwHelp(),
+  'opp-help': () => oppHelp(),
   'doc-help': () => docHelp(),
   'jira-help': () => jiraHelp(),
   'set-help': () => setHelp(),

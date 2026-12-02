@@ -597,6 +597,21 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.screenshot({ path: SHOT + '/44-indicateur-sombre.png' });
   await p.evaluate(() => { document.documentElement.removeAttribute('data-theme'); });
 
+  // Aide « Comment ça marche ? » : parcours complet, avec et sans objectif
+  for (const withGoal of [true, false]) {
+    if (!withGoal) await p.evaluate(() => { S.opp.outcome.text = ''; S.opp.nodes = []; render(); });
+    await p.click('#view .page-head-top > [data-act="opp-help"]');
+    await p.waitForSelector('#opp-help');
+    const tabs = await p.$$eval('#opp-help [role="tab"]', bs => bs.map(x => x.textContent.trim()));
+    ok(`Aide du plan (${withGoal ? 'avec' : 'sans'} objectif) : parcours en 7 étapes + gestes du quotidien`, tabs.length === 8 && tabs[1].startsWith('1.') && tabs[6].startsWith('6.'), tabs.join(' | '));
+    if (withGoal) {
+      await p.locator('#opp-help [role="tab"]', { hasText: '5. Tester' }).click();
+      ok('Aide du plan : l’étape Tests explique « + Test »', (await txt('#opp-help [role="tabpanel"]:not([hidden])')).includes('Nouvelle fiche'));
+    }
+    await p.keyboard.press('Escape');
+    ok('Aide du plan : Échap la ferme', await p.locator('#opp-help').count() === 0);
+  }
+
   const L = await log();
   ok('Aucune écriture vers Jira', !L.some(l => l.p === '/api/jira/wsjf' || l.p === '/api/jira/sprint') && L.filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucun appel à l’IA', !L.some(l => l.p.startsWith('/api/invest/') || l.p.startsWith('/api/ai')));
