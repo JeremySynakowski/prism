@@ -76,6 +76,39 @@ function sprintIndex() {
 }
 // Dernier sprint d'un ticket (celui où il est terminé, comme la vélocité de la prévision de release)
 const sprLast = i => { const l = i.sprints || []; return l.length ? l[l.length - 1].name : ''; };
+/* ---- Reliquat de sprint : tickets non terminés à la review, reportés d'un sprint à l'autre ----
+   Modèle pur partagé par la Sprint review (« Non terminés : que faire ? ») et le Sprint planning (puce « déjà reporté n fois »,
+   filtre « reportés d'abord »). Nombre de sprints terminés traversés : closedSprints (sante.js, 0 sans historique des sprints) ;
+   la règle de santé « Reportés » (seuil réglé) reste à part. La décision du PO (garder, découper, remettre au backlog) est notée dans
+   la review (S.scrum.reviews[].carry) : elle ne déplace rien dans Jira, elle se retrouve seulement dans la sélection du planning. */
+const CARRY_CHOICES = [['keep', 'Garder'], ['split', 'Découper'], ['back', 'Remettre au backlog']];
+const carryLabel = c => (CARRY_CHOICES.find(x => x[0] === c) || [])[1] || '';
+const carryTimes = i => closedSprints(i).length;
+// Décision notée à la review la plus récente des sprints du ticket, '' sans décision ou pour un ticket terminé
+function carryDecision(i) {
+  if (!isOpen(i)) return '';
+  const rv = (S.scrum && S.scrum.reviews) || [];
+  for (const sp of (i.sprints || []).slice().reverse()) {
+    const r = rv.find(x => x.sprint === sp.name), d = r && (r.carry || []).find(x => x.key === i.key);
+    if (d) return d.choice;
+  }
+  return '';
+}
+// Causes visibles d'un ticket non terminé : bloqué par un ticket ouvert, sans estimation, statut. c = healthCtx()
+function carryCauses(i, c) {
+  const l = (c.blockers[i.key] || []).map(e => `bloqué par ${e.from} (${(iss(e.from) || {}).status || '?'})`);
+  if (J().fields.sp && num(i.sp) === null) l.push('sans estimation');
+  l.push(`statut : ${i.status || 'inconnu'}`);
+  return l;
+}
+// Lignes { i, n, names, sp, causes, decision }, les plus reportés d'abord (ordre donné à égalité)
+function carryModel(list) {
+  const c = healthCtx();
+  return list.map((i, k) => ({ i, k, n: carryTimes(i), names: closedSprints(i).map(s => s.name), sp: num(i.sp), causes: carryCauses(i, c), decision: carryDecision(i) }))
+    .sort((a, b) => b.n - a.n || a.k - b.k);
+}
+// Puce de la liste du planning : « déjà reporté 2 fois »
+const carryChip = i => { const n = carryTimes(i); return n ? ` <span class="chip carried" title="${esc(`Encore ouvert après ${n} sprint${n > 1 ? 's' : ''} terminé${n > 1 ? 's' : ''} : ${closedSprints(i).map(s => s.name).join(', ')}`)}">${ico('sync')} déjà reporté ${n} fois</span>` : ''; };
 // Temps d'un sprint : { len (jours ouvrés, premier et dernier jours compris), left (jours restants, null sans date de fin), elapsed (jours écoulés, null sans date de début), near (fin proche) }
 function sprTime(s, today) {
   const len = s.start && s.end ? workDays(s.start, s.end) + (isWorkDay(s.start) ? 1 : 0) : fcDays(fcHistory()).n, left = s.end ? workDays(today, s.end) : null;

@@ -59,6 +59,7 @@ const ACT = {
   'rv-verdict': a => rvVerdict(a.dataset.v),
   'rv-fb-add': () => rvFbAdd(),
   'rv-fb-del': a => rvFbDel(a.dataset.id),
+  'rv-carry': a => rvCarry(a.dataset.key, a.dataset.c),
   'rv-copy': () => rvCopy(),
   'rv-validate': () => rvValidate(),
   'rv-reopen': () => rvReopen(),
