@@ -92,6 +92,20 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { S.issues['PAY-200'].sprints = []; render(); });
   ok('Sprint disparu : retour au sprint en cours', (await txt('#suivi')).includes('Sprint 12'));
 
+  // 6 bis. Seuils du rythme, en points de retard sur la ligne idéale du burndown : 5 ou plus = en retard, de 1 à moins de 5 = à surveiller
+  const seuils = await p.evaluate(() => {
+    const orig = sprBurndown, out = {};
+    try {
+      for (const g of [-5, -4.9, 0, 0.9, 1, 4.9, 5, 9]) {
+        sprBurndown = () => ({ empty: '', n: 6, base: 50, todayK: 4, real: [50, 50, 50, 50, 20 + g] });
+        const m = suiviModel(); out[g] = m ? [m.pace, m.gap] : null;
+      }
+    } finally { sprBurndown = orig; }
+    return out;
+  });
+  ok('Retard en points : -5 en avance, -4,9 et 0 dans le rythme, 0,9 dans le rythme, 1 et 4,9 à surveiller, 5 et 9 en retard',
+    ['ahead', 'ok', 'ok', 'ok', 'watch', 'watch', 'late', 'late'].every((v, i) => seuils[[-5, -4.9, 0, 0.9, 1, 4.9, 5, 9][i]] && seuils[[-5, -4.9, 0, 0.9, 1, 4.9, 5, 9][i]][0] === v), JSON.stringify(seuils));
+
   // 7. Lien vers la Sprint review, aide
   await p.click('#suivi [data-act="rv-open"]'); await p.waitForSelector('#review');
   ok('« Préparer la sprint review » ouvre la review du Sprint 12', await p.inputValue('#rv-sprint') === 'Sprint 12');

@@ -26,7 +26,9 @@ function suWhy(i, c, near, left) {
 /* Modèle du sprint actif (null sans sprint actif ou sans champ Sprint lu) :
    { s, ...sprFigures(s), todo, doing, finished, total, left, len, elapsed, pctTime, base, doneBase, pctPts, pace, lost, comState, watch, vel }
    base / doneBase : points engagés et terminés parmi eux (engagement figé), sinon points du sprint et terminés ;
-   pace : 'late' | 'ok' | 'ahead' | '' (rythme lisible seulement une fois 20 % du temps écoulé) ; lost : points qui ne seront sans doute pas terminés */
+   pace : 'late' | 'watch' | 'ok' | 'ahead' | '' (rythme lisible seulement une fois 20 % du temps écoulé et des points estimés) ; gap : retard en points sur
+   l'idéal du burndown (négatif = en avance, null sans rythme) ; lost : points qui ne seront sans doute pas terminés */
+const SU_LATE_PTS = 5;   // retard en points à partir duquel le sprint est « en retard » (de 1 à moins de 5 : « à surveiller »)
 function suiviModel(name) {
   if (sprintNeed()) return null;
   const l = suChoices(), s = (name && l.find(x => x.name === name)) || suCur();
@@ -40,10 +42,13 @@ function suiviModel(name) {
   if (f.com) f.com.items.forEach(x => { const i = iss(x.key); if (i && f.items.includes(i)) comState[suState(i)]++; });
   const base = f.com ? f.comPts : plSum(f.items), doneBase = f.com ? f.com.items.reduce((a, x) => a + (doneKeys.has(x.key) ? x.sp || 0 : 0), 0) : plSum(by.done);
   const pctPts = base ? Math.round(doneBase / base * 100) : null;
-  const pace = pctTime !== null && pctTime >= 20 && pctPts !== null ? (pctPts < pctTime - 20 ? 'late' : pctPts > pctTime + 20 ? 'ahead' : 'ok') : '';
+  // Retard en points sur la ligne idéale du burndown (même repère que le graphique) : 5 points ou plus = en retard, de 1 à moins de 5 = à surveiller
+  const bd = pctTime !== null && pctTime >= 20 && pctPts !== null ? sprBurndown(s, 'pts', c.today) : null;
+  const gap = bd && !bd.empty && bd.todayK > 0 ? Math.round((bd.real[bd.todayK] - sprIdeal(bd, bd.todayK - 1)) * 10) / 10 : null;
+  const pace = gap === null ? '' : gap >= SU_LATE_PTS ? 'late' : gap >= 1 ? 'watch' : gap <= -SU_LATE_PTS ? 'ahead' : 'ok';
   const lost = pace === 'late' ? Math.min(base, Math.round(base - doneBase / (pctTime / 100))) : 0;
   const watch = by.doing.concat(by.todo).map(i => ({ i, why: suWhy(i, c, t.near, t.left) })).filter(y => y.why.length);
-  return Object.assign({ s }, f, { todo: by.todo, doing: by.doing, finished: by.done, total: f.items.length, left: t.left, len: t.len, elapsed, pctTime, base, doneBase, pctPts, pace, lost, comState, watch, vel: fcVelocity() });
+  return Object.assign({ s }, f, { todo: by.todo, doing: by.doing, finished: by.done, total: f.items.length, left: t.left, len: t.len, elapsed, pctTime, base, doneBase, pctPts, pace, gap, lost, comState, watch, vel: fcVelocity() });
 }
 
 /* ---- Actions ---- */
@@ -58,7 +63,7 @@ const SU_HELP = () => [
     <li><b>Jours restants</b> : de la date de fin du sprint saisie dans Jira, à aujourd’hui.</li>
     <li><b>Engagement</b> : engagés terminés, en cours, à faire ; tickets <b>ajoutés</b> après l’engagement ; tickets <b>retirés</b> du sprint depuis.</li>
     <li>Sans engagement figé, Prism le dit et renvoie vers le Sprint planning : le suivi reste possible, sans la comparaison.</li></ul>`],
-  ['rythme', 'Le rythme', `<p>Prism compare la part du temps écoulé à la part des points terminés. Une fois 20 % du sprint passés, il dit si le sprint est <b>dans le rythme</b>, <b>en avance</b> ou <b>en retard</b> (plus de 20 points de pourcentage d’écart), et estime les points qui ne seront sans doute pas terminés si le rythme se maintient.</p>
+  ['rythme', 'Le rythme', `<p>Prism compare la part du temps écoulé à la part des points terminés. Une fois 20 % du sprint passés, il mesure l’écart en <b>points</b> entre le reste à faire et la ligne idéale du burndown : <b>en retard</b> à 5 points de retard ou plus, <b>à surveiller</b> de 1 à moins de 5 points, <b>dans le rythme</b> en deçà, <b>en avance</b> à 5 points d’avance ou plus. Il estime les points qui ne seront sans doute pas terminés si le rythme se maintient.</p>
     <p>C’est une extrapolation, pas une prévision : les tickets se terminent souvent en fin de sprint. Prism ne connaît pas l’historique des statuts, seulement l’état actuel de chaque ticket.</p>`],
   ['burndown', 'Le burndown', `<p>Le graphique montre le <b>reste à faire</b> jour ouvré par jour ouvré, en points ou en tickets (le choix de cet onglet est indépendant de celui de la Sprint review). La ligne idéale va de l’engagement à zéro ; la ligne réelle baisse quand un ticket est clôturé dans Jira et s’arrête à <b>aujourd’hui</b> (repère vertical) ; une troisième remonte quand des tickets sont ajoutés après l’engagement.</p>
     <p>Limites : un ticket compte comme terminé à sa <b>dernière</b> date de clôture (un ticket rouvert ensuite n’est pas compté) ; Jira ne donne pas la date d’ajout au sprint, les ajouts sont donc comptés dès le jour qui suit l’engagement ; les tickets retirés du sprint restent comptés comme restants ; sans engagement figé, le graphique part des tickets du sprint dans Jira.</p>`],
@@ -83,8 +88,8 @@ function suPaceHTML(m) {
   if (m.pctTime === null) return '<p class="muted" id="su-pace">Dates du sprint inconnues dans Jira : pas de rythme à lire.</p>';
   if (!m.pace) return `<p class="muted" id="su-pace">${m.pctTime} % du temps écoulé : le sprint vient de commencer, pas encore de rythme à lire.</p>`;
   if (m.pctPts === null) return `<p class="muted" id="su-pace">${m.pctTime} % du temps écoulé ; aucun point estimé dans le sprint.</p>`;
-  const lab = { late: 'en retard', ok: 'dans le rythme', ahead: 'en avance' }[m.pace];
-  return `<p id="su-pace">${m.pctTime} % du temps écoulé, ${m.pctPts} % des points terminés${m.com ? ' (sur l’engagement)' : ''} : <b class="su-pace-${m.pace}">${lab}</b>.
+  const lab = { late: 'en retard', watch: 'à surveiller', ok: 'dans le rythme', ahead: 'en avance' }[m.pace];
+  return `<p id="su-pace">${m.pctTime} % du temps écoulé, ${m.pctPts} % des points terminés${m.com ? ' (sur l’engagement)' : ''} : <b class="su-pace-${m.pace}">${lab}</b>${m.pace === 'late' || m.pace === 'watch' ? ` (${sprPt(m.gap)} de retard sur l’idéal)` : ''}.
     ${m.lost ? `À ce rythme, environ <b>${sprPt(m.lost)}</b> ne seraient pas terminés à la fin du sprint.` : ''}</p>`;
 }
 function suComHTML(m) {

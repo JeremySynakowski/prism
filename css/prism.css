@@ -1114,7 +1114,7 @@ body.home-dragging .hw { cursor: grabbing; }
 #suivi h3 { margin: 14px 0 6px; }
 #suivi > .toolbar { align-items: flex-end; flex-wrap: wrap; }
 #su-list h4 { margin: 10px 0 4px; }
-.su-pace-late { color: var(--danger); } .su-pace-ok { color: var(--ok); } .su-pace-ahead { color: var(--ok); }
+.su-pace-late { color: var(--danger); } .su-pace-watch { color: var(--warn); } .su-pace-ok { color: var(--ok); } .su-pace-ahead { color: var(--ok); }
 
 /* Bouton de navigation (goBtn dans commun.js) : renvoie vers un autre onglet ou une autre vue. Pastille d'accent douce, flèche dans un rond plein d'accent, qui avance dans son rond au survol. */
 .btn.go { display: inline-flex; align-items: center; gap: 8px; padding-right: 4px; background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }

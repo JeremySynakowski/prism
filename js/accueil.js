@@ -139,10 +139,10 @@ function homeActive(r) {
     const when = [day, rest].filter(Boolean).join(' · '), n = m.watch.length;
     const prog = m.total ? `<p class="home-act-p">${m.finished.length} / ${plural(m.total, 'ticket')} terminé${m.finished.length > 1 ? 's' : ''}${m.base ? ` · ${fcPts(m.doneBase)} / ${sprPt(m.base)}` : ''}</p>${m.pctPts !== null ? homeBar(m.pctPts, m.pace === 'late' ? 'warn' : '', `${m.pctPts} % des points terminés`) : ''}`
       : '<p class="muted">Aucun ticket de travail dans ce sprint.</p>';
-    const pace = { late: 'En retard sur le rythme', ahead: 'En avance sur le rythme', ok: 'Dans le rythme' }[m.pace];
+    const pace = { late: 'En retard sur le rythme', watch: 'Rythme à surveiller', ahead: 'En avance sur le rythme', ok: 'Dans le rythme' }[m.pace];
     const warn = n ? `<p><span class="home-warn">${ico('warn')}</span> ${plural(n, 'ticket')} à surveiller</p>` : m.total ? homeOk('Rien à surveiller') : '';
     return `<div class="home-act" data-sprint="${esc(m.s.name)}"><p><b>${esc(m.s.name)}</b>${when ? ` <span class="muted">· ${when}</span>` : ''}</p>
-      <p class="home-act-g${m.goal ? '' : ' muted'}">${m.goal ? `Objectif : ${esc(short(m.goal, 140))}` : 'Aucun objectif saisi dans Jira'}</p>${prog}${pace ? `<p class="home-act-r${m.pace === 'late' ? ' home-warn' : ''}">${pace}</p>` : ''}${warn}</div>`;
+      <p class="home-act-g${m.goal ? '' : ' muted'}">${m.goal ? `Objectif : ${esc(short(m.goal, 140))}` : 'Aucun objectif saisi dans Jira'}</p>${prog}${pace ? `<p class="home-act-r${m.pace === 'late' || m.pace === 'watch' ? ' home-warn' : ''}">${pace}</p>` : ''}${warn}</div>`;
   };
   return homeCard('sprint-active', 'Sprint en cours', ms.map(one).join(''), goBtn('Ouvrir le suivi du sprint', 'data-act="goto" data-tab="suivi"', 'small'));
 }

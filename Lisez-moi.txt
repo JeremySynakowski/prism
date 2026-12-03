@@ -449,8 +449,10 @@ Sprint review)
   tickets à surveiller. S'il y a plusieurs sprints en cours, un
   sélecteur apparaît.
 - Rythme : part du temps écoulé face à la part des points terminés.
-  Il n'est lu qu'à partir de 20 % du sprint : « en retard », « dans le
-  rythme » ou « en avance » (plus de 20 points d'écart), avec une
+  Il n'est lu qu'à partir de 20 % du sprint, d'après l'écart en points
+  avec la ligne idéale du burndown : « en retard » à 5 points de retard
+  ou plus, « à surveiller » de 1 à moins de 5, « dans le rythme » en
+  deçà, « en avance » à 5 points d'avance ou plus, avec une
   estimation des points qui ne seraient pas terminés. C'est une
   extrapolation, pas une prévision : Prism ne connaît pas l'historique
   des statuts.
