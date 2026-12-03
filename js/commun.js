@@ -155,6 +155,9 @@ function printDoc(html) {
   const w = window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })) + '#print', '_blank');
   if (!w) toast('Autorisez les fenêtres pop-up pour imprimer', 'err');
 }
+// Plein écran du navigateur pour un mode présentation (Refinement, séances de planning et de review) ; sinon, le calque couvre la fenêtre
+function fullscreenOn() { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); }
+function fullscreenOff() { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
 function download(blob, name) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name;

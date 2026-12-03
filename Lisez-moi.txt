@@ -542,6 +542,38 @@ SPRINT REVIEW (menu Sprint)
   releases). Rien n'est écrit dans Jira ; les reviews sont dans les
   sauvegardes et la synchronisation entre postes.
 
+PRÉSENTER LA SÉANCE (Sprint planning et Sprint review)
+- Le bouton « Présenter », dans l'en-tête de Sprint planning et de
+  Sprint review, ouvre la séance en plein écran, étape par étape :
+  flèches gauche / droite (hors champ de saisie) ou barre d'étapes
+  nommées, « Quitter » ou Échap pour sortir. « Présenter » reprend à
+  l'étape quittée (tant que la page reste ouverte). Un minuteur
+  discret (mm:ss) affiche la durée de la séance.
+- Sprint planning, centré sur la valeur et la planification :
+  1 Objectif et valeur (l'objectif en grand, puis la valeur visée par
+  Epic ou Feature) ; 2 Capacité (vélocité, disponibilité, capacité
+  estimée, points proposés) ; 3 Tickets proposés, dans l'ordre du
+  backlog, avec WSJF, points, cumul face à la capacité et Definition
+  of Ready ; 4 Releases et roadmap (ce que le sprint fait avancer,
+  jalons des 60 prochains jours) ; 5 Clôture. Rien à saisir : tout
+  vient de l'onglet.
+- Sprint review, centrée sur le feedback et les indicateurs :
+  1 Objectif et démo (objectif, verdict à choisir, tickets terminés
+  un par un) ; 2 Indicateurs de Pilotage (cartes en lecture seule,
+  « Données insuffisantes » rendu tel quel, mesures collectives) ;
+  3 Retours, à saisir en direct (les mêmes que dans l'onglet) ;
+  4 Impact sur les releases et décisions sur les tickets non terminés ;
+  5 Clôture.
+- Séance validée : la présentation est en lecture seule (aucune saisie).
+- Clôture : le document de la séance (planning : objectif et valeur,
+  capacité, tickets retenus, releases ; review : verdict, terminés,
+  indicateurs, retours, impact sur les releases, non terminés). « Copier
+  le résumé » (texte à coller), « Exporter en HTML » (page autonome),
+  « Imprimer / PDF » (le navigateur ouvre la page dans un nouvel onglet
+  et quitte le plein écran : « Présenter » reprend à la clôture).
+  « Valider la séance… » reste l'action de l'onglet, avec ses
+  confirmations. Rien n'est écrit dans Jira par la présentation.
+
 PRÉPARATION (menu Backlog, première entrée)
 - « Le backlog est-il prêt pour les prochains sprints ? » Les stories,
   bugs et tâches ouverts lus dans Jira (ni sous-tâches, ni Epics /
