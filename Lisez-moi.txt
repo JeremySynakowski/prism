@@ -1357,7 +1357,16 @@ EXPÉRIENCES (menu Discovery)
   passée en premier) et « Apprises » (verdict rendu, avec résultat et
   Learning Card). Une Test Card encore vide n'est pas reprise.
 - En haut, le nombre d'alertes : tests lancés sans critère de réussite,
-  fins prévues passées sans verdict.
+  fins prévues passées sans verdict, apprentissages sans suite.
+- Apprentissage sans suite : une carte « Apprise » porte l'alerte « H1
+  infirmée il y a 10 jours ouvrés, sans suite » quand le verdict est rendu
+  depuis au moins 5 jours ouvrés (date de l'apprentissage saisie), que la
+  fiche n'est ni validée ni abandonnée et n'a aucune décision, et qu'il n'y
+  a ni autre Test Card à tester dans la fiche, ni autre fiche à tester sur
+  la même idée du plan d'exploration. L'alerte ne bloque rien et ne cite
+  jamais votre texte. Le bouton « Nouvelle hypothèse depuis cet
+  apprentissage » crée une fiche rattachée à la même idée, dont le titre
+  reprend seulement votre « Donc, nous allons… » ; l'alerte disparaît.
 - L'onglet ne fait qu'afficher : tout se saisit dans la fiche. Toute la
   carte est cliquable (« Ouvrir la Test Card › ») et ouvre la fiche sur la
   Test Card (ou sur la Learning Card si le verdict est rendu) ; le nom de
