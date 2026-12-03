@@ -346,7 +346,7 @@ function plBannerHTML(m) {
   return scrBannerHTML('planning', p, 'pl-reopen', c ? `${plural(c.items.length, 'ticket')}, ${sprPt(pts)}${goal ? ` · objectif « ${esc(goal)} »` : ''}` : '', extra);
 }
 function viewPlanning() {
-  const head = pageHead({ title: 'Sprint planning', help: PL_HELP_BTN,
+  const head = pageHead({ title: 'Sprint planning', help: PL_HELP_BTN, actions: seaBtn('planning', S.order.length && !sprintNeed() && plCur()),
     sub: 'Préparez votre proposition pour le sprint : un objectif, la capacité de l’équipe et les tickets pris dans l’ordre du backlog. En validant la séance, vous figez la proposition et pouvez mettre à jour le sprint dans Jira, après aperçu et confirmation.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
   const need = sprintNeed();
@@ -356,6 +356,7 @@ function viewPlanning() {
     <input type="text" class="f-input" id="pl-new" placeholder="Nom du sprint dans Jira, ex. Sprint 15" style="max-width:320px"><button class="btn" data-act="pl-new">Préparer</button></div>`;
   if (!s) return head + `<section class="panel"><p>${esc(sprNoFuture)}</p>${newBox}</section>`;
   PL.sel = s.name;
+  if (SEA.kind === 'planning') return seaHTML(plModel(s));
   const m = plModel(s), p = m.p, cap = m.cap, st = { future: 'à venir', active: 'en cours' };
   const opts = plChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)}${x.state ? ` (${st[x.state]})` : ' (préparé dans Prism)'}</option>`).join('');
   const capTxt = cap.high === null ? `<b>Capacité inconnue</b> : sans vélocité, la proposition ne peut pas être comparée. Saisissez-la dans <button class="link" data-act="fc-settings">Réglages</button>.`

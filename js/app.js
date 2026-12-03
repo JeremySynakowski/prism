@@ -11,6 +11,7 @@ let lastModel = null;
 const filters = { q: '' };
 function go(t) { tab = t; render(); window.scrollTo(0, 0); }
 function render() {
+  if (SEA.kind && SEA.kind !== tab) { seaReset(); fullscreenOff(); }   // changement d'onglet pendant une présentation : elle se ferme
   invalidateModel();
   $$('nav.tabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $$('nav.tabs .tab-group').forEach(g => {
@@ -56,9 +57,20 @@ const ACT = {
   'pl-help': a => plHelp(a.dataset.sec),
   'su-help': a => suHelp(a.dataset.sec),
   'rv-open': a => rvOpen(a.dataset.name),
-  'rv-verdict': a => rvVerdict(a.dataset.v),
+  'rv-verdict': a => { rvVerdict(a.dataset.v); if (SEA.kind) { const b = $(`#sea [data-act="rv-verdict"][data-v="${a.dataset.v}"]`); if (b) b.focus(); } },
+  'sea-start': a => seaStart(a.dataset.kind),
+  'sea-off': () => seaOff(),
+  'sea-prev': () => seaStep(-1),
+  'sea-next': () => seaStep(1),
+  'sea-goto': a => seaGo(+a.dataset.i),
+  'sea-demo': a => seaDemo(SEA.demo + +a.dataset.d),
+  'sea-demo-go': a => seaDemo(+a.dataset.i),
+  'sea-copy': () => seaCopy(),
+  'sea-export': () => seaExport(),
+  'sea-print': () => seaPrint(),
+  'sea-validate': () => seaValidate(),
   'rv-fb-add': () => rvFbAdd(),
-  'rv-fb-del': a => rvFbDel(a.dataset.id),
+  'rv-fb-del': a => { rvFbDel(a.dataset.id); if (SEA.kind) { const t = $('#rv-fb-text'); if (t) t.focus(); } },
   'rv-carry': a => rvCarry(a.dataset.key, a.dataset.c),
   'rv-copy': () => rvCopy(),
   'rv-validate': () => rvValidate(),
@@ -507,11 +519,15 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.target.id === 'rv-fb-text' || e.target.id === 'rv-fb-key')) { e.preventDefault(); return rvFbAdd(); }
   // Mode présentation de la séance : flèches gauche / droite pour changer de Story (hors saisie)
   if (REF.show && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return refStep(e.key === 'ArrowLeft' ? -1 : 1);
+  // Séance de présentation (planning, review) : mêmes flèches, hors saisie
+  if (SEA.kind && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return seaStep(e.key === 'ArrowLeft' ? -1 : 1);
   if (e.key !== 'Escape') return;
   if (!$('#status-pop').hidden) { statusPop(false); return $('#sync-info').focus(); }
   if ($('nav.tabs .tab-group.open, nav.tabs .tab-group:focus-within')) return closeMenus(true);
   const m = $('#modal-root .modal-back:last-child');
   if (m) return m._close();
+  if (SEA.kind && e.target.closest && e.target.closest('input, textarea') && e.target.value) return e.target.blur();   // un retour en cours de saisie n'est pas perdu : Échap sort d'abord du champ
+  if (SEA.kind) return seaOff();
   if (REF.show) return refShowOff();
   if (drawerKey) closeDrawer();
 });
@@ -519,7 +535,7 @@ document.addEventListener('keydown', e => {
 // Fenêtre redimensionnée : la frise de la roadmap est recalculée pour remplir son cadre (bindRoadmap)
 let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { if (REF.show) refShowOff(); if (SEA.kind) seaOff(); } });
 
 const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, opportunities: viewOpportunities, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings, pilot: viewPilotage };
 const BIND = { opportunities: bindOpportunities, roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };

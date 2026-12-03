@@ -218,7 +218,7 @@ function rvBannerHTML(m) {
   return scrBannerHTML('review', r, 'rv-reopen', `objectif : ${esc(lab || 'verdict non saisi')} · ${n ? plural(n, 'retour') : 'aucun retour'}`, '');
 }
 function viewReview() {
-  const head = pageHead({ title: 'Sprint review', help: RV_HELP_BTN,
+  const head = pageHead({ title: 'Sprint review', help: RV_HELP_BTN, actions: seaBtn('review', S.order.length && !sprintNeed() && rvCur()),
     sub: 'Préparez et menez la sprint review : ce qui a été terminé, l’objectif du sprint, les retours des parties prenantes et ce que cela change pour les releases. En validant la séance, vous figez votre saisie. Rien n’est écrit dans Jira.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
   const need = sprintNeed();
@@ -226,6 +226,7 @@ function viewReview() {
   const s = rvCur();
   if (!s) return head + '<section class="panel"><p>Aucun sprint en cours ni terminé dans les tickets lus.</p></section>';
   RV.sel = s.name;
+  if (SEA.kind === 'review') return seaHTML(rvModel(s));
   const m = rvModel(s), r = m.rev || {}, st = { active: 'en cours', closed: 'terminé' }, lock = rvLocked(m.rev);
   const opts = rvChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)} (${st[x.state]})</option>`).join('');
   const goalFrom = { engagement: 'engagement du sprint planning', planning: 'sprint planning', Jira: 'saisi dans Jira' }[m.goalFrom];
