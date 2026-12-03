@@ -22,6 +22,11 @@ const frSegHTML = () => {
   return `<div class="fr-seg" role="group" aria-label="Affichage du plan d’exploration">${b('tree', 'Plan')}${b('thread', 'Fil rouge')}</div>`;
 };
 
+// Une story retenue : sa clé Jira si un ticket enfant de la Feature porte le même titre (rien n'est deviné autrement)
+function frStory(x, featureKey) {
+  const title = String(x.title || '').trim() || 'Sans titre', n = ivNorm(title), kids = (children()[featureKey] || []).filter(c => ivNorm(c.summary) === n);
+  return { title, key: kids.length === 1 ? kids[0].key : '' };
+}
 // Étapes qui suivent un test, lues sur la fiche : { note, steps: [{ k (étiquette), html, miss (chaînon manquant) }] }
 function frSteps(f, ctx) {
   const st = oppTestState(f);
@@ -33,8 +38,8 @@ function frSteps(f, ctx) {
   if (!raw) steps.push({ k: 'Ticket Jira', miss: true, html: 'pas de ticket Jira' });
   else if (!i) steps.push({ k: 'Ticket Jira', miss: false, html: `${esc(raw)} <span class="muted">(absent du backlog lu)</span>` });
   else steps.push({ k: 'Ticket Jira', miss: false, html: `${link('fr-issue', `data-key="${esc(i.key)}"`, `${esc(i.key)} · ${esc(short(i.summary, 70))}`, `Ouvrir le ticket ${i.key}`)} <span class="muted">${esc(i.type || '')}${relItemDone(i) ? ', livré' : i.status ? ', ' + esc(i.status) : ''}</span>` });
-  const c = discClosedFor(f), na = c && Array.isArray(c.stories) ? c.stories.filter(x => x && x.reviewStatus === 'accepted').length : 0;
-  steps.push(c ? { k: 'Découpage', miss: false, html: link('fr-go', 'data-tab="invest"', `Terminé le ${esc(frDate(c.at))}`, 'Ouvrir le découpage INVEST') + ` <span class="muted">${esc(plural(na, 'User Story retenue', 'User Stories retenues'))}</span>` }
+  const c = discClosedFor(f), kept = c && Array.isArray(c.stories) ? c.stories.filter(x => x && x.reviewStatus === 'accepted') : [], na = kept.length;
+  steps.push(c ? { sub: kept.map(x => frStory(x, c.featureKey)),  k: 'Découpage', miss: false, html: link('fr-go', 'data-tab="invest"', `Terminé le ${esc(frDate(c.at))}`, 'Ouvrir le découpage INVEST') + ` <span class="muted">${esc(plural(na, 'User Story retenue', 'User Stories retenues'))}</span>` }
     : { k: 'Découpage', miss: true, html: 'pas de découpage terminé' });
   if (!raw) return { note: '', steps };
   if (i) {
@@ -74,7 +79,7 @@ function frSum(m) {
 }
 function frTestHTML(t) {
   const title = oppTitle(t.f), id = esc(t.f.id);
-  const chain = t.steps.length ? `<ul class="fr-chain" aria-label="${esc('Suite de ' + title)}">${t.steps.map(s => `<li class="fr-step${s.miss ? ' miss' : ''}"><span class="fr-k">${esc(s.k)}</span><span class="fr-v">${s.html}</span></li>`).join('')}</ul>` : `<p class="fr-note muted">${esc(t.note)}</p>`;
+  const chain = t.steps.length ? `<ul class="fr-chain" aria-label="${esc('Suite de ' + title)}">${t.steps.map(s => `<li class="fr-step${s.miss ? ' miss' : ''}"><span class="fr-k">${esc(s.k)}</span><span class="fr-v">${s.html}${s.sub && s.sub.length ? `<ul class="fr-stories" aria-label="User Stories retenues">${s.sub.map(x => `<li>${x.key ? `<button type="button" class="fr-link" data-act="fr-issue" data-key="${esc(x.key)}" title="${esc('Ouvrir le ticket ' + x.key)}">${esc(x.key)}</button> · ` : ''}${esc(short(x.title, 110))}</li>`).join('')}</ul>` : ''}</span></li>`).join('')}</ul>` : `<p class="fr-note muted">${esc(t.note)}</p>`;
   return `<li class="fr-li fr-test" data-fr-id="${id}" tabindex="-1" aria-label="${esc('Test : ' + title + ', ' + t.st.text)}"><div class="fr-row"><span class="opp-badge b-test">Test</span>
     <button type="button" class="fr-link fr-title" data-act="fr-fiche" data-id="${id}" title="Ouvrir la fiche « ${esc(title)} »">${esc(title)}</button>${oppPills(t.st)}</div>${chain}</li>`;
 }
