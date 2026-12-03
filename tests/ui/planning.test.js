@@ -73,7 +73,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const casc = await p.$$eval('#planning .pl-table tbody tr', l => l.map(x => x.dataset.plEpic !== undefined ? 'E:' + x.dataset.plEpic : x.dataset.plRel !== undefined ? 'R:' + x.dataset.plRel : x.dataset.plRow));
   ok('Cascade : chaque ticket est rangé sous une ligne Epic, qui précède ses tickets', casc[0].startsWith('E:') || casc[0].startsWith('R:') && casc[1].startsWith('E:'), casc.join(','));
   ok('Raison « pas prêt » sur la ligne', (await txt('#planning [data-pl-row="PAY-107"]')).includes('bloqué par PAY-103'), await txt('#planning [data-pl-row="PAY-107"]'));
-  ok('Pastille « Sprint Jira » sur les tickets déjà placés', await p.locator('#planning [data-pl-row="PAY-105"] .chip').count() === 1 && await p.locator('#planning [data-pl-row="PAY-110"] .chip').count() === 0);
+  ok('Pastille « Sprint Jira » sur les tickets déjà placés', await p.locator('#planning [data-pl-row="PAY-105"] .chip:has-text("Sprint Jira")').count() === 1 && await p.locator('#planning [data-pl-row="PAY-110"] .chip').count() === 0);
   await p.screenshot({ path: SHOT + '/01-planning.png', fullPage: true });
 
   // 4. Objectif saisi dans Jira : affiché échappé, repris en un clic

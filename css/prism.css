@@ -1099,6 +1099,10 @@ body.home-dragging .hw { cursor: grabbing; }
 .rv-group h4 { margin: 10px 0 4px; }
 .rv-fb li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rv-fb li .btn { margin-left: auto; }
+.rv-carry-item { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rv-carry-why { margin: 2px 0 4px; font-size: var(--t-sm); }
+.rv-carry { margin: 0; }
+#planning .pl-carried { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 8px; }
 .rv-fb-add { margin-top: 8px; flex-wrap: wrap; }
 .rv-fb-add #rv-fb-text { flex: 1 1 260px; }
 .rv-fb-add select { max-width: 200px; }

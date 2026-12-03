@@ -515,8 +515,21 @@ SPRINT REVIEW (menu Sprint)
   part de tous les tickets du sprint dans Jira (sans distinguer les
   ajouts) et le dit ; sans dates de sprint, un message l'explique.
 - « À montrer » : les tickets terminés, regroupés par Feature (ou
-  Epic). « Non terminés » : ceux qui retournent au backlog ou passent
-  au sprint suivant (ou terminés plus tard, pour un sprint ancien).
+  Epic). « Non terminés : que faire ? » : chaque ticket non terminé
+  (les plus reportés d'abord) avec le nombre de sprints terminés déjà
+  traversés, ses points et sa cause visible (bloqué par un ticket
+  ouvert, sans estimation, statut). Pour chacun, notez une décision :
+  Garder, Découper ou Remettre au backlog (même bouton de nouveau =
+  l'effacer). La décision reste dans Prism (figée avec la séance
+  validée) : rien n'est écrit dans Jira. Au Sprint planning, le ticket
+  porte la puce « Review : remettre au backlog », que vous suivez ou
+  non : la sélection reste la vôtre. Les tickets terminés plus tard
+  (sprint ancien) sont listés sans décision. Sans historique des
+  sprints (backlog pas relu), aucun report n'est affiché.
+- Sprint planning : les candidats déjà reportés portent la puce
+  « déjà reporté n fois » ; la case « Reportés d'abord » les range en
+  tête (dans chaque Epic, puis les Epics), sans rien changer aux
+  données.
 - Retours des parties prenantes : écrivez le retour, choisissez son
   type (Idée pour le backlog, Priorité à revoir, Remarque), ajoutez le
   ticket concerné si besoin, puis « Ajouter » (ou Entrée) ; × le
