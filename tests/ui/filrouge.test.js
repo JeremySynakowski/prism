@@ -23,7 +23,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const seed = (extra = {}) => p.evaluate(x => {
     const mk = (k, s, t, cat, o) => { S.issues[k] = { key: k, summary: s, type: t, level: t === 'Epic' ? 1 : 0, subtask: false, cat, status: cat === 'done' ? 'Terminé' : 'En cours', parent: '', created: '2026-09-01', resolved: cat === 'done' ? '2026-10-20' : '', ...o }; S.order.push(k); };
     loadState({ version: 2, ...x.state });
-    mk('PAY-1', 'Frais affichés dès le panier', 'Epic', 'done'); mk('PAY-2', 'Paiement en un clic', 'Epic', 'new');
+    mk('PAY-1', 'Frais affichés dès le panier', 'Epic', 'done'); mk('PAY-2', 'Paiement en un clic', 'Epic', 'new'); mk('PAY-7', 'A', 'Story', 'done', { parent: 'PAY-1', level: 0 });
     invalidateModel(); tab = 'opportunities'; OPP_UI.view = undefined; localStorage.removeItem('opo-opp-view'); localStorage.removeItem('opo-opp-cur'); OPP_UI.plan = undefined; render();
   }, { state: extra });
   const base = () => {
@@ -85,6 +85,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const s1 = await steps(t1);
   ok('Test confirmé : pastilles Appris et Confirmée', (await txt(t1 + ' > .fr-row')).includes('Appris') && (await txt(t1 + ' > .fr-row')).includes('Confirmée'));
   ok('Chaîne : fiche validée, ticket livré, découpage terminé (2 stories retenues), release livrée', s1[0] === 'Fiche=Validée' && s1[1].startsWith('Ticket Jira=PAY-1 · Frais affichés dès le panier') && s1[1].includes('livré') && s1[2].startsWith('Découpage=Terminé le') && s1[2].includes('2 User Stories retenues') && s1[3].startsWith('Release=« Version 1 »') && s1[3].includes('livrée le'), s1.join(' | '));
+  ok('Découpage : les stories retenues sont listées en dessous, pas les autres', await p.locator(t1 + ' .fr-stories li').allTextContents().then(l => l.join('|') === 'PAY-7 · A|B') && await p.locator(t1 + ' .fr-stories button[data-key="PAY-7"]').count() === 1);
   ok('Chaîne : bilan en cours puis impact (indicateur, valeur, lecture)', s1[4].startsWith('Bilan=Bilan en cours : 1 critère sur 2 jugé') && s1[5].startsWith('Impact=Impact des frais : ') , s1.slice(4).join(' | '));
   await p.screenshot({ path: SHOT + '/02-chaine.png' });
 

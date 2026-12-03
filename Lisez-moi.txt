@@ -1339,7 +1339,7 @@ PLAN D'EXPLORATION (menu Discovery)
 - FIL ROUGE (bouton « Fil rouge » à côté de « Plan », au-dessus de l'arbre) : pour
   l'objectif affiché, la chaîne de l'objectif à la mesure, en lecture seule :
   objectif et son indicateur, problèmes, idées, tests (état et verdict), fiche
-  validée, ticket Jira, découpage terminé, release, bilan après livraison et
+  validée, ticket Jira, découpage terminé (les User Stories retenues sont listées dessous, avec leur clé Jira cliquable quand un ticket enfant de la Feature porte le même titre), release, bilan après livraison et
   impact. Chaque maillon s'ouvre dans l'onglet concerné ; ce qui manque est dit
   simplement (« pas encore de test », « pas de ticket Jira », « pas de release »,
   « pas de bilan »), sans rien bloquer. En tête, un résumé (problèmes, idées,
