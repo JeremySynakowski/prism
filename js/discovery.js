@@ -259,9 +259,42 @@ const discHypBlank = h => discHypOpen(h) && !DISC_HYP_TEXT.some(k => String(h[k]
 // Test Card écrite, sans verdict : l'alerte non bloquante d'une fiche validée
 const discNoVerdict = f => discHyps(f).filter(h => discHypOpen(h) && String(h.text || '').trim()).length;
 const discNoVerdictTxt = n => `${n} Test Card${n > 1 ? 's' : ''} sans verdict`;
-function discHypAlerts(h) {
+/* Apprentissage sans suite (calcul pur, jamais stocké, jamais bloquant) : verdict rendu depuis au moins DISC_NOFOLLOW jours ouvrés
+   (date de l'apprentissage `learnedOn` : sans elle, rien), fiche ni abandonnée ni validée, aucune décision sur la fiche, et aucune suite :
+   ni autre Test Card à tester dans la fiche, ni autre fiche non abandonnée sur la même idée du plan d'exploration qui reste à tester
+   (Test Card vide ou fiche sans hypothèse comprises : la fiche créée par « Nouvelle hypothèse depuis cet apprentissage » compte),
+   ni autre apprentissage plus récent. Renvoie l'âge en jours ouvrés, sinon null. */
+const DISC_NOFOLLOW = 5;
+const discFicheOf = h => S.discovery.find(f => f && discHyps(f).includes(h)) || null;
+function discHypNoFollow(h, f) {
+  f = f || discFicheOf(h);
+  if (!f || f.status === 'drop' || f.status === 'valid' || discHypOpen(h) || !isDate(h.learnedOn) || discDecs(f).length) return null;
+  const age = workDays(h.learnedOn, todayS()); if (age < DISC_NOFOLLOW) return null;
+  const later = x => discHypOpen(x) || (isDate(x.learnedOn) && x.learnedOn > h.learnedOn);
+  if (discHyps(f).some(x => x !== h && later(x))) return null;
+  const idea = typeof oppIdeaOfFiche === 'function' ? oppIdeaOfFiche(f.id) : null;
+  if (idea && idea.fiches.some(id => { const g = S.discovery.find(y => y && y.id === id); if (!g || g === f || g.status === 'drop') return false;
+    const hs = discHyps(g); return !hs.length || hs.some(later); })) return null;
+  return age;
+}
+// Texte sans contenu d'hypothèse ni d'entretien : l'étiquette Hn et le verdict
+function discNoFollowTxt(h, f) {
+  const age = discHypNoFollow(h, f); if (age === null) return '';
+  const n = discHyps(f || discFicheOf(h)).indexOf(h) + 1, v = { confirmed: 'confirmée', refuted: 'infirmée' }[h.verdict] || 'non concluante';
+  return `H${n} ${v} il y a ${age} jour${age > 1 ? 's' : ''} ouvré${age > 1 ? 's' : ''}, sans suite : testez une autre hypothèse, prenez une décision sur la fiche ou abandonnez-la`;
+}
+function discHypAlerts(h, f) {
   return [discHypRunning(h) && !String(h.criterion || '').trim() && 'Test lancé sans critère de réussite : fixez-le avant de regarder les résultats',
-    discHypLate(h) && `Date de fin passée sans verdict (fin prévue le ${frDate(h.end)}) : rendez le verdict ou prolongez le test`].filter(Boolean);
+    discHypLate(h) && `Date de fin passée sans verdict (fin prévue le ${frDate(h.end)}) : rendez le verdict ou prolongez le test`,
+    discNoFollowTxt(h, f)].filter(Boolean);
+}
+// Nouvelle fiche rattachée à la même idée du plan, titrée par la seule « décision » (next) de la Learning Card : jamais de propos d'entretien
+function discNextFrom(fid, hid) {
+  const f = S.discovery.find(x => x.id === fid), h = f && discHyps(f).find(x => x.id === hid); if (!h) return;
+  const idea = oppIdeaOfFiche(f.id);
+  discNew(idea ? idea.id : undefined);
+  const g = S.discovery[0]; g.title = String(h.next || '').trim().slice(0, 200); save();
+  discOpen(g.id); const t = $('[data-disc="title"]'); if (t) t.focus();
 }
 const discHypAlertsHTML = h => discHypAlerts(h).map(t => `<p class="disc-hyp-alert">${ico('warn')} ${esc(t)}</p>`).join('');
 function discHypAlertPaint(h) { const el = $(`[data-alerts="${CSS.escape(h.id)}"]`); if (el) el.innerHTML = discHypAlertsHTML(h); }

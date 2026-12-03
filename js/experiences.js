@@ -6,7 +6,7 @@
    (S.discovery, hors fiches abandonnées), groupées en trois colonnes :
    à lancer (Test Card écrite, pas de début saisi), en cours (début saisi, verdict à rendre)
    et apprises (verdict rendu, avec leur Learning Card). Une Test Card encore vide n'est pas reprise.
-   Alertes : test lancé sans critère de réussite, date de fin passée sans verdict (discHypAlerts).
+   Alertes : test lancé sans critère de réussite, date de fin passée sans verdict, apprentissage sans suite (discHypAlerts, discHypNoFollow).
    Lecture seule : tout se saisit dans la fiche. Rien n'est envoyé à Jira ni à l'IA, et le contenu
    des entretiens n'est jamais repris ici.
    ===================================================================== */
@@ -18,7 +18,7 @@ const expAll = () => S.discovery.filter(f => f && f.status !== 'drop').flatMap(f
 const expRunOrder = (a, b) => (discHypLate(b.h) - discHypLate(a.h)) || String(a.h.end || '9999').localeCompare(String(b.h.end || '9999'));
 function expStats() {
   const all = expAll(), n = g => all.filter(x => expGroup(x.h) === g).length;
-  return { total: all.length, todo: n('todo'), run: n('run'), done: n('done'), alerts: all.reduce((a, x) => a + discHypAlerts(x.h).length, 0) };
+  return { total: all.length, todo: n('todo'), run: n('run'), done: n('done'), alerts: all.reduce((a, x) => a + discHypAlerts(x.h, x.f).length, 0) };
 }
 const expS = (n, s) => `${n} ${s}${n > 1 ? 's' : ''}`;
 
@@ -33,7 +33,8 @@ function expCard({ f, h, i }) {
     <p class="exp-t">${esc(short(String(h.text || '').trim() || 'Hypothèse sans texte', 240))}</p>
     ${line('Pour le vérifier', h.method)}${line('Mesure', h.metric)}${line('Critère', h.criterion)}${line('Responsable', h.owner)}${g === 'run' ? dates : g === 'todo' && isDate(h.end) ? `<p class="exp-l"><span class="muted">Échéance</span> ${frDate(h.end)}</p>` : ''}
     ${g === 'done' ? line('Observé', h.result) + line('Appris', h.learned) + line('Donc', h.next) : ''}
-    ${discHypAlerts(h).map(t => `<p class="exp-alert">${ico('warn')} ${esc(t)}</p>`).join('')}
+    ${discHypAlerts(h, f).map(t => `<p class="exp-alert">${ico('warn')} ${esc(t)}</p>`).join('')}
+    ${discHypNoFollow(h, f) !== null ? `<p class="exp-l"><button class="btn small" data-act="exp-next" data-id="${esc(f.id)}" data-hid="${esc(h.id)}" title="Crée une fiche rattachée à la même idée du plan d’exploration, titrée d’après « Donc, nous allons… »">Nouvelle hypothèse depuis cet apprentissage</button></p>` : ''}
     <p class="exp-go" aria-hidden="true">Ouvrir ${g === 'done' ? 'la Learning Card' : 'la Test Card'} ›</p></article>`;
 }
 function viewExperiences() {
@@ -44,7 +45,8 @@ function viewExperiences() {
     <button class="btn primary" data-act="goto" data-tab="discovery">Fiches de cadrage</button></div></section>`;
   const alerts = st.alerts ? `<div class="warnbox" id="exp-alerts">${expS(st.alerts, 'alerte')} : ${[
     [all.filter(x => discHypRunning(x.h) && !String(x.h.criterion || '').trim()).length, 'test lancé sans critère de réussite', 'tests lancés sans critère de réussite'],
-    [all.filter(x => discHypLate(x.h)).length, 'date de fin passée sans verdict', 'dates de fin passées sans verdict']].filter(([n]) => n).map(([n, one, many]) => `${n} ${n > 1 ? many : one}`).join(', ')}.</div>` : '';
+    [all.filter(x => discHypLate(x.h)).length, 'date de fin passée sans verdict', 'dates de fin passées sans verdict'],
+    [all.filter(x => discHypNoFollow(x.h, x.f) !== null).length, 'apprentissage sans suite', 'apprentissages sans suite']].filter(([n]) => n).map(([n, one, many]) => `${n} ${n > 1 ? many : one}`).join(', ')}.</div>` : '';
   const col = ([g, t, d]) => {
     const list = all.filter(x => expGroup(x.h) === g); if (g === 'run') list.sort(expRunOrder);
     return `<section class="exp-col" data-g="${g}"><h3>${esc(t)} <span class="muted">(${list.length})</span></h3><small class="muted">${esc(d)}</small>
