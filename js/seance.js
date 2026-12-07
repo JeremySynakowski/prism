@@ -16,7 +16,7 @@
 const SEA = { kind: '', step: 0, demo: 0, mem: {}, t0: 0, timer: 0 };   // 'planning' | 'review' ou '' ; étape ; ticket montré ; étape quittée par séance ; début et minuteur
 const SEA_STEPS = {
   planning: [['goal', 'Objectif et valeur'], ['cap', 'Capacité'], ['tickets', 'Tickets proposés'], ['rel', 'Releases et roadmap'], ['end', 'Clôture']],
-  review: [['demo', 'Objectif et démo'], ['met', 'Indicateurs'], ['fb', 'Retours'], ['rel', 'Impact sur les releases'], ['end', 'Clôture']],
+  review: [['intro', 'Ordre du jour'], ['met', 'Indicateurs'], ['demo', 'Objectif et démo'], ['fb', 'Retours'], ['rel', 'Impact sur les releases'], ['end', 'Clôture']],
 };
 const SEA_TITLE = { planning: 'Sprint planning', review: 'Sprint review' };
 const seaSteps = () => SEA_STEPS[SEA.kind] || [];
@@ -64,11 +64,13 @@ function seaDemo(i) {
 }
 
 /* ---- Document de fin de séance : sections neutres { h, p: [texte], ul: [texte], table: { head, rows } }, rendues en texte et en HTML ---- */
+// Ton (ok, warn, bad) du k-ième élément d'une liste ou d'un tableau : jamais la couleur seule, le texte dit déjà l'état
+const seaTone = (tones, k) => (tones && ['ok', 'warn', 'bad'].includes(tones[k])) ? tones[k] : '';
 function seaRender(title, secs) {
   secs = secs.filter(x => (x.p && x.p.length) || (x.ul && x.ul.length) || (x.table && x.table.rows.length));
   const text = [title, ...secs.map(x => [x.h, ...(x.p || []), ...(x.ul || []).map(t => '- ' + t), ...(x.table ? x.table.rows.map(r => '- ' + r.join(' · ')) : [])].join('\n'))].join('\n\n');
-  const html = secs.map(x => `<section class="sea-sec"><h3>${esc(x.h)}</h3>${(x.p || []).map(t => `<p>${esc(t)}</p>`).join('')}${x.ul && x.ul.length ? `<ul>${x.ul.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${x.table && x.table.rows.length
-    ? `<div class="tablewrap"><table class="grid"><thead><tr>${x.table.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${x.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</section>`).join('');
+  const html = secs.map(x => `<section class="sea-sec"><h3>${esc(x.h)}</h3>${(x.p || []).map(t => `<p>${esc(t)}</p>`).join('')}${x.ul && x.ul.length ? `<ul>${x.ul.map((t, k) => `<li${seaTone(x.tones, k) ? ` class="sea-t-${seaTone(x.tones, k)}"` : ''}>${esc(t)}</li>`).join('')}</ul>` : ''}${x.table && x.table.rows.length
+    ? `<div class="tablewrap"><table class="grid"><thead><tr>${x.table.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${x.table.rows.map((r, k) => { const tn = seaTone(x.table.tones, k); return `<tr>${r.map((c, j) => `<td${tn && j === 1 ? ` class="sea-t-${tn}"` : ''}>${tn && j === 2 && c ? `<span class="met-chip ${tn}">${esc(c)}</span>` : esc(c)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>` : ''}</section>`).join('');
   return { title, text, html };
 }
 const seaDates = s => s.start || s.end ? ` (${s.start ? frDate(s.start) : '?'} au ${s.end ? frDate(s.end) : '?'})` : '';
@@ -116,8 +118,9 @@ function seaPlSecs(m) {
     { h: 'Points d’attention', ul: warn },
   ];
 }
-// Indicateurs de Pilotage affichés en review : tous ceux qui ne sont pas masqués, par perspective ; collectifs, jamais par personne
-const seaMets = () => MET_PERSP.map(([k, l]) => ({ k, l, cards: metCards(k) })).filter(g => g.cards.length);
+// Indicateurs de Pilotage affichés en review : ceux des perspectives Prévisibilité, Équipe / flux et Technique / qualité qui ne sont pas masqués (jamais Fonctionnel / valeur) ; collectifs, jamais par personne
+const SEA_PERSP = ['predict', 'team', 'tech'];
+const seaMets = () => MET_PERSP.filter(([k]) => SEA_PERSP.includes(k)).map(([k, l]) => ({ k, l, cards: metCards(k) })).filter(g => g.cards.length);
 const seaMetVal = c => c.res ? String(c.res.value) : c.kind === 'manual' ? 'Aucun relevé' : 'Données insuffisantes';
 function seaMetTarget(c) {
   const st = c.setting, op = c.dir === 'up' ? '≥' : '≤', f = v => c.kind === 'manual' ? metFmtVal(v, c.item.unit) : metFr(v) + metUnit(c);
@@ -132,9 +135,9 @@ function seaRvSecs(m) {
     { h: 'Objectif et verdict', p: [`Objectif : ${m.goal || 'non défini'}${v ? ` · ${v}` : ' · verdict non saisi'}`, ...(String(r.note || '').trim() ? [String(r.note).trim()] : [])] },
     { h: 'Terminés', p: [`${plural(m.done.length, 'ticket')} terminé${m.done.length > 1 ? 's' : ''} sur ${m.items.length}, ${sprPt(m.pts)}${m.com ? ` · engagement : ${m.comDone} / ${plural(m.com.items.length, 'ticket')}, ${sprPt(m.comPts)}` : ''}`],
       ul: m.done.map(line) },
-    { h: 'Indicateurs de Pilotage', table: { head: ['Indicateur', 'Valeur', 'État', 'Cible et seuil'], rows: mets } },
+    { h: 'Indicateurs de Pilotage', table: { head: ['Indicateur', 'Valeur', 'État', 'Cible et seuil'], rows: mets, tones: seaMets().flatMap(g => g.cards.map(c => c.state || '')) } },
     { h: 'Retours des parties prenantes', ul: (r.feedback || []).map(f => `${rvKind(f.kind)} : ${f.text}${f.key ? ` (${f.key})` : ''}`) },
-    { h: 'Impact sur les releases', ul: rels },
+    { h: 'Impact sur les releases', ul: rels, tones: rvRels().map(x => x.light === 'late' ? 'bad' : '') },
     { h: 'Non terminés', ul: open },
   ];
 }
@@ -194,6 +197,13 @@ function seaRelBlock(list) {
     ${rels.none && rels.l.length ? `<p class="muted">${esc(plural(rels.none, 'ticket'))} sans release.</p>` : ''}
     ${ms.length ? `<h3>Jalons des 60 prochains jours</h3><ul class="sea-list" id="sea-ms">${ms.map(x => `<li>${esc(seaMsTxt(x))}</li>`).join('')}</ul>` : ''}`;
 }
+// Étape d'ouverture : annonce la présentation du travail de l'équipe et ce qui suit (aucune saisie, aucun chiffre)
+function seaRvIntro(m) {
+  const agenda = seaSteps().filter(([id]) => id !== 'intro' && id !== 'end').map(([, l]) => `<li>${esc(l)}</li>`).join('');
+  return `<p class="sea-goal" id="sea-intro">Sprint review · ${esc(m.s.name)}${esc(seaDates(m.s))}</p>
+    <p class="sea-sum">Présentation du travail de l’équipe sur ce sprint : ce qui a été réalisé, les mesures du produit, les retours des parties prenantes et ce que cela change pour les releases.</p>
+    <h3>Au programme</h3><ol class="sea-list" id="sea-agenda">${agenda}</ol>`;
+}
 function seaRvDemo(m) {
   const r = m.rev || {}, lock = rvLocked(m.rev), n = m.done.length, i = Math.min(SEA.demo, Math.max(0, n - 1)), t = m.done[i];
   const verdict = `<div class="ref-status" role="group" aria-label="Objectif du sprint atteint ?"><span class="muted">Atteint ?</span>
@@ -242,7 +252,7 @@ function seaEnd(m) {
 function seaBody(m) {
   const id = seaSteps()[SEA.step][0];
   if (SEA.kind === 'planning') return { goal: seaPlGoal, cap: seaPlCap, tickets: seaPlTickets, rel: m => seaRelBlock(m.sel.map(x => x.i)), end: seaEnd }[id](m);
-  return { demo: seaRvDemo, met: seaRvMet, fb: seaRvFb, rel: seaRvRel, end: seaEnd }[id](m);
+  return { intro: seaRvIntro, demo: seaRvDemo, met: seaRvMet, fb: seaRvFb, rel: seaRvRel, end: seaEnd }[id](m);
 }
 // Cadre : en-tête (séance, étape, minuteur, Précédente / Suivante / Quitter), barre d'étapes nommées, contenu de l'étape
 function seaHTML(m) {

@@ -560,12 +560,14 @@ PRÉSENTER LA SÉANCE (Sprint planning et Sprint review)
   jalons des 60 prochains jours) ; 5 Clôture. Rien à saisir : tout
   vient de l'onglet.
 - Sprint review, centrée sur le feedback et les indicateurs :
-  1 Objectif et démo (objectif, verdict à choisir, tickets terminés
-  un par un) ; 2 Indicateurs de Pilotage (cartes en lecture seule,
-  « Données insuffisantes » rendu tel quel, mesures collectives) ;
-  3 Retours, à saisir en direct (les mêmes que dans l'onglet) ;
-  4 Impact sur les releases et décisions sur les tickets non terminés ;
-  5 Clôture.
+  1 Ordre du jour (diapositive d'ouverture : annonce la présentation du
+  travail de l'équipe et le programme) ; 2 Indicateurs de Pilotage
+  (cartes en lecture seule, « Données insuffisantes » rendu tel quel,
+  mesures collectives de Prévisibilité, Équipe / flux et Technique /
+  qualité) ; 3 Objectif et démo (objectif, verdict à choisir, tickets
+  terminés un par un) ; 4 Retours, à saisir en direct (les mêmes que
+  dans l'onglet) ; 5 Impact sur les releases et décisions sur les
+  tickets non terminés ; 6 Clôture.
 - Séance validée : la présentation est en lecture seule (aucune saisie).
 - Clôture : le document de la séance (planning : objectif et valeur,
   capacité, tickets retenus, releases ; review : verdict, terminés,
@@ -573,6 +575,9 @@ PRÉSENTER LA SÉANCE (Sprint planning et Sprint review)
   le résumé » (texte à coller), « Exporter en HTML » (page autonome),
   « Imprimer / PDF » (le navigateur ouvre la page dans un nouvel onglet
   et quitte le plein écran : « Présenter » reprend à la clôture).
+  Dans le document de review, l'état de chaque indicateur est en vert
+  (dans la cible), orange (à surveiller) ou rouge (hors seuil), et les
+  releases en retard sont en rouge ; l'état reste écrit en toutes lettres.
   « Valider la séance… » reste l'action de l'onglet, avec ses
   confirmations. Rien n'est écrit dans Jira par la présentation.
 
