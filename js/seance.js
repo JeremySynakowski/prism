@@ -16,7 +16,7 @@
 const SEA = { kind: '', step: 0, demo: 0, mem: {}, t0: 0, timer: 0 };   // 'planning' | 'review' ou '' ; étape ; ticket montré ; étape quittée par séance ; début et minuteur
 const SEA_STEPS = {
   planning: [['goal', 'Objectif et valeur'], ['cap', 'Capacité'], ['tickets', 'Tickets proposés'], ['rel', 'Releases et roadmap'], ['end', 'Clôture']],
-  review: [['demo', 'Objectif et démo'], ['met', 'Indicateurs'], ['fb', 'Retours'], ['rel', 'Impact sur les releases'], ['end', 'Clôture']],
+  review: [['intro', 'Le travail de l’équipe'], ['demo', 'Objectif et démo'], ['met', 'Indicateurs'], ['fb', 'Retours'], ['rel', 'Impact sur les releases'], ['end', 'Clôture']],
 };
 const SEA_TITLE = { planning: 'Sprint planning', review: 'Sprint review' };
 const seaSteps = () => SEA_STEPS[SEA.kind] || [];
@@ -197,6 +197,13 @@ function seaRelBlock(list) {
     ${rels.none && rels.l.length ? `<p class="muted">${esc(plural(rels.none, 'ticket'))} sans release.</p>` : ''}
     ${ms.length ? `<h3>Jalons des 60 prochains jours</h3><ul class="sea-list" id="sea-ms">${ms.map(x => `<li>${esc(seaMsTxt(x))}</li>`).join('')}</ul>` : ''}`;
 }
+// Étape d'ouverture : annonce la présentation du travail de l'équipe et ce qui suit (aucune saisie, aucun chiffre)
+function seaRvIntro(m) {
+  const agenda = seaSteps().filter(([id]) => id !== 'intro' && id !== 'end').map(([, l]) => `<li>${esc(l)}</li>`).join('');
+  return `<p class="sea-goal" id="sea-intro">Sprint review · ${esc(m.s.name)}${esc(seaDates(m.s))}</p>
+    <p class="sea-sum">Présentation du travail de l’équipe sur ce sprint : ce qui a été réalisé, les mesures du produit, les retours des parties prenantes et ce que cela change pour les releases.</p>
+    <h3>Au programme</h3><ol class="sea-list" id="sea-agenda">${agenda}</ol>`;
+}
 function seaRvDemo(m) {
   const r = m.rev || {}, lock = rvLocked(m.rev), n = m.done.length, i = Math.min(SEA.demo, Math.max(0, n - 1)), t = m.done[i];
   const verdict = `<div class="ref-status" role="group" aria-label="Objectif du sprint atteint ?"><span class="muted">Atteint ?</span>
@@ -245,7 +252,7 @@ function seaEnd(m) {
 function seaBody(m) {
   const id = seaSteps()[SEA.step][0];
   if (SEA.kind === 'planning') return { goal: seaPlGoal, cap: seaPlCap, tickets: seaPlTickets, rel: m => seaRelBlock(m.sel.map(x => x.i)), end: seaEnd }[id](m);
-  return { demo: seaRvDemo, met: seaRvMet, fb: seaRvFb, rel: seaRvRel, end: seaEnd }[id](m);
+  return { intro: seaRvIntro, demo: seaRvDemo, met: seaRvMet, fb: seaRvFb, rel: seaRvRel, end: seaEnd }[id](m);
 }
 // Cadre : en-tête (séance, étape, minuteur, Précédente / Suivante / Quitter), barre d'étapes nommées, contenu de l'étape
 function seaHTML(m) {

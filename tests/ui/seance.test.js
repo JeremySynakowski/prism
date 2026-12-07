@@ -116,8 +116,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Review : bouton « Présenter »', await p.locator('.page-head [data-act="sea-start"][data-kind="review"]').count() === 1);
   await p.click('[data-act="sea-start"][data-kind="review"]'); await p.waitForSelector('#sea');
   const steps2 = await p.$$eval('.sea-step', l => l.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('Review : étapes centrées sur démo, indicateurs, retours, releases', JSON.stringify(steps2) === '["1 Objectif et démo","2 Indicateurs","3 Retours","4 Impact sur les releases","5 Clôture"]', JSON.stringify(steps2));
-  ok('Étape 1 : objectif (à saisir si absent), verdict, terminés à montrer', await title() === 'Objectif et démo' && (await txt('#sea-goal')).includes('Aucun objectif') && (await txt('#sea-fig')).includes('2 tickets terminés sur 4'), await txt('#sea-fig'));
+  ok('Review : étapes centrées sur démo, indicateurs, retours, releases', JSON.stringify(steps2) === '["1 Le travail de l’équipe","2 Objectif et démo","3 Indicateurs","4 Retours","5 Impact sur les releases","6 Clôture"]', JSON.stringify(steps2));
+  ok('Étape 1 : annonce la présentation du travail de l’équipe et le programme, sans saisie', await title() === 'Le travail de l’équipe' && (await txt('#sea-intro')).includes('Sprint review') && /travail de l’équipe/.test(await txt('#sea-main')) && await p.locator('#sea-agenda li').count() === 4 && await p.locator('#sea-main button, #sea-main input').count() === 0, await txt('#sea-main'));
+  await p.keyboard.press('ArrowRight');
+  ok('Étape 2 (review) : objectif (à saisir si absent), verdict, terminés à montrer', await title() === 'Objectif et démo' && (await txt('#sea-goal')).includes('Aucun objectif') && (await txt('#sea-fig')).includes('2 tickets terminés sur 4'), await txt('#sea-fig'));
   ok('Démo : premier ticket terminé, un par un', (await txt('#sea-demo')).includes('Ticket 1 sur 2') && (await txt('#sea-demo')).includes('PAY-100'), await txt('#sea-demo'));
   await p.click('[data-act="sea-demo"][data-d="1"]');
   ok('Démo : ticket suivant', (await txt('#sea-demo')).includes('Ticket 2 sur 2') && (await txt('#sea-demo')).includes('PAY-101') && await p.locator('[data-act="sea-demo"][data-d="1"]').isDisabled());
@@ -184,7 +186,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Valider la review : confirmation de l’onglet', await p.locator('.modal-back', { hasText: 'Valider la séance de la review du Sprint 12' }).count() === 1);
   await confirm(); await p.waitForSelector('#sea-validated');
   ok('Review validée', await p.evaluate(() => rvLocked(rvOf('Sprint 12'))));
-  await p.click('.sea-step >> nth=2');
+  await p.click('.sea-step >> nth=3');
   ok('Séance validée : plus de saisie de retour, texte explicatif', await p.locator('#rv-fb-text').count() === 0 && await p.locator('[data-act="rv-fb-del"]').count() === 0 && (await txt('#sea-fb')).includes('Les clients veulent') && (await txt('#sea-main')).includes('Séance validée'));
   await p.click('.sea-step >> nth=0');
   ok('Séance validée : verdict non modifiable', await p.locator('[data-act="rv-verdict"]:not([disabled])').count() === 0);
