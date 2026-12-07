@@ -1514,3 +1514,12 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .fr-step.miss .fr-v { color: var(--muted); font-style: italic; }
 .sea-doc .sea-t-ok, .sea-doc .sea-t-warn, .sea-doc .sea-t-bad, .sea-sec .sea-t-ok, .sea-sec .sea-t-warn, .sea-sec .sea-t-bad { font-weight: 600; }
 .sea-t-ok { color: var(--ok); } .sea-t-warn { color: var(--warn); } .sea-t-bad { color: var(--danger); }
+
+/* ---------- Équipe Kanban (kanban.js) : débit par semaine, flux cumulé, tickets qui vieillissent ---------- */
+.kb-bar { fill: var(--accent); opacity: .85; }
+.kb-cfd-done { fill: var(--ok); opacity: .55; }
+.kb-cfd-doing { fill: var(--accent); opacity: .6; }
+.kb-cfd-todo { fill: var(--muted); opacity: .3; }
+.kb-sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
+.kb-old { color: var(--warn); font-weight: 600; }
+.kb-old svg { vertical-align: -2px; }

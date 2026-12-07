@@ -54,7 +54,7 @@ const DB = {
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], opp: { plans: [{ id: 'p1', outcome: { text: '', metric: '' }, nodes: [] }] }, invClosed: [], scrum: { plans: [], reviews: [] }, metrics: { items: [], decisions: [], calc: {} }, todo: { items: [], auto: {} }, home: { layout: null }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], opp: { plans: [{ id: 'p1', outcome: { text: '', metric: '' }, nodes: [] }] }, invClosed: [], scrum: { plans: [], reviews: [] }, metrics: { items: [], decisions: [], calc: {} }, todo: { items: [], auto: {} }, home: { layout: null }, jmode: { mode: 'scrum', from: '', at: 0 }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -80,6 +80,8 @@ function loadState(st) {
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     S.settings.prep = prepClean(S.settings.prep);
     S.settings.pilotage = pilotClean(S.settings.pilotage);
+    S.settings.kanban = kbClean(S.settings.kanban);   // périodes d'une équipe Kanban (kanban.js)
+    S.jmode = jmodeClean(st.jmode);   // mode lu dans Jira (kanban.js)
     S.settings.forecast = fcClean(S.settings.forecast);   // vélocité moyenne saisie ; reprend l'ancienne fourchette basse / haute (prevision.js)
     S.relMigrated = st.relMigrated === true;
     relLoad();   // releases : forme contrôlée, reprise des anciens jalons et dates (prevision.js)

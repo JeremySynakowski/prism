@@ -13,6 +13,8 @@ function go(t) { tab = t; render(); window.scrollTo(0, 0); }
 function render() {
   if (SEA.kind && SEA.kind !== tab) { seaReset(); fullscreenOff(); }   // changement d'onglet pendant une présentation : elle se ferme
   invalidateModel();
+  if (tab === 'planning' && isKanban()) tab = 'suivi';   // équipe Kanban : pas de sprint planning (kanban.js)
+  vocPaint();
   $$('nav.tabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $$('nav.tabs .tab-group').forEach(g => {
     const cur = $(`[data-tab="${tab}"]`, g);
@@ -56,6 +58,7 @@ const ACT = {
   'pl-del': () => plDelete(),
   'pl-help': a => plHelp(a.dataset.sec),
   'su-help': a => suHelp(a.dataset.sec),
+  'kb-flow-help': a => kbFlowHelp(a.dataset.sec),
   'rv-open': a => rvOpen(a.dataset.name),
   'rv-verdict': a => { rvVerdict(a.dataset.v); if (SEA.kind) { const b = $(`#sea [data-act="rv-verdict"][data-v="${a.dataset.v}"]`); if (b) b.focus(); } },
   'sea-start': a => seaStart(a.dataset.kind),
@@ -437,6 +440,7 @@ document.addEventListener('change', async e => {
     S.settings.roadmap.types = t; save(); render(); return;
   }
   if (d.fc) { fcSet(d.fc, el.value); return; }
+  if (d.kb) { kbSet(d.kb, el.value); return; }
   if (d.fcdate) { fcSetTarget(d.fcdate, el.value); return; }
   // Releases : rattacher une Epic / Feature (tableau de prévision, frise, détail du ticket), date prévue
   if (d.fcadd) { if (el.value) relSet(el.value, d.fcadd); return; }
@@ -599,7 +603,7 @@ function aboutPrism() {
         <li>prioriser avec le WSJF, puis envoyer les notes vers Jira après aperçu et confirmation ;</li>
         <li>découper les Features en User Stories INVEST, avec l’IA ou le moteur local, et affiner en séance (Example Mapping) ;</li>
         <li>construire la roadmap, la story map, les releases et leur prévision ;</li>
-        <li>conduire le sprint : planning, suivi et review ;</li>
+        <li>${isKanban() ? 'suivre le flux et conduire la revue de période' : 'conduire le sprint : planning, suivi et review'} ;</li>
         <li>garder un œil sur la santé du backlog et sur vos documents.</li></ul>
       <p>Tout reste sur votre poste : vos données et votre token Jira ne sont jamais envoyés ailleurs que vers Jira (et vers l’IA si vous la configurez).</p></details>
   </div>`, [{ label: 'Fermer', cls: 'primary' }]);

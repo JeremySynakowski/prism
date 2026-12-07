@@ -61,10 +61,12 @@ function healthCtx() {
     oldDays: Math.max(1, +S.settings.health.oldDays || 90), minSprints: minSprints(), kids: i => (kids[i.key] || []).filter(x => !x.subtask) };
 }
 // Recalculé à chaque appel (bandeau, panneau) : quelques tests simples par ticket
+// Règles en vigueur : une équipe Kanban n'a pas de sprints, donc pas de tickets « reportés »
+const healthRules = () => HEALTH_RULES.filter(r => !(r.id === 'carried' && isKanban()));
 function healthReport() {
   const c = healthCtx(), list = c.list;
   const keys = new Set(), groups = [], notes = [];
-  HEALTH_RULES.filter(r => !healthOff().includes(r.id)).forEach(r => {
+  healthRules().filter(r => !healthOff().includes(r.id)).forEach(r => {
     const need = r.need ? r.need() : '';
     if (need) return notes.push(need);
     const items = list.map(i => ({ i, detail: r.test(i, c) })).filter(x => x.detail);

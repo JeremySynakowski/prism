@@ -328,7 +328,7 @@ function viewRefinement() {
     <div>
       <section class="panel ref-session">
         <div class="grid2"><div><label class="f" for="ref-date">Date</label><input type="date" class="f-input" id="ref-date" data-ref="date" value="${esc(s.date || '')}"></div>
-          <div><label class="f" for="ref-title">Titre</label><input type="text" class="f-input" id="ref-title" data-ref="title" value="${esc(s.title || '')}" placeholder="ex. Refinement du sprint 12"></div></div>
+          <div><label class="f" for="ref-title">Titre</label><input type="text" class="f-input" id="ref-title" data-ref="title" value="${esc(s.title || '')}" placeholder="${isKanban() ? 'ex. Refinement de la semaine 12' : 'ex. Refinement du sprint 12'}"></div></div>
         <div class="toolbar" style="margin-top:12px"><h4 style="margin:0">Ordre du jour</h4><span class="muted">${refNS(items.length)}${items.length ? `, ${plural(ready, 'prête')}` : ''}</span><span class="grow"></span>
           <button class="btn" data-act="ref-show" ${items.length ? '' : 'disabled'} title="Afficher la séance en plein écran, Story par Story, pour la projeter (Échap pour sortir)">Présenter la séance</button>
           <button class="btn danger" data-act="ref-del">Supprimer la séance</button></div>

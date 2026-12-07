@@ -1546,6 +1546,33 @@ PLUSIEURS ÉQUIPES
   concernent que l'équipe affichée ; « Restaurer une sauvegarde » la
   remplace.
 
+ÉQUIPE KANBAN
+- Rien à régler : à chaque lecture du backlog, Prism lit le board du projet
+  dans Jira. Board Kanban : l'équipe est traitée en Kanban ; board Scrum :
+  en Scrum, comme avant. Sans board lisible, Prism regarde les tickets
+  (aucun dans un sprint : Kanban). Le mode détecté est écrit dans l'onglet
+  Jira, sous « Enregistrer et lire le backlog ».
+- En Kanban, le menu « Sprint » devient « Flux » et le sprint planning
+  disparaît :
+  · « Suivi du flux » : travail en cours face à sa limite, tickets qui
+    vieillissent (en cours depuis plus longtemps que 85 % des tickets
+    terminés), débit par semaine et flux cumulé des 8 dernières semaines ;
+  · « Revue de période » : ce qui a été terminé dans la période, ce qui est
+    en cours, les retours des parties prenantes, les releases et les
+    décisions. Pas de verdict : « Valider la séance » fige les notes et
+    les retours. Pas de présentation plein écran pour l'instant.
+- « Prêt à tirer » (Accueil, pastille du bandeau) : le haut du backlog,
+  environ deux semaines de débit, vérifié par la Definition of Ready.
+- Réglages > « Équipe Kanban » : durée d'une période de revue (1 à
+  6 semaines, 2 par défaut), son premier jour (un lundi) et la limite de
+  travail en cours (0 : aucune).
+- La prévision des releases compte des tickets et suit le débit par
+  semaine (les story points ne sont pas nécessaires). Pilotage montre le
+  « Débit par semaine » et la « Stabilité du débit » ; « Engagé contre
+  livré » n'existe pas en Kanban. Seul rappel d'équipe : la revue de la
+  période qui se termine.
+- Nulle part le mot « sprint » n'apparaît pour une équipe Kanban.
+
 PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
 - Réglages > « Synchronisation entre postes ». Sur chaque poste, choisissez
   le MÊME dossier synchronisé par OneDrive (Prism propose le dossier Prism

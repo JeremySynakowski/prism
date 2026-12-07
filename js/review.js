@@ -27,6 +27,7 @@ function rvEnsure(name) {
 }
 // Sprints que l'on peut passer en revue : celui en cours (la review a lieu le dernier jour), puis les terminés, du plus récent au plus ancien
 function rvChoices() {
+  if (isKanban()) return kbPeriods();   // équipe Kanban : la période en cours, puis les précédentes (kanban.js)
   const all = [...sprintIndex().values()], by = s => (s.end || '') + '|' + s.name;
   return [...all.filter(s => s.state === 'active'), ...all.filter(s => s.state === 'closed').sort((a, b) => by(b).localeCompare(by(a), 'fr', { numeric: true }))];
 }
@@ -88,22 +89,26 @@ async function rvValidate() {
   const s = rvCur(); if (!s) return;
   const r0 = rvOf(s.name);
   if (rvLocked(r0)) return rvFrozen();
-  if (!r0 || !r0.verdict) return toast('Choisissez d’abord si l’objectif est atteint', 'err');
+  const kb = isKanban();   // revue de période : pas d'objectif, donc pas de verdict
+  if (!kb && (!r0 || !r0.verdict)) return toast('Choisissez d’abord si l’objectif est atteint', 'err');
+  if (kb) rvEnsure(s.name);
   save();   // une frappe en attente (saveSoon) est écrite avant de poser le verrou
-  const lab = (RV_VERDICT.find(x => x[0] === r0.verdict) || [])[1], n = r0.feedback.length;
-  if (!await confirmBox(`Valider la séance de la review du ${s.name} ?\n\nVerdict : ${lab} · ${n ? plural(n, 'retour') : 'aucun retour'} · notes saisies : ${String(r0.note || '').trim() ? 'oui' : 'non'}.\nTout sera figé. Les chiffres (terminés, non terminés, releases) restent calculés en direct depuis Jira. Vous pourrez rouvrir la séance.`)) return;
+  const r1 = rvOf(s.name), lab = (RV_VERDICT.find(x => x[0] === r1.verdict) || [])[1], n = r1.feedback.length;
+  const what = `${kb ? '' : `Verdict : ${lab} · `}${n ? plural(n, 'retour') : 'aucun retour'} · notes saisies : ${String(r1.note || '').trim() ? 'oui' : 'non'}`;
+  if (!await confirmBox(`Valider la séance de ${kb ? 'la revue de la ' + kbLc(s.name) : 'la review du ' + s.name} ?\n\n${what}.\nTout sera figé. Les chiffres (terminés, ${kb ? 'en cours' : 'non terminés'}, releases) restent calculés en direct depuis Jira. Vous pourrez rouvrir la séance.`)) return;
   const cur = rvCur(), r = cur && rvOf(cur.name);
-  if (!r || cur.name !== s.name || rvLocked(r) || !r.verdict) return;
+  if (!r || cur.name !== s.name || rvLocked(r) || (!kb && !r.verdict)) return;
   r.validatedAt = new Date().toISOString(); r.reopenedAt = '';
   save(); render(); rvFocusBanner();
-  toast('Séance validée : verdict, notes et retours figés', 'ok');
+  toast(`Séance validée : ${isKanban() ? '' : 'verdict, '}notes et retours figés`, 'ok');
 }
 async function rvReopen() {
   const s = rvCur(), r = s && rvOf(s.name); if (!r || !rvLocked(r)) return;
-  if (!await confirmBox(`Rouvrir la séance de la review du ${s.name}, validée le ${scrDate(r.validatedAt)} ?\n\nVerdict, notes et retours redeviendront modifiables ; la réouverture est tracée.`)) return;
+  const kb = isKanban();
+  if (!await confirmBox(`Rouvrir la séance de ${kb ? 'la revue de la ' + kbLc(s.name) : 'la review du ' + s.name}, validée le ${scrDate(r.validatedAt)} ?\n\n${kb ? 'Notes' : 'Verdict, notes'} et retours redeviendront modifiables ; la réouverture est tracée.`)) return;
   const q = rvOf(s.name); if (!rvLocked(q)) return;
   q.reopenedAt = new Date().toISOString(); save(); render();
-  const b = $('[data-act="rv-verdict"]'); if (b) b.focus();
+  const b = $(kb ? '#rv-note' : '[data-act="rv-verdict"]'); if (b) b.focus();
   toast('Séance rouverte : elle est de nouveau modifiable', 'ok');
 }
 // Compte rendu à partager : objectif et verdict, chiffres, tickets terminés, non terminés, retours, releases
@@ -127,8 +132,8 @@ function rvExport(m) {
 }
 function rvCopy() {
   const s = rvCur(); if (!s) return;
-  const e = rvExport(rvModel(s));
-  copyRich(e.html, e.text).then(() => toast('Compte rendu de la sprint review copié', 'ok')).catch(() => toast('Copie impossible', 'err'));
+  const e = isKanban() ? kbRvExport(rvModel(s)) : rvExport(rvModel(s));
+  copyRich(e.html, e.text).then(() => toast(`Compte rendu de la ${isKanban() ? 'revue de période' : 'sprint review'} copié`, 'ok')).catch(() => toast('Copie impossible', 'err'));
 }
 
 /* ---- Releases : la prévision de release (relRows) mise à jour avec ce qui vient d'être livré ---- */
@@ -140,7 +145,7 @@ function rvRelTxt(r) {
 function rvRelHTML() {
   if (!J().fields.sp) return '<p class="muted">Associez le champ « Story points » (onglet Jira) pour voir la prévision des releases.</p>';
   const l = rvRels();
-  if (!l.length) return `<p class="muted">Aucune ${esc(relBigLabel())} rattachée à une release : rattachez-les dans l’onglet Releases pour montrer ce que le sprint change aux dates.</p>`;
+  if (!l.length) return `<p class="muted">Aucune ${esc(relBigLabel())} rattachée à une release : rattachez-les dans l’onglet Releases pour montrer ce que ${isKanban() ? 'la période' : 'le sprint'} change aux dates.</p>`;
   return `<ul class="home-list">${l.map(r => `<li data-rel="${esc(r.sc.rel.id)}"><b>${esc(r.sc.name)}</b> <span class="fc-light ${r.light}">${esc(FC_LIGHTS[r.light])}</span>
     <span class="muted">${esc(rvRelTxt(r).split(', ').slice(1).join(', '))}</span></li>`).join('')}</ul>
     <p>${goBtn('Releases', 'data-act="goto" data-tab="releases"', 'small')}</p>`;
@@ -172,7 +177,7 @@ function rvLearnHTML(m) {
       <span class="muted">· ${esc(c.res ? c.res.value : '')}</span>${rvDecBtn(metDecKey(c), c.label, lock)}${c.question ? `<br><span class="muted">${esc(c.question)}</span>` : ''}</li>`).join('');
   const noted = L.noted.map(d => `<li data-dec="${esc(d.id)}">${esc(frDate(d.date))} · <b>${esc(rvDecName(d.metric))}</b> : ${esc(d.text)}${d.review ? ` <span class="muted">· réévaluation le ${esc(frDate(d.review))}</span>` : ''}</li>`).join('');
   const sub = (id, h, list) => list ? `<h4>${h}</h4><ul class="home-list" id="${id}">${list}</ul>` : '';
-  const body = sub('rv-learn-due', 'Décisions à réévaluer', due) + sub('rv-learn-alerts', 'Indicateurs hors cible', alerts) + sub('rv-learn-noted', 'Décisions notées pendant le sprint', noted);
+  const body = sub('rv-learn-due', 'Décisions à réévaluer', due) + sub('rv-learn-alerts', 'Indicateurs hors cible', alerts) + sub('rv-learn-noted', `Décisions notées pendant ${isKanban() ? 'la période' : 'le sprint'}`, noted);
   const empty = body ? '' : '<p class="muted">Aucune décision à réévaluer ni indicateur hors cible. Fixez une cible et un seuil aux indicateurs dans Pilotage pour qu’ils parlent ici.</p>';
   if (lock) return body + empty;
   const groups = oppMetGroups(), cur = RV.dec;
@@ -224,7 +229,8 @@ const RV_HELP = () => [
   ['valider', 'Valider la séance', `<p>À la fin de la réunion, <b>« Valider la séance »</b> fige ce que vous avez saisi : le <b>verdict</b> (obligatoire : choisissez d’abord si l’objectif est atteint), les <b>notes</b> et les <b>retours</b> (facultatifs). Une confirmation résume ce qui sera figé. Les chiffres (terminés, non terminés, releases) restent calculés en direct depuis Jira.</p>
     <p><b>« Rouvrir la séance… »</b> (après confirmation) permet de modifier de nouveau ; la réouverture est tracée. « Copier le compte rendu » et l’unité du burndown restent utilisables. Seul ce poste fige : un poste qui n’a pas cette version ignore le verrou.</p>`],
 ];
-const rvHelp = sec => helpModal('rv-help-root', 'Sprint review : comment ça marche ?', RV_HELP(), sec, [{ label: 'Fermer' }]);
+const rvHelp = sec => isKanban() ? helpModal('rv-help-root', 'Revue de période : comment ça marche ?', KB_RV_HELP(), sec, [{ label: 'Fermer' }])
+  : helpModal('rv-help-root', 'Sprint review : comment ça marche ?', RV_HELP(), sec, [{ label: 'Fermer' }]);
 
 /* ---- Rendu de l'onglet ---- */
 /* Burndown : rendu partagé avec le Suivi du sprint (sprBurnHTML, sprint.js) */
@@ -279,6 +285,7 @@ function rvBannerHTML(m) {
   return scrBannerHTML('review', r, 'rv-reopen', `objectif : ${esc(lab || 'verdict non saisi')} · ${n ? plural(n, 'retour') : 'aucun retour'}`, '');
 }
 function viewReview() {
+  if (isKanban()) return kbReviewView();   // revue de période (kanban.js)
   const head = pageHead({ title: 'Sprint review', help: RV_HELP_BTN, actions: seaBtn('review', S.order.length && !sprintNeed() && rvCur()),
     sub: 'Préparez et menez la sprint review : ce qui a été terminé, l’objectif du sprint, les retours des parties prenantes et ce que cela change pour les releases. En validant la séance, vous figez votre saisie. Rien n’est écrit dans Jira.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;

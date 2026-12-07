@@ -131,6 +131,13 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   ok('Équipe affichée supprimée ailleurs : Prism rouvre l’équipe d’origine', s.team === '' && s.order === 49 && await p.locator('#team-sw').isHidden(), JSON.stringify(s.teams));
   ok('Ses données effacées de ce poste', !(await keys()).some(k => k.includes('@')), JSON.stringify(await keys()));
 
+  // 10. Serveur lancé avant la mise à jour : la route des équipes n'existe pas (404 « Route inconnue »)
+  await p.route('**/api/sync/teams', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"ok":false,"error":"Route inconnue"}' }));
+  await p.evaluate(() => pcCheck(true));
+  const msg404 = await p.evaluate(() => PC.msg);
+  ok('Serveur à redémarrer : consigne claire au lieu de « Route inconnue »', msg404.includes('relancez « Lancer-Prism.cmd »') && !msg404.includes('Route inconnue'), msg404);
+  await p.unroute('**/api/sync/teams');
+
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();
   console.log(R.join('\n'));

@@ -58,10 +58,11 @@ function prepModel() {
     cols.ready.push(card);
   });
   const pts = {}; Object.keys(cols).forEach(k => { pts[k] = prepPts(cols[k]); });
-  const vel = fcVelocity(), sprints = vel.src && vel.avg > 0 ? pts.ready / vel.avg : null;
+  // Équipe Kanban : tickets prêts ÷ débit (tickets par semaine), en semaines
+  const vel = fcVelocity(), sprints = vel.src && vel.avg > 0 ? (isKanban() ? cols.ready.length : pts.ready) / vel.avg : null;
   return { cols, pts, vel, sprints, low: sprints !== null && sprints < prepMin(), unest: cols.ready.filter(x => x.sp === null).length, max };
 }
-const prepSprintsTxt = n => `${fcPts(Math.round(n * 10) / 10)} sprint${n >= 2 ? 's' : ''}`;
+const prepSprintsTxt = n => `${fcPts(Math.round(n * 10) / 10)} ${isKanban() ? 'semaine' : 'sprint'}${n >= 2 ? 's' : ''}`;
 function prepCard(x) {
   const i = x.i, meta = [x.sp !== null ? sprPt(x.sp) : 'non estimé', x.sprint ? esc(x.sprint) : '', x.rel ? esc(x.rel) : ''].filter(Boolean).join(' · ');
   return `<li class="prep-card" data-item="${esc(i.key)}"><div class="prep-top">${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button>
@@ -76,6 +77,7 @@ function prepColHTML(id, label, hint, m) {
     ${hid > 0 ? `<button class="btn small" data-act="prep-more" data-col="${id}">Voir les ${Math.min(PREP_PAGE, hid)} suivantes</button> <span class="muted">(${hid} de plus)</span>` : ''}</section>`;
 }
 function prepAutoHTML(m) {
+  if (isKanban()) return kbPrepAutoHTML(m);
   const pr = m.pts.ready, un = m.unest ? ` <span class="muted">· ${plural(m.unest, 'ticket prêt non estimé', 'tickets prêts non estimés')}</span>` : '';
   let body;
   if (m.sprints === null) body = `<p id="prep-auto-v"><b>${sprPt(pr)} prêts</b>${un}</p><p class="muted">Vélocité inconnue : l’autonomie en sprints ne peut pas être calculée. Saisissez-la dans <button class="link" data-act="fc-settings">Réglages</button> (prévision de release).</p>`;
@@ -86,11 +88,11 @@ function prepAutoHTML(m) {
   return `<section class="panel" id="prep-auto"><h3>Autonomie du backlog</h3>${body}${alert}</section>`;
 }
 const prepHead = () => ({ title: 'Préparation du backlog',
-  sub: 'Quels tickets sont prêts pour les prochains sprints, lesquels restent à cadrer, à découper ou à affiner. Calculé sur le dernier backlog lu, sans requête Jira.' });
+  sub: `Quels tickets sont prêts pour ${isKanban() ? 'les prochaines semaines' : 'les prochains sprints'}, lesquels restent à cadrer, à découper ou à affiner. Calculé sur le dernier backlog lu, sans requête Jira.` });
 function viewPrep() {
   const m = prepModel();
   if (m.need) return pageNeedJira(prepHead());
   const need = sprintNeed();
   return pageHead(prepHead()) + (need ? `<section class="panel"><div class="hint">${esc(need)}</div></section>` : '') + prepAutoHTML(m)
-    + `<div class="prep-board" id="prep">${PREP_COLS.map(([id, label, hint]) => prepColHTML(id, label, hint, m)).join('')}</div>`;
+    + `<div class="prep-board" id="prep">${PREP_COLS.map(([id, label, hint]) => prepColHTML(id, label, id === 'split' && isKanban() ? 'à découper avant d’être commencé' : hint, m)).join('')}</div>`;
 }

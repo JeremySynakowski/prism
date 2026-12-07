@@ -37,6 +37,9 @@ const DEFAULT_SETTINGS = {
   storymap: { act: null, step: null, levels: null, filter: '', showDone: true, simple: false, folded: [] },   // levels : 2 ou 3 niveaux (null = selon la hiérarchie Jira) ; folded : releases pliées ('' = backlog)
   // Pilotage (onglet Pilotage) : fenêtre des indicateurs de flux en jours (30 à 365), statuts de départ du cycle time (vide : première entrée en cours dans Jira), motif des types « Bug »
   pilotage: { win: 90, minTickets: 5, minSmall: 3, startStatuses: [], bugRe: 'bug|anomalie|défaut|incident' },
+  // Équipe Kanban (kanban.js) : périodes de `weeks` semaines (1, 2, 3, 4 ou 6) à partir du lundi `start` ('' : 2024-01-01, le même sur chaque poste),
+  // limite de travail en cours (0 : aucune)
+  kanban: { weeks: 2, start: '', wip: 0 },
   ai: { enabled: false, provider: 'openrouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free' },
 };
 const DEFAULT_SLICES = () => [{ id: uid(), name: 'MVP', date: '', delivered: '' }, { id: uid(), name: 'Release 2', date: '', delivered: '' }, { id: uid(), name: 'Release 3', date: '', delivered: '' }];
@@ -121,6 +124,18 @@ const monthStart = s => s.slice(0, 8) + '01';
 const addMonths = (s, k) => { let [y, m] = s.split('-').map(Number); m += k; y += Math.floor((m - 1) / 12); m = ((m - 1) % 12 + 12) % 12 + 1; return `${y}-${String(m).padStart(2, '0')}-01`; };
 const monthEnd = s => addDays(addMonths(monthStart(s), 1), -1);
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+
+/* Mode de travail de l'équipe affichée, lu dans Jira à chaque lecture du backlog (jiraMode, jira.js) : S.jmode = { mode, from, at }.
+   Équipe Kanban : ni sprint planning, ni sprint ; des périodes de revue et un débit (kanban.js). Aucun « sprint » à l'écran :
+   les libellés qui changent d'un mode à l'autre sont dans VOC, lus par voc(). Les identifiants internes ne changent pas. */
+const isKanban = () => typeof S !== 'undefined' && !!S && !!S.jmode && S.jmode.mode === 'kanban';
+const VOC = {
+  scrum: { menu: 'Sprint', suivi: 'Suivi du sprint', suiviShort: 'Suivi', review: 'Sprint review', reviewShort: 'Review', next: 'Prochain sprint', cur: 'Sprint en cours',
+    iter: 'sprint', iters: 'sprints', perIter: 'par sprint', vel: 'Vélocité', reviewOf: 'la sprint review du', readyTitle: 'Prochain sprint : est-il prêt ?' },
+  kanban: { menu: 'Flux', suivi: 'Suivi du flux', suiviShort: 'Suivi du flux', review: 'Revue de période', reviewShort: 'Revue', next: 'Prêt à tirer', cur: 'Période en cours',
+    iter: 'période', iters: 'périodes', perIter: 'par semaine', vel: 'Débit', reviewOf: 'la revue de la', readyTitle: 'Prêt à tirer : le haut du backlog est-il prêt ?' },
+};
+const voc = k => VOC[isKanban() ? 'kanban' : 'scrum'][k];
 
 /* Notifications en bas à droite : TOAST_MAX au plus (les succès les plus anciens partent d'abord) ;
    un message identique déjà affiché est relancé (durée, place du plus récent) au lieu d'être répété ;
