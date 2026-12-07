@@ -116,8 +116,9 @@ function seaPlSecs(m) {
     { h: 'Points d’attention', ul: warn },
   ];
 }
-// Indicateurs de Pilotage affichés en review : tous ceux qui ne sont pas masqués, par perspective ; collectifs, jamais par personne
-const seaMets = () => MET_PERSP.map(([k, l]) => ({ k, l, cards: metCards(k) })).filter(g => g.cards.length);
+// Indicateurs de Pilotage affichés en review : ceux des perspectives Prévisibilité, Équipe / flux et Technique / qualité qui ne sont pas masqués (jamais Fonctionnel / valeur) ; collectifs, jamais par personne
+const SEA_PERSP = ['predict', 'team', 'tech'];
+const seaMets = () => MET_PERSP.filter(([k]) => SEA_PERSP.includes(k)).map(([k, l]) => ({ k, l, cards: metCards(k) })).filter(g => g.cards.length);
 const seaMetVal = c => c.res ? String(c.res.value) : c.kind === 'manual' ? 'Aucun relevé' : 'Données insuffisantes';
 function seaMetTarget(c) {
   const st = c.setting, op = c.dir === 'up' ? '≥' : '≤', f = v => c.kind === 'manual' ? metFmtVal(v, c.item.unit) : metFr(v) + metUnit(c);

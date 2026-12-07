@@ -562,7 +562,8 @@ PRÉSENTER LA SÉANCE (Sprint planning et Sprint review)
 - Sprint review, centrée sur le feedback et les indicateurs :
   1 Objectif et démo (objectif, verdict à choisir, tickets terminés
   un par un) ; 2 Indicateurs de Pilotage (cartes en lecture seule,
-  « Données insuffisantes » rendu tel quel, mesures collectives) ;
+  « Données insuffisantes » rendu tel quel, mesures collectives de
+  Prévisibilité, Équipe / flux et Technique / qualité) ;
   3 Retours, à saisir en direct (les mêmes que dans l'onglet) ;
   4 Impact sur les releases et décisions sur les tickets non terminés ;
   5 Clôture.

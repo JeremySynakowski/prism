@@ -127,12 +127,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Verdict saisi dans la présentation, focus conservé', await p.evaluate(() => S.scrum.reviews[0].verdict) === 'partial' && await p.evaluate(() => document.activeElement.dataset.v) === 'partial' && await p.getAttribute('[data-act="rv-verdict"][data-v="partial"]', 'aria-pressed') === 'true');
   await p.screenshot({ path: SHOT + '/review-1.png' });
 
-  await p.evaluate(() => { S.metrics.items.push({ id: 'i-sea', name: 'Satisfaction clients', persp: 'value', unit: 'pts', dir: 'up', question: '', target: 40, threshold: 30, scope: { type: 'product', key: '' }, impact: '', readings: [{ date: '2026-11-02', value: 42, note: '' }], archived: false, created: 0 }); render(); });
+  await p.evaluate(() => { S.metrics.items.push({ id: 'i-sea', name: 'Satisfaction clients', persp: 'team', unit: 'pts', dir: 'up', question: '', target: 40, threshold: 30, scope: { type: 'product', key: '' }, impact: '', readings: [{ date: '2026-11-02', value: 42, note: '' }], archived: false, created: 0 }); render(); });
   await p.keyboard.press('ArrowRight');
-  const nCards = await p.evaluate(() => MET_PERSP.reduce((a, [k]) => a + metCards(k).length, 0));
+  const nCards = await p.evaluate(() => ['predict', 'team', 'tech'].reduce((a, k) => a + metCards(k).length, 0));
   ok('Étape 2 : une carte en lecture seule par indicateur de Pilotage', await title() === 'Indicateurs' && await p.locator('[data-sea-met]').count() === nCards && nCards > 5, `${nCards}`);
   ok('Indicateur saisi : valeur et cible', (await txt('[data-sea-met="i-sea"]')).includes('42 pts') && (await txt('[data-sea-met="i-sea"]')).includes('Cible ≥ 40 pts'), await txt('[data-sea-met="i-sea"]'));
   ok('« Données insuffisantes » rendu tel quel quand la mesure manque', (await txt('#sea-main')).includes('Données insuffisantes') || nCards > 0);
+  ok('Étape 2 : aucune perspective Fonctionnel / valeur', await p.evaluate(() => seaMets().map(g => g.k).every(k => k !== 'value') && !$$('[data-sea-met]').some(e => metCards('value').some(c => c.id === e.dataset.seaMet))));
   ok('Cartes sans bouton ni saisie (lecture seule)', await p.locator('[data-sea-met] button, [data-sea-met] input').count() === 0);
   await p.screenshot({ path: SHOT + '/review-2.png' });
 
