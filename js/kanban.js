@@ -43,13 +43,13 @@ const kbLc = s => s.charAt(0).toLowerCase() + s.slice(1);   // « Période du �
 const kbTicket = n => plural(n, 'ticket');
 
 /* ---- Débit : tickets de travail (stories, bugs, tâches) terminés par semaine, d'après leur date de clôture Jira ----
-   { weeks: [{ start, n }] (semaines complètes, de lundi à dimanche, de la plus ancienne à la plus récente), avg, min, max, now (semaine en cours), total } */
+   { weeks: [{ start, n }] (semaines glissantes de 7 jours finissant aujourd’hui, de la plus ancienne à la plus récente), avg, min, max, now (semaine en cours), total } */
 function kbThroughput(n = KB_THRU_WEEKS, t = todayS()) {
   const cur = kbMonday(t), weeks = [];
-  for (let k = n; k >= 1; k--) weeks.push({ start: addDays(cur, -7 * k), n: 0 });
+  for (let k = n; k >= 1; k--) weeks.push({ start: addDays(t, 1 - 7 * k), n: 0 });   // semaines glissantes de 7 jours finissant aujourd’hui : un ticket terminé cette semaine compte déjà
   let now = 0;
   ordered().filter(i => sprWork(i) && i.cat === 'done' && isDate(i.resolved)).forEach(i => {
-    if (i.resolved >= cur) { if (i.resolved <= t) now++; return; }
+    if (i.resolved >= cur && i.resolved <= t) now++;
     const w = weeks.find(x => i.resolved >= x.start && i.resolved < addDays(x.start, 7)); if (w) w.n++;
   });
   const v = weeks.map(w => w.n), total = v.reduce((a, x) => a + x, 0);
