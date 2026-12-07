@@ -73,6 +73,8 @@ const ACT = {
   'rv-fb-del': a => { rvFbDel(a.dataset.id); if (SEA.kind) { const t = $('#rv-fb-text'); if (t) t.focus(); } },
   'rv-carry': a => rvCarry(a.dataset.key, a.dataset.c),
   'rv-copy': () => rvCopy(),
+  'rv-dec-pick': a => rvDecPick(a.dataset.key),
+  'rv-dec-add': () => rvDecAdd(),
   'rv-validate': () => rvValidate(),
   'rv-reopen': () => rvReopen(),
   'rv-unit': a => rvUnit(a.dataset.u),

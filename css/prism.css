@@ -1142,6 +1142,11 @@ body.home-dragging .hw { cursor: grabbing; }
 .rv-fb-add { margin-top: 8px; flex-wrap: wrap; }
 .rv-fb-add #rv-fb-text { flex: 1 1 260px; }
 .rv-fb-add select { max-width: 200px; }
+#rv-learn { margin-top: 16px; }
+#rv-learn h4 { margin: 12px 0 4px; }
+.rv-dec-add { margin-top: 12px; display: grid; gap: 8px; }
+.rv-dec-add .toolbar { flex-wrap: wrap; align-items: center; }
+.rv-dec-add #rv-dec-metric { max-width: 320px; }
 .chip.rv-k-idea { background: var(--ok-soft); color: var(--ok); }
 .chip.rv-k-prio { background: var(--warn-soft); color: var(--warn); }
 /* Mouvement réduit (réglage du système) : pas de transition ni d'animation décorative ; le sablier (.spinner) tourne toujours, plus lentement */

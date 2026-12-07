@@ -119,6 +119,10 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    confirmation ; 300 décisions au plus). Une décision sur un indicateur
    supprimé est conservée, signalée « Indicateur disparu ». Décisions
    d'équipe : aucun auteur n'est enregistré, rien n'est envoyé à Jira ni à l'IA.
+   Quand la date de réévaluation approche (2 jours ouvrés avant), la liste
+   « À faire » de l'Accueil affiche « Réévaluer la décision sur … » ; noter
+   une nouvelle décision sur le même indicateur la coche. La Sprint review
+   reprend ces décisions dans « Qu'avons-nous appris ? Quelle décision ? ».
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
    insuffisantes » plutôt que d'afficher un chiffre fragile. Ces minimums, la
    fenêtre, les statuts de départ et les noms de « Bug » se règlent dans
@@ -308,7 +312,10 @@ ACCUEIL
   120 jours d'après sa date de clôture dans Jira ; le bouton ouvre la fiche
   sur le bilan), une fiche validée depuis 7 à 45 jours sans ticket Jira lié
   (à créer dans Jira vous-même, avec « Copier pour Jira » : Prism n'en crée
-  aucun). Ces rappels attendent que le backlog ait été lu. Si Jira ne donne aucune date de sprint,
+  aucun), et une décision du journal de Pilotage dont la date de
+  réévaluation arrive (de 2 jours ouvrés avant à 20 après ; cochée quand une
+  nouvelle décision est notée sur le même indicateur ; ce rappel-là
+  n'attend pas Jira). Les autres rappels attendent que le backlog ait été lu. Si Jira ne donne aucune date de sprint,
   une ligne le dit. « Préparer » ouvre l'écran concerné ; « C'est
   fait » ne vaut que pour ce sprint ou cette release ; « Plus tard »
   masque la ligne jusqu'à demain. Quand l'action est faite (séance de planning
@@ -536,6 +543,14 @@ SPRINT REVIEW (menu Sprint)
   type (Idée pour le backlog, Priorité à revoir, Remarque), ajoutez le
   ticket concerné si besoin, puis « Ajouter » (ou Entrée) ; × le
   supprime.
+- Qu'avons-nous appris ? Quelle décision ? : les décisions du journal de
+  Pilotage à réévaluer d'ici la fin du sprint (avec l'évolution de la
+  mesure depuis), les indicateurs hors seuil ou à surveiller, et les
+  décisions notées pendant le sprint. « Noter une décision » choisit
+  l'indicateur ; écrivez la décision (persévérer, pivoter, arrêter…), une
+  date de réévaluation si besoin, puis « Noter la décision » : elle
+  rejoint le journal de Pilotage et le compte rendu. Séance validée, le
+  bloc reste lisible ; notez alors vos décisions dans Pilotage.
 - Releases : voyant et date probable de chaque release de la prévision
   de release (onglet Releases), recalculés avec ce qui vient d'être
   terminé.

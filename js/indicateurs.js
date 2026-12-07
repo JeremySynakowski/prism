@@ -276,16 +276,36 @@ function metDecCardHTML(c) {
   return `${lastHTML}<div class="met-dec"><button type="button" class="link" data-act="met-dec-new" data-key="${k}" aria-haspopup="true">Noter une décision</button></div>${form}`;
 }
 function metDecOpen(key) { MET_UI.dec = key; MET_UI.edit = null; MET_UI.read = null; render(); const t = document.getElementById('md-t-' + key); if (t) t.focus(); }
-function metDecSave(key) {
-  const live = metDecLive(key); if (!live) return;
-  const text = String(document.getElementById('md-t-' + key).value).trim(), review = String(document.getElementById('md-r-' + key).value).trim();
-  if (!text) return toast('Écrivez la décision prise avant d’enregistrer', 'err');
-  if (text.length > MET_DEC_TEXT) return toast(`La décision est trop longue (${MET_DEC_TEXT.toLocaleString('fr-FR')} caractères au plus)`, 'err');
-  if (review && (!isDate(review) || review < todayS())) return toast('Date de réévaluation invalide ou passée : choisissez un jour à partir d’aujourd’hui', 'err');
-  if (S.metrics.decisions.length >= MET_DEC_MAX) return toast(`Limite de ${MET_DEC_MAX} décisions atteinte : supprimez d’anciennes décisions du journal (onglet Outils)`, 'err');
+// Ajoute une décision sur la mesure `key` (identifiant calculé ou « item:<id> ») ; rend '' si elle est notée, sinon le message du refus.
+// Partagé par la carte de Pilotage et le bloc « Qu'avons-nous appris ? » de la Sprint review.
+function metDecAdd(key, text, review) {
+  const live = metDecLive(key); if (!live) return 'Choisissez un indicateur';
+  text = String(text || '').trim(); review = String(review || '').trim();
+  if (!text) return 'Écrivez la décision prise avant d’enregistrer';
+  if (text.length > MET_DEC_TEXT) return `La décision est trop longue (${MET_DEC_TEXT.toLocaleString('fr-FR')} caractères au plus)`;
+  if (review && (!isDate(review) || review < todayS())) return 'Date de réévaluation invalide ou passée : choisissez un jour à partir d’aujourd’hui';
+  if (S.metrics.decisions.length >= MET_DEC_MAX) return `Limite de ${MET_DEC_MAX} décisions atteinte : supprimez d’anciennes décisions du journal (onglet Outils)`;
   const n = live.card.num;
   S.metrics.decisions.unshift({ id: uid(), metric: key, text, date: todayS(), value: typeof n === 'number' && isFinite(n) ? n : null, review });
+  return '';
+}
+function metDecSave(key) {
+  if (!metDecLive(key)) return;
+  const err = metDecAdd(key, document.getElementById('md-t-' + key).value, document.getElementById('md-r-' + key).value);
+  if (err) return toast(err, 'err');
   MET_UI.dec = null; save(); render(); toast('Décision notée', 'ok');
+}
+// Décision qui a pris la suite de d : une décision plus récente sur la même mesure (date postérieure, ou même jour et notée
+// après : les décisions sont ajoutées en tête). Sert de preuve de la réévaluation (rappel « À faire », Sprint review).
+function metDecNext(d) {
+  const l = S.metrics.decisions, i = l.indexOf(d);
+  return l.filter((x, j) => x !== d && x.metric === d.metric && (x.date > d.date || (x.date === d.date && j < i)))
+    .sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+}
+// Segment de Pilotage où voir la mesure (sa perspective) ; indicateur disparu : le journal, dans Outils
+function metDecSeg(key) {
+  const p = key.startsWith('item:') ? (metItem(key.slice(5)) || {}).persp : (MET_CALC.find(x => x.id === key) || {}).persp;
+  return p || 'tools';
 }
 async function metDecDel(id) {
   const d = S.metrics.decisions.find(x => x.id === id); if (!d) return;
