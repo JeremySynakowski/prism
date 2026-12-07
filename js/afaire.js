@@ -9,7 +9,7 @@
    Personnelle : enregistrée sous « main », synchronisée entre postes et dans les sauvegardes ; jamais envoyée à Jira
    ni à l'IA.
    Rappels automatiques : jamais stockés, recalculés à chaque affichage par TD_RULES (sprint planning, sprint review,
-   refinement, releases) à partir des tickets lus et de ce que le PO a saisi (sprintReport, plOf, rvOf, relRows…), avec des
+   refinement, releases, Discovery, décisions du Pilotage) à partir des tickets lus et de ce que le PO a saisi (sprintReport, plOf, rvOf, relRows…), avec des
    délais fixes. S.todo.auto ne garde que les décisions du PO sur une occurrence précise : 'règle|occurrence' → { done }
    (« C'est fait ») ou { until } (« Plus tard », jusqu'à cette date) ; une occurrence suivante (autre sprint) revient donc
    toute seule. Un rappel dont l'action est constatée dans les données reste affiché, barré, avec sa preuve, tant que
@@ -40,6 +40,8 @@ function tdOpen() {
 const TD_PLAN_BEFORE = 2, TD_PLAN_AFTER = 1, TD_REVIEW_BEFORE = 1, TD_REVIEW_AFTER = 5, TD_REFINE_DAYS = 7, TD_REL_DAYS = 30;
 // Discovery : fenêtres en jours écoulés (bornes comprises)
 const TD_HLATE = [1, 30], TD_BILAN = [14, 120], TD_VALID = [7, 45];
+// Pilotage : réévaluer une décision, de 2 jours ouvrés avant la date de réévaluation à 20 jours ouvrés après
+const TD_DEC_BEFORE = 2, TD_DEC_AFTER = 20;
 const tdDays = (d, t) => workDays(t, d);   // jours ouvrés de t à d (négatif : d est passée) ; tous les délais des rappels sont en jours ouvrés
 // Date pivot J : début du prochain sprint ; les sprints à venir n'en ont souvent pas dans Jira, alors la fin du sprint en cours
 function tdPivot(r) {
@@ -127,6 +129,16 @@ const TD_RULES = [
       .filter(x => tdIn(x.d, c.t, TD_VALID)).map(x => Object.assign(x, { done: !!x.f.jiraKey })).sort((a, b) => a.done - b.done || a.d.localeCompare(b.d))[0];
     return l ? tdRem('valid', `${l.f.id}|${l.d}`, { text: `Fiche « ${tdName(l.f)} » validée le ${tdShort(l.d)} : créer le ticket dans Jira, puis le lier`,
       sub: 'Le bouton « Copier pour Jira » prépare la description', done: l.done ? `Ticket lié : ${l.f.jiraKey}` : '', go: tdGo('td-disc', 'Ouvrir', { id: l.f.id, part: 'delivery' }) }) : null; } },
+  // R13 : Pilotage, décision du journal dont la date de réévaluation arrive ; cochée quand une nouvelle décision est notée sur la même mesure.
+  // free : ne dépend pas du backlog lu (un indicateur saisi vit sans Jira). Clé d'occurrence = mesure + échéance.
+  { id: 'met-review', free: true, test: c => {
+    const l = S.metrics.decisions.filter(d => isDate(d.review) && tdDays(d.review, c.t) <= TD_DEC_BEFORE && -tdDays(d.review, c.t) <= TD_DEC_AFTER)
+      .map(d => ({ d, n: metDecNext(d) })).sort((a, b) => !!a.n - !!b.n || a.d.review.localeCompare(b.d.review))[0];
+    if (!l) return null;
+    const d = l.d, live = metDecLive(d.metric), name = short(live ? live.label : 'Indicateur disparu', 60);
+    return tdRem('met-review', `${d.metric}|${d.review}`, { text: `Réévaluer la décision sur « ${name} »`, due: d.review,
+      sub: `Décision du ${tdShort(d.date)} : ${short(d.text, 80)}`, done: l.n ? `Nouvelle décision le ${tdShort(l.n.date)}` : '',
+      go: tdGo('home-met', 'Réévaluer', { persp: metDecSeg(d.metric) }) }); } },
 ];
 // Date d (AAAA-MM-JJ) dont le nombre de jours écoulés est dans la fenêtre [min, max]
 const tdIn = (d, t, w) => isDate(d) && -tdDays(d, t) >= w[0] && -tdDays(d, t) <= w[1];
@@ -144,14 +156,14 @@ function tdRelRule(c, light, text, sub) {
 }
 // Rappels du jour, après les décisions du PO : { open, done } (done : cochés tout seuls, ou par « C'est fait » aujourd'hui)
 function tdAutos(t, r) {
-  const out = { open: [], done: [] };
-  if (!S.order.length) return out;
+  const out = { open: [], done: [] }, jira = S.order.length > 0;
   let rels = null;
-  const c = { t, r: r || sprintReport(), rels: () => rels || (rels = relRows(fcVelocity(), t)) };
+  const c = { t, r: jira ? r || sprintReport() : { need: 'jira' }, rels: () => rels || (rels = relRows(fcVelocity(), t)) };
   if (c.r.need) c.r = { need: c.r.need, future: [], active: [] };
   c.J = c.r.need ? '' : tdPivot(c.r);
   TD_RULES.forEach(rule => {
-    if (c.r.need && !rule.id.startsWith('rel-')) return;
+    // Sans backlog lu, seules les règles « free » parlent ; sans sprints lisibles, s'y ajoutent les releases
+    if (!rule.free && (!jira || (c.r.need && !rule.id.startsWith('rel-')))) return;
     let x = null;
     try { x = rule.test(c); } catch (e) { console.error('Rappel « ' + rule.id + ' » : ' + e.message); }
     if (!x) return;

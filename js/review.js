@@ -9,7 +9,7 @@
    Prism (S.scrum.reviews, voir scrumClean dans stockage.js) : rien n'est écrit dans Jira. « Valider la séance » les fige
    (rvLocked) jusqu'à « Rouvrir la séance… » ; les chiffres restent calculés en direct depuis Jira.
    ===================================================================== */
-const RV = { sel: null, unit: '' };   // sprint affiché ; unité du burndown ('pts', 'tickets', '' : points s'il y en a)
+const RV = { sel: null, unit: '', dec: '' };   // sprint affiché ; unité du burndown ('pts', 'tickets', '' : points s'il y en a) ; mesure choisie pour noter une décision
 const RV_VERDICT = [['met', 'Atteint'], ['partial', 'En partie'], ['missed', 'Non atteint']];
 const RV_KINDS = [['idea', 'Idée pour le backlog'], ['prio', 'Priorité à revoir'], ['note', 'Remarque']];
 const rvKind = k => (RV_KINDS.find(x => x[0] === k) || RV_KINDS[2])[1];
@@ -117,6 +117,7 @@ function rvExport(m) {
     ['Terminés', ...m.done.map(i => '- ' + line(i))],
     m.open.length ? ['Non terminés', ...carryModel(m.open).map(x => `- ${line(x.i)}${x.n ? ` · reporté ${x.n} fois` : ''}${rvDec(m, x.i) ? ` · décision : ${carryLabel(rvDec(m, x.i)).toLowerCase()}` : ''}`)] : [],
     (r.feedback || []).length ? ['Retours des parties prenantes', ...r.feedback.map(f => `- ${rvKind(f.kind)} : ${f.text}${f.key ? ` (${f.key})` : ''}`)] : [],
+    ['Ce que nous avons appris, nos décisions', ...rvLearnLines(s).map(x => '- ' + x)],
     rels.length ? ['Releases', ...rels.map(x => '- ' + x)] : [],
   ].filter(p => p.length > 1);
   const text = parts.map(p => p.join('\n')).join('\n\n');
@@ -145,6 +146,64 @@ function rvRelHTML() {
     <p>${goBtn('Releases', 'data-act="goto" data-tab="releases"', 'small')}</p>`;
 }
 
+/* ---- Qu'avons-nous appris ? Quelle décision ? (journal des décisions du Pilotage, indicateurs.js) ----
+   Calculé à chaque rendu, rien n'est stocké dans la review : décisions dont la réévaluation tombe d'ici la fin du sprint
+   (sans décision plus récente sur la même mesure, metDecNext), indicateurs hors seuil ou à surveiller (metCards, metState),
+   décisions notées pendant le sprint (jusqu'à 5 jours ouvrés après sa fin, le temps de tenir la review). Une décision notée
+   ici va dans S.metrics.decisions (metDecAdd), comme depuis Pilotage ; jamais d'envoi à Jira ni à l'IA. */
+const RV_LEARN_AFTER = 5;
+function rvLearnModel(s, t = todayS()) {
+  const lim = isDate(s.end) && s.end > t ? s.end : t, hi = isDate(s.end) ? addWorkDays(s.end, RV_LEARN_AFTER) : t;
+  const due = S.metrics.decisions.filter(d => isDate(d.review) && d.review <= lim && !metDecNext(d)).sort((a, b) => a.review.localeCompare(b.review));
+  const keys = new Set(due.map(d => d.metric));
+  const alerts = MET_PERSP.flatMap(([p]) => metCards(p)).filter(c => (c.state === 'bad' || c.state === 'warn') && !keys.has(metDecKey(c)))
+    .sort((a, b) => (a.state === 'bad' ? 0 : 1) - (b.state === 'bad' ? 0 : 1));
+  const noted = S.metrics.decisions.filter(d => (!isDate(s.start) || d.date >= s.start) && d.date <= hi).sort((a, b) => b.date.localeCompare(a.date));
+  return { due, alerts, noted };
+}
+const rvDecName = key => { const l = metDecLive(key); return l ? l.label : 'Indicateur disparu'; };
+const rvDecBtn = (key, name, lock) => lock ? '' : ` <button type="button" class="btn small" data-act="rv-dec-pick" data-key="${esc(key)}" aria-label="${esc('Noter une décision : ' + name)}">Noter une décision</button>`;
+function rvLearnHTML(m) {
+  const lock = rvLocked(m.rev), L = rvLearnModel(m.s);
+  const due = L.due.map(d => { const live = metDecLive(d.metric), name = live ? live.label : 'Indicateur disparu';
+    return `<li data-dec="${esc(d.id)}"><b>${esc(name)}</b> <span class="muted">· réévaluation prévue le ${esc(frDate(d.review))}</span>${rvDecBtn(d.metric, name, lock)}
+      <br>Décision du ${esc(frDate(d.date))} : ${esc(d.text)}<br><span class="muted">${esc(metDecEvo(d, live))}</span></li>`; }).join('');
+  const alerts = L.alerts.map(c => `<li data-met="${esc(metDecKey(c))}"><span class="met-chip ${c.state}">${esc(MET_STATE[c.state])}</span> <b>${esc(c.label)}</b>
+      <span class="muted">· ${esc(c.res ? c.res.value : '')}</span>${rvDecBtn(metDecKey(c), c.label, lock)}${c.question ? `<br><span class="muted">${esc(c.question)}</span>` : ''}</li>`).join('');
+  const noted = L.noted.map(d => `<li data-dec="${esc(d.id)}">${esc(frDate(d.date))} · <b>${esc(rvDecName(d.metric))}</b> : ${esc(d.text)}${d.review ? ` <span class="muted">· réévaluation le ${esc(frDate(d.review))}</span>` : ''}</li>`).join('');
+  const sub = (id, h, list) => list ? `<h4>${h}</h4><ul class="home-list" id="${id}">${list}</ul>` : '';
+  const body = sub('rv-learn-due', 'Décisions à réévaluer', due) + sub('rv-learn-alerts', 'Indicateurs hors cible', alerts) + sub('rv-learn-noted', 'Décisions notées pendant le sprint', noted);
+  const empty = body ? '' : '<p class="muted">Aucune décision à réévaluer ni indicateur hors cible. Fixez une cible et un seuil aux indicateurs dans Pilotage pour qu’ils parlent ici.</p>';
+  if (lock) return body + empty;
+  const groups = oppMetGroups(), cur = RV.dec;
+  const opts = `<option value="">Indicateur…</option>${groups.map(g => `<optgroup label="${esc(g.label)}">${g.items.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}`;
+  return `${body}${empty}<div class="rv-dec-add" role="group" aria-label="Noter une décision">
+    <div class="toolbar"><select class="f-input" id="rv-dec-metric" aria-label="Indicateur concerné">${opts}</select>
+      <label class="muted" for="rv-dec-review">Réévaluer le</label><input type="date" class="f-input" id="rv-dec-review" min="${todayS()}" style="max-width:170px"></div>
+    <textarea class="f-input" id="rv-dec-text" rows="2" maxlength="${MET_DEC_TEXT}" aria-label="Décision prise" placeholder="Ce que nous avons appris et ce que nous décidons, ex. Persévérer : l’adoption progresse, on mesure à nouveau dans un mois"></textarea>
+    <p><button type="button" class="btn" data-act="rv-dec-add">Noter la décision</button> <span class="muted">Elle rejoint le journal des décisions de Pilotage.</span></p></div>`;
+}
+function rvDecPick(key) {
+  const s = rvCur(); if (!s) return;
+  if (rvLocked(rvOf(s.name))) return rvFrozen();
+  RV.dec = key; render();
+  const t = $('#rv-dec-text'); if (t) t.focus();
+}
+function rvDecAdd() {
+  const s = rvCur(); if (!s) return;
+  if (rvLocked(rvOf(s.name))) return rvFrozen();
+  const key = $('#rv-dec-metric').value, err = metDecAdd(key, $('#rv-dec-text').value, $('#rv-dec-review').value);
+  if (err) { toast(err, 'err'); const f = key ? $('#rv-dec-text') : $('#rv-dec-metric'); if (f) f.focus(); return; }
+  RV.dec = ''; save(); render(); toast('Décision notée dans le journal de Pilotage', 'ok');
+  const f = $('#rv-dec-metric'); if (f) f.focus();
+}
+// Lignes du compte rendu : décisions notées pendant le sprint, puis celles qui restent à réévaluer
+function rvLearnLines(s) {
+  const L = rvLearnModel(s);
+  return [...L.noted.map(d => `${rvDecName(d.metric)} : ${d.text}${d.review ? ` (réévaluation le ${frDate(d.review)})` : ''}`),
+    ...L.due.filter(d => !L.noted.includes(d)).map(d => `${rvDecName(d.metric)} : à réévaluer (décision du ${frDate(d.date)} : ${d.text})`)];
+}
+
 /* ---- Aide « Comment ça marche ? » (fenêtre à sommaire helpModal, discovery.js) ---- */
 const RV_HELP_BTN = '<button class="btn small disc-help-btn" data-act="rv-help" title="Le rôle du PO, les chiffres, la démonstration, les retours, les releases, la validation de la séance">Comment ça marche ?</button>';
 const RV_HELP = () => [
@@ -158,6 +217,8 @@ const RV_HELP = () => [
     <p>Limites : un ticket compte comme terminé à sa <b>dernière</b> date de clôture (un ticket rouvert ensuite n’est pas compté) ; Jira ne donne pas la date d’ajout au sprint, les ajouts sont donc comptés dès le jour qui suit l’engagement. Sans engagement figé, le graphique part des tickets du sprint dans Jira, sans distinguer les ajouts.</p>`],
   ['demo', 'La démonstration', `<p>Les tickets terminés sont regroupés par ${esc(lvl1Label())} (ou Epic) : présentez la valeur livrée par thème plutôt que ticket par ticket. Les tickets non terminés retournent au backlog : dites-le, sans les montrer.</p>`],
   ['retours', 'Les retours', `<p>Notez les retours au fil de la réunion : <b>idée pour le backlog</b>, <b>priorité à revoir</b>, ou simple <b>remarque</b>, avec le ticket concerné s’il y en a un. Ils restent dans Prism : créez ou réordonnez ensuite les tickets dans Jira.</p>`],
+  ['decider', 'Qu’avons-nous appris ? Quelle décision ?', `<p>Ce bloc relie la review au <b>journal des décisions</b> de Pilotage : les décisions dont la date de réévaluation arrive d’ici la fin du sprint, les indicateurs <b>hors seuil</b> ou <b>à surveiller</b>, et les décisions notées pendant le sprint.</p>
+    <p>« Noter une décision » (persévérer, pivoter, arrêter…) l’ajoute au journal avec la valeur de la mesure ce jour-là ; une nouvelle décision sur la même mesure vaut réévaluation de la précédente. Rien n’est écrit dans Jira. Séance validée, le bloc reste lisible : notez alors vos décisions dans Pilotage.</p>`],
   ['releases', 'Les releases', `<p>La prévision de release (onglet Roadmap) est recalculée avec ce qui vient d’être terminé : voyant et date probable de chaque release, à partager pour décider de la suite.</p>
     <p>Rien n’est écrit dans Jira. « Copier le compte rendu » donne un texte à envoyer après la réunion.</p>`],
   ['valider', 'Valider la séance', `<p>À la fin de la réunion, <b>« Valider la séance »</b> fige ce que vous avez saisi : le <b>verdict</b> (obligatoire : choisissez d’abord si l’objectif est atteint), les <b>notes</b> et les <b>retours</b> (facultatifs). Une confirmation résume ce qui sera figé. Les chiffres (terminés, non terminés, releases) restent calculés en direct depuis Jira.</p>
@@ -250,5 +311,6 @@ function viewReview() {
     <section class="panel" id="rv-open"><h3>Non terminés : que faire ? <span class="muted">(${m.open.length + m.later.length})</span></h3>${rvOpenHTML(m)}</section>
     <section class="panel" id="rv-feedback"><h3>Retours des parties prenantes</h3>${rvFbHTML(m)}</section>
     <section class="panel" id="rv-rel"><h3>Releases</h3>${rvRelHTML()}</section>
-  </div>`;
+  </div>
+  <section class="panel" id="rv-learn"><h3>Qu’avons-nous appris ? Quelle décision ?</h3>${rvLearnHTML(m)}</section>`;
 }

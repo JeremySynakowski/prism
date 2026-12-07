@@ -137,6 +137,7 @@ function seaRvSecs(m) {
       ul: m.done.map(line) },
     { h: 'Indicateurs de Pilotage', table: { head: ['Indicateur', 'Valeur', 'État', 'Cible et seuil'], rows: mets, tones: seaMets().flatMap(g => g.cards.map(c => c.state || '')) } },
     { h: 'Retours des parties prenantes', ul: (r.feedback || []).map(f => `${rvKind(f.kind)} : ${f.text}${f.key ? ` (${f.key})` : ''}`) },
+    { h: 'Ce que nous avons appris, nos décisions', ul: rvLearnLines(s) },
     { h: 'Impact sur les releases', ul: rels, tones: rvRels().map(x => x.light === 'late' ? 'bad' : '') },
     { h: 'Non terminés', ul: open },
   ];
