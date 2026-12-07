@@ -64,11 +64,13 @@ function seaDemo(i) {
 }
 
 /* ---- Document de fin de séance : sections neutres { h, p: [texte], ul: [texte], table: { head, rows } }, rendues en texte et en HTML ---- */
+// Ton (ok, warn, bad) du k-ième élément d'une liste ou d'un tableau : jamais la couleur seule, le texte dit déjà l'état
+const seaTone = (tones, k) => (tones && ['ok', 'warn', 'bad'].includes(tones[k])) ? tones[k] : '';
 function seaRender(title, secs) {
   secs = secs.filter(x => (x.p && x.p.length) || (x.ul && x.ul.length) || (x.table && x.table.rows.length));
   const text = [title, ...secs.map(x => [x.h, ...(x.p || []), ...(x.ul || []).map(t => '- ' + t), ...(x.table ? x.table.rows.map(r => '- ' + r.join(' · ')) : [])].join('\n'))].join('\n\n');
-  const html = secs.map(x => `<section class="sea-sec"><h3>${esc(x.h)}</h3>${(x.p || []).map(t => `<p>${esc(t)}</p>`).join('')}${x.ul && x.ul.length ? `<ul>${x.ul.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${x.table && x.table.rows.length
-    ? `<div class="tablewrap"><table class="grid"><thead><tr>${x.table.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${x.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</section>`).join('');
+  const html = secs.map(x => `<section class="sea-sec"><h3>${esc(x.h)}</h3>${(x.p || []).map(t => `<p>${esc(t)}</p>`).join('')}${x.ul && x.ul.length ? `<ul>${x.ul.map((t, k) => `<li${seaTone(x.tones, k) ? ` class="sea-t-${seaTone(x.tones, k)}"` : ''}>${esc(t)}</li>`).join('')}</ul>` : ''}${x.table && x.table.rows.length
+    ? `<div class="tablewrap"><table class="grid"><thead><tr>${x.table.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${x.table.rows.map((r, k) => { const tn = seaTone(x.table.tones, k); return `<tr>${r.map((c, j) => `<td${tn && j === 1 ? ` class="sea-t-${tn}"` : ''}>${tn && j === 2 && c ? `<span class="met-chip ${tn}">${esc(c)}</span>` : esc(c)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></div>` : ''}</section>`).join('');
   return { title, text, html };
 }
 const seaDates = s => s.start || s.end ? ` (${s.start ? frDate(s.start) : '?'} au ${s.end ? frDate(s.end) : '?'})` : '';
@@ -133,9 +135,9 @@ function seaRvSecs(m) {
     { h: 'Objectif et verdict', p: [`Objectif : ${m.goal || 'non défini'}${v ? ` · ${v}` : ' · verdict non saisi'}`, ...(String(r.note || '').trim() ? [String(r.note).trim()] : [])] },
     { h: 'Terminés', p: [`${plural(m.done.length, 'ticket')} terminé${m.done.length > 1 ? 's' : ''} sur ${m.items.length}, ${sprPt(m.pts)}${m.com ? ` · engagement : ${m.comDone} / ${plural(m.com.items.length, 'ticket')}, ${sprPt(m.comPts)}` : ''}`],
       ul: m.done.map(line) },
-    { h: 'Indicateurs de Pilotage', table: { head: ['Indicateur', 'Valeur', 'État', 'Cible et seuil'], rows: mets } },
+    { h: 'Indicateurs de Pilotage', table: { head: ['Indicateur', 'Valeur', 'État', 'Cible et seuil'], rows: mets, tones: seaMets().flatMap(g => g.cards.map(c => c.state || '')) } },
     { h: 'Retours des parties prenantes', ul: (r.feedback || []).map(f => `${rvKind(f.kind)} : ${f.text}${f.key ? ` (${f.key})` : ''}`) },
-    { h: 'Impact sur les releases', ul: rels },
+    { h: 'Impact sur les releases', ul: rels, tones: rvRels().map(x => x.light === 'late' ? 'bad' : '') },
     { h: 'Non terminés', ul: open },
   ];
 }

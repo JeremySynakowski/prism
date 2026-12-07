@@ -1501,3 +1501,5 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .fr-stories { list-style: none; margin: 4px 0 2px 14px; padding: 0 0 0 12px; border-left: 2px solid var(--line); }
 .fr-stories li { padding: 1px 0; }
 .fr-step.miss .fr-v { color: var(--muted); font-style: italic; }
+.sea-doc .sea-t-ok, .sea-doc .sea-t-warn, .sea-doc .sea-t-bad, .sea-sec .sea-t-ok, .sea-sec .sea-t-warn, .sea-sec .sea-t-bad { font-weight: 600; }
+.sea-t-ok { color: var(--ok); } .sea-t-warn { color: var(--warn); } .sea-t-bad { color: var(--danger); }

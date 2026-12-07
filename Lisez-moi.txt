@@ -574,6 +574,9 @@ PRÉSENTER LA SÉANCE (Sprint planning et Sprint review)
   le résumé » (texte à coller), « Exporter en HTML » (page autonome),
   « Imprimer / PDF » (le navigateur ouvre la page dans un nouvel onglet
   et quitte le plein écran : « Présenter » reprend à la clôture).
+  Dans le document de review, l'état de chaque indicateur est en vert
+  (dans la cible), orange (à surveiller) ou rouge (hors seuil), et les
+  releases en retard sont en rouge ; l'état reste écrit en toutes lettres.
   « Valider la séance… » reste l'action de l'onglet, avec ses
   confirmations. Rien n'est écrit dans Jira par la présentation.
 

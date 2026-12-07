@@ -166,6 +166,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.screenshot({ path: SHOT + '/review-4.png' });
   await p.keyboard.press('ArrowRight');
   const doc2 = await txt('#sea-doc');
+  ok('Clôture : l’indicateur dans la cible porte une pastille verte (état écrit en toutes lettres)', await p.locator('#sea-doc tr:has-text("Satisfaction clients") .met-chip.ok').count() === 1 && (await txt('#sea-doc tr:has-text("Satisfaction clients")')).includes('Dans la cible'));
+  const tones = await p.evaluate(() => { const d = seaRender('T', [{ h: 'I', table: { head: ['a', 'b', 'c', 'd'], rows: [['x', '1', 'Hors seuil', ''], ['y', '2', 'À surveiller', ''], ['z', '3', 'Dans la cible', '']], tones: ['bad', 'warn', 'ok'] } }, { h: 'R', ul: ['A : En retard', 'B : Dans les temps'], tones: ['bad', ''] }]); return d.html; });
+  ok('Clôture : rouge hors seuil, orange à surveiller, vert dans la cible ; release en retard en rouge, les autres sans couleur', /met-chip bad">Hors seuil/.test(tones) && /met-chip warn">À surveiller/.test(tones) && /met-chip ok">Dans la cible/.test(tones) && /<li class="sea-t-bad">A : En retard<\/li><li>B : Dans les temps<\/li>/.test(tones), tones);
   ok('Clôture : verdict, terminés, indicateurs, retours, impact releases, non terminés', ['Objectif et verdict', 'En partie', 'Terminés', 'PAY-100', 'Indicateurs de Pilotage', 'Satisfaction clients', 'Retours des parties prenantes', 'Idée pour le backlog', 'Impact sur les releases', 'Non terminés', 'décision : remettre au backlog'].every(x => doc2.includes(x)), doc2.slice(0, 500));
   ok('Document : retour échappé', doc2.includes('<script>') && await p.locator('#sea-doc script').count() === 0);
   await p.click('[data-act="sea-copy"]');
