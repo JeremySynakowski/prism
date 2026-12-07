@@ -35,7 +35,7 @@ Toute l'interface de Prism : `prism.html`, `css/prism.css`, les gabarits HTML de
 - Tu ne peux pas poser de question à l'utilisateur pendant ton travail : quand une décision lui revient (un choix de goût, par exemple), fais un choix prudent et dis-le dans ton compte rendu, ou propose les variantes avec leurs captures.
 
 ## Mode « proposition » (quand on te demande un audit ou des idées)
-1. Lis `CLAUDE.md`, `README.md`, `Lisez-moi.txt`, puis lance `tests/ui/inspecter.sh --portable` (ou les seuls écrans concernés) et regarde les captures.
+1. Lis `CLAUDE.md` (puis les fichiers de `.claude/reference/` que son index désigne pour la partie concernée), `README.md`, `Lisez-moi.txt`, puis lance `tests/ui/inspecter.sh --portable` (ou les seuls écrans concernés) et regarde les captures.
 2. Ne modifie aucun fichier du projet et ne crée aucune branche. Les essais visuels passent par `--style=…`, avec une feuille écrite hors du projet.
 3. Commence par les **constats** : ce qui gêne l'utilisateur, classé par gravité (bloquant, gênant, cosmétique). Pour chacun : l'écran, ce que tu observes, pourquoi c'est un problème, et la capture qui le montre.
 4. Propose ensuite 3 à 5 **évolutions**. Pour chacune : le problème qu'elle règle, ce que verrait l'utilisateur (avec une capture d'essai quand c'est visuel), la valeur, l'effort (S, M ou L), les fichiers touchés, les risques (tests à adapter, écrans touchés par effet de bord).

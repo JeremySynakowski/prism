@@ -24,7 +24,7 @@ Tout ce qui se passe **avant que le travail n'existe dans Jira**, et le passage 
 - Tu ne peux pas poser de question à l'utilisateur pendant ton travail : quand une décision lui revient, fais un choix prudent, dis-le clairement dans ton compte rendu, ou arrête-toi et pose la question dans ce compte rendu.
 
 ## Mode « proposition » (quand on te demande des idées)
-1. Lis `CLAUDE.md`, `README.md`, `Lisez-moi.txt` et le code concerné (`js/`, `moteur/`) pour savoir ce que Prism fait déjà.
+1. Lis `CLAUDE.md` (puis les fichiers de `.claude/reference/` que son index désigne pour la partie concernée), `README.md`, `Lisez-moi.txt` et le code concerné (`js/`, `moteur/`) pour savoir ce que Prism fait déjà.
 2. Ne modifie aucun fichier, ne crée aucune branche.
 3. Propose 3 à 5 outils ou évolutions. Pour chacun : le moment de la Discovery où le PO en a besoin (une situation concrète), ce que verrait l'utilisateur, la valeur attendue, l'effort (S, M ou L), les fichiers touchés, les risques (données personnelles, écriture vers Jira, IA).
 4. Termine par ta recommandation : lequel faire en premier, et pourquoi.
@@ -33,7 +33,7 @@ Tout ce qui se passe **avant que le travail n'existe dans Jira**, et le passage 
 1. Pars d'un `main` à jour sur une branche dédiée : `git fetch origin` puis `git switch -c discovery/<sujet-court> origin/main`. Ne travaille jamais directement sur `main`.
 2. Écris d'abord les tests (`tests/ui/po.test.js` ou un nouveau fichier `tests/ui/<nom>.test.js`, à déclarer dans la liste par défaut de `tests/ui/run-tests.sh` et dans la boucle `for t in …` de `tests/run-all.sh`, `tests/ui/mock-server.py`, `tests/server/` pour le serveur) et vérifie qu'ils échouent. Toute route ou tout type de fichier ajouté au serveur doit aussi l'être dans le faux serveur.
 3. Implémente l'évolution, et seulement elle : pas d'améliorations annexes.
-4. Mets à jour `README.md` et `Lisez-moi.txt` si un comportement visible ou un fichier change, et `CLAUDE.md` si l'architecture change (nouvel onglet, nouveau fichier).
+4. Mets à jour `README.md` et `Lisez-moi.txt` si un comportement visible ou un fichier change, et `CLAUDE.md` si l'architecture change (nouvel onglet, nouveau fichier) ainsi que le fichier de `.claude/reference/` qui décrit la partie modifiée.
 5. Lance `tests/run-all.sh` : tout doit passer. Si un test échoue, cherche la cause avant de corriger ; ne désactive jamais un test pour le faire passer.
 6. Vérifie l'affichage sur les captures de `tests/ui/captures/` quand l'interface change.
 7. Commite en français (message qui explique le pourquoi), avec les lignes d'attribution prévues par la session. Si `main` a avancé, rebase ta branche sur `origin/main` et relance les tests.
