@@ -690,7 +690,7 @@ function forecastHTML() {
       ${lg('ready', 'toutes ses Epics / Features sont terminées : « Clôturer » pour saisir sa date de livraison')}
       ${lg('done', 'release clôturée (« Livrée le … ») ; fond vert : Epic / Feature terminée, rattachement figé')}
     </ul></details>
-    <p class="muted fc-note">* Des tickets ouverts n’ont pas de story points : ils ne sont pas comptés, la date est donc trop optimiste.</p>
+    ${kb ? '' : '<p class="muted fc-note">* Des tickets ouverts n’ont pas de story points : ils ne sont pas comptés, la date est donc trop optimiste.</p>'}
     <div class="hint fc-vel">${fcVelHTML(v)}</div>
     <details class="fc-origin muted"><summary>Comment c’est calculé ?</summary>
       <ul>
