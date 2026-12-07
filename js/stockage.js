@@ -43,6 +43,7 @@ const DB = {
     S.discovery : fiches de cadrage de l'onglet Discovery (avant Jira)
     S.refinement : séances de refinement (ordre du jour par clé Jira) et Example Mapping par clé de Story (refinement.js)
     S.interviews : synthèses d'entretien sous pseudonyme, rattachées aux fiches de cadrage (entretiens.js)
+    S.opp : plans d'exploration { plans: [{ id, outcome: { text, metric }, nodes: [{ id, kind: 'opp' | 'idea', parent, text, interviews, fiches, order, created }] }] } (opportunites.js ; ancienne forme { outcome, nodes } reprise comme premier plan) ; forme contrôlée par oppClean
     S.invClosed : découpages INVEST terminés et figés, historisés par Feature (invest-termine.js) ; forme contrôlée par ivcClean
     S.scrum : événements de sprint menés par le PO ; plans : préparation du sprint planning par nom de sprint (planning.js) ;
               reviews : sprint review par nom de sprint (review.js)
@@ -53,7 +54,7 @@ const DB = {
 let S;
 let jiraDirty = true;
 function emptyState() {
-  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], invClosed: [], scrum: { plans: [], reviews: [] }, metrics: { items: [], decisions: [], calc: {} }, todo: { items: [], auto: {} }, home: { layout: null }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
+  return { version: 2, issues: {}, order: [], local: {}, milestones: [], slices: DEFAULT_SLICES(), smSteps: {}, docs: [], analyses: {}, discovery: [], refinement: { sessions: [], maps: {} }, interviews: [], opp: { plans: [{ id: 'p1', outcome: { text: '', metric: '' }, nodes: [] }] }, invClosed: [], scrum: { plans: [], reviews: [] }, metrics: { items: [], decisions: [], calc: {} }, todo: { items: [], auto: {} }, home: { layout: null }, settings: clone(DEFAULT_SETTINGS), lastSync: null, lastJql: '', changes: null, relMigrated: true };
 }
 function deepMerge(base, over) {
   if (!over || typeof over !== 'object' || Array.isArray(over)) return over === undefined ? base : over;
@@ -69,6 +70,7 @@ function loadState(st) {
     if (!Array.isArray(S.discovery)) S.discovery = [];
     S.refinement = refClean(S.refinement);
     S.interviews = itwClean(S.interviews);
+    S.opp = oppClean(S.opp);
     S.invClosed = ivcClean(S.invClosed);
     S.scrum = scrumClean(S.scrum);
     S.metrics = metClean(S.metrics);
@@ -111,6 +113,46 @@ function ivcClean(v) {
     coverage: (Array.isArray(x.coverage) ? x.coverage : []).filter(c => o(c) && typeof c.text === 'string').slice(0, 20).map(c => ({ n: Number.isInteger(c.n) ? c.n : 0, text: c.text.slice(0, 1000), by: (Array.isArray(c.by) ? c.by : []).filter(t => typeof t === 'string').slice(0, 200) })),
   }));
 }
+// Plans d'exploration : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés). `{ plans: [{ id, outcome, nodes }] }`, au moins un plan, aucun plafond de plans ;
+// l'ancienne forme `{ outcome, nodes }` (un seul objectif) devient le premier plan (id « p1 »). Identifiants de nœuds uniques et une fiche dans une seule idée sur l'ensemble des plans.
+// Chaque plan : tableau plat de nœuds (200 au plus par plan).
+// Tableau plat de { id, kind: 'opp' (problème à résoudre) | 'idea', parent, text, interviews, fiches, order, created } :
+// un problème a pour parent null ou un autre problème de premier niveau (un seul niveau de sous-problème), une idée un problème (null = « sans problème », jamais perdue) ;
+// `outcome.metric` : chaîne de 80 caractères au plus (id d'indicateur de Pilotage, conservé même si l'indicateur a disparu) ;
+// `interviews` : identifiants d'entretiens (S.interviews, chaînes sans doublon) qui étayent un problème (ignorés sur une idée, et si l'entretien a disparu) ; `fiches` : identifiants de fiches Discovery (les tests de l'idée), une fiche dans une seule idée ; un identifiant de fiche disparue est ignoré à l'affichage.
+function oppClean(v) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x), t = x => typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 300) : '', ids = x => [...new Set((Array.isArray(x) ? x : []).filter(i => typeof i === 'string' && i).map(i => i.slice(0, 80)))].slice(0, 200);
+  // Ancienne forme { outcome, nodes } (un seul objectif) : elle devient le premier plan, sans perte
+  const rawPlans = o(v) && Array.isArray(v.plans) ? v.plans.filter(o) : (o(v) ? [v] : []);
+  // Identifiants de nœuds uniques et fiches Discovery rattachées à une seule idée sur l'ensemble des plans (la première rencontrée gardée)
+  const seen = new Set(), used = new Set(), seenP = new Set();
+  const plans = rawPlans.map((pl, k) => {
+    let id = typeof pl.id === 'string' && pl.id.trim() ? pl.id.slice(0, 80) : '';
+    if (!id || seenP.has(id)) { let i = k + 1; while (seenP.has('p' + i)) i++; id = 'p' + i; }
+    seenP.add(id);
+    const raw = (Array.isArray(pl.nodes) ? pl.nodes : []).filter(n => o(n) && typeof n.id === 'string' && n.id && (n.kind === 'opp' || n.kind === 'idea') && t(n.text) && !seen.has(n.id) && seen.add(n.id)).slice(0, 200);
+    const nodes = raw.map((n, i) => ({ id: n.id.slice(0, 80), kind: n.kind, parent: typeof n.parent === 'string' && n.parent ? n.parent : null, text: t(n.text), interviews: ids(n.interviews), fiches: ids(n.fiches),
+      order: Number.isFinite(n.order) ? n.order : i, created: Number.isFinite(n.created) ? n.created : 0 }));
+    // Fiches de Discovery rattachées : seulement à une idée, sans doublon
+    nodes.forEach(n => { n.fiches = n.kind === 'idea' ? n.fiches.filter(i => !used.has(i) && used.add(i)) : []; });
+    const by = Object.fromEntries(nodes.map(n => [n.id, n]));
+    nodes.forEach(n => { const q = by[n.parent]; if (!q || q === n || q.kind !== 'opp') n.parent = null; });
+    // Un problème : au plus un niveau de sous-problème, pas de cycle (un ancêtre de plus se rattache au premier niveau de sa chaîne)
+    nodes.filter(n => n.kind === 'opp' && n.parent).forEach(n => {
+      const vu = new Set([n.id]); let cur = n.parent, top = null;
+      while (cur) { if (vu.has(cur)) { n.parent = null; return; } vu.add(cur); top = cur; cur = by[cur].parent; }
+      if (top) n.parent = top;
+    });
+    // Une idée ne se rattache qu'à un problème (pas à une idée)
+    nodes.filter(n => n.kind === 'idea' && n.parent && by[n.parent].kind !== 'opp').forEach(n => { n.parent = null; });
+    const groups = {}; nodes.forEach(n => { (groups[n.kind + '|' + (n.parent || '')] = groups[n.kind + '|' + (n.parent || '')] || []).push(n); });
+    Object.values(groups).forEach(g => g.sort((a, b) => a.order - b.order).forEach((n, i) => { n.order = i; }));
+    const oc = o(pl.outcome) ? pl.outcome : {};
+    return { id, outcome: { text: t(oc.text), metric: typeof oc.metric === 'string' ? oc.metric.trim().slice(0, 80) : '' }, nodes };
+  });
+  if (!plans.length) plans.push({ id: 'p1', outcome: { text: '', metric: '' }, nodes: [] });
+  return { plans };
+}
 // Entretiens : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés)
 function itwClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), s = x => typeof x === 'string' || typeof x === 'number' ? String(x) : '';
@@ -133,7 +175,9 @@ function itwClean(v) {
    séance verrouillée quand validatedAt est posé et reopenedAt vide (plLocked, planning.js).
    reviews : [{ sprint, verdict, note, feedback }], un par nom de sprint ; verdict : objectif atteint (met), en partie
    (partial), non atteint (missed) ou '' ; feedback : retours des parties prenantes [{ id, text, kind, key }],
-   kind : idea (idée pour le backlog), prio (priorité à revoir) ou note (remarque) ; key : ticket concerné ou '' */
+   kind : idea (idée pour le backlog), prio (priorité à revoir) ou note (remarque) ; key : ticket concerné ou '' ;
+   carry : décisions sur les tickets non terminés [{ key, choice }] (choice : keep garder, split découper, back remettre au backlog ;
+   une par ticket, 200 au plus ; jamais envoyées à Jira : elles se retrouvent seulement au sprint planning) */
 function scrumClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
   const keys = x => [...new Set((Array.isArray(x) ? x : []).filter(k => typeof k === 'string' && k))];
@@ -148,6 +192,8 @@ function scrumClean(v) {
     .filter(r => !seenR.has(r.sprint) && seenR.add(r.sprint)).map(r => ({ sprint: r.sprint.slice(0, 120), verdict: ['met', 'partial', 'missed'].includes(r.verdict) ? r.verdict : '',
       note: str(r.note, 4000), feedback: (Array.isArray(r.feedback) ? r.feedback : []).filter(f => o(f) && typeof f.id === 'string' && typeof f.text === 'string' && f.text.trim())
         .map(f => ({ id: f.id, text: f.text.slice(0, 1000), kind: ['idea', 'prio', 'note'].includes(f.kind) ? f.kind : 'note', key: str(f.key, 40) })),
+      carry: (() => { const seenK = new Set(); return (Array.isArray(r.carry) ? r.carry : []).filter(d => o(d) && typeof d.key === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/.test(d.key)
+        && ['keep', 'split', 'back'].includes(d.choice) && !seenK.has(d.key) && seenK.add(d.key)).map(d => ({ key: d.key, choice: d.choice })).slice(0, 200); })(),
       validatedAt: str(r.validatedAt, 40), reopenedAt: str(r.reopenedAt, 40) }));
   return { plans, reviews };
 }

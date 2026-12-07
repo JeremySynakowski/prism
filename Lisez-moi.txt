@@ -198,7 +198,7 @@ En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
 s'ouvre sur l'onglet Jira). Les autres onglets sont rangés par moment du
 travail du PO, en cinq menus : « Discovery » (Fiches de cadrage, Entretiens,
-Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage INVEST,
+Plan d'exploration, Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage INVEST,
 Refinement),
 « Roadmap & releases » (Roadmap, Releases, Story map), « Sprint » (Sprint
 planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
@@ -250,6 +250,27 @@ Les messages de Prism (lecture terminée, erreur…) s'affichent en bas à
 droite, trois au plus ; un même message n'est pas répété. Les messages
 de réussite disparaissent vite ; les erreurs, en rouge, restent plus
 longtemps : cliquez dessus (ou sur ×) pour les fermer.
+
+RECHERCHE GLOBALE (loupe du bandeau, ou Ctrl + K)
+- Pour retrouver vite n'importe quel élément et y aller : appuyez sur
+  Ctrl + K (ou cliquez sur la loupe, à gauche du bouton de lecture Jira),
+  tapez quelques lettres, choisissez avec les flèches haut et bas, puis
+  Entrée. Échap referme la recherche et vous ramène où vous étiez.
+- La recherche ne tient compte ni des majuscules ni des accents
+  (« reglages » trouve « Réglages »). Plusieurs mots : tous doivent
+  se retrouver (« sprint 12 »).
+- Elle cherche dans : les onglets, les tickets Jira lus (clé ou titre),
+  les fiches de cadrage, les entretiens (pseudonyme et thèmes
+  seulement : jamais ce que disent les personnes), le plan d'exploration
+  (problèmes, idées, tests), les releases, les sprints, les indicateurs
+  de Pilotage, les décisions du journal, vos tâches « À faire », vos
+  documents, et quelques actions (changer de thème, santé du backlog,
+  changements, prochain sprint, À propos).
+- Les résultats sont rangés par type, huit au plus par type (« + 4
+  autres : précisez la recherche »). Sans saisie, la recherche propose
+  vos six derniers choix, puis des raccourcis.
+- Tout se passe sur votre poste : rien n'est envoyé à Jira, à l'IA ni
+  ailleurs, et la recherche n'ajoute rien à vos sauvegardes.
 
 ACCUEIL
 - En tête : « Bonjour » suivi de votre nom (celui de votre compte Jira),
@@ -430,8 +451,10 @@ Sprint review)
   tickets à surveiller. S'il y a plusieurs sprints en cours, un
   sélecteur apparaît.
 - Rythme : part du temps écoulé face à la part des points terminés.
-  Il n'est lu qu'à partir de 20 % du sprint : « en retard », « dans le
-  rythme » ou « en avance » (plus de 20 points d'écart), avec une
+  Il n'est lu qu'à partir de 20 % du sprint, d'après l'écart en points
+  avec la ligne idéale du burndown : « en retard » à 5 points de retard
+  ou plus, « à surveiller » de 1 à moins de 5, « dans le rythme » en
+  deçà, « en avance » à 5 points d'avance ou plus, avec une
   estimation des points qui ne seraient pas terminés. C'est une
   extrapolation, pas une prévision : Prism ne connaît pas l'historique
   des statuts.
@@ -494,8 +517,21 @@ SPRINT REVIEW (menu Sprint)
   part de tous les tickets du sprint dans Jira (sans distinguer les
   ajouts) et le dit ; sans dates de sprint, un message l'explique.
 - « À montrer » : les tickets terminés, regroupés par Feature (ou
-  Epic). « Non terminés » : ceux qui retournent au backlog ou passent
-  au sprint suivant (ou terminés plus tard, pour un sprint ancien).
+  Epic). « Non terminés : que faire ? » : chaque ticket non terminé
+  (les plus reportés d'abord) avec le nombre de sprints terminés déjà
+  traversés, ses points et sa cause visible (bloqué par un ticket
+  ouvert, sans estimation, statut). Pour chacun, notez une décision :
+  Garder, Découper ou Remettre au backlog (même bouton de nouveau =
+  l'effacer). La décision reste dans Prism (figée avec la séance
+  validée) : rien n'est écrit dans Jira. Au Sprint planning, le ticket
+  porte la puce « Review : remettre au backlog », que vous suivez ou
+  non : la sélection reste la vôtre. Les tickets terminés plus tard
+  (sprint ancien) sont listés sans décision. Sans historique des
+  sprints (backlog pas relu), aucun report n'est affiché.
+- Sprint planning : les candidats déjà reportés portent la puce
+  « déjà reporté n fois » ; la case « Reportés d'abord » les range en
+  tête (dans chaque Epic, puis les Epics), sans rien changer aux
+  données.
 - Retours des parties prenantes : écrivez le retour, choisissez son
   type (Idée pour le backlog, Priorité à revoir, Remarque), ajoutez le
   ticket concerné si besoin, puis « Ajouter » (ou Entrée) ; × le
@@ -507,6 +543,38 @@ SPRINT REVIEW (menu Sprint)
   (objectif et verdict, chiffres, terminés, non terminés, retours,
   releases). Rien n'est écrit dans Jira ; les reviews sont dans les
   sauvegardes et la synchronisation entre postes.
+
+PRÉSENTER LA SÉANCE (Sprint planning et Sprint review)
+- Le bouton « Présenter », dans l'en-tête de Sprint planning et de
+  Sprint review, ouvre la séance en plein écran, étape par étape :
+  flèches gauche / droite (hors champ de saisie) ou barre d'étapes
+  nommées, « Quitter » ou Échap pour sortir. « Présenter » reprend à
+  l'étape quittée (tant que la page reste ouverte). Un minuteur
+  discret (mm:ss) affiche la durée de la séance.
+- Sprint planning, centré sur la valeur et la planification :
+  1 Objectif et valeur (l'objectif en grand, puis la valeur visée par
+  Epic ou Feature) ; 2 Capacité (vélocité, disponibilité, capacité
+  estimée, points proposés) ; 3 Tickets proposés, dans l'ordre du
+  backlog, avec WSJF, points, cumul face à la capacité et Definition
+  of Ready ; 4 Releases et roadmap (ce que le sprint fait avancer,
+  jalons des 60 prochains jours) ; 5 Clôture. Rien à saisir : tout
+  vient de l'onglet.
+- Sprint review, centrée sur le feedback et les indicateurs :
+  1 Objectif et démo (objectif, verdict à choisir, tickets terminés
+  un par un) ; 2 Indicateurs de Pilotage (cartes en lecture seule,
+  « Données insuffisantes » rendu tel quel, mesures collectives) ;
+  3 Retours, à saisir en direct (les mêmes que dans l'onglet) ;
+  4 Impact sur les releases et décisions sur les tickets non terminés ;
+  5 Clôture.
+- Séance validée : la présentation est en lecture seule (aucune saisie).
+- Clôture : le document de la séance (planning : objectif et valeur,
+  capacité, tickets retenus, releases ; review : verdict, terminés,
+  indicateurs, retours, impact sur les releases, non terminés). « Copier
+  le résumé » (texte à coller), « Exporter en HTML » (page autonome),
+  « Imprimer / PDF » (le navigateur ouvre la page dans un nouvel onglet
+  et quitte le plein écran : « Présenter » reprend à la clôture).
+  « Valider la séance… » reste l'action de l'onglet, avec ses
+  confirmations. Rien n'est écrit dans Jira par la présentation.
 
 PRÉPARATION (menu Backlog, première entrée)
 - « Le backlog est-il prêt pour les prochains sprints ? » Les stories,
@@ -976,7 +1044,7 @@ DISCOVERY
 - Une fiche = une hypothèse, suivie dans deux onglets de la fiche, d'après
   la Test Card et la Learning Card de Strategyzer. « + Nouvelle fiche »
   crée une fiche sans Test Card (« + Écrire la Test Card » la crée) ; la saisie est enregistrée au fil
-  de la frappe. Un titre (l'opportunité) et un statut (à explorer, en
+  de la frappe. Un titre (ce que vous voulez vérifier) et un statut (à explorer, en
   test, validée, abandonnée) sont en haut de la fiche, avec le bouton
   « Découper ».
 - 1 · Test Card (la fiche s'ouvre dessus) : nom du test, échéance,
@@ -1048,7 +1116,7 @@ DISCOVERY
   le nombre d'entretiens sont du texte discret.
 - Aide : « Comment ça marche ? », en haut de l'onglet (et de l'onglet
   Expériences), ouvre une seule fenêtre « Test Card et Learning Card » :
-  pourquoi, le parcours complet (de l'opportunité au bilan après
+  pourquoi, le parcours complet (du sujet au bilan après
   livraison), la Test Card, la Learning Card, un exemple (le badge
   « vérifié »), l'après (statut, découpage, Copier pour Jira), le contexte,
   plusieurs hypothèses, entretiens et export, erreurs courantes. Échap
@@ -1123,7 +1191,7 @@ DISCOVERY
   journal des décisions et le bilan après livraison voyagent avec la
   fiche.
 - Exemple prêt à importer : exemples\fiche-cadrage-paiement-fractionne.json
-  (opportunité « Paiement fractionné », statut Validée). Importez-la, puis
+  (sujet « Paiement fractionné », statut Validée). Importez-la, puis
   suivez le parcours : Copier pour Jira, clé de la Feature, découpage
   INVEST, puis WSJF, Roadmap et Story map une fois la Feature et ses
   stories lues dans Jira.
@@ -1184,7 +1252,7 @@ ENTRETIENS (menu Discovery)
 - Une synthèse d'une page par entretien utilisateur : participant sous
   pseudonyme (« P7 » ; « + Nouvel entretien » propose le numéro
   suivant), date, segment (ex. « Client particulier, panier > 300 € »),
-  citations marquantes, douleurs, besoins et opportunités repérées (une
+  citations marquantes, douleurs, besoins et pistes repérées (une
   par ligne). La liste de gauche, de la plus récente à la plus ancienne,
   ouvre un entretien. Sans entretien, l'onglet explique à quoi il sert
   et propose « + Nouvel entretien ».
@@ -1207,7 +1275,7 @@ ENTRETIENS (menu Discovery)
 - « Exporter la fiche » n'emporte pas les entretiens (ils restent sur
   vos postes) : une fiche importée arrive sans preuves citées.
 - « Synthèse » (en haut de l'onglet) : toutes les douleurs, besoins et
-  opportunités repérées de tous vos entretiens, une ligne par ligne
+  pistes repérées de tous vos entretiens, une ligne par ligne
   saisie (les citations n'y sont pas). Donnez un thème à chaque ligne :
   choisissez un thème déjà utilisé ou tapez-en un nouveau, puis Entrée
   (effacez-le pour le retirer ; majuscules et espaces ne comptent pas).
@@ -1224,6 +1292,111 @@ ENTRETIENS (menu Discovery)
   de participant n'y est recopié : rien ne part dans l'export de la
   fiche ni chez le fournisseur d'IA lors d'un découpage INVEST.
 
+PLAN D'EXPLORATION (menu Discovery)
+- Un plan qui va de l'objectif aux idées : le changement que vous
+  voulez obtenir, les problèmes à résoudre pour y arriver, les idées
+  de solution, puis les tests (fiches de Discovery) qui les vérifient. Il se lit de
+  haut en bas : OBJECTIF, puis PROBLÈME (ce que la Discovery appelle
+  aussi une « opportunité »), SOUS-PROBLÈME (un seul niveau) et IDÉE, avec
+  des traits fins qui relient chaque élément à son parent.
+- Au départ, l'onglet vous invite à écrire votre objectif (une phrase,
+  300 caractères au plus), puis à ajouter un premier problème. « + Idée »
+  et « + Sous-problème » sur un problème, « + Ajouter un problème » en
+  bas du plan : tapez, Entrée pour valider (la saisie reste ouverte
+  pour en ajouter un autre), Échap pour annuler. Le texte tapé n'est
+  jamais perdu si vous cliquez ailleurs.
+- PLUSIEURS PLANS : « + Nouveau plan » (en haut de la page) crée un
+  autre plan, avec son propre objectif, ses problèmes, ses idées et ses
+  tests. Les plans s'affichent en onglets (← → pour passer de l'un à
+  l'autre au clavier ; au-delà de six plans, une liste de choix) et il
+  n'y a pas de limite de nombre. Le nom d'un plan est son objectif :
+  pour le renommer, modifiez l'objectif. « Supprimer ce plan » demande
+  confirmation : ses problèmes et ses idées sont supprimés, ses tests
+  sont détachés, mais les fiches de Discovery ne sont jamais supprimées
+  (elles reviennent dans « Fiches non rattachées »). Le dernier plan
+  consulté se rouvre à votre retour (retenu sur ce poste). Une fiche ne
+  vérifie qu'une seule idée, tous plans confondus : pour la rattacher,
+  « Fiches non rattachées » et le champ « Idée du plan d'exploration »
+  de la fiche proposent les idées de tous les plans, précédées du nom du
+  plan quand il y en a plusieurs. Une sauvegarde faite avant cette
+  évolution (un seul objectif) s'importe sans perte : son objectif
+  devient le premier plan.
+- INDICATEUR DE L'OBJECTIF (facultatif) : sous l'objectif, « + Suivre
+  avec un indicateur de Pilotage » ouvre une liste : « Aucun », puis les
+  indicateurs calculés classés par perspective (Prévisibilité, Équipe,
+  Technique, Valeur) et vos indicateurs saisis. Une fois choisi, le plan
+  affiche son nom, sa valeur actuelle, sa tendance, sa cible et son
+  seuil s'ils sont réglés (« Données insuffisantes » quand l'échantillon
+  est trop petit, comme dans Pilotage). « Voir dans Pilotage » ouvre
+  l'onglet sur la bonne perspective, « Changer » choisit un autre
+  indicateur, « Délier » retire le lien. Si l'indicateur est supprimé ou
+  archivé, Prism l'indique (« introuvable ») mais garde le lien : il
+  réapparaît si vous restaurez l'indicateur. Mesures de l'équipe, jamais
+  par personne ; rien n'est envoyé à Jira ni à l'IA.
+- Le bouton ⋯ de chaque ligne ouvre un menu : Renommer, Ajouter une
+  idée ou un sous-problème, Monter, Descendre, Déplacer sous…, Supprimer
+  (après confirmation). Un problème qui a encore des idées ou des
+  sous-problèmes ne se supprime pas : Prism l'explique, rien n'est perdu.
+  « Déplacer sous… » range une idée sous un autre problème, un
+  sous-problème au premier niveau ou sous un autre problème.
+- Les flèches de la ligne replient et déplient une branche (« Tout
+  replier » / « Tout déplier » en haut) ; l'état est gardé sur ce poste
+  (il n'est pas dans les sauvegardes). Au clavier : ↑ ↓ pour parcourir,
+  → ← pour déplier et replier (← remonte au parent), Entrée ou F2 pour
+  renommer, Suppr pour supprimer, Alt + ↑ ↓ pour monter ou descendre,
+  Maj + F10 pour le menu ⋯, Échap pour le fermer.
+- TESTS : sous chaque idée, « + Test » propose « Nouvelle fiche » (la
+  fiche de Discovery est créée déjà rattachée à l'idée et s'ouvre) ou
+  « Rattacher une fiche existante… » (la liste des fiches pas encore
+  rattachées). Chaque test s'affiche en ligne TEST avec son état : À
+  tester, En cours, ou Appris avec le verdict (Confirmée, Infirmée, Non
+  concluante). Cliquez le titre (ou Entrée au clavier) : la fiche
+  s'ouvre sur la bonne hypothèse. Une fiche ne vérifie qu'une seule idée.
+  Le menu ⋯ d'un test (ou Suppr) le DÉTACHE : la fiche n'est jamais
+  supprimée, elle retourne dans « Fiches non rattachées ». Supprimer une
+  idée détache ses tests (la confirmation le rappelle) ; supprimer une
+  fiche dans Discovery la retire du plan d'exploration.
+- Sous le plan, « Fiches non rattachées (n) » liste vos fiches encore
+  libres (hors abandonnées) : choisissez dans la liste l'idée qu'elles
+  vérifient. Rien n'est modifié sur vos fiches existantes. Sur la fiche
+  elle-même, le champ « Idée du plan d'exploration » (dans « Cadrage du problème »)
+  fait la même chose ; la liste des fiches affiche « Idée : … » sous
+  celles qui sont rattachées.
+- ENTRETIENS LIÉS : sous chaque problème et sous-problème, la ligne
+  « Entretiens » affiche les pseudonymes (P3, P7…) des entretiens qui
+  l'étayent. « + Lier un entretien » ouvre une liste à cocher (pseudonyme
+  et date, jamais un propos d'entretien) ; un clic sur une puce retire le
+  lien. Supprimer un entretien dans l'onglet Entretiens le retire aussi
+  du plan d'exploration (la confirmation le dit).
+- « + Problème depuis un thème d'entretien » (en bas du plan) propose
+  les thèmes de la Synthèse des entretiens : Prism crée un problème qui
+  reprend seulement le libellé du thème et le relie aux entretiens
+  concernés, sans propos recopiés. Si le problème existe déjà (même
+  texte, majuscules et espaces ignorés), il est complété, pas dupliqué.
+  Sans thème, le bouton est grisé et dit pourquoi.
+- POINTS D'ATTENTION (jamais bloquants, simples invitations) : « Aucun
+  entretien ne l'étaye » (problème sans entretien lié), « Une seule
+  idée : en cherchez-vous d'autres ? » (problème qui n'a qu'une idée),
+  « Pas encore testée » (idée sans test terminé). Un élément créé depuis
+  moins de 7 jours ne signale rien. En haut, « n points d'attention »
+  montre le total ; un clic n'affiche plus que les éléments concernés,
+  un second clic rend tout le plan.
+- Une idée sans problème (données abîmées seulement) reste visible avec
+  la mention « Sans problème » : « Déplacer sous… » la rattache.
+- FIL ROUGE (bouton « Fil rouge » à côté de « Plan », au-dessus de l'arbre) : pour
+  l'objectif affiché, la chaîne de l'objectif à la mesure, en lecture seule :
+  objectif et son indicateur, problèmes, idées, tests (état et verdict), fiche
+  validée, ticket Jira, découpage terminé (les User Stories retenues sont listées dessous, avec leur clé Jira cliquable quand un ticket enfant de la Feature porte le même titre), release, bilan après livraison et
+  impact. Chaque maillon s'ouvre dans l'onglet concerné ; ce qui manque est dit
+  simplement (« pas encore de test », « pas de ticket Jira », « pas de release »,
+  « pas de bilan »), sans rien bloquer. En tête, un résumé (problèmes, idées,
+  tests appris, tickets liés et livrés, bilans faits), jamais d'avancement chiffré.
+  Les entretiens sont seulement comptés. Sur une fiche rattachée à une idée,
+  « Voir le fil rouge » ouvre ce fil sur son test. Rien n'est enregistré en plus,
+  rien n'est envoyé à Jira ni à l'IA.
+- Le plan d'exploration reste sur ce poste : il part dans les sauvegardes et la
+  synchronisation entre postes, jamais vers Jira ni vers l'IA.
+
 EXPÉRIENCES (menu Discovery)
 - Les Test Cards de toutes vos fiches de cadrage, en trois colonnes :
   « À lancer » (Test Card écrite, pas de début de test saisi), « En
@@ -1231,7 +1404,16 @@ EXPÉRIENCES (menu Discovery)
   passée en premier) et « Apprises » (verdict rendu, avec résultat et
   Learning Card). Une Test Card encore vide n'est pas reprise.
 - En haut, le nombre d'alertes : tests lancés sans critère de réussite,
-  fins prévues passées sans verdict.
+  fins prévues passées sans verdict, apprentissages sans suite.
+- Apprentissage sans suite : une carte « Apprise » porte l'alerte « H1
+  infirmée il y a 10 jours ouvrés, sans suite » quand le verdict est rendu
+  depuis au moins 5 jours ouvrés (date de l'apprentissage saisie), que la
+  fiche n'est ni validée ni abandonnée et n'a aucune décision, et qu'il n'y
+  a ni autre Test Card à tester dans la fiche, ni autre fiche à tester sur
+  la même idée du plan d'exploration. L'alerte ne bloque rien et ne cite
+  jamais votre texte. Le bouton « Nouvelle hypothèse depuis cet
+  apprentissage » crée une fiche rattachée à la même idée, dont le titre
+  reprend seulement votre « Donc, nous allons… » ; l'alerte disparaît.
 - L'onglet ne fait qu'afficher : tout se saisit dans la fiche. Toute la
   carte est cliquable (« Ouvrir la Test Card › ») et ouvre la fiche sur la
   Test Card (ou sur la Learning Card si le verdict est rendu) ; le nom de

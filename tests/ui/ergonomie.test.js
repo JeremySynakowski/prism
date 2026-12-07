@@ -30,7 +30,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // Rangement des menus par cadence du PO (Discovery, Backlog, Roadmap & releases, Sprint, Configuration), un seul réglage de lecture de Jira (onglet Jira)
   const grp = g => p.$$eval(`nav.tabs .tab-group[data-group="${g}"] button[data-tab]`, l => l.map(x => x.dataset.tab).join(','));
-  ok('Menu « Discovery » : fiches, entretiens, expériences', await grp('discovery') === 'discovery,interviews,experiences', await grp('discovery'));
+  ok('Menu « Discovery » : fiches, entretiens, opportunités, expériences', await grp('discovery') === 'discovery,interviews,opportunities,experiences', await grp('discovery'));
   ok('Menu « Backlog » : Préparation, WSJF, INVEST, Refinement', await grp('backlog') === 'prep,wsjf,invest,refinement', await grp('backlog'));
   ok('Menu « Roadmap & releases » : Roadmap, Releases, Story map', await grp('roadmap') === 'roadmap,releases,storymap', await grp('roadmap'));
   ok('Menu « Configuration » : Jira, Réglages', await grp('config') === 'jira,settings', await grp('config'));
@@ -213,7 +213,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 4 bis. En-tête commun des onglets : titre, explication, aide « Comment ça marche ? » toujours en haut à droite
   const HEADS = { wsjf: ['Priorisation WSJF', 'wsjf-help'], roadmap: [null, 'rm-help'], storymap: ['Story map', 'sm-help'], invest: ['Découpage INVEST', 'iv-help'],
-    planning: ['Sprint planning', 'pl-help'], review: ['Sprint review', 'rv-help'], discovery: ['Discovery', 'disc-guide'], interviews: ['Entretiens', 'itw-help'],
+    planning: ['Sprint planning', 'pl-help'], review: ['Sprint review', 'rv-help'], discovery: ['Discovery', 'disc-guide'], interviews: ['Entretiens', 'itw-help'], opportunities: ['Plan d’exploration', 'opp-help'],
     experiences: ['Expériences', 'disc-guide'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], pilot: ['Pilotage', 'met-help'], jira: ['Jira', 'jira-help'], settings: ['Réglages', 'set-help'] };
   for (const [t, [title, act]] of Object.entries(HEADS)) {
     await tab(t);

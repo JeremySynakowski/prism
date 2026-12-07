@@ -11,6 +11,7 @@ let lastModel = null;
 const filters = { q: '' };
 function go(t) { tab = t; render(); window.scrollTo(0, 0); }
 function render() {
+  if (SEA.kind && SEA.kind !== tab) { seaReset(); fullscreenOff(); }   // changement d'onglet pendant une présentation : elle se ferme
   invalidateModel();
   $$('nav.tabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $$('nav.tabs .tab-group').forEach(g => {
@@ -38,6 +39,7 @@ const ACT = {
   'changes': () => openChanges(),
   'chg-scope': a => { S.settings.changes.scope = a.dataset.v; save(); renderDrawer(); },
   'health': () => openHealth(),
+  'palette': () => palOpen(),
   'sprint': () => openSprint(),
   'pl-open': a => plOpen(a.dataset.name),
   'pl-new': () => plNew(),
@@ -55,9 +57,21 @@ const ACT = {
   'pl-help': a => plHelp(a.dataset.sec),
   'su-help': a => suHelp(a.dataset.sec),
   'rv-open': a => rvOpen(a.dataset.name),
-  'rv-verdict': a => rvVerdict(a.dataset.v),
+  'rv-verdict': a => { rvVerdict(a.dataset.v); if (SEA.kind) { const b = $(`#sea [data-act="rv-verdict"][data-v="${a.dataset.v}"]`); if (b) b.focus(); } },
+  'sea-start': a => seaStart(a.dataset.kind),
+  'sea-off': () => seaOff(),
+  'sea-prev': () => seaStep(-1),
+  'sea-next': () => seaStep(1),
+  'sea-goto': a => seaGo(+a.dataset.i),
+  'sea-demo': a => seaDemo(SEA.demo + +a.dataset.d),
+  'sea-demo-go': a => seaDemo(+a.dataset.i),
+  'sea-copy': () => seaCopy(),
+  'sea-export': () => seaExport(),
+  'sea-print': () => seaPrint(),
+  'sea-validate': () => seaValidate(),
   'rv-fb-add': () => rvFbAdd(),
-  'rv-fb-del': a => rvFbDel(a.dataset.id),
+  'rv-fb-del': a => { rvFbDel(a.dataset.id); if (SEA.kind) { const t = $('#rv-fb-text'); if (t) t.focus(); } },
+  'rv-carry': a => rvCarry(a.dataset.key, a.dataset.c),
   'rv-copy': () => rvCopy(),
   'rv-validate': () => rvValidate(),
   'rv-reopen': () => rvReopen(),
@@ -210,6 +224,7 @@ const ACT = {
   'iv-help': () => ivHelp(),
   'ref-help': () => refHelp(),
   'itw-help': () => itwHelp(),
+  'opp-help': () => oppHelp(),
   'doc-help': () => docHelp(),
   'jira-help': () => jiraHelp(),
   'set-help': () => setHelp(),
@@ -217,6 +232,7 @@ const ACT = {
   'disc-guide': a => discHelp(a.dataset.sec),
   'disc-go': a => discGo(a.dataset.part),
   'disc-filter': a => { DISC.list = a.dataset.v; render(); const b = $(`.disc-filter [data-v="${a.dataset.v}"]`); if (b) b.focus(); },
+  'exp-next': a => discNextFrom(a.dataset.id, a.dataset.hid),
   'exp-open': a => { if (a.tagName === 'ARTICLE' && String(window.getSelection())) return; expOpen(a.dataset.id, a.dataset.hid); },   // carte entière cliquable, sauf pendant une sélection de texte
   'itw-new': a => itwNew(a.dataset.fiche),
   'itw-sel': a => { ITW.sel = a.dataset.id; render(); },
@@ -225,6 +241,51 @@ const ACT = {
   'itw-uncite': a => itwUnciteOne(a.dataset.hid, a.dataset.id),
   'itw-synth': () => { ITW.synth = !ITW.synth; render(); window.scrollTo(0, 0); },
   'itw-theme-fiche': a => itwThemeFiche(a.dataset.theme),
+  'opp-goal': () => { const i = $('[data-opp-in="outcome"]'); if (i) oppCommit(i, true); },
+  'opp-add': a => oppAddAt(a.dataset.id, a.dataset.kind),
+  'opp-toggle': a => oppToggle(a.dataset.id),
+  'opp-fold': a => oppFoldAll(a.dataset.v === '1'),
+  'opp-menu': a => OPP_UI.menu === a.dataset.id ? oppMenuClose(true) : oppMenuOpen(a.dataset.id),
+  'opp-edit': a => oppDo('opp-edit', a.dataset.id),
+  'opp-m-rename': a => oppDo('opp-m-rename', a.dataset.id),
+  'opp-m-addidea': a => oppDo('opp-m-addidea', a.dataset.id),
+  'opp-m-addsub': a => oppDo('opp-m-addsub', a.dataset.id),
+  'opp-m-up': a => oppDo('opp-m-up', a.dataset.id),
+  'opp-m-down': a => oppDo('opp-m-down', a.dataset.id),
+  'opp-m-move': a => oppDo('opp-m-move', a.dataset.id),
+  'opp-m-back': a => oppDo('opp-m-back', a.dataset.id),
+  'opp-moveto': a => oppDo('opp-moveto', a.dataset.id, a.dataset.to),
+  'opp-m-del': a => oppDo('opp-m-del', a.dataset.id),
+  'opp-test': a => oppTestMenu(a.dataset.id),
+  'opp-newfiche': a => oppDo('opp-newfiche', a.dataset.id),
+  'opp-pickfiche': a => oppDo('opp-pickfiche', a.dataset.id),
+  'opp-test-back': a => oppDo('opp-test-back', a.dataset.id),
+  'opp-attach': a => oppDo('opp-attach', a.dataset.id, a.dataset.to),
+  'opp-open': a => { OPP_UI.menu = null; OPP_UI.test = null; oppOpenFiche(a.dataset.id); },
+  'opp-detach': a => oppDetach(a.dataset.id),
+  'opp-itw-open': a => oppItwOpen(a.dataset.id),
+  'opp-itw-tog': a => oppItwTog(a.dataset.id, a.dataset.itw),
+  'opp-itw-off': a => oppItwOff(a.dataset.id, a.dataset.itw),
+  'opp-itw-go': () => { OPP_UI.menu = null; OPP_UI.test = null; go('interviews'); },
+  'opp-menu-close': () => oppMenuClose(true),
+  'opp-theme-open': () => oppThemeOpen(),
+  'opp-theme': a => oppFromTheme(a.dataset.id),
+  'opp-attn': () => oppAttnToggle(),
+  'opp-met-pick': () => oppMetPick(),
+  'opp-met-set': a => oppMetSet(a.dataset.id),
+  'opp-met-off': () => oppMetSet(''),
+  'opp-met-go': () => oppMetGo(),
+  'opp-show': a => oppShow(a.dataset.id),
+  'opp-view': a => oppViewSet(a.dataset.v),
+  'fr-show': a => frShow(a.dataset.id),
+  'fr-fiche': a => oppOpenFiche(a.dataset.id),
+  'fr-issue': a => openDrawer(a.dataset.key),
+  'fr-go': a => go(a.dataset.tab),
+  'fr-bilan': a => todoDisc(a.dataset.id, 'review'),
+  'fr-tree': a => frTree(a.dataset.id),
+  'opp-plan-new': () => oppPlanNew(),
+  'opp-plan-sel': a => oppPlanSel(a.dataset.id),
+  'opp-plan-del': () => oppPlanDel(),
   'ref-new': () => refNew(),
   'ref-sel': a => { REF.sel = a.dataset.id; REF.cur = null; REF.q = ''; render(); },
   'ref-del': () => refDelete(),
@@ -323,6 +384,8 @@ document.addEventListener('change', async e => {
   if (d.iv === 'input') { paintInvest(); return; }
   if (d.td === 'due') { tdDraft().due = el.value; $('#td-date').hidden = el.value !== 'date'; return; }
   if (d.tdCheck) { todoCheck(d.tdCheck, el.checked); return; }
+  if (d.oppIdea !== undefined) { oppIdeaChange(el); return; }
+  if (d.oppPlan !== undefined) { oppPlanSel(el.value, true); return; }
   if (d.disc) { discChange(el); return; }
   if (d.hyp) { discHypChange(el); return; }
   if (d.bil) { discRevChange(el); return; }
@@ -439,6 +502,13 @@ document.addEventListener('pointermove', homePtrMove);
 document.addEventListener('pointerup', homePtrUp);
 document.addEventListener('pointercancel', homePtrCancel);
 document.addEventListener('keydown', homeKeyDown);
+// Recherche globale : Ctrl + K (recherche.js)
+document.addEventListener('keydown', palKey);
+// Onglet Opportunités : arbre au clavier, saisie en place, menu ⋯ (opportunites.js)
+document.addEventListener('keydown', oppKey);
+document.addEventListener('focusin', oppFocusIn);
+document.addEventListener('focusout', oppBlur);
+document.addEventListener('click', oppClickAway);
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ref === 'q') { e.preventDefault(); return refAddFirst(); }
   // Liste « À faire » de l'Accueil : Entrée ajoute la tâche, Échap ferme la saisie
@@ -449,11 +519,15 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && (e.target.id === 'rv-fb-text' || e.target.id === 'rv-fb-key')) { e.preventDefault(); return rvFbAdd(); }
   // Mode présentation de la séance : flèches gauche / droite pour changer de Story (hors saisie)
   if (REF.show && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return refStep(e.key === 'ArrowLeft' ? -1 : 1);
+  // Séance de présentation (planning, review) : mêmes flèches, hors saisie
+  if (SEA.kind && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return seaStep(e.key === 'ArrowLeft' ? -1 : 1);
   if (e.key !== 'Escape') return;
   if (!$('#status-pop').hidden) { statusPop(false); return $('#sync-info').focus(); }
   if ($('nav.tabs .tab-group.open, nav.tabs .tab-group:focus-within')) return closeMenus(true);
   const m = $('#modal-root .modal-back:last-child');
   if (m) return m._close();
+  if (SEA.kind && e.target.closest && e.target.closest('input, textarea') && e.target.value) return e.target.blur();   // un retour en cours de saisie n'est pas perdu : Échap sort d'abord du champ
+  if (SEA.kind) return seaOff();
   if (REF.show) return refShowOff();
   if (drawerKey) closeDrawer();
 });
@@ -461,10 +535,10 @@ document.addEventListener('keydown', e => {
 // Fenêtre redimensionnée : la frise de la roadmap est recalculée pour remplir son cadre (bindRoadmap)
 let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REF.show) refShowOff(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { if (REF.show) refShowOff(); if (SEA.kind) seaOff(); } });
 
-const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings, pilot: viewPilotage };
-const BIND = { roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
+const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, opportunities: viewOpportunities, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings, pilot: viewPilotage };
+const BIND = { opportunities: bindOpportunities, roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Thème clair / sombre ------------------------------ */
 // Choix du PO dans le bandeau (localStorage « opo-theme » : 'light' ou 'dark') ; sans choix, Prism suit le thème du système.

@@ -15,7 +15,7 @@ const ITW_TEXT = [
   ['quotes', 'Citations marquantes (une par ligne)', 'Les mots du participant, ex. « Au-delà de 300 €, je repousse l’achat »'],
   ['pains', 'Douleurs (une par ligne)', 'Ce qui le gêne, ce qu’il contourne'],
   ['needs', 'Besoins (un par ligne)', 'Ce qu’il cherche à obtenir'],
-  ['opps', 'Opportunités repérées (une par ligne)', 'Les pistes que cet entretien ouvre'],
+  ['opps', 'Pistes repérées (une par ligne)', 'Les pistes que cet entretien ouvre'],
 ];
 const ITW = { sel: null, synth: false };   // entretien affiché ; vue « Synthèse » par thème
 const itwOf = id => S.interviews.find(x => x.id === id);
@@ -52,9 +52,9 @@ function itwUncite(x, f) {
 }
 async function itwDelete() {
   const x = itwCur(); if (!x) return;
-  const n = itwUses(x).length;
-  if (!await confirmBox(`Supprimer l’entretien « ${itwName(x)} » ?${n ? `\nIl n’étaiera plus les ${plural(n, 'hypothèse')} qui le citent.` : ''}`)) return;
-  itwUncite(x); S.interviews = S.interviews.filter(y => y !== x); ITW.sel = null; save(); render();
+  const n = itwUses(x).length, np = oppOfItw(x.id).length;
+  if (!await confirmBox(`Supprimer l’entretien « ${itwName(x)} » ?${n ? `\nIl n’étaiera plus les ${plural(n, 'hypothèse')} qui le citent.` : ''}${np ? `\nIl sera retiré de ${plural(np, 'problème')} du plan d’exploration.` : ''}`)) return;
+  itwUncite(x); oppForgetItw(x.id); S.interviews = S.interviews.filter(y => y !== x); ITW.sel = null; save(); render();
 }
 // Saisie : enregistrée pendant la frappe, sans redessiner (le curseur reste en place)
 function itwInput(el) {
@@ -107,9 +107,9 @@ function itwFicheHTML(f) {
 }
 
 /* ---- Synthèse par thème (carte d'affinité) ----
-   Toutes les douleurs, besoins et opportunités repérées de tous les entretiens (pas les citations) ; le PO donne
+   Toutes les douleurs, besoins et pistes repérées de tous les entretiens (pas les citations) ; le PO donne
    un thème à chaque ligne. Un thème se mesure en participants distincts (pseudonyme) et en segments. */
-const ITW_LINES = [['pains', 'Douleur'], ['needs', 'Besoin'], ['opps', 'Opportunité']];
+const ITW_LINES = [['pains', 'Douleur'], ['needs', 'Besoin'], ['opps', 'Piste']];
 const itwNorm = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 const itwThemeOf = (x, key) => x.themes && typeof x.themes[key] === 'string' ? x.themes[key].trim() : '';
 // Lignes à classer d'un entretien : une seule fois par texte identique dans un même champ
@@ -179,10 +179,10 @@ function viewItwSynth(head) {
   return `${head}
   <section class="panel"><h3>Thèmes</h3><p class="sub">Les thèmes qui reviennent chez le plus de participants d’abord. « Créer une fiche de cadrage » reprend le libellé du thème et y rattache ses entretiens, sans recopier leurs propos.</p><div id="itw-sum">${itwSumHTML()}</div></section>
   <section class="panel"><div class="toolbar"><h3 style="margin:0">Lignes à classer</h3><span class="grow"></span><button class="btn primary small" data-act="itw-new">+ Nouvel entretien</button></div>
-    <p class="sub">Douleurs, besoins et opportunités repérées de tous les entretiens. Choisissez un thème existant ou tapez-en un nouveau, puis Entrée. Effacez-le pour le retirer.</p>
+    <p class="sub">Douleurs, besoins et pistes repérées de tous les entretiens. Choisissez un thème existant ou tapez-en un nouveau, puis Entrée. Effacez-le pour le retirer.</p>
     <datalist id="itw-themes">${itwThemeOpts()}</datalist>
     ${rows ? `<table class="grid" id="itw-lines"><thead><tr><th>Type</th><th>Ligne</th><th>Thème</th></tr></thead><tbody>${rows}</tbody></table>`
-      : '<div class="empty">Aucune ligne à classer : remplissez les douleurs, besoins et opportunités de vos entretiens.</div>'}
+      : '<div class="empty">Aucune ligne à classer : remplissez les douleurs, besoins et pistes de vos entretiens.</div>'}
   </section>`;
 }
 
@@ -192,22 +192,22 @@ const ITW_HELP_BTN = '<button class="btn disc-help-btn" data-act="itw-help" titl
 const ITW_HELP = () => [
   ['why', 'À quoi ça sert', `<p>Garder une synthèse d’une page par entretien utilisateur, et s’en servir comme preuve : une hypothèse « étayée par P3, P7 » vaut mieux qu’une intuition.</p>`],
   ['write', 'Saisir un entretien', `<dl class="disc-help-dl"><dt>Participant</dt><dd>Un pseudonyme (P1, P2…) et un segment, jamais un nom, un e-mail ou une entreprise.</dd>
-    <dt>Ce qu’il a dit</dt><dd>Les citations marquantes, ses douleurs, ses besoins, les opportunités repérées : une idée par ligne.</dd></dl>`],
+    <dt>Ce qu’il a dit</dt><dd>Les citations marquantes, ses douleurs, ses besoins, les pistes repérées : une idée par ligne.</dd></dl>`],
   ['link', 'Fiches et preuves', `<p>Rattachez l’entretien aux fiches de cadrage qu’il nourrit. Dans une fiche, chaque hypothèse peut citer des entretiens en preuve ; citer un entretien le rattache à la fiche.</p>`],
-  ['synth', 'Synthèse par thème', `<p>« Synthèse » reprend les douleurs, besoins et opportunités de tous les entretiens. Donnez un thème à chaque ligne : les thèmes s’affichent du plus fréquent au moins fréquent, avec les participants et les segments concernés.</p>
+  ['synth', 'Synthèse par thème', `<p>« Synthèse » reprend les douleurs, besoins et pistes de tous les entretiens. Donnez un thème à chaque ligne : les thèmes s’affichent du plus fréquent au moins fréquent, avec les participants et les segments concernés.</p>
     <p>« Créer une fiche de cadrage » depuis un thème prérempli son titre et rattache les entretiens, sans recopier leurs propos.</p>`],
   ['privacy', 'Confidentialité', `<p>Les entretiens restent dans ce navigateur. Ils partent dans les sauvegardes et la synchronisation entre postes, mais jamais vers Jira ni vers l’IA, ni dans l’export d’une fiche.</p>`],
 ];
 function itwHelp() { helpModal('itw-help', 'Entretiens : comment ça marche', ITW_HELP(), null, [{ label: 'Fermer' }]); }
 function viewInterviews() {
   const x = itwCur(); if (x) ITW.sel = x.id;
-  const intro = `Une synthèse par entretien : qui (sous pseudonyme), quand, ce qu’il a dit, ses douleurs, ses besoins, les opportunités. Rattachez-la aux fiches qu’elle nourrit, puis citez-la en preuve de leurs hypothèses. Les entretiens restent dans ce navigateur. Rien n’est envoyé à Jira ni au fournisseur d’IA.`;
+  const intro = `Une synthèse par entretien : qui (sous pseudonyme), quand, ce qu’il a dit, ses douleurs, ses besoins, les pistes. Rattachez-la aux fiches qu’elle nourrit, puis citez-la en preuve de leurs hypothèses. Les entretiens restent dans ce navigateur. Rien n’est envoyé à Jira ni au fournisseur d’IA.`;
   const warn = `<div class="warnbox warn-compact" id="itw-warn"><b>Pas de données personnelles.</b> Un pseudonyme (P1, P2…) et un segment, jamais le nom, l’adresse e-mail ou l’entreprise. Les entretiens partent dans les sauvegardes et la synchronisation entre postes.</div>`;
   // « + Nouvel entretien » est dans la page (liste, synthèse ou invitation si aucun), pas dans le bloc titre, pour ne pas l'afficher deux fois
   const head = pageHead({ title: 'Entretiens', help: ITW_HELP_BTN, sub: intro, extra: warn,
-    actions: `${x ? `<button class="btn" data-act="itw-synth" title="${ITW.synth ? 'Revenir à la saisie des entretiens' : 'Regrouper par thème les douleurs, besoins et opportunités de tous les entretiens'}">${ITW.synth ? 'Retour aux entretiens' : 'Synthèse'}</button>` : ''}` });
+    actions: `${x ? `<button class="btn" data-act="itw-synth" title="${ITW.synth ? 'Revenir à la saisie des entretiens' : 'Regrouper par thème les douleurs, besoins et pistes de tous les entretiens'}">${ITW.synth ? 'Retour aux entretiens' : 'Synthèse'}</button>` : ''}` });
   if (x && ITW.synth) return viewItwSynth(head);
-  if (!x) return head + `<section class="panel"><div class="empty"><b>Aucun entretien pour l’instant.</b><br>Après chaque entretien utilisateur, notez en quelques minutes qui c’était (un pseudonyme), ce qu’il a dit, ses douleurs, ses besoins et les opportunités repérées.<br>Rattachez-le ensuite à une fiche de cadrage pour l’utiliser en preuve d’une hypothèse${S.discovery.length ? '' : ' (créez d’abord une fiche dans « Fiches de cadrage »)'}.<br><br><button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div></section>`;
+  if (!x) return head + `<section class="panel"><div class="empty"><b>Aucun entretien pour l’instant.</b><br>Après chaque entretien utilisateur, notez en quelques minutes qui c’était (un pseudonyme), ce qu’il a dit, ses douleurs, ses besoins et les pistes repérées.<br>Rattachez-le ensuite à une fiche de cadrage pour l’utiliser en preuve d’une hypothèse${S.discovery.length ? '' : ' (créez d’abord une fiche dans « Fiches de cadrage »)'}.<br><br><button class="btn primary" data-act="itw-new">+ Nouvel entretien</button></div></section>`;
   const txt = (k, label, ph) => `<label class="f" for="itw-${k}">${esc(label)}</label><textarea class="f-input" rows="3" id="itw-${k}" data-itw="${k}" placeholder="${esc(ph)}">${esc(x[k] || '')}</textarea>`;
   const fs = S.discovery, on = itwFicheIds(x), uses = itwUses(x);
   return `${head}

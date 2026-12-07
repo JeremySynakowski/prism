@@ -54,7 +54,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Sans engagement figé : dit et lien vers le sprint planning', (await txt('#rv-nocom')).includes('Aucun engagement figé') && await p.locator('#rv-nocom [data-act="pl-open"]').count() === 1);
   ok('Terminés regroupés par Feature (PAY-10)', JSON.stringify(await items('#rv-demo')) === '["PAY-100","PAY-101"]' && (await txt('#rv-demo [data-group="PAY-10"] h5')).includes('Paiement QR code')
     && (await txt('#rv-demo [data-group="PAY-10"] h5')).includes('3 pts'), await txt('#rv-demo'));
-  ok('Non terminés : PAY-103, PAY-104', JSON.stringify(await items('#rv-open')) === '["PAY-103","PAY-104"]', await txt('#rv-open'));
+  ok('Non terminés : PAY-103, PAY-104', JSON.stringify((await items('#rv-open')).sort()) === '["PAY-103","PAY-104"]', await txt('#rv-open'));
   ok('Pas d’objectif : invitation à le saisir au planning', (await txt('#rv-goal')).includes('Aucun objectif'));
   ok('Releases : rien de rattaché, message utile', (await txt('#rv-rel')).includes('rattachée à une release'));
 
@@ -175,7 +175,53 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 11. Forme contrôlée au chargement
   const clean = await p.evaluate(() => scrumClean({ reviews: [{ sprint: 'A', verdict: 'bof', note: 5, feedback: [{ id: 'f1', text: 'ok', kind: 'zz', key: 3 }, { id: 'f2', text: '  ' }, { text: 'sans id' }, 'x'] },
     { sprint: 'A', note: 'doublon' }, { sprint: '' }, null] }));
-  ok('scrumClean : reviews abîmées corrigées', JSON.stringify(clean) === JSON.stringify({ plans: [], reviews: [{ sprint: 'A', verdict: '', note: '', feedback: [{ id: 'f1', text: 'ok', kind: 'note', key: '' }], validatedAt: '', reopenedAt: '' }] }), JSON.stringify(clean));
+  ok('scrumClean : reviews abîmées corrigées', JSON.stringify(clean) === JSON.stringify({ plans: [], reviews: [{ sprint: 'A', verdict: '', note: '', feedback: [{ id: 'f1', text: 'ok', kind: 'note', key: '' }], carry: [], validatedAt: '', reopenedAt: '' }] }), JSON.stringify(clean));
+
+  // 11 bis. Reliquat : « Non terminés : que faire ? » (sprints traversés, points, causes, décision notée dans Prism seulement)
+  await p.selectOption('#rv-sprint', 'Sprint 11'); await p.waitForTimeout(200);
+  const open11 = await txt('#rv-open');
+  ok('Reliquat : titre, sprints traversés, points, causes visibles',
+    open11.includes('Non terminés : que faire ?') && await p.locator('#rv-open [data-item="PAY-105"] .chip.carried').count() === 1
+    && (await txt('#rv-open [data-item="PAY-107"]')).includes('bloqué par PAY-103') && (await txt('#rv-open [data-item="PAY-106"]')).includes('sans estimation')
+    && (await txt('#rv-open [data-item="PAY-104"]')).includes('statut :') && (await txt('#rv-open [data-item="PAY-105"]')).includes('sprint terminé traversé'), open11.slice(0, 500));
+  const before = (await jiraCalls()).length;
+  await p.click('#rv-open [data-act="rv-carry"][data-key="PAY-105"][data-c="back"]');
+  await p.click('#rv-open [data-act="rv-carry"][data-key="PAY-106"][data-c="split"]');
+  await p.click('#rv-open [data-act="rv-carry"][data-key="PAY-106"][data-c="keep"]');
+  const carry = (await reviews()).find(r => r.sprint === 'Sprint 11').carry;
+  ok('Décisions enregistrées dans la review (une par ticket, la dernière l’emporte)', JSON.stringify(carry) === '[{"key":"PAY-105","choice":"back"},{"key":"PAY-106","choice":"keep"}]', JSON.stringify(carry));
+  ok('Décision : bouton pressé et compteur', await p.getAttribute('#rv-open [data-act="rv-carry"][data-key="PAY-105"][data-c="back"]', 'aria-pressed') === 'true' && (await txt('#rv-open')).includes('2 décisions notées sur 6'));
+  await p.click('#rv-open [data-act="rv-carry"][data-key="PAY-106"][data-c="keep"]');
+  ok('Même choix de nouveau : décision effacée', (await reviews()).find(r => r.sprint === 'Sprint 11').carry.length === 1);
+  ok('Aucune requête Jira pour une décision', (await jiraCalls()).length === before);
+  await p.locator('#rv-open').screenshot({ path: SHOT + '/03-reliquat.png' });
+  // Validée : figée
+  await p.click('[data-act="rv-verdict"][data-v="partial"]'); await p.click('[data-act="rv-validate"]'); await confirm(); await p.waitForTimeout(300);
+  ok('Séance validée : décisions désactivées', await p.locator('#rv-open [data-act="rv-carry"]:not([disabled])').count() === 0);
+  await p.evaluate(() => rvCarry('PAY-107', 'keep'));
+  ok('Séance validée : garde dans rvCarry (rien n’est ajouté)', (await reviews()).find(r => r.sprint === 'Sprint 11').carry.length === 1);
+  // Compte rendu copié : décision citée
+  await p.click('[data-act="rv-copy"]'); const cp = await clip();
+  ok('Compte rendu : reporté n fois et décision', cp.includes('PAY-105') && cp.includes('décision : remettre au backlog'), cp.slice(0, 400));
+  // Sprint planning : puce, décision, filtre « reportés d'abord »
+  await p.evaluate(() => { PL.sel = 'Sprint 13'; });
+  await tab('planning'); await p.waitForSelector('#planning');
+  ok('Planning : puce « déjà reporté n fois » sur un candidat reporté', (await txt('#planning [data-pl-row="PAY-105"]')).includes('déjà reporté') && (await txt('#planning [data-pl-row="PAY-105"]')).includes('Review : remettre au backlog'));
+  const rowsBefore = await p.$$eval('#planning [data-pl-row]', l => l.map(x => x.dataset.plRow));
+  await p.check('#planning [data-pl="carried"]');
+  const rowsAfter = await p.$$eval('#planning [data-pl-row]', l => l.map(x => x.dataset.plRow));
+  const firstN = await p.evaluate(ks => ks.map(k => carryTimes(iss(k))), rowsAfter);
+  ok('Planning : « reportés d’abord » met les reportés devant, sans perdre de ticket',
+    rowsAfter.length === rowsBefore.length && [...rowsAfter].sort().join() === [...rowsBefore].sort().join() && firstN[0] >= 1, JSON.stringify(rowsAfter.slice(0, 5)) + JSON.stringify(firstN.slice(0, 5)));
+  ok('Planning : le filtre ne touche à aucune donnée', await p.evaluate(() => !JSON.stringify(S).includes('"carried"')) && (await jiraCalls()).length === before);
+  await p.uncheck('#planning [data-pl="carried"]');
+  // Forme contrôlée du reliquat
+  const cc = await p.evaluate(() => scrumClean({ reviews: [{ sprint: 'A', carry: [{ key: 'PAY-1', choice: 'back' }, { key: 'PAY-1', choice: 'keep' }, { key: 'pay-2', choice: 'keep' }, { key: 'PAY-3', choice: 'x' }, null, { key: 'PAY-4', choice: 'split' }] }, { sprint: 'B', carry: 'zz' }] }));
+  ok('scrumClean : décisions du reliquat contrôlées', JSON.stringify(cc.reviews.map(r => r.carry)) === '[[{"key":"PAY-1","choice":"back"},{"key":"PAY-4","choice":"split"}],[]]', JSON.stringify(cc.reviews));
+  // États vides : sans historique des sprints, aucun ticket reporté ni puce
+  const empty = await p.evaluate(() => { const i = { cat: 'new', status: 'À faire', sp: null, key: 'X-1', sprints: undefined }; return [carryTimes(i), carryChip(i), carryDecision(i)]; });
+  ok('Sans champ sprints : 0 report, aucune puce, aucune décision', empty[0] === 0 && empty[1] === '' && empty[2] === '', JSON.stringify(empty));
+  await tab('review'); await p.waitForSelector('#review');
 
   // 12. Lecture seule
   const log = await jiraCalls();

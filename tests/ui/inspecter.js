@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, OUT = __dirname + '/captures/inspection';
 const args = process.argv.slice(2), flag = f => args.includes(f);
-const TABS = ['home', 'wsjf', 'roadmap', 'releases', 'storymap', 'invest', 'planning', 'suivi', 'review', 'discovery', 'interviews', 'experiences', 'refinement', 'pilot', 'docs', 'jira', 'settings'];
+const TABS = ['home', 'wsjf', 'roadmap', 'releases', 'storymap', 'invest', 'planning', 'suivi', 'review', 'discovery', 'interviews', 'opportunities', 'experiences', 'refinement', 'pilot', 'docs', 'jira', 'settings'];
 const PANELS = { sante: 'openHealth()', sprint: 'openSprint()', changements: 'openChanges()' };
 const wanted = args.filter(a => !a.startsWith('--'));
 const tabs = wanted.length ? TABS.filter(t => wanted.includes(t)) : TABS, panels = wanted.length ? Object.keys(PANELS).filter(k => wanted.includes(k)) : Object.keys(PANELS);
@@ -38,6 +38,13 @@ fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive:
   // Données de démonstration saisies dans Prism : notes WSJF, jalons, release, fiches de cadrage, changements
   await p.evaluate(() => {
     const t = todayS(), big = ordered().filter(i => !i.subtask && famOf(i) === 'big');
+    // Plan d'exploration : un objectif, des problèmes, un sous-problème, des idées
+    S.metrics.items.push({ id: 'demo-aband', name: 'Taux d’abandon du panier', persp: 'value', unit: '%', dir: 'down', question: 'L’abandon baisse-t-il ?', target: 35, threshold: 60, scope: { type: 'product', key: '' }, readings: [{ date: addDays(todayS(), -60), value: 68, note: '' }, { date: addDays(todayS(), -30), value: 57, note: '' }, { date: addDays(todayS(), -3), value: 48, note: '' }] });
+    S.opp = oppClean({ outcome: { text: 'Réduire de moitié les abandons de panier d’ici la fin du trimestre', metric: 'item:demo-aband' }, nodes: [
+      { id: 'o1', kind: 'opp', parent: null, text: 'Les clients découvrent les frais de livraison trop tard', order: 0 }, { id: 'o1a', kind: 'opp', parent: 'o1', text: 'Les frais ne sont visibles qu’à la dernière étape', order: 0 },
+      { id: 'i1', kind: 'idea', parent: 'o1a', text: 'Afficher une estimation des frais dès la fiche produit', order: 0, fiches: ['f2'] }, { id: 'i2', kind: 'idea', parent: 'o1', text: 'Livraison offerte au-delà d’un seuil de panier', order: 0 },
+      { id: 'o2', kind: 'opp', parent: null, text: 'Le paiement échoue souvent sur mobile', order: 1 }, { id: 'i3', kind: 'idea', parent: 'o2', text: 'Paiement en un clic avec le portefeuille du téléphone', order: 0, fiches: ['f1'] },
+      { id: 'o3', kind: 'opp', parent: null, text: 'Les clients hésitent à payer en une seule fois', order: 2 }] });
     big.forEach((i, n) => Object.assign(LV(i.key), { bv: [8, 13, 5, 3, 20, 8][n % 6], tc: [5, 8, 3, 2, 13, 1][n % 6], rr: [3, 2, 1, 5, 8, 2][n % 6], jd: [5, 8, 3, 13, 8, 2][n % 6] }));
     S.milestones.push({ id: 'ms-a', date: addDays(t, 12), label: 'PI Planning 4', kind: 'PI Planning' }, { id: 'ms-b', date: addDays(t, 3), label: 'MEP v2.3', kind: 'Release' });
     S.slices.push({ id: 'r1', name: 'MVP paiement', date: addDays(t, 20) });

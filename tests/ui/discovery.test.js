@@ -628,7 +628,7 @@ const log = readLog;
   ok('Aide : fenêtre « Test Card et Learning Card » à sommaire', (await p.textContent('.modal-back .modal')).includes('Test Card et Learning Card') && ['Pourquoi', 'Parcours complet', 'Test Card', 'Learning Card', 'Exemple'].every((t, i) => hTabs[i] === t) && await p.locator('.modal-back').count() === 1, hTabs.join('|'));
   await p.locator('#disc-help [role="tab"]', { hasText: 'Parcours complet' }).click();
   const hPath = await p.textContent('#disc-help [data-sec="path"][role="tabpanel"]');
-  ok('Aide : parcours complet, de l’opportunité au bilan, dans l’ordre', ['Repérer l’opportunité', 'Cadrer le problème', 'Tester', 'Valider', 'Cadrer la solution', 'Créer dans Jira', 'Découper', 'Mesurer'].map(t => hPath.indexOf(t)).every((x, i, l) => x >= 0 && (i === 0 || x > l[i - 1]))
+  ok('Aide : parcours complet, du sujet au bilan, dans l’ordre', ['Repérer le sujet', 'Cadrer le problème', 'Tester', 'Valider', 'Cadrer la solution', 'Créer dans Jira', 'Découper', 'Mesurer'].map(t => hPath.indexOf(t)).every((x, i, l) => x >= 0 && (i === 0 || x > l[i - 1]))
     && hPath.includes('Prism n’en crée aucun') && await p.locator('#disc-help [data-sec="path"] .step-no').count() === 5);
   await p.locator('#disc-help [role="tab"]', { hasText: 'Exemple' }).click();
   const hEx = await p.textContent('#disc-help [data-sec="example"][role="tabpanel"]');

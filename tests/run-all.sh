@@ -19,8 +19,8 @@ status=0
 T0=$SECONDS
 
 # Suites d'interface (tests/ui/<nom>.test.js) et groupes de suites
-UI_SUITES=(po invest discovery refinement preparation entretiens libelle synchro prevision releases onglet-releases releases-livrees bilan sprint planning review ergonomie experiences cloture smlivree smplier smterminee theme frise doublons afaire rappels rappels-discovery suivi jours-ouvres burndown burnup velocite-jira decoupage-termine decoupage-fiche apropos pilotage-historique pilotage pilotage-saisie pilotage-synthese pilotage-decisions accueil-perso)
-GROUPE_DISCOVERY=(discovery bilan experiences entretiens rappels-discovery decoupage-fiche frise ergonomie)
+UI_SUITES=(po invest discovery refinement preparation entretiens libelle synchro prevision releases onglet-releases releases-livrees bilan sprint planning review ergonomie experiences cloture smlivree smplier smterminee theme frise doublons afaire rappels rappels-discovery suivi jours-ouvres burndown burnup velocite-jira decoupage-termine decoupage-fiche apropos pilotage-historique pilotage pilotage-saisie pilotage-synthese pilotage-decisions accueil-perso opportunites recherche filrouge apprentissage seance)
+GROUPE_DISCOVERY=(discovery bilan experiences entretiens opportunites filrouge rappels-discovery decoupage-fiche frise ergonomie apprentissage)
 
 secs() { awk -v s="$1" 'BEGIN { printf "%.1f", s }' | tr . ,; }   # durée en secondes, virgule décimale
 

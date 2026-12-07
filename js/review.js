@@ -22,7 +22,7 @@ const rvFocusBanner = () => { const b = $('#review-banner'); if (b) b.focus(); }
 const rvOf = name => rvReviews().find(r => r.sprint === name) || null;
 function rvEnsure(name) {
   let r = rvOf(name);
-  if (!r) { r = { sprint: name, verdict: '', note: '', feedback: [], validatedAt: '', reopenedAt: '' }; rvReviews().push(r); }
+  if (!r) { r = { sprint: name, verdict: '', note: '', feedback: [], carry: [], validatedAt: '', reopenedAt: '' }; rvReviews().push(r); }
   return r;
 }
 // Sprints que l'on peut passer en revue : celui en cours (la review a lieu le dernier jour), puis les terminés, du plus récent au plus ancien
@@ -57,6 +57,20 @@ function rvFbDel(id) {
   const s = rvCur(), r = s && rvOf(s.name); if (!r) return;
   if (rvLocked(r)) return rvFrozen();
   r.feedback = r.feedback.filter(f => f.id !== id); save(); render();
+}
+// Décision sur un ticket non terminé : garder, découper ou remettre au backlog (même choix = l'effacer). Notée dans Prism seulement :
+// rien n'est écrit dans Jira, « remettre au backlog » ne fait que se retrouver dans la sélection du planning. Fige avec la séance.
+function rvCarry(key, choice) {
+  const s = rvCur(); if (!s) return;
+  if (rvLocked(rvOf(s.name))) return rvFrozen();
+  if (!CARRY_CHOICES.some(x => x[0] === choice) || !/^[A-Z][A-Z0-9_]*-\d+$/.test(String(key))) return;
+  const r = rvEnsure(s.name), cur = r.carry.find(d => d.key === key);
+  if (cur && cur.choice === choice) r.carry = r.carry.filter(d => d !== cur);
+  else if (cur) cur.choice = choice;
+  else if (r.carry.length >= 200) return toast('Trop de décisions notées pour cette review (200 au plus)', 'err');
+  else r.carry.push({ key, choice });
+  save(); render();
+  const b = $(`[data-act="rv-carry"][data-key="${key}"][data-c="${choice}"]`); if (b) b.focus();
 }
 function rvUnit(u) { RV.unit = u === 'tickets' ? 'tickets' : 'pts'; render(); }
 function rvInput(el) {
@@ -101,7 +115,7 @@ function rvExport(m) {
     [`Sprint review · ${s.name}${s.end ? ` (fin le ${frDate(s.end)})` : ''}`, `Objectif : ${m.goal || 'non défini'}${v ? ` · ${v}` : ''}`, ...(String(r.note || '').trim() ? [String(r.note).trim()] : []),
       `Terminé : ${plural(m.done.length, 'ticket')}, ${sprPt(m.pts)}${m.com ? ` · engagement : ${m.comDone} / ${plural(m.com.items.length, 'ticket')}, ${sprPt(m.comPts)}` : ''}`],
     ['Terminés', ...m.done.map(i => '- ' + line(i))],
-    m.open.length ? ['Non terminés', ...m.open.map(i => '- ' + line(i))] : [],
+    m.open.length ? ['Non terminés', ...carryModel(m.open).map(x => `- ${line(x.i)}${x.n ? ` · reporté ${x.n} fois` : ''}${rvDec(m, x.i) ? ` · décision : ${carryLabel(rvDec(m, x.i)).toLowerCase()}` : ''}`)] : [],
     (r.feedback || []).length ? ['Retours des parties prenantes', ...r.feedback.map(f => `- ${rvKind(f.kind)} : ${f.text}${f.key ? ` (${f.key})` : ''}`)] : [],
     rels.length ? ['Releases', ...rels.map(x => '- ' + x)] : [],
   ].filter(p => p.length > 1);
@@ -155,6 +169,24 @@ const rvHelp = sec => helpModal('rv-help-root', 'Sprint review : comment ça mar
 /* Burndown : rendu partagé avec le Suivi du sprint (sprBurnHTML, sprint.js) */
 const rvBurnHTML = s => sprBurnHTML(s, { p: 'rv', act: 'rv-unit', unit: RV.unit });
 const rvKeys = l => l.map(k => `<button class="link key" data-act="open" data-key="${esc(k)}">${esc(k)}</button>`).join(', ');
+// Décision notée dans la review affichée pour un ticket
+const rvDec = (m, i) => { const d = ((m.rev && m.rev.carry) || []).find(x => x.key === i.key); return d ? d.choice : ''; };
+// Ticket non terminé : sprints traversés, points, causes visibles et décision du PO (garder, découper, remettre au backlog)
+function rvCarryItem(x, m) {
+  const i = x.i, lock = rvLocked(m.rev), dec = rvDec(m, i);
+  const times = x.n ? `<span class="chip carried" title="${esc('Sprints terminés traversés : ' + x.names.join(', '))}">${ico('sync')} ${plural(x.n, 'sprint terminé traversé', 'sprints terminés traversés')}</span>` : '<span class="muted">premier sprint</span>';
+  const btns = `<span class="ref-status rv-carry" role="group" aria-label="${esc('Que faire de ' + i.key + ' ?')}">${CARRY_CHOICES.map(([c, l]) =>
+    `<button class="btn small" data-act="rv-carry" data-key="${esc(i.key)}" data-c="${c}" aria-pressed="${dec === c}"${lock ? ' disabled' : ''}>${esc(l)}</button>`).join('')}</span>`;
+  return `<li data-item="${esc(i.key)}" class="rv-carry-item">${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 80))}
+    <div class="rv-carry-why">${times} <span class="muted">· ${x.sp !== null ? esc(sprPt(x.sp)) : 'points inconnus'} · ${esc(x.causes.join(' · '))}</span></div>${btns}</li>`;
+}
+function rvOpenHTML(m) {
+  if (!m.open.length && !m.later.length) return `<p class="home-ok">${ico('check')} Tout est terminé</p>`;
+  const rows = new Map(carryModel(m.open).map(x => [x.i.key, x])), order = [...rows.values()].map(x => x.i);
+  const n = m.open.filter(i => rvDec(m, i)).length;
+  return `<p class="muted">${m.open.length ? `Décidez pour chacun : les plus reportés d’abord. ${plural(n, 'décision notée', 'décisions notées')} sur ${m.open.length}. ` : ''}Notée ici seulement : rien n’est écrit dans Jira. « Remettre au backlog » se retrouve au sprint planning ; pour le faire dans Jira, validez le sprint planning.</p>
+    ${sprTreeHTML([...order, ...m.later], i => rows.has(i.key) ? rvCarryItem(rows.get(i.key), m) : rvItem(i, `terminé plus tard (${esc(sprLast(i))})`))}`;
+}
 const rvItem = (i, why = '') => `<li data-item="${esc(i.key)}">${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 80))}${num(i.sp) !== null ? ` <span class="muted">· ${sprPt(num(i.sp))}</span>` : ''}${why ? ` <span class="muted">· ${why}</span>` : ''}</li>`;
 // Tickets terminés en cascade : release → Feature / Epic (parent le plus proche de niveau Feature ou au-dessus) → tickets
 function rvDemoHTML(m) {
@@ -186,7 +218,7 @@ function rvBannerHTML(m) {
   return scrBannerHTML('review', r, 'rv-reopen', `objectif : ${esc(lab || 'verdict non saisi')} · ${n ? plural(n, 'retour') : 'aucun retour'}`, '');
 }
 function viewReview() {
-  const head = pageHead({ title: 'Sprint review', help: RV_HELP_BTN,
+  const head = pageHead({ title: 'Sprint review', help: RV_HELP_BTN, actions: seaBtn('review', S.order.length && !sprintNeed() && rvCur()),
     sub: 'Préparez et menez la sprint review : ce qui a été terminé, l’objectif du sprint, les retours des parties prenantes et ce que cela change pour les releases. En validant la séance, vous figez votre saisie. Rien n’est écrit dans Jira.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
   const need = sprintNeed();
@@ -194,6 +226,7 @@ function viewReview() {
   const s = rvCur();
   if (!s) return head + '<section class="panel"><p>Aucun sprint en cours ni terminé dans les tickets lus.</p></section>';
   RV.sel = s.name;
+  if (SEA.kind === 'review') return seaHTML(rvModel(s));
   const m = rvModel(s), r = m.rev || {}, st = { active: 'en cours', closed: 'terminé' }, lock = rvLocked(m.rev);
   const opts = rvChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)} (${st[x.state]})</option>`).join('');
   const goalFrom = { engagement: 'engagement du sprint planning', planning: 'sprint planning', Jira: 'saisi dans Jira' }[m.goalFrom];
@@ -214,8 +247,7 @@ function viewReview() {
   </section>
   <div class="home-grid rv-grid">
     <section class="panel" id="rv-demo"><h3>À montrer : terminés <span class="muted">(${m.done.length})</span></h3>${rvDemoHTML(m)}</section>
-    <section class="panel" id="rv-open"><h3>Non terminés <span class="muted">(${m.open.length + m.later.length})</span></h3>
-      ${m.open.length || m.later.length ? `<p class="muted">Ils retournent au backlog ou passent au sprint suivant : dites-le, sans les montrer.</p>${sprTreeHTML([...m.open, ...m.later], i => rvItem(i, m.later.includes(i) ? `terminé plus tard (${esc(sprLast(i))})` : esc(i.status)))}` : `<p class="home-ok">${ico('check')} Tout est terminé</p>`}</section>
+    <section class="panel" id="rv-open"><h3>Non terminés : que faire ? <span class="muted">(${m.open.length + m.later.length})</span></h3>${rvOpenHTML(m)}</section>
     <section class="panel" id="rv-feedback"><h3>Retours des parties prenantes</h3>${rvFbHTML(m)}</section>
     <section class="panel" id="rv-rel"><h3>Releases</h3>${rvRelHTML()}</section>
   </div>`;

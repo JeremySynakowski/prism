@@ -11,7 +11,7 @@
    fige (objectif, disponibilité, tickets : plLocked, jusqu'à « Rouvrir la séance… »), puis, si le sprint Jira diffère, propose de le mettre à jour après aperçu et confirmation : tickets placés dans le
    sprint, ou renvoyés dans le backlog Jira (POST /api/jira/sprint, deuxième et dernière écriture vers Jira avec le WSJF).
    ===================================================================== */
-const PL = { sel: null, more: 0 };   // sprint affiché ; pages de tickets candidats en plus
+const PL = { sel: null, more: 0, carried: false };   // sprint affiché ; pages de tickets candidats en plus ; filtre « reportés d'abord » (jamais dans S)
 const PL_PAGE = 30;
 const plPlans = () => S.scrum.plans;
 const plOf = name => plPlans().find(p => p.sprint === name) || null;
@@ -228,6 +228,7 @@ async function plDelete() {
 function plChange(el) {
   const k = el.dataset.pl;
   if (k === 'sprint') { PL.sel = el.value; PL.more = 0; render(); return; }
+  if (k === 'carried') { PL.carried = !!el.checked; render(); const c = $('[data-pl="carried"]'); if (c) c.focus(); return; }
   const s = plCur(); if (!s) return;
   if (plLocked(plOf(s.name)) && (k === 'avail' || k === 'goal')) { plFrozen(); render(); return; }
   if (k === 'avail') { const v = num(el.value); plEnsure(s.name).avail = v === null ? 100 : Math.min(200, Math.max(0, Math.round(v))); save(); render(); return; }
@@ -281,6 +282,8 @@ const PL_HELP = () => [
 const plHelp = sec => helpModal('pl-help-root', 'Sprint planning : comment ça marche ?', PL_HELP(), sec, [{ label: 'Fermer' }]);
 
 /* ---- Rendu de l'onglet ---- */
+// Décision notée à la review (jamais appliquée toute seule : la sélection reste celle du PO)
+const carryDecChip = i => { const d = carryDecision(i); return d ? ` <span class="chip" title="Décision notée à la sprint review : rien n’est modifié, la sélection reste la vôtre">Review : ${esc(carryLabel(d).toLowerCase())}</span>` : ''; };
 function plRowsHTML(m) {
   const hi = m.cap.high, lock = plLocked(m.p), cums = new Map(), by = new Map(m.cand.map(x => [x.i.key, x]));
   // Tickets rangés sous leur Epic (et leur release), du WSJF le plus haut au plus bas dans une même Epic (sans note à la fin, ordre du backlog à égalité)
@@ -289,6 +292,12 @@ function plRowsHTML(m) {
     const pos = new Map(e.l.map((i, n) => [i.key, n]));
     e.l.sort((a, b) => (wsjf(a.key) === null) - (wsjf(b.key) === null) || (wsjf(b.key) || 0) - (wsjf(a.key) || 0) || pos.get(a.key) - pos.get(b.key));
   }));
+  // « Reportés d'abord » : dans chaque Epic, puis les Epics et les releases, les tickets déjà reportés (sprints terminés traversés) passent devant
+  if (PL.carried) {
+    const top = l => Math.max(0, ...l.map(carryTimes)), byN = (a, b) => b - a;
+    cas.forEach(g => { g.epics.forEach(e => e.l.sort((a, b) => carryTimes(b) - carryTimes(a))); g.epics.sort((a, b) => byN(top(a.l), top(b.l))); });
+    cas.sort((a, b) => byN(top(a.epics.flatMap(e => e.l)), top(b.epics.flatMap(e => e.l))));
+  }
   // Cumul des points dans l'ordre affiché, de la première à la dernière ligne, quel que soit le WSJF d'une Epic à l'autre
   let cum = 0;
   cas.forEach(g => g.epics.forEach(e => e.l.forEach(i => { const x = by.get(i.key); if (x.on) cum += num(i.sp) || 0; cums.set(i.key, x.on ? cum : null); })));
@@ -298,7 +307,7 @@ function plRowsHTML(m) {
     const other = plOthers(i, m.s.name);
     return `<tr data-pl-row="${esc(i.key)}" class="pl-ticket ${x.on ? 'on' : ''}${over ? ' pl-over' : ''}">
       <td><input type="checkbox" data-plkey="${esc(i.key)}" ${x.on ? 'checked' : ''}${lock ? ' disabled' : ''} aria-label="${esc('Proposer ' + i.key)}"></td>
-      <td>${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 70))}</td>
+      <td>${typeBadge(i)} <button class="link key" data-act="open" data-key="${esc(i.key)}">${esc(i.key)}</button> ${esc(short(i.summary, 70))}${isOpen(i) ? carryChip(i) + carryDecChip(i) : ''}</td>
       <td class="num">${sp === null ? '<span class="muted">?</span>' : fcPts(sp)}</td>
       <td class="num">${c !== null ? `${over ? `<span class="home-warn" title="Capacité atteinte (${fcPts(hi)} pts) : ce ticket risque de ne pas tenir dans le sprint">${ico('warn')}</span> ` : ''}${fcPts(c)}` : ''}</td>
       <td class="num">${scoreHTML(i.key)}</td>
@@ -337,7 +346,7 @@ function plBannerHTML(m) {
   return scrBannerHTML('planning', p, 'pl-reopen', c ? `${plural(c.items.length, 'ticket')}, ${sprPt(pts)}${goal ? ` · objectif « ${esc(goal)} »` : ''}` : '', extra);
 }
 function viewPlanning() {
-  const head = pageHead({ title: 'Sprint planning', help: PL_HELP_BTN,
+  const head = pageHead({ title: 'Sprint planning', help: PL_HELP_BTN, actions: seaBtn('planning', S.order.length && !sprintNeed() && plCur()),
     sub: 'Préparez votre proposition pour le sprint : un objectif, la capacité de l’équipe et les tickets pris dans l’ordre du backlog. En validant la séance, vous figez la proposition et pouvez mettre à jour le sprint dans Jira, après aperçu et confirmation.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;
   const need = sprintNeed();
@@ -347,6 +356,7 @@ function viewPlanning() {
     <input type="text" class="f-input" id="pl-new" placeholder="Nom du sprint dans Jira, ex. Sprint 15" style="max-width:320px"><button class="btn" data-act="pl-new">Préparer</button></div>`;
   if (!s) return head + `<section class="panel"><p>${esc(sprNoFuture)}</p>${newBox}</section>`;
   PL.sel = s.name;
+  if (SEA.kind === 'planning') return seaHTML(plModel(s));
   const m = plModel(s), p = m.p, cap = m.cap, st = { future: 'à venir', active: 'en cours' };
   const opts = plChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)}${x.state ? ` (${st[x.state]})` : ' (préparé dans Prism)'}</option>`).join('');
   const capTxt = cap.high === null ? `<b>Capacité inconnue</b> : sans vélocité, la proposition ne peut pas être comparée. Saisissez-la dans <button class="link" data-act="fc-settings">Réglages</button>.`
@@ -370,7 +380,8 @@ function viewPlanning() {
       ${lock ? '' : '<button class="btn" data-act="pl-jira" title="Remettre la proposition sur les tickets placés dans ce sprint dans Jira">Repartir du sprint Jira</button>'}
       <span class="grow"></span>${p && !lock ? '<button class="btn danger" data-act="pl-del">Effacer la préparation</button>' : ''}</div>
     ${lock ? '' : plCommitHTML(m)}
-    <h3>Tickets candidats <span class="muted">(ordre du backlog)</span></h3>
+    <h3>Tickets candidats <span class="muted">(${PL.carried ? 'reportés d’abord, puis ' : ''}ordre du backlog)</span></h3>
+    ${m.cand.some(x => isOpen(x.i) && carryTimes(x.i)) ? `<label class="pl-carried"><input type="checkbox" data-pl="carried"${PL.carried ? ' checked' : ''}> Reportés d’abord <span class="muted">(tickets encore ouverts après un ou plusieurs sprints terminés)</span></label>` : ''}
     ${lock ? '' : `<div class="toolbar pl-addbox"><label class="f" for="pl-add" style="margin:0">Ajouter un ticket :</label>
       <input type="search" class="f-input" id="pl-add" data-pl="add" autocomplete="off" placeholder="Clé ou titre, ex. PAY-123 ou paiement" style="max-width:360px" title="Même déjà dans un autre sprint ou d’un autre type : par sa clé, ou cherché par son titre parmi les tickets lus">
       <button class="btn" data-act="pl-add">Ajouter</button></div>

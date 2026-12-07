@@ -278,13 +278,12 @@ function refShowHTML(s) {
 function refShow() {
   const s = refCur(); if (!s || !refItems(s).length) return toast('Ajoutez d’abord des Stories à l’ordre du jour', 'err');
   REF.cur = refStoryKey(s); REF.show = true; render();
-  const el = document.documentElement;   // plein écran du navigateur si possible ; sinon, le calque couvre la fenêtre
-  if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {});
+  fullscreenOn();
 }
 function refShowOff() {
   if (!REF.show) return;
   REF.show = false;
-  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  fullscreenOff();
   render();
 }
 function refStep(d) {
