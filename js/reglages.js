@@ -9,7 +9,7 @@ const SET_HELP = () => [
   ['sections', 'Les sections', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », releases.</dd>
     <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille de santé du bandeau ; décochez celles qui ne vous concernent pas.</dd>
     <dt>Pilotage</dt><dd>La fenêtre des mesures de flux, les noms des types « Bug » et le statut de départ du cycle time.</dd>
-    <dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>
+    ${isKanban() ? '<dt>Équipe Kanban</dt><dd>La durée des périodes de revue, leur premier jour et la limite de travail en cours ; la prévision de release suit le débit lu dans Jira.</dd>' : '<dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>'}
     <dt>Équipes</dt><dd>Un espace complet par équipe : périmètre Jira, backlog, roadmap, releases, Discovery, séances, liste « À faire » et réglages ; la liste du bandeau change d’équipe.</dd>
     <dt>Synchronisation entre postes</dt><dd>Vos données recopiées dans un dossier OneDrive, pour travailler sur plusieurs postes.</dd></dl>`],
   ['data', 'Vos données', `<p>« Exporter une sauvegarde » crée un fichier .json de toutes vos données, documents compris ; « Restaurer une sauvegarde » le recharge, y compris sur un autre poste.</p>
@@ -38,22 +38,22 @@ function viewSettings() {
   <section class="panel">
     <h2>Santé du backlog</h2>
     <p class="sub">Règles appliquées aux tickets lus dans Jira : la pastille de santé du bandeau compte les tickets à corriger, détaillés en cliquant dessus. Décochez les règles qui ne vous concernent pas.</p>
-    <div class="grid3">${HEALTH_RULES.map(r => `<label class="chk" title="${esc(r.hint)}"><input type="checkbox" data-hrule="${r.id}" ${healthOff().includes(r.id) ? '' : 'checked'}> ${esc(r.label)}</label>`).join('')}</div>
+    <div class="grid3">${healthRules().map(r => `<label class="chk" title="${esc(r.hint)}"><input type="checkbox" data-hrule="${r.id}" ${healthOff().includes(r.id) ? '' : 'checked'}> ${esc(r.label)}</label>`).join('')}</div>
     <div class="grid3"><div><label class="f">Ticket ancien : ouvert depuis plus de (jours)</label>
       <input type="number" min="1" class="f-input" data-hdays="1" value="${esc(s.health.oldDays)}"></div>
-      <div><label class="f">Ticket reporté : encore ouvert après (sprints terminés)</label>
-      <input type="number" min="1" class="f-input" data-hsprints="1" value="${esc(minSprints())}"></div></div>
+      ${isKanban() ? '' : `<div><label class="f">Ticket reporté : encore ouvert après (sprints terminés)</label>
+      <input type="number" min="1" class="f-input" data-hsprints="1" value="${esc(minSprints())}"></div>`}</div>
   </section>
   <section class="panel" id="prep-settings">
     <h2>Préparation du backlog</h2>
     <p class="sub">Réglages de l’onglet Préparation (menu Backlog).</p>
     <div class="grid3"><div><label class="f" for="prep-max">Ticket trop gros : au-dessus de (story points)</label>
       <input type="number" min="1" step="1" class="f-input" id="prep-max" data-prep="maxSp" value="${esc(s.prep.maxSp)}"></div>
-      <div><label class="f" for="prep-min">Autonomie minimale du backlog (sprints de travail prêt)</label>
+      <div><label class="f" for="prep-min">Autonomie minimale du backlog (${isKanban() ? 'semaines' : 'sprints'} de travail prêt)</label>
       <input type="number" min="0" step="0.5" class="f-input" id="prep-min" data-prep="minAutonomy" value="${esc(s.prep.minAutonomy)}"></div></div>
   </section>
   ${pilotSettingsHTML()}
-  ${fcSettingsHTML()}
+  ${isKanban() ? kbSettingsHTML() : fcSettingsHTML()}
   ${teamsPanelHTML()}
   ${viewPostes()}
   <section class="panel">

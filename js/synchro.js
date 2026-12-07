@@ -8,7 +8,7 @@
    des deux côtés → l'utilisateur choisit, l'autre version est copiée dans le dossier « conflits ». */
 'use strict';
 
-const SYNC_SKIP = ['issues', 'order', 'lastSync', 'lastJql', 'changes', 'sprintVel', 'savedAt'];   // propres à ce poste
+const SYNC_SKIP = ['issues', 'order', 'lastSync', 'lastJql', 'changes', 'sprintVel', 'jmode', 'savedAt'];   // propres à ce poste
 const PC_BASE = 'opo-sync-base', PC_DEVICE = 'opo-device', PC_DELAY = 3000;
 const PC = { cfg: null, state: 'off', msg: '', at: null, timer: null, busy: false, again: false, conflict: null };
 
@@ -52,6 +52,9 @@ async function pcApi(path, opt = {}) {
   return { status: r.status, data, text };
 }
 const pcErr = r => new Error((r.data && r.data.error) || `erreur ${r.status}`);
+// Route absente (404) : serveur lancé avant la mise à jour de Prism, à redémarrer pour qu’il la connaisse
+const PC_RESTART = 'le serveur de Prism doit être redémarré après la mise à jour : fermez la fenêtre noire du serveur et relancez « Lancer-Prism.cmd »';
+const pcFail = r => r.status === 404 ? new Error(PC_RESTART) : pcErr(r);
 /* Équipes (equipes.js) : un fichier par équipe dans le dossier synchronisé (« prism-synchro.json » pour l'équipe d'origine,
    « prism-synchro-<id>.json » pour une autre, paramètre team des routes) et une version connue par équipe sur ce poste
    (« opo-sync-base », « opo-sync-base@<id> »). Le registre des équipes est dans « prism-equipes.json », fusionné à chaque contrôle. */
@@ -62,7 +65,7 @@ const pcTeamsTrivial = l => l.length === 1 && !l[0].name && !l[0].at;
 // Fusion du registre des équipes avec celui du dossier ; renvoie false si l'équipe affichée a été supprimée ailleurs (la page est rechargée)
 async function pcTeams() {
   const r = await pcApi('/api/sync/teams');
-  if (!r.data || !r.data.ok) throw pcErr(r);
+  if (!r.data || !r.data.ok) throw pcFail(r);
   const remote = teamsClean(r.data.teams), local = teamsClean(TEAMS), merged = teamsMerge(local, remote);
   if (canon(merged) !== canon(local)) {
     const gone = merged.filter(t => t.deleted && local.some(x => x.id === t.id && !x.deleted)).map(t => t.id);
@@ -75,7 +78,7 @@ async function pcTeams() {
   }
   if (canon(merged) !== canon(remote) && !(pcTeamsTrivial(merged) && !r.data.exists)) {
     const w = await pcApi('/api/sync/teams', { body: JSON.stringify({ app: 'outil-po', kind: 'equipes', teams: merged }) });
-    if (!w.data || !w.data.ok) throw pcErr(w);
+    if (!w.data || !w.data.ok) throw pcFail(w);
   }
   return true;
 }
@@ -192,7 +195,7 @@ function pcDiff(a, b) {
     [n(byId(oppNd(a)), byId(oppNd(b))) + (oppOut(a) !== oppOut(b) ? 1 : 0), ['élément du plan d’exploration différent', 'éléments du plan d’exploration différents']],
     [n(byId(a.invClosed), byId(b.invClosed)), ['découpage INVEST terminé', 'découpages INVEST terminés']],
     [n(bySprint(obj(a.scrum).plans), bySprint(obj(b.scrum).plans)), ['préparation de sprint planning', 'préparations de sprint planning']],
-    [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), ['sprint review', 'sprint reviews']],
+    [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), isKanban() ? ['revue de période', 'revues de période'] : ['sprint review', 'sprint reviews']],
     [n(byId(obj(a.metrics).items), byId(obj(b.metrics).items)) + n(byId(obj(a.metrics).decisions), byId(obj(b.metrics).decisions)) + n(obj(obj(a.metrics).calc), obj(obj(b.metrics).calc)), ['indicateur ou décision de pilotage différent', 'indicateurs ou décisions de pilotage différents']],
     [n(byId(obj(a.todo).items), byId(obj(b.todo).items)), ['tâche à faire', 'tâches à faire']],
     [n({ l: obj(a.home).layout }, { l: obj(b.home).layout }) + n(byId(obj(a.home).saved), byId(obj(b.home).saved)), ['disposition de l’Accueil différente', 'dispositions de l’Accueil différentes']],

@@ -30,7 +30,7 @@ function suWhy(i, c, near, left) {
    l'idéal du burndown (négatif = en avance, null sans rythme) ; lost : points qui ne seront sans doute pas terminés */
 const SU_LATE_PTS = 5;   // retard en points à partir duquel le sprint est « en retard » (de 1 à moins de 5 : « à surveiller »)
 function suiviModel(name) {
-  if (sprintNeed()) return null;
+  if (isKanban() || sprintNeed()) return null;
   const l = suChoices(), s = (name && l.find(x => x.name === name)) || suCur();
   if (!s) return null;
   const f = sprFigures(s), c = healthCtx(), t = sprTime(s, c.today), by = { done: [], doing: [], todo: [] };
@@ -101,6 +101,7 @@ function suComHTML(m) {
 }
 const suGroup = (id, title, l) => l.length ? `<div id="su-${id}"><h4>${esc(title)} <span class="muted">(${l.length} · ${sprPt(plSum(l))})</span></h4>${sprTreeHTML(l, rvItem)}</div>` : '';
 function viewSuivi() {
+  if (isKanban()) return viewFlux();   // suivi du flux (kanban.js)
   const head = pageHead({ title: 'Suivi du sprint', help: SU_HELP_BTN,
     sub: 'Où en est le sprint en cours : objectif, jours restants, avancement face à l’engagement figé au sprint planning, rythme et tickets à surveiller. Rien n’est écrit dans Jira.' });
   if (!S.order.length) return head + `<section class="panel">${needJira()}</section>`;

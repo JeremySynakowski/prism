@@ -24,7 +24,7 @@ function homeStack(segs) {
 const homeBar = (pct, cls = '', tip = '') => `<span class="home-bar ${cls}"${tip ? ` title="${esc(tip)}"` : ''}><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
 // Indicateur cliquable de la rangée du haut
 // Destination de chaque tuile : flèche visible, et phrase lue en plus par les lecteurs d'écran
-const HOME_KPI_GO = { backlog: 'la préparation du backlog', sprint: 'le sprint planning', health: 'la santé du backlog', next: 'la roadmap', discovery: 'les fiches de cadrage' };
+const HOME_KPI_GO = { backlog: 'la préparation du backlog', get sprint() { return isKanban() ? 'le haut du backlog prêt à tirer' : 'le sprint planning'; }, health: 'la santé du backlog', next: 'la roadmap', discovery: 'les fiches de cadrage' };
 const homeKpi = (id, act, label, value, sub, viz = '', cls = '') => `<button class="home-kpi ${cls}" id="kpi-${id}" ${act} title="Ouvrir ${HOME_KPI_GO[id]}">
   <span class="home-kpi-l">${label}</span><span class="home-kpi-go" aria-hidden="true">${ico('right')}</span><span class="home-kpi-v">${value}</span>${viz}<span class="home-kpi-s">${sub}</span><span class="sr-only"> Ouvrir ${HOME_KPI_GO[id]}.</span></button>`;
 
@@ -33,7 +33,8 @@ const homeKpi = (id, act, label, value, sub, viz = '', cls = '') => `<button cla
 function homeKpiBacklog() {
   const m = prepModel(), act = 'data-act="goto" data-tab="prep"';
   if (m.need) return homeKpi('backlog', act, 'Préparation', '–', 'Backlog Jira à lire');
-  const v = m.sprints === null ? `${fcPts(m.pts.ready)}<small> pts prêts</small>` : `${fcPts(Math.round(m.sprints * 10) / 10)}<small> sprint${m.sprints >= 2 ? 's' : ''} prêt${m.sprints >= 2 ? 's' : ''}</small>`;
+  const kb = isKanban(), v = m.sprints === null ? (kb ? `${m.cols.ready.length}<small> tickets prêts</small>` : `${fcPts(m.pts.ready)}<small> pts prêts</small>`)
+    : `${fcPts(Math.round(m.sprints * 10) / 10)}<small> ${kb ? 'semaine' : 'sprint'}${sx(m.sprints >= 2 ? 2 : 1)} prêt${kb ? 'e' : ''}${sx(m.sprints >= 2 ? 2 : 1)}</small>`;
   const viz = m.sprints === null ? '' : homeBar(m.sprints / Math.max(prepMin() * 2, 1) * 100, m.low ? 'warn' : 'rel', `${prepSprintsTxt(m.sprints)} d’avance`);
   return homeKpi('backlog', act, 'Préparation', v, `${m.cols.refine.length} à affiner · ${m.cols.frame.length} à cadrer`, viz, m.low ? 'soon' : '');
 }
@@ -41,6 +42,7 @@ function homeKpiBacklog() {
 const homePlanAct = r => r.future && r.future[0] ? `data-act="pl-open" data-name="${esc(r.future[0].name)}"` : 'data-act="goto" data-tab="planning"';
 // Charge du prochain sprint face à la vélocité moyenne (zone hachurée sur la jauge)
 function homeKpiSprint(r) {
+  if (isKanban()) return kbHomeKpi();
   const act = homePlanAct(r);
   if (r.need) return homeKpi('sprint', act, 'Prochain sprint', '–', 'Champ « Sprint » à associer ou backlog à relire');
   const x = r.future[0], v = r.vel;
@@ -87,6 +89,7 @@ function homeWeek(d) {
 }
 // « jour 6 sur 14 du Sprint 12 » : premier sprint en cours dont les dates sont connues
 function homeSprintDay(r) {
+  if (isKanban()) return S.order.length ? kbHomeDay() : '';
   const x = r && !r.need && r.active.find(s => isDate(s.start) && isDate(s.end));
   if (!x) return '';
   const t = todayS(), m = sprTime(x, t), len = Math.max(1, m.len), k = Math.min(len, m.elapsed + 1);   // mêmes chiffres que la carte « Sprint en cours »
@@ -129,6 +132,7 @@ function homeHealth(h) {
 // 3. Sprint en cours (voir suivi.js) : jour, objectif, avancement en tickets et en points, rythme, tickets à surveiller
 // (absente quand aucun sprint n'est en cours ; un bloc par sprint actif)
 function homeActive(r) {
+  if (isKanban()) return kbHomeActive();
   if (r.need || !r.active.length) return '';
   // Mêmes chiffres que l'onglet « Suivi du sprint » (suiviModel, suivi.js)
   const ms = r.active.map(x => suiviModel(x.name)).filter(Boolean);
@@ -148,6 +152,7 @@ function homeActive(r) {
 }
 // 4. Prochain sprint (voir sprint.js) : le premier sprint à venir et le nombre d'autres
 function homeSprint(r) {
+  if (isKanban()) return kbHomeReady();
   const more = goBtn('Préparer le sprint planning', homePlanAct(r), 'small') + ' <button type="button" class="btn small" data-act="sprint">Le sprint est-il prêt ?</button>';
   if (r.need) return homeCard('sprint', 'Prochain sprint', `<p class="muted">${esc(r.need)}</p>`);
   const x = r.future[0], v = r.vel, n = r.future.length - 1;
@@ -241,7 +246,7 @@ function homeMet(c, size, wid) {
   if (!c) return '';
   const dom = homeDom(wid), chip = c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : '';
   const none = c.kind === 'manual' ? 'Aucun relevé' : 'Données insuffisantes';
-  const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : 'Pas assez de tickets ou de sprints lus pour une mesure fiable.'));
+  const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : metNoneTxt()));
   if (size === 'tile') return `<button class="home-kpi home-met ${c.state}" id="home-${dom}" data-act="home-met" data-persp="${esc(c.persp || '')}" title="Ouvrir Pilotage, ${MET_SHORT[c.persp] ? ', ' + esc(MET_SHORT[c.persp]) : ''}">
     <span class="home-kpi-l">${esc(c.label)}</span><span class="home-kpi-go" aria-hidden="true">${ico('right')}</span>
     <span class="home-kpi-v">${c.res ? esc(c.res.value) : `<small>${none}</small>`}</span>${c.res ? metSpark(c.res.series) : ''}
@@ -253,21 +258,21 @@ function homeMet(c, size, wid) {
   return homeCard(dom, `${esc(c.label)} ${chip}`, body, goBtn('Ouvrir Pilotage', `data-act="home-met" data-persp="${esc(c.persp || '')}"`, 'small'));
 }
 const HOME_WIDGETS = [
-  { id: 'todo', group: 'home', label: 'À faire', desc: 'Vos tâches et les rappels automatiques du sprint, des releases et de la Discovery.', sizes: ['card'], def: 'card', wide: true, render: (s, c) => todoHTML(c.r) },
-  { id: 'kpi-backlog', group: 'home', label: 'Préparation', desc: 'Sprints de travail prêt, tickets à affiner et à cadrer.', sizes: ['tile', 'card'], def: 'tile', jira: true, render: () => homeKpiBacklog() },
-  { id: 'kpi-sprint', group: 'home', label: 'Prochain sprint (tuile)', desc: 'Charge du prochain sprint face à la vélocité moyenne.', sizes: ['tile', 'card'], def: 'tile', jira: true, render: (s, c) => homeKpiSprint(c.r) },
+  { id: 'todo', group: 'home', label: 'À faire', get desc() { return `Vos tâches et les rappels automatiques ${isKanban() ? 'de la revue de période' : 'du sprint'}, des releases et de la Discovery.`; }, sizes: ['card'], def: 'card', wide: true, render: (s, c) => todoHTML(c.r) },
+  { id: 'kpi-backlog', group: 'home', label: 'Préparation', get desc() { return `${isKanban() ? 'Semaines' : 'Sprints'} de travail prêt, tickets à affiner et à cadrer.`; }, sizes: ['tile', 'card'], def: 'tile', jira: true, render: () => homeKpiBacklog() },
+  { id: 'kpi-sprint', group: 'home', get label() { return `${voc('next')} (tuile)`; }, get desc() { return isKanban() ? 'Tickets prêts en haut du backlog.' : 'Charge du prochain sprint face à la vélocité moyenne.'; }, sizes: ['tile', 'card'], def: 'tile', jira: true, render: (s, c) => homeKpiSprint(c.r) },
   { id: 'kpi-health', group: 'home', label: 'Santé du backlog (tuile)', desc: 'Part des tickets sans défaut de santé.', sizes: ['tile', 'card'], def: 'tile', jira: true, render: (s, c) => homeKpiHealth(c.h) },
   { id: 'kpi-next', group: 'home', label: 'Prochaine échéance', desc: 'Prochain jalon ou prochaine release datée.', sizes: ['tile', 'card'], def: 'tile', render: (s, c) => homeKpiNext(c.up[0]) },
   { id: 'kpi-discovery', group: 'home', label: 'Discovery (tuile)', desc: 'Fiches de cadrage par statut et expériences en cours.', sizes: ['tile', 'card'], def: 'tile', render: () => homeKpiDiscovery() },
   { id: 'changes', group: 'home', label: 'Depuis la dernière lecture', desc: 'Changements constatés dans Jira à la dernière lecture du backlog.', sizes: ['card'], def: 'card', jira: true, render: () => homeChanges() },
   { id: 'health', group: 'home', label: 'À traiter', desc: 'Les règles de santé du backlog en défaut, avec le nombre de tickets.', sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeHealth(c.h) },
-  { id: 'sprint-active', group: 'home', label: 'Sprint en cours', desc: 'Avancement, rythme et tickets à surveiller du sprint en cours.', sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeActive(c.r) },
-  { id: 'sprint', group: 'home', label: 'Prochain sprint (détail)', desc: 'Le premier sprint à venir : tickets, vélocité, tickets pas prêts.', sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeSprint(c.r) },
+  { id: 'sprint-active', group: 'home', get label() { return voc('cur'); }, get desc() { return isKanban() ? 'Tickets terminés dans la période, travail en cours et tickets qui vieillissent.' : 'Avancement, rythme et tickets à surveiller du sprint en cours.'; }, sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeActive(c.r) },
+  { id: 'sprint', group: 'home', get label() { return `${voc('next')} (détail)`; }, get desc() { return isKanban() ? 'Le haut du backlog : tickets à tirer ensuite et ceux qui ne sont pas prêts.' : 'Le premier sprint à venir : tickets, vélocité, tickets pas prêts.'; }, sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeSprint(c.r) },
   { id: 'wsjf', group: 'home', label: 'Top 5 WSJF', desc: 'Les meilleurs scores WSJF parmi les Epics / Features ouverts.', sizes: ['card'], def: 'card', jira: true, render: () => homeWsjf() },
   { id: 'milestones', group: 'home', label: 'Prochains jalons', desc: 'Jalons de la roadmap et releases à venir ou livrées récemment.', sizes: ['card'], def: 'card', jira: true, render: (s, c) => homeMilestones(c.up) },
   { id: 'discovery', group: 'home', label: 'Discovery (détail)', desc: 'Fiches en attente d’une étape, bilans à faire, expériences.', sizes: ['card'], def: 'card', render: () => homeDiscovery() },
   // Un composant par indicateur calculé de Pilotage (registre MET_CALC : pas de liste en double)
-  ...MET_CALC.map(m => ({ id: 'met:' + m.id, group: m.persp, label: m.label, desc: m.question, sizes: ['tile', 'card'], def: 'tile',
+  ...MET_CALC.map(m => ({ id: 'met:' + m.id, group: m.persp, get label() { return m.label; }, get desc() { return m.question; }, scrumOnly: !!m.scrumOnly, sizes: ['tile', 'card'], def: 'tile',
     render: (s, c) => homeMet(c.card(m.persp, m.id), s, 'met:' + m.id) })),
 ];
 // Disposition par défaut : exactement l'Accueil d'origine
@@ -279,7 +284,7 @@ function homeWidget(id) {
   const it = typeof id === 'string' && id.startsWith('item:') ? S.metrics.items.find(x => x.id === id.slice(5) && !x.archived) : null;
   return it ? { id, group: 'mine', label: it.name, desc: it.question || 'Indicateur saisi dans Pilotage.', sizes: ['tile', 'card'], def: 'tile', render: s => homeMet(metItemCard(it), s, id) } : null;
 }
-const homeCatalog = () => [...HOME_WIDGETS, ...S.metrics.items.filter(x => !x.archived).map(x => homeWidget('item:' + x.id))];
+const homeCatalog = () => [...HOME_WIDGETS.filter(w => !(w.scrumOnly && isKanban())), ...S.metrics.items.filter(x => !x.archived).map(x => homeWidget('item:' + x.id))];
 // Taille d'une ancienne disposition { id, size } (sinon la taille par défaut du composant ; 'card' pour un composant inconnu)
 function homeSizeOk(id, size) {
   const w = homeWidget(id);
@@ -422,11 +427,11 @@ function homeFilter(v) {
    catalogue de base (jamais un indicateur saisi, propre à chaque utilisateur) ; un composant sans contenu garde sa place, comme ailleurs. */
 const HOME_PRESETS = [
   { id: 'defaut', label: 'Par défaut', desc: 'L’Accueil d’origine : À faire, les cinq tuiles, puis les cartes.', items: null },
-  { id: 'equipe', label: 'Pilotage d’équipe', desc: 'Flux, cycle time, lead time, travail en cours, débit, stabilité de la vélocité, engagé contre livré.', items: [
+  { id: 'equipe', label: 'Pilotage d’équipe', get desc() { return `Flux, cycle time, lead time, travail en cours, débit, stabilité ${isKanban() ? 'du débit' : 'de la vélocité, engagé contre livré'}.`; }, items: [
     ['met:flow-time', 0, 0, 3, 5], ['met:lead', 3, 0, 3, 5], ['met:cycle', 6, 0, 3, 5], ['met:wip', 9, 0, 3, 5],
     ['met:throughput', 0, 5, 3, 5], ['met:wip-age', 3, 5, 3, 5], ['met:vel-stab', 6, 5, 3, 5], ['kpi-sprint', 9, 5, 3, 5],
     ['met:commit-done', 0, 10, 6, 9], ['met:size', 6, 10, 6, 9]] },
-  { id: 'sprint', label: 'Sprint', desc: 'À faire, le sprint en cours, le prochain sprint, la santé du backlog et la préparation.', items: [
+  { id: 'sprint', get label() { return voc('menu'); }, get desc() { return isKanban() ? 'À faire, la période en cours, le haut du backlog prêt à tirer, la santé du backlog et la préparation.' : 'À faire, le sprint en cours, le prochain sprint, la santé du backlog et la préparation.'; }, items: [
     ['todo', 0, 0, 12, 6],
     ['kpi-sprint', 0, 6, 3, 5], ['kpi-backlog', 3, 6, 3, 5], ['kpi-health', 6, 6, 3, 5], ['kpi-next', 9, 6, 3, 5],
     ['sprint-active', 0, 11, 6, 9], ['sprint', 6, 11, 6, 9], ['health', 0, 20, 6, 9], ['changes', 6, 20, 6, 9]] },
@@ -434,7 +439,7 @@ const HOME_PRESETS = [
     ['todo', 0, 0, 12, 6],
     ['kpi-discovery', 0, 6, 4, 5], ['met:idea-delay', 4, 6, 4, 5], ['met:reviews', 8, 6, 4, 5],
     ['discovery', 0, 11, 6, 9], ['met:hyp-verdicts', 6, 11, 6, 9]] },
-  { id: 'releases', label: 'Releases et prévisibilité', desc: 'Jalons, écart de date, releases livrées à l’heure, stabilité de la vélocité et WSJF.', items: [
+  { id: 'releases', label: 'Releases et prévisibilité', get desc() { return `Jalons, écart de date, releases livrées à l’heure, stabilité ${isKanban() ? 'du débit' : 'de la vélocité'} et WSJF.`; }, items: [
     ['kpi-next', 0, 0, 3, 5], ['met:date-gap', 3, 0, 3, 5], ['met:on-time', 6, 0, 3, 5], ['met:vel-stab', 9, 0, 3, 5],
     ['milestones', 0, 5, 6, 9], ['wsjf', 6, 5, 6, 9]] },
 ];

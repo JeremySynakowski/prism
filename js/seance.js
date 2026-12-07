@@ -223,7 +223,7 @@ function seaRvDemo(m) {
     <h3>À montrer</h3>${card}`;
 }
 function seaMetCardHTML(c) {
-  const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : 'Pas assez de tickets ou de sprints lus pour une mesure fiable.')), tg = seaMetTarget(c);
+  const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : metNoneTxt())), tg = seaMetTarget(c);
   return `<article class="met-card sea-met ${esc(c.state)}" data-sea-met="${esc(c.id)}"><header><h4>${esc(c.label)}</h4>${c.state ? `<span class="met-chip ${esc(c.state)}">${esc(MET_STATE[c.state])}</span>` : ''}</header>
     ${c.res ? `<div class="met-v">${esc(c.res.value)}</div>${metSpark(c.res.series)}` : `<div class="met-v met-none muted">${esc(seaMetVal(c))}</div>`}
     <p class="met-sub muted">${esc(sub)}</p>${tg ? `<p class="met-target muted">${esc(tg[0].toUpperCase() + tg.slice(1))}</p>` : ''}</article>`;

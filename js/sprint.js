@@ -59,6 +59,7 @@ const sprVel = v => fcPts(v.avg);
 const sprVerdict = (pts, cap) => pts > cap ? 'over' : pts < cap * SPR_MARGIN ? 'under' : 'ok';
 const sprWhen = d => { const k = daysUntil(d); return k === 0 ? 'aujourd’hui' : k > 0 ? `dans ${k} j` : `il y a ${-k} j`; };
 function sprintNeed() {
+  if (isKanban()) return '';   // équipe Kanban : rien à associer, les périodes viennent des réglages (kanban.js)
   if (!J().fields.sprint) return 'Associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») pour voir si le prochain sprint est prêt.';
   if (!Object.values(S.issues).some(i => Array.isArray(i.sprints))) return 'Relisez le backlog (« Synchroniser ») pour connaître les sprints des tickets.';
   return '';
@@ -118,6 +119,7 @@ function sprTime(s, today) {
 // engagement figé au sprint planning (engagés terminés, ajoutés, retirés), objectif et d'où il vient
 // { plan, com, items, done, open, later, pts, comPts, comDone, added, removed, goal, goalFrom }
 function sprFigures(s) {
+  if (s.kanban) return kbFigures(s);   // période d'une équipe Kanban
   const name = s.name, plan = plOf(name), com = plan && plan.committed && plan.committed.items.length ? plan.committed : null;
   const items = ordered().filter(i => sprWork(i) && (i.sprints || []).some(x => x.name === name));
   const done = items.filter(i => i.cat === 'done' && sprLast(i) === name), rest = items.filter(i => !done.includes(i));
@@ -221,7 +223,7 @@ function sprBurnHTML(s, o) {
   return `<div id="${P}-burn">${head}${tog}${sum}${sprBurnSVG(b, uLabel, s.state !== 'closed')}${legend}${table}${notes}</div>`;
 }
 function sprintRules() {
-  return HEALTH_RULES.filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
+  return healthRules().filter(r => DOR_RULES.includes(r.id) && !healthOff().includes(r.id) && (r.id !== 'wsjf' || ordered().some(i => famOf(i) === 'work' && wsjf(i.key) !== null)) && !(r.need && r.need()));
 }
 // { need } ou { vel, rules, future: [{ name, start, end, items, pts, unest, verdict, notReady: [{ i, why }] }],
 //   active: [{ name, end, near, risky, goal, left, len, day, total, done, pts, ptsDone }] }  (total, done, pts, ptsDone : avancement, terminés compris)
@@ -229,6 +231,7 @@ function sprintReport() {
   const need = sprintNeed();
   if (need) return { need };
   const c = healthCtx(), rules = sprintRules(), vel = fcVelocity(), m = new Map();
+  if (isKanban()) return { vel, rules, future: [], active: [], kanban: true };   // ni sprint à venir ni sprint en cours
   ordered().filter(i => sprWork(i) && isOpen(i)).forEach(i => (i.sprints || []).forEach(s => {
     if (s.state !== 'future' && s.state !== 'active') return;
     const x = m.get(s.name) || { name: s.name, state: s.state, start: '', end: '', items: [] };
@@ -295,8 +298,8 @@ function openSprint() { drawerKey = SPRINT; drawerFrom = null; renderDrawer(); }
 function renderSprint() {
   $('#drawer-root').innerHTML = `
   <div class="drawer-back" data-act="close-drawer"></div>
-  <aside class="drawer" id="sprint" role="dialog" aria-label="Prochain sprint">
-    <header><h3>Prochain sprint : est-il prêt ?</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
-    <div class="body">${sprintHTML()}</div>
+  <aside class="drawer" id="sprint" role="dialog" aria-label="${esc(voc('next'))}">
+    <header><h3>${esc(voc('readyTitle'))}</h3><button class="btn small" data-act="close-drawer">Fermer</button></header>
+    <div class="body">${isKanban() ? kbReadyHTML() : sprintHTML()}</div>
   </aside>`;
 }

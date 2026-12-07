@@ -397,7 +397,7 @@ function oppMetCard(m) {
 }
 // Choix proposés, groupés par perspective (calculés, dans l'ordre de Pilotage) puis « Mes indicateurs » (saisis non archivés)
 function oppMetGroups() {
-  const g = MET_PERSP.map(([k, l]) => ({ label: l, items: MET_CALC.filter(m => m.persp === k).map(m => ['' + m.id, m.label]) }));
+  const g = MET_PERSP.map(([k, l]) => ({ label: l, items: metCalcOn().filter(m => m.persp === k).map(m => ['' + m.id, m.label]) }));
   g.push({ label: 'Mes indicateurs (saisis)', items: S.metrics.items.filter(x => !x.archived).map(x => ['item:' + x.id, x.name]) });
   return g.filter(x => x.items.length);
 }
@@ -410,7 +410,7 @@ function oppMetMenuHTML(groups, cur, found) {
 function oppMetCardHTML(c) {
   const st = c.setting, op = c.dir === 'up' ? '≥' : '≤', fmt = v => c.kind === 'manual' ? metFmtVal(v, c.item.unit) : metFr(v) + metUnit(c);
   const none = c.kind === 'manual' ? 'Aucun relevé' : 'Données insuffisantes';
-  const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : 'Pas assez de tickets ou de sprints lus pour une mesure fiable.'));
+  const sub = c.res ? c.res.sub : (c.why || (c.kind === 'manual' ? 'Saisissez un premier relevé dans Pilotage.' : metNoneTxt()));
   const target = st.target !== null || st.threshold !== null ? `<span class="muted">${st.target !== null ? `Cible ${op} ${esc(fmt(st.target))}` : ''}${st.target !== null && st.threshold !== null ? ' · ' : ''}${st.threshold !== null ? `seuil ${esc(fmt(st.threshold))}` : ''}</span>` : '';
   return `<div class="opp-mcard ${c.state}"><span class="opp-mname">${esc(c.label)}${c.state ? ` <span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}</span>
     ${c.res ? `<span class="opp-mv">${esc(c.res.value)}</span>${metSpark(c.res.series)}` : `<span class="opp-mv none muted">${none}</span>`}

@@ -126,6 +126,23 @@ async function sprintVelocities(list, F) {
   }
   return out;
 }
+/* Mode de travail de l'équipe (Scrum ou Kanban), lu à chaque lecture du backlog, sans réglage : type des boards du projet
+   (GET /rest/agile/1.0/board?projectKeyOrId=…, lecture seule) ; un board Scrum = Scrum, sinon un board Kanban = Kanban.
+   Sans board lisible (droits, projet géré par l'équipe, requête JQL sur plusieurs projets) : un ticket dans un sprint = Scrum,
+   aucun = Kanban, si le champ Sprint est associé ; sinon le mode déjà connu reste. → { mode, from: 'board' | 'sprints' | '', at } */
+async function jiraMode(j, list, F) {
+  const at = Date.now(), keys = new Map();
+  list.forEach(i => { const p = String(i.key).split('-')[0]; keys.set(p, (keys.get(p) || 0) + 1); });
+  const proj = j.project || ([...keys].sort((a, b) => b[1] - a[1])[0] || [])[0] || '';
+  let types = [];
+  if (/^[A-Z][A-Z0-9_]*$/i.test(proj)) {
+    try { const d = await jira(`/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(proj)}&maxResults=50`); types = ((d && d.values) || []).map(b => String((b && b.type) || '')); } catch {}
+  }
+  if (types.includes('scrum')) return { mode: 'scrum', from: 'board', at };
+  if (types.includes('kanban')) return { mode: 'kanban', from: 'board', at };
+  if (F.sprint) return { mode: list.some(i => (i.sprints || []).length) ? 'scrum' : 'kanban', from: 'sprints', at };
+  return Object.assign(jmodeClean(S.jmode), { at });
+}
 async function searchAll(jql, fields, onProgress) {
   let next = null; const out = [];
   do {
@@ -164,6 +181,7 @@ async function jiraSync(auto = false) {
       miss.forEach(k => have.add(k));
     }
     const vels = await sprintVelocities(list, F);
+    S.jmode = await jiraMode(j, list, F);
     const prev = S.issues, hadSync = S.order.length > 0;
     S.issues = {}; S.order = []; jiraDirty = true;
     list.forEach(i => {
@@ -308,11 +326,11 @@ function changesHTML() {
     ...c.removed.map(x => ({ g: 'Sortis du backlog', i: x, gone: true, detail: () => 'supprimé dans Jira ou hors de la requête' })),
   ].filter(e => e.i);
   // Périmètre : sprint actif (le ticket y est aujourd'hui, ou y était s'il est sorti) ou backlog général
-  const hasSprint = !!J().fields.sprint, scope = hasSprint ? S.settings.changes.scope : 'all';
+  const kb = isKanban(), hasSprint = !kb && !!J().fields.sprint, scope = hasSprint ? S.settings.changes.scope : 'all';
   const inScope = v => e => v === 'all' || (v === 'sprint') === !!e.i.sprint;
   const seg = hasSprint ? `<div class="seg" role="group" aria-label="Périmètre">${[['all', 'Tous'], ['sprint', 'Sprint actif'], ['backlog', 'Backlog général']]
     .map(([v, l]) => `<button class="${scope === v ? 'on' : ''}" data-act="chg-scope" data-v="${v}">${l} (${entries.filter(inScope(v)).length})</button>`).join('')}</div>`
-    : '<p class="muted">Pour distinguer le sprint actif du backlog général, associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») puis relisez le backlog.</p>';
+    : kb ? '' : '<p class="muted">Pour distinguer le sprint actif du backlog général, associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») puis relisez le backlog.</p>';
   const item = e => {
     const i = e.i, u = jiraUrl(i.key);
     const key = !e.gone ? keyBtn(i.key) : u ? `<a class="key" href="${esc(u)}" target="_blank" rel="noopener">${esc(i.key)}</a>` : `<span class="key">${esc(i.key)}</span>`;
@@ -379,14 +397,21 @@ const JIRA_HELP = () => [
     <p>Incluez les tickets terminés : ils servent à l’avancement des epics et features, et à la vélocité.</p>
     <p class="disc-help-tip">Ensuite, « Synchroniser » (en haut de l’écran) relit Jira depuis n’importe quel onglet ; la lecture automatique se règle dans l’onglet Jira.</p>`],
   ['fields', 'Les champs', `<p>Les noms des champs varient d’une entreprise à l’autre : « Charger les champs Jira », puis vérifiez l’association.</p>
-    <dl class="disc-help-dl"><dt>Équipe, story points, sprint</dt><dd>Regroupements de la roadmap, estimations, sprints et vélocité.</dd>
+    <dl class="disc-help-dl">${isKanban() ? '<dt>Équipe, story points</dt><dd>Regroupements de la roadmap, estimations.</dd>' : '<dt>Équipe, story points, sprint</dt><dd>Regroupements de la roadmap, estimations, sprints et vélocité.</dd>'}
     <dt>Champs WSJF</dt><dd>Leurs valeurs servent de point de départ à vos notes.</dd></dl>`],
-  ['write', 'Ce que Prism écrit', `<p>Prism lit Jira. Il n’y écrit que deux choses, à votre demande, après aperçu et confirmation :</p>
+  ['write', 'Ce que Prism écrit', `<p>Prism lit Jira. Il n’y écrit ${isKanban() ? 'qu’une chose' : 'que deux choses'}, à votre demande, après aperçu et confirmation :</p>
     <ul class="disc-help-ul"><li>« Envoyer vers Jira » (onglet Priorisation WSJF) : vos notes et le score WSJF, dans les champs associés ici.</li>
-    <li>« Valider la séance » (Sprint planning) : le sprint des tickets retenus.</li></ul>
+    ${isKanban() ? '' : '<li>« Valider la séance » (Sprint planning) : le sprint des tickets retenus.</li>'}</ul>
     <p>Il ne crée jamais de ticket et ne change jamais l’ordre du backlog.</p>`],
 ];
 function jiraHelp() { helpModal('jira-help', 'Jira : comment ça marche', JIRA_HELP(), null, [{ label: 'Fermer' }]); }
+// Mode de l'équipe détecté à la lecture (S.jmode, propre au poste) : rien à régler, il suit le board Jira
+function jiraModeHTML() {
+  const m = S.jmode || {}; if (!S.lastSync) return '';
+  const how = m.from === 'board' ? `d’après le board ${m.mode === 'kanban' ? 'Kanban' : 'Scrum'} du projet dans Jira`
+    : m.from === 'sprints' ? (m.mode === 'kanban' ? 'aucun board lisible, et aucun ticket dans une itération' : 'aucun board lisible, des tickets sont dans des sprints') : 'par défaut, faute de board lisible';
+  return `<p class="muted" id="jira-mode">Mode de l’équipe : <b>${m.mode === 'kanban' ? 'Kanban' : 'Scrum'}</b> (${how}). Il est relu à chaque lecture du backlog.</p>`;
+}
 function viewJira() {
   const j = J(), f = j.fields, all = j.allFields || [];
   const sel = (k, types) => {
@@ -401,7 +426,7 @@ function viewJira() {
   ${HAS_PROXY ? '' : `<div class="warnbox"><b>Connexion Jira indisponible.</b> Prism a été ouvert directement. Fermez cet onglet et lancez <b>Lancer-Prism.cmd</b>.</div>`}
   <section class="panel">
     <h2>Connexion à Jira Cloud</h2>
-    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande et après aperçu : « Envoyer vers Jira » (onglet Priorisation WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous, et « Valider la séance » (Sprint planning) peut mettre à jour le sprint des tickets. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
+    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande et après aperçu : « Envoyer vers Jira » (onglet Priorisation WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous${isKanban() ? '' : ', et « Valider la séance » (Sprint planning) peut mettre à jour le sprint des tickets'}. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
     ${jiraSess.authenticated ? `<div class="okbox">Connecté à <b>${esc(jiraSess.url)}</b> en tant que <b>${esc(jiraSess.name)}</b> (${esc(jiraSess.email)})${jiraSess.hasSavedToken ? ' · token mémorisé sur ce poste (chiffré par Windows)' : ''}.</div>
       <div class="toolbar"><button class="btn" data-act="jira-logout">Se déconnecter</button>${jiraSess.hasSavedToken ? '<button class="btn danger" data-act="jira-forget">Se déconnecter et oublier le token</button>' : ''}</div>` : `
     <div class="grid3">
@@ -422,6 +447,7 @@ function viewJira() {
     <p class="muted">Gardez <b>ORDER BY rank</b> pour conserver l’ordre du backlog Jira. Incluez les tickets terminés pour calculer l’avancement des epics et features.</p>
     <p class="muted">Au quotidien, relisez Jira avec <b>Synchroniser</b> en haut de l’écran, depuis n’importe quel onglet. Lecture automatique : section ci-dessous.</p>
     <div class="toolbar"><button class="btn" data-act="jira-sync">Enregistrer et lire le backlog</button></div>
+    ${jiraModeHTML()}
     ${tp.length ? `<p class="muted">Hiérarchie détectée : ${tp.map(t => `${esc(t.name)} <span class="muted">(niv. ${t.level})</span>`).join(' · ')}</p>
     <p class="muted" style="margin-bottom:4px">Familles WSJF : les Epics / Features (niveau Feature ou au-dessus) sont dimensionnées en jours, les Stories / Tâches en Fibonacci, et chaque famille a son propre classement. Déplacez un type si besoin :</p>
     <div class="toolbar chips">${tp.map(t => { const def = t.level >= 1 ? 'big' : 'work', cur = (S.settings.wsjf.famTypes || {})[t.name] || '';
@@ -442,7 +468,7 @@ function viewJira() {
     <div class="grid4" style="margin-top:6px">
       <div><label class="f">Équipe (regroupement)</label>${sel('team', null)}</div>
       <div><label class="f">Story points</label>${sel('sp', ['number'])}</div>
-      <div><label class="f">Sprint (sprint actif, tickets reportés)</label>${sel('sprint', ['array'])}</div>
+      ${isKanban() ? '' : `<div><label class="f">Sprint (sprint actif, tickets reportés)</label>${sel('sprint', ['array'])}</div>`}
     </div>
     <p class="muted" style="margin-top:12px">Champs WSJF de Jira : leurs valeurs servent de point de départ à vos notes, et « Envoyer vers Jira » (onglet Priorisation WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
     <div class="grid4">${WSJF_FIELDS.filter(([k]) => k !== 'js').map(([k, l]) => `<div><label class="f">${l}</label>${sel(k, ['number'])}</div>`).join('')}

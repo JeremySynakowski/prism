@@ -70,6 +70,7 @@ const TD_RULES = [
       done: plLocked(p) ? `Séance validée le ${scrDate(p.validatedAt)}` : '', go: tdGo('pl-open', 'Préparer', { name: f.name }) }); } },
   // R2 : engagement figé mais sprint Jira différent : le planning propose la mise à jour (aperçu et confirmation, écriture existante)
   { id: 'jira-sprint', test: c => {
+    if (isKanban()) return null;   // pas de sprint Jira à mettre à jour en Kanban
     const idx = sprintIndex();
     for (const p of S.scrum.plans.slice().reverse()) {
       const s = idx.get(p.sprint);
@@ -85,6 +86,11 @@ const TD_RULES = [
     const s = rvChoices().find(x => isDate(x.end) && tdDays(x.end, c.t) <= TD_REVIEW_BEFORE && tdDays(x.end, c.t) >= -TD_REVIEW_AFTER);
     if (!s) return null;
     const k = tdDays(s.end, c.t), rv = rvOf(s.name), v = rv && rv.verdict;
+    if (s.kanban) {   // équipe Kanban : revue de la période (sans verdict)
+      const lc = s.name.charAt(0).toLowerCase() + s.name.slice(1);
+      return tdRem('review', s.name, { text: k >= 0 ? `Préparer la revue de la ${lc}` : `Valider la revue de la ${lc}`, due: s.end,
+        sub: `Fin de la période le ${tdShort(s.end)}`, done: rvLocked(rv) ? `Séance validée le ${scrDate(rv.validatedAt)}` : '', go: tdGo('rv-open', k >= 0 ? 'Préparer' : 'Valider', { name: s.name }) });
+    }
     return tdRem('review', s.name, { text: k >= 0 ? `Préparer la sprint review du ${s.name}` : `Valider la sprint review du ${s.name}`, due: s.end,
       sub: v ? 'Verdict saisi' : `Fin du sprint le ${tdShort(s.end)}`, done: rvLocked(rv) ? `Séance validée le ${scrDate(rv.validatedAt)}` : '', go: tdGo('rv-open', k >= 0 ? 'Préparer' : 'Valider', { name: s.name }) }); } },
   // R4 : des tickets du prochain sprint pas prêts, sprint planning dans 7 jours ou moins, et aucune séance de refinement datée d'ici là
@@ -214,7 +220,7 @@ function todoHTML(r) {
   const rows = [...open, ...today], shown = TD.all ? rows : rows.slice(0, TODO_SHOW), more = rows.length - TODO_SHOW;
   const n = open.length, line = e => e.auto ? tdAutoRow(e.auto, t) : tdRow(e.task, t);
   const list = rows.length ? `<ul class="home-todo-list">${shown.map(line).join('')}</ul>`
-    : '<p class="home-todo-empty">Rien à faire pour l’instant : les rappels du sprint et des releases apparaîtront ici.</p>';
+    : `<p class="home-todo-empty">Rien à faire pour l’instant : les rappels ${isKanban() ? 'de la revue de période' : 'du sprint'} et des releases apparaîtront ici.</p>`;
   const moreBtn = more > 0 ? `<button class="link" data-act="td-more" aria-expanded="${TD.all}">${TD.all ? 'Réduire la liste' : `+ ${more} autre${more > 1 ? 's' : ''}`}</button>` : '';
   const done = past.length ? `<details class="home-todo-done"${TD.doneOpen ? ' open' : ''}><summary data-act="td-done">${plural(past.length, 'tâche')} faite${past.length > 1 ? 's' : ''}</summary>
     <ul class="home-todo-list">${past.map(x => tdRow(x, t)).join('')}</ul></details>` : '';

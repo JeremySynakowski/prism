@@ -460,7 +460,7 @@ function discHelpSections() {
     ['why', 'Pourquoi', `<p>Avant de construire, on vérifie que l’idée tient debout. Une fiche Discovery porte <b>une hypothèse</b> : ce que vous croyez vrai sans l’avoir prouvé. Deux cartes la suivent :</p>
       <ol class="disc-help-ul"><li><b>Test Card</b> : avant le test, ce que vous pensez, comment vous le vérifiez, ce que vous mesurez, et le résultat qui vous donnera raison.</li>
       <li><b>Learning Card</b> : après le test, ce que vous avez observé, appris, et ce que vous décidez.</li></ol>
-      <p>Une hypothèse fausse coûte quelques jours en Discovery, et des sprints entiers après la livraison. La fiche reste dans ce navigateur et dans vos sauvegardes : rien ne part vers Jira.</p>
+      <p>Une hypothèse fausse coûte quelques jours en Discovery, et ${isKanban() ? 'des semaines de développement' : 'des sprints entiers'} après la livraison. La fiche reste dans ce navigateur et dans vos sauvegardes : rien ne part vers Jira.</p>
       ${tip('<b>Le but :</b> arriver à « Découper (INVEST)… » ou « Copier pour Jira » avec une idée dont on a vérifié l’hypothèse la plus risquée.')}`],
     ['path', 'Parcours complet', `<p>De l’idée au ticket livré, une fiche suit le même chemin. La frise en haut de l’onglet en montre les cinq étapes ; rien n’est bloquant, une étape sautée est seulement signalée « à compléter ».</p>
       <dl class="disc-help-dl"><dt>Repérer le sujet</dt><dd>« + Nouvelle fiche », puis un <b>titre</b> (ce que vous voulez vérifier) ; statut « À explorer ». Une fiche peut aussi naître d’un thème de l’onglet Entretiens : seul son libellé est repris, jamais les propos.</dd>

@@ -25,7 +25,7 @@ const palItem = (grp, id, label, sub, go, lead = '', more = '') => ({ grp, id: g
 // Texte d'un bouton du bandeau, sans le libellé court du menu courant ni la flèche
 const palBtnText = b => { const c = b.cloneNode(true); $$('.cur, svg', c).forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
 function palTabs() {
-  return $$('nav.tabs button[data-tab]').map(b => {
+  return $$('nav.tabs button[data-tab]').filter(b => !b.hidden).map(b => {
     const g = b.closest('.tab-group'), gl = g ? palBtnText($('.tab-group-btn', g)) : '';
     return palItem('tab', b.dataset.tab, palBtnText(b), gl ? 'Menu ' + gl : 'Onglet', () => go(b.dataset.tab), '', gl);
   });
@@ -50,10 +50,10 @@ const PAL_SOURCES = [
     return S.interviews.map(x => { const t = th.get(x) || []; return palItem('itw', x.id, itwLabel(x), t.length ? 'Thèmes : ' + t.slice(0, 3).join(', ') : '', () => itwOpen(x.id), '', t.join(' ')); });
   },
   () => S.slices.map(r => palItem('rel', r.id, r.name, r.delivered ? 'livrée le ' + frDate(r.delivered) : r.date ? 'prévue le ' + frDate(r.date) : 'sans date', () => go('releases'))),
-  () => [...sprintIndex().values()].map(s => palItem('sprint', s.name, s.name, (PAL_SPRINT[s.state] || s.state || '') + (s.end ? ' · fin le ' + frDate(s.end) : ''),
+  () => isKanban() ? [] : [...sprintIndex().values()].map(s => palItem('sprint', s.name, s.name, (PAL_SPRINT[s.state] || s.state || '') + (s.end ? ' · fin le ' + frDate(s.end) : ''),
     () => s.state === 'closed' ? rvOpen(s.name) : s.state === 'future' ? plOpen(s.name) : go('suivi'))),
   () => [
-    ...MET_CALC.filter(m => !metSetting(m.id).hidden).map(m => palItem('met', m.id, m.label, (MET_SHORT[m.persp] || '') + ' · calculé', () => homeMetGo(m.persp), '', m.question)),
+    ...metCalcOn().filter(m => !metSetting(m.id).hidden).map(m => palItem('met', m.id, m.label, (MET_SHORT[m.persp] || '') + ' · calculé', () => homeMetGo(m.persp), '', m.question)),
     ...S.metrics.items.filter(x => !x.archived).map(x => palItem('met', 'item:' + x.id, x.name, (MET_SHORT[x.persp] || '') + ' · saisi', () => homeMetGo(x.persp))),
   ],
   () => S.metrics.decisions.map(d => {
@@ -66,7 +66,8 @@ const PAL_SOURCES = [
     palItem('act', 'theme', 'Changer de thème (clair ou sombre)', 'Action', () => toggleTheme()),
     palItem('act', 'health', 'Santé du backlog', 'Action · ouvre le panneau', () => openHealth()),
     palItem('act', 'changes', 'Changements depuis la dernière lecture', 'Action · ouvre le panneau', () => openChanges()),
-    palItem('act', 'sprint', 'Prochain sprint : charge et Definition of Ready', 'Action · ouvre le panneau', () => openSprint()),
+    isKanban() ? palItem('act', 'sprint', 'Prêt à tirer : le haut du backlog et la Definition of Ready', 'Action · ouvre le panneau', () => openSprint())
+      : palItem('act', 'sprint', 'Prochain sprint : charge et Definition of Ready', 'Action · ouvre le panneau', () => openSprint()),
     palItem('act', 'about', 'À propos de Prism', 'Action', () => aboutPrism()),
   ],
 ];
