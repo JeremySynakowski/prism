@@ -53,8 +53,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const rel = await p.evaluate(() => { const id = S.slices[0].id; S.local['E-1'] = { release: id }; invalidateModel(); return flowIssues(90, { type: 'release', key: id }).map(i => i.key).sort().join(','); });
   ok('Périmètre release : les stories suivent leur Epic rattachée', rel === 'T-a,T-b,T-c', rel);
   await seed();
-  const wip = await p.evaluate(() => { const w = wipStats(); return { n: w.n, ages: w.ages.slice().sort((a, c) => a - c), p85: w.p85, unknown: w.unknown }; });
-  ok('wipStats : âge depuis l’entrée en cours ; sans historique lisible, le ticket n’est pas compté (jamais la création)', wip.n === 2 && JSON.stringify(wip.ages) === '[9]' && wip.p85 === 9 && wip.unknown === 1, JSON.stringify(wip));
+  const wip = await p.evaluate(() => { const w = wipStats(); return { n: w.n, max: w.max, ages: w.ages.slice().sort((a, c) => a - c), p85: w.p85, unknown: w.unknown }; });
+  ok('wipStats : âge en jours ouvrés depuis l’entrée en cours ; sans historique lisible, le ticket n’est pas compté (jamais la création)', wip.n === 2 && wip.ages.length === 1 && wip.max === wip.ages[0] && wip.ages[0] > 0 && wip.unknown === 1, JSON.stringify(wip));
   const back = await p.evaluate(() => { const i = S.issues['T-wip']; i.hist = [['2026-10-02', 'indeterminate', 'En cours'], ['2026-10-10', 'new', 'À faire'], ['2026-11-04', 'indeterminate', 'En cours']]; invalidateModel(); return wipStats().ages.join(','); });
   ok('wipStats : ticket remis à faire puis repris aujourd’hui = 0 jour, pas la première entrée en cours', back === '0', back);
   const vs = await p.evaluate(() => {
@@ -84,8 +84,10 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Carte cycle time : médiane, tickets sans début signalés', cards.cycle && cards.cycle.v === '4 j' && /1 sans début/.test(cards.cycle.sub), JSON.stringify(cards.cycle));
   ok('Cartes lead et cycle : série hebdomadaire', cards.lead.s.length >= 3 && cards.lead.s.every(x => typeof x === 'number'));
   ok('Carte travail en cours : 2 tickets', cards.wip && cards.wip.v === '2' && cards.wip.n === 2, JSON.stringify(cards.wip));
-  ok('Carte âge du travail en cours : sous 3 tickets, pas assez de données', cards['wip-age'] === null);
-  ok('Carte âge du travail en cours : la raison est dite quand des tickets n’ont pas de début lisible', await p.evaluate(() => /sans début lisible/.test(metCards('team').find(c => c.id === 'wip-age').why)));
+  ok('Carte âge du travail en cours : valeur = âge du ticket le plus ancien (pas une moyenne), avec la comparaison au cycle time', cards['wip-age'] && cards['wip-age'].v === wip.max + ' j' && /Le plus ancien : T-wip/.test(cards['wip-age'].sub) && /85e percentile du cycle time/.test(cards['wip-age'].sub), JSON.stringify(cards['wip-age']));
+  ok('Carte âge du travail en cours : sans aucun début lisible, la raison est dite', await p.evaluate(() => { const i = S.issues['T-wip']; const h = i.hist; i.hist = []; invalidateModel(); const c = metCards('team').find(x => x.id === 'wip-age'); i.hist = h; invalidateModel(); return !c.res && /sans début lisible/.test(c.why); }));
+  const aging = await p.evaluate(() => { const w = wipStats(), o = wipOver(w, 90); return { refOk: o.ref === null || typeof o.ref === 'number', overSorted: o.over.every((x, k, l) => !k || l[k - 1].age >= x.age), rows: w.rows.map(x => x.key) }; });
+  ok('wipOver : repère = 85e percentile du cycle time, tickets listés du plus ancien au plus récent', aging.refOk && aging.overSorted && aging.rows[0] === 'T-wip', JSON.stringify(aging));
   ok('Carte stabilité de la vélocité : 41 % sur 3 sprints', cards['vel-stab'] && cards['vel-stab'].v === '41 %' && cards['vel-stab'].s.length === 3, JSON.stringify(cards['vel-stab']));
   const sz = await p.evaluate(() => {
     const keys = ['T-a', 'T-b', 'T-c', 'T-d', 'T-e', 'T-f'], card = () => metCards('team').find(c => c.id === 'size');
@@ -156,7 +158,10 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const lead = (await p.textContent('#met-lead')).replace(/\s+/g, ' ');
   ok('Carte : titre, valeur, sous-texte, question de décision', /Lead time/.test(lead) && /3 j/.test(lead) && /85 %/.test(lead) && /En combien de temps livre-t-on/.test(lead), lead);
   ok('Carte : mini-graphique SVG de la tendance', await p.locator('#met-lead svg.met-spark').count() === 1 && await p.locator('#met-wip svg.met-spark').count() === 0);
-  ok('Carte sans données : « Données insuffisantes » (âge du travail en cours)', (await p.textContent('#met-wip-age')).includes('Données insuffisantes'));
+  ok('Carte âge du travail en cours : valeur, bouton Détail', (await p.textContent('#met-wip-age')).includes('Le plus ancien') && await p.locator('#met-wip-age [data-act="met-detail"]').count() === 1);
+  await p.click('#met-wip-age [data-act="met-detail"]'); await p.waitForSelector('#modal-root #met-aging');
+  ok('Détail de l’âge du travail en cours : un tableau ticket par ticket, aucune personne', await p.locator('#met-aging tbody tr').count() >= 1 && !/assign|auteur/i.test(await p.textContent('#met-aging')));
+  await p.keyboard.press('Escape');
   // Régler la cible et le seuil
   await menuClick('#met-lead', 'met-set');
   await p.fill('#met-t-lead', '3'); await p.fill('#met-h-lead', '5');

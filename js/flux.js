@@ -156,9 +156,17 @@ function flowTimeStats(win) {
 // Travail en cours : { n, ages (jours calendaires depuis l'entrée dans la période de travail actuelle ; jamais la création : un ticket
 // sans début lisible n'est pas compté), unknown (tickets sans début lisible), p85 }
 function wipStats() {
-  const open = flowWork().filter(i => i.cat === 'indeterminate'), t = d2n(todayS());
-  const starts = open.map(wipStart), ages = starts.filter(isDate).map(d => t - d2n(d));
-  return { n: open.length, ages, unknown: open.length - ages.length, p85: percentile(ages, 85) };
+  const open = flowWork().filter(i => i.cat === 'indeterminate'), t = todayS();
+  // Âge en jours ouvrés (comme le cycle time auquel on le compare), du plus ancien au plus récent
+  const rows = open.map(i => ({ key: i.key, summary: i.summary || '', start: wipStart(i) })).filter(x => isDate(x.start))
+    .map(x => ({ ...x, age: workDays(x.start, t) })).sort((a, b) => b.age - a.age || a.key.localeCompare(b.key, 'fr', { numeric: true }));
+  const ages = rows.map(x => x.age);
+  return { n: open.length, ages, rows, unknown: open.length - rows.length, max: ages.length ? ages[0] : null, p85: percentile(ages, 85) };
+}
+// Tickets en cours plus vieux que le 85e percentile du cycle time de la fenêtre `win` ; ref null sans cycle time mesurable
+function wipOver(w, win) {
+  const f = flowStats(win), ref = f && f.cycle.pts.length >= fluxMin() ? f.cycle.p85 : null;
+  return { ref, over: ref === null ? [] : w.rows.filter(x => x.age > ref) };
 }
 // Stabilité de la vélocité : coefficient de variation (écart type ÷ moyenne) des 6 derniers sprints terminés ; null sous 3 sprints
 function velocityStability() {
