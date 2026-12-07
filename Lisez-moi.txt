@@ -1530,6 +1530,22 @@ VOS DONNÉES
   (onglet Réglages) recharge une sauvegarde, y compris sur un autre poste.
 - Vider les données du navigateur efface aussi les données de l'outil.
 
+PLUSIEURS ÉQUIPES
+- Réglages > « Équipes » > « Ajouter une équipe ». Chaque équipe a son
+  propre espace : projet Jira, backlog, roadmap, releases, Discovery,
+  séances, liste « À faire » et réglages. Rien n'est partagé entre
+  équipes. Le site et la connexion Jira restent les mêmes : indiquez
+  seulement le projet de la nouvelle équipe (onglet Jira).
+- À partir de deux équipes, une liste à gauche du bandeau permet de
+  passer de l'une à l'autre (Prism enregistre, puis se recharge sur
+  l'équipe choisie). L'équipe affichée est propre à chaque poste.
+- « Renommer » change le nom d'une équipe. « Supprimer… » efface une
+  autre équipe et toutes ses données (Jira n'est pas concerné), après
+  confirmation ; la fenêtre propose d'exporter sa sauvegarde avant.
+- « Exporter une sauvegarde » et « Effacer toutes les données » ne
+  concernent que l'équipe affichée ; « Restaurer une sauvegarde » la
+  remplace.
+
 PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
 - Réglages > « Synchronisation entre postes ». Sur chaque poste, choisissez
   le MÊME dossier synchronisé par OneDrive (Prism propose le dossier Prism
@@ -1558,6 +1574,10 @@ PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
   cet appareil », pour que Prism le lise même hors connexion.
 - « Nom de ce poste » : celui affiché sur vos autres postes (par défaut,
   le nom de l'ordinateur).
+- Plusieurs équipes : chacune a son propre fichier dans le dossier, et la
+  liste des équipes y est aussi recopiée. Une équipe ajoutée, renommée ou
+  supprimée sur un poste l'est aussi sur les autres ; une équipe ajoutée
+  ailleurs se remplit à sa première ouverture sur ce poste.
 
 
 EN CAS DE PROBLÈME

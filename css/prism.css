@@ -104,6 +104,12 @@ nav.tabs button.on { background: var(--accent-soft); color: var(--accent); font-
 .tab-group.shut .tab-menu { display: none; }
 nav.tabs .tab-menu button { text-align: left; width: 100%; }
 .top .spacer { flex: 1; }
+/* Équipe affichée (equipes.js) : liste du bandeau, à partir de deux équipes ; liste des équipes dans Réglages */
+.team-sw select { max-width: 180px; font-size: var(--t-sm); font-weight: 600; padding: 4px 8px; }
+.team-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.team-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.team-row .team-n { font-weight: 600; }
+.team-row .team-acts { margin-left: auto; display: flex; gap: 6px; }
 header.top > .btn { padding: 5px 12px; font-size: var(--t-sm); }
 /* Partie droite du bandeau : pastilles qui demandent d'agir (santé, conflit entre postes), indicateur d'état, « Synchroniser ».
    L'indicateur d'état (Jira, heure de lecture, changements) ouvre un panneau : Jira, dernière lecture, postes, sauvegarde. */

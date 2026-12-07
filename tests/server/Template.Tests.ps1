@@ -237,6 +237,20 @@ try {
     Assert-True 'synchro : copie dans conflits, nommée d''après le poste' ($c.ok -and $c.name -match '^prism-Poste-state-\d{8}-\d{6}\.json$' -and [IO.File]::ReadAllText($copy, [Text.Encoding]::UTF8) -eq $text) $c.name
     Assert-True 'synchro : deux copies la même seconde, noms distincts' ((Save-SyncConflictCopy $made $text).name -ne $c.name)
 
+    # Équipes : un fichier par équipe, registre des équipes
+    Assert-Equal 'synchro : équipe d''origine, fichier d''origine' (Get-SyncFileName '') 'prism-synchro.json'
+    Assert-Equal 'synchro : autre équipe, fichier à son identifiant' (Get-SyncFileName 'abc123') 'prism-synchro-abc123.json'
+    $badTeam = try { [void](Get-SyncFileName '..\x'); '' } catch { $_.Exception.Message }
+    Assert-True 'synchro : identifiant d''équipe invalide refusé' ($badTeam -match 'Équipe inconnue')
+    $r = Save-SyncState $made $text '' 'abc123'
+    Assert-True 'synchro : état d''une équipe écrit dans son fichier, celui d''origine intact' ($r.ok -and [IO.File]::ReadAllText((Join-Path $made 'prism-synchro-abc123.json'), [Text.Encoding]::UTF8) -eq $text -and (Read-SyncHeaderFromFile $file).rev -eq 'rev-0002')
+    Assert-Equal 'synchro : registre absent' (Get-SyncTeamsJson $made) '{"ok":true,"exists":false,"teams":[]}'
+    $teams = '{"app":"outil-po","kind":"equipes","teams":[{"id":"","name":"Équipe Scrum","at":1}]}'
+    Assert-True 'synchro : registre conforme accepté, autre texte refusé' ((Test-SyncTeamsText $teams) -and -not (Test-SyncTeamsText '{"app":"outil-po","kind":"equipes","teams":3}') -and -not (Test-SyncTeamsText '{"teams":[]}'))
+    [IO.File]::WriteAllText((Join-Path $made 'prism-equipes.json'), $teams, $Utf8NoBom)
+    $tj = (Get-SyncTeamsJson $made) | ConvertFrom-Json
+    Assert-True 'synchro : registre relu, une seule équipe gardée en tableau' ($tj.exists -and @($tj.teams).Count -eq 1 -and (Get-SyncTeamsJson $made).Contains('"teams":[{') -and $tj.teams[0].name -eq 'Équipe Scrum')
+
     [IO.File]::WriteAllText($file, 'corrompu', $Utf8NoBom)
     $r = Save-SyncState $made $text 'rev-0002'
     Assert-True 'synchro : fichier illisible mis de côté dans conflits, puis remplacé' ($r.ok -and [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8) -eq $text -and @(Get-ChildItem -LiteralPath (Join-Path $made 'conflits') -Filter 'prism-illisible-*').Count -eq 1)

@@ -309,16 +309,58 @@ function homeCleanLayout(v) {
   const k = v.u === HOME_UNIT ? 1 : 84 / 40;   // lignes de 84 px (première version) converties en lignes de 40 px
   return mk(homePack(l.map(x => ({ id: x.id, x: Math.round(x.x), y: Math.round(x.y * k), w: Math.round(x.w), h: Math.round(x.h * k) }))));
 }
+/* ---- Équipes : un espace de données complet par équipe (equipes.js pour l'interface) ----
+   Registre sous la clé IndexedDB « teams » : { teams: [{ id, name, at, deleted }] }. L'équipe d'origine a l'identifiant ''
+   et garde les clés « main » / « jira » (aucune migration) ; une autre équipe range son état sous « main@<id> » / « jira@<id> ».
+   at : date (ms) de la dernière modification de l'entrée (création, nom, suppression), qui départage deux postes ;
+   deleted : date de suppression (l'entrée reste, pour que la suppression gagne sur les autres postes).
+   Équipe affichée : propre au poste, localStorage « opo-team-cur » (jamais dans S). */
+const TEAM_CUR = 'opo-team-cur', TEAM_ID = /^[a-z0-9]{1,24}$/, TEAM_MAX = 20;
+let TEAM = '', TEAMS = [{ id: '', name: '', at: 0 }];
+const teamKey = (k, id = TEAM) => id ? `${k}@${id}` : k;
+const teamsLive = () => TEAMS.filter(t => !t.deleted);
+const teamById = id => TEAMS.find(t => t.id === id && !t.deleted) || null;
+const teamName = t => (t && t.name) || 'Mon équipe';
+// Forme contrôlée (base, fichier de synchronisation abîmé) : identifiants uniques, l'équipe d'origine toujours présente
+function teamsClean(v) {
+  const seen = new Set(), out = [];
+  (Array.isArray(v) ? v : []).forEach(t => {
+    if (!t || typeof t !== 'object' || typeof t.id !== 'string' || (t.id && !TEAM_ID.test(t.id)) || seen.has(t.id) || out.length >= 200) return;
+    seen.add(t.id);
+    const at = Number.isFinite(t.at) ? t.at : 0, name = typeof t.name === 'string' ? t.name.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+    out.push(Object.assign({ id: t.id, name, at }, Number.isFinite(t.deleted) && t.deleted > 0 ? { deleted: t.deleted } : {}));
+  });
+  if (!seen.has('')) out.unshift({ id: '', name: '', at: 0 });
+  if (!out.some(t => !t.deleted)) delete out.find(t => t.id === '').deleted;   // jamais zéro équipe
+  return out;
+}
+// Fusion de deux registres (deux postes) : par identifiant, l'entrée la plus récente l'emporte
+function teamsMerge(a, b) {
+  const m = new Map();
+  [...teamsClean(a), ...teamsClean(b)].forEach(t => { const x = m.get(t.id); if (!x || t.at > x.at) m.set(t.id, t); });
+  return teamsClean([...m.values()]);
+}
+function teamPick() {
+  let cur = ''; try { cur = localStorage.getItem(TEAM_CUR) || ''; } catch {}
+  TEAM = teamById(cur) ? cur : teamsLive()[0].id;
+}
+async function teamsLoad() {
+  const r = await DB.get('state', 'teams');
+  TEAMS = teamsClean(r && r.teams);
+  teamPick();
+}
+function teamsSave() { return DB.put('state', 'teams', { teams: TEAMS }); }
+
 let saveTimer = null;
 /* Fermeture ou rechargement juste après une frappe : l'écriture IndexedDB, asynchrone, est
    abandonnée avec la page. flushSave garde donc aussi l'état dans le localStorage (écriture
-   synchrone, « opo-pending »), repris au démarrage s'il est plus récent que la base (savedAt). */
+   synchrone, « opo-pending », « opo-pending@<id> » pour une autre équipe), repris au démarrage s'il est plus récent que la base (savedAt). */
 const PENDING_KEY = 'opo-pending';
 let pendingRestored = false;
-function readPending() { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch { return null; } }
-function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch {} }
+function readPending() { try { return JSON.parse(localStorage.getItem(teamKey(PENDING_KEY)) || 'null'); } catch { return null; } }
+function clearPending() { try { localStorage.removeItem(teamKey(PENDING_KEY)); } catch {} }
 async function readState() {
-  const [main, jira] = await Promise.all([DB.get('state', 'main'), DB.get('state', 'jira')]);
+  const [main, jira] = await Promise.all([DB.get('state', teamKey('main')), DB.get('state', teamKey('jira'))]);
   const st = main && jira ? Object.assign({}, main, jira) : main;
   const pending = readPending();
   if (pending && pending.user && pending.at > ((st && st.savedAt) || 0)) { pendingRestored = true; return Object.assign({}, st || {}, pending.user); }
@@ -327,8 +369,8 @@ async function readState() {
 }
 function persist() {
   S.savedAt = Date.now();
-  const { issues, order, ...user } = S, entries = [['main', user]], withJira = jiraDirty;
-  if (withJira) entries.push(['jira', { issues, order }]);
+  const { issues, order, ...user } = S, entries = [[teamKey('main'), user]], withJira = jiraDirty;
+  if (withJira) entries.push([teamKey('jira'), { issues, order }]);
   jiraDirty = false;
   // Puis recopie vers les autres postes, si la synchronisation est activée (synchro.js)
   return DB.putMany('state', entries).then(() => { clearPending(); pcSoon(); }, e => { if (withJira) jiraDirty = true; throw e; });
@@ -345,7 +387,7 @@ function saveSoon() {
 function flushSave() {
   if (saveTimer === null) return;
   const { issues, order, ...user } = S;
-  try { localStorage.setItem(PENDING_KEY, JSON.stringify({ at: Date.now(), user })); } catch {}
+  try { localStorage.setItem(teamKey(PENDING_KEY), JSON.stringify({ at: Date.now(), user })); } catch {}
   save();
 }
 // Enregistre immédiatement si l'onglet est fermé ou rechargé juste après une modification
@@ -354,11 +396,23 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ----------------------- Sauvegarde / restauration ----------------------- */
 
-async function exportBackup() {
+// Sauvegarde de l'équipe affichée, ou d'une autre équipe (id) lue dans la base
+async function exportBackup(id = TEAM) {
+  let st = S;
+  if (id !== TEAM) {
+    const [main, jira] = await Promise.all([DB.get('state', teamKey('main', id)), DB.get('state', teamKey('jira', id))]);
+    st = Object.assign({ docs: [] }, main || {}, jira || {});
+  }
   const files = {};
-  for (const d of S.docs) { const b = await DB.get('files', d.id); if (b) files[d.id] = await blobToDataURL(b); }
-  download(new Blob([JSON.stringify({ app: 'outil-po', version: 2, exported: new Date().toISOString(), state: S, files })], { type: 'application/json' }), `prism-sauvegarde-${todayS()}.json`);
+  for (const d of (Array.isArray(st.docs) ? st.docs : [])) { const b = await DB.get('files', d.id); if (b) files[d.id] = await blobToDataURL(b); }
+  const t = teamById(id), suffix = teamsLive().length > 1 ? '-' + (teamName(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'equipe') : '';
+  download(new Blob([JSON.stringify({ app: 'outil-po', version: 2, exported: new Date().toISOString(), ...(teamsLive().length > 1 ? { team: teamName(t) } : {}), state: st, files })], { type: 'application/json' }), `prism-sauvegarde${suffix}-${todayS()}.json`);
   toast('Sauvegarde téléchargée', 'ok');
+}
+// Fichiers des documents de l'équipe affichée effacés (restauration, effacement) ; avec une seule équipe, tout le magasin
+async function clearTeamFiles() {
+  if (TEAMS.length <= 1) return DB.clear('files');
+  for (const d of S.docs) await DB.del('files', d.id);
 }
 /* Accepte aussi un fichier de la synchronisation entre postes (prism-synchro.json ou copie du dossier
    « conflits ») : sans tickets Jira ni contenu des documents, qui restent donc ceux de ce poste. */
@@ -373,7 +427,7 @@ async function restoreBackup(file) {
     const docs = Array.isArray(data.state.docs) ? data.state.docs : [], ids = new Set(docs.map(d => d.id));
     loadState(Object.assign({}, data.state, pcLocalOnly(), { docs: docs.concat(S.docs.filter(d => !ids.has(d.id))) }));
   } else {
-    await DB.clear('files');
+    await clearTeamFiles();
     for (const [id, url] of Object.entries(data.files || {})) await DB.put('files', id, await (await fetch(url)).blob());
     loadState(data.state);
   }

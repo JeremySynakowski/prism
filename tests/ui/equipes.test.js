@@ -1,0 +1,140 @@
+// Équipes : un espace de données complet par équipe (stockage, liste du bandeau, ajout, renommage, suppression),
+// sauvegarde et synchronisation entre postes par équipe (un fichier par équipe, registre des équipes fusionné).
+const { chromium } = require('playwright');
+const fs = require('fs');
+const D = __dirname, SHOT = D + '/captures/equipes', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
+fs.mkdirSync(SHOT, { recursive: true });
+const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}${x ? ' — ' + x : ''}`);
+const remote = async () => (await fetch(ORIGIN + '/__test/sync')).json();
+const post = body => fetch(ORIGIN + '/__test/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 12000) { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await wait(150); } return false; }
+const todo = (id, text) => ({ id, text, due: '', week: false, key: '', done: '', created: '2026-12-01' });
+const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'synchro', version: 2, rev, parentRev: null, device: { id: 'poste-a', name },
+  savedAt: '2026-12-01T10:00:00.000Z', exported: '2026-12-01T10:00:00.000Z', state });
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ acceptDownloads: true, viewport: { width: 1500, height: 1000 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
+  p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
+  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const ready = () => p.waitForFunction(() => typeof S !== 'undefined' && S && typeof TEAM === 'string' && document.querySelector('#view').children.length > 0, null, { timeout: 15000 });
+  // Action qui recharge la page (changement d'équipe) : attendre le rechargement puis le démarrage de Prism
+  const reloading = async fn => { await Promise.all([p.waitForEvent('load', { timeout: 15000 }), fn()]); await ready(); await wait(300); };
+  const st = () => p.evaluate(() => ({ team: TEAM, teams: TEAMS, order: S.order.length, todo: S.todo.items.map(x => x.text), site: S.settings.jira.site, project: S.settings.jira.project }));
+  const keys = () => p.evaluate(() => new Promise(res => { const r = indexedDB.open('outil-po'); r.onsuccess = () => { const q = r.result.transaction('state').objectStore('state').getAllKeys(); q.onsuccess = () => { res(q.result); r.result.close(); }; }; }));
+  const addTodo = (id, text) => p.evaluate(([id, text]) => { S.todo.items.push({ id, text, due: '', week: false, key: '', done: '', created: todayS() }); save(); render(); }, [id, text]);
+  const options = () => p.$$eval('#team-sel option', o => o.map(x => x.textContent));
+  const tick = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const modalBtn = name => p.locator('.modal-back footer button', { hasText: name });
+
+  // 0. Équipe d'origine : connexion Jira et backlog lu
+  await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
+  await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
+  await p.fill('[data-j="email"]', 'po@entreprise.com');
+  await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('.okbox:has-text("Connecté à")');
+  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
+  await addTodo('ta', 'Tâche de l’équipe Scrum');
+
+  // 1. Une seule équipe : rien dans le bandeau, une ligne dans Réglages
+  ok('Une seule équipe : pas de liste d’équipes dans le bandeau', await p.locator('#team-sw').isHidden());
+  await tab('settings');
+  const panel = await p.textContent('#team-panel');
+  ok('Réglages : section « Équipes » avec l’équipe affichée, sans « Supprimer »', panel.includes('Mon équipe') && panel.includes('affichée') && await p.locator('#team-panel [data-act="team-del"]').count() === 0, panel.slice(0, 120));
+  ok('Une seule équipe : aucune clé d’équipe dans la base', !(await keys()).some(k => k.includes('@')), JSON.stringify(await keys()));
+
+  // 2. Ajout d'une équipe : nom refusé vide ou identique, puis espace vide ouvert (même site Jira)
+  await p.click('[data-act="team-add"]');
+  ok('Ajout : nom de l’équipe actuelle proposé d’après le projet Jira', await p.inputValue('#team-cur-name') === 'PAY');
+  await modalBtn('Ajouter et ouvrir').click();
+  ok('Ajout : nom vide refusé', await p.locator('#toast div:has-text("Indiquez le nom")').count() > 0 && await p.locator('#team-new-name').count() === 1);
+  await p.fill('#team-new-name', 'pay'); await modalBtn('Ajouter et ouvrir').click();
+  ok('Ajout : deux équipes de même nom refusées', await p.locator('#toast div:has-text("noms différents")').count() > 0);
+  await p.fill('#team-cur-name', 'Équipe Scrum'); await p.fill('#team-new-name', 'Équipe Kanban');
+  await reloading(() => modalBtn('Ajouter et ouvrir').click());
+  let s = await st();
+  const idK = s.team;
+  ok('Nouvelle équipe ouverte après rechargement', /^[a-z0-9]{1,24}$/.test(idK) && s.teams.filter(t => !t.deleted).length === 2, JSON.stringify(s.teams));
+  ok('Nouvelle équipe : espace vide (ni tickets ni tâches), même site Jira, projet à indiquer', s.order === 0 && s.todo.length === 0 && s.site === 'https://monentreprise.atlassian.net' && s.project === '', JSON.stringify(s));
+  ok('Bandeau : liste des deux équipes, la nouvelle choisie', await p.locator('#team-sw').isVisible() && JSON.stringify(await options()) === JSON.stringify(['Équipe Scrum', 'Équipe Kanban'])
+    && await p.inputValue('#team-sel') === idK);
+  ok('Base : état de la nouvelle équipe sous main@<id> et jira@<id>, l’équipe d’origine sous main / jira', (await keys()).includes('main@' + idK) && (await keys()).includes('jira@' + idK) && (await keys()).includes('main'));
+  await p.screenshot({ path: SHOT + '/01-nouvelle-equipe.png' });
+  await addTodo('tk', 'Tâche de l’équipe Kanban');
+
+  // 3. Retour à l'équipe d'origine : chaque équipe garde ses données
+  await reloading(() => p.selectOption('#team-sel', ''));
+  s = await st();
+  ok('Retour à l’équipe d’origine : ses tickets et sa tâche, pas celle de l’autre équipe', s.team === '' && s.order === 49 && JSON.stringify(s.todo) === JSON.stringify(['Tâche de l’équipe Scrum']), JSON.stringify(s.todo));
+  ok('Équipe affichée mémorisée sur ce poste', await p.evaluate(() => localStorage.getItem('opo-team-cur')) === '');
+  await reloading(() => p.selectOption('#team-sel', idK));
+  s = await st();
+  ok('Et inversement', s.team === idK && s.order === 0 && JSON.stringify(s.todo) === JSON.stringify(['Tâche de l’équipe Kanban']));
+  ok('Rechargement : l’équipe affichée reste', await (async () => { await reloading(() => p.reload()); return (await st()).team === idK; })());
+
+  // 4. Renommer : nom unique, liste du bandeau à jour
+  await tab('settings');
+  await p.click(`#team-panel [data-act="team-ren"][data-team="${idK}"]`);
+  await p.fill('#team-ren-name', 'équipe scrum'); await modalBtn('Enregistrer').click();
+  ok('Renommer : nom déjà pris refusé', await p.locator('#toast div:has-text("s’appelle déjà")').count() > 0);
+  await p.fill('#team-ren-name', 'Équipe Flux'); await modalBtn('Enregistrer').click();
+  ok('Renommer : liste du bandeau et Réglages à jour', JSON.stringify(await options()) === JSON.stringify(['Équipe Scrum', 'Équipe Flux']) && (await p.textContent('#team-panel')).includes('Équipe Flux'));
+  ok('Équipe affichée : ni « Ouvrir » ni « Supprimer »', await p.locator(`#team-panel [data-team="${idK}"][data-act="team-del"]`).count() === 0 && await p.locator('#team-panel [data-act="team-del"][data-team=""]').count() === 1);
+
+  // 5. Sauvegarde de l'équipe affichée : son état seulement, nom de l'équipe dans le fichier
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('#view [data-act="backup"]').click()]);
+  const bk = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+  ok('Sauvegarde : équipe affichée seulement, nommée', /prism-sauvegarde-equipe-flux-/.test(dl.suggestedFilename()) && bk.team === 'Équipe Flux' && bk.state.todo.items.length === 1 && bk.state.todo.items[0].id === 'tk', dl.suggestedFilename());
+
+  // 6. Synchronisation entre postes : un fichier par équipe, registre des équipes recopié
+  await p.fill('#pc-folder', 'C:\\Users\\po\\OneDrive\\Prism'); await p.click('[data-act="pc-folder"]');
+  ok('Synchro : fichier de l’équipe affichée (paramètre team) et registre écrits',
+    await until(async () => { const r = await remote(); return r.tfiles[idK] && r.teams && r.teams.teams.length === 2; }));
+  let r = await remote();
+  ok('Synchro : fichier de l’équipe avec ses données seulement', r.tfiles[idK].state.todo.items[0].id === 'tk' && !r.file, JSON.stringify(Object.keys(r.tfiles)));
+  ok('Synchro : registre sans données d’équipe (identifiant, nom, date)', r.teams.teams.every(t => Object.keys(t).every(k => ['id', 'name', 'at', 'deleted'].includes(k))) && r.teams.teams.find(t => t.id === idK).name === 'Équipe Flux');
+  ok('Synchro : appels de l’équipe affichée avec ?team=', (await log()).filter(l => l.p === '/api/sync/state' && l.m === 'POST').every(l => l.q === 'team=' + idK));
+  await reloading(() => p.selectOption('#team-sel', ''));
+  ok('Synchro : l’équipe d’origine écrit prism-synchro.json, sans paramètre', await until(async () => { const x = await remote(); return x.file && x.file.state.todo.items[0].id === 'ta'; }));
+  ok('Version connue par équipe sur ce poste', await p.evaluate(id => !!localStorage.getItem('opo-sync-base') && !!localStorage.getItem('opo-sync-base@' + id), idK));
+
+  // 7. Une équipe ajoutée sur un autre poste : elle apparaît, et s'ouvre avec ses données
+  r = await remote();
+  await post({ file: fileOf({ todo: { items: [todo('tc', 'Tâche de l’équipe C')], auto: {} }, settings: { jira: { project: 'CCC' } } }, 'rev-c-1'), team: 'equipec' });
+  await post({ teams: [...r.teams.teams, { id: 'equipec', name: 'Équipe C', at: Date.now() }] });
+  await tick();
+  ok('Équipe ajoutée sur un autre poste : apparaît dans le bandeau', await until(async () => (await options()).includes('Équipe C')), JSON.stringify(await options()));
+  await reloading(() => p.selectOption('#team-sel', 'equipec'));
+  ok('Équipe ajoutée ailleurs : ses données reprises du dossier', await until(async () => { const x = await st(); return x.team === 'equipec' && x.todo[0] === 'Tâche de l’équipe C' && x.project === 'CCC'; }), JSON.stringify(await st()));
+
+  // 8. Suppression d'une autre équipe : confirmation, données effacées de ce poste, suppression recopiée
+  await tab('settings');
+  await p.click(`#team-panel [data-act="team-del"][data-team="${idK}"]`);
+  ok('Suppression : confirmation qui propose la sauvegarde', (await p.textContent('.modal-back')).includes('définitive') && await modalBtn('Exporter sa sauvegarde').count() === 1);
+  await modalBtn('Supprimer l’équipe').click();
+  ok('Suppression : équipe retirée du bandeau et de la base', await until(async () => JSON.stringify(await options()) === JSON.stringify(['Équipe Scrum', 'Équipe C']))
+    && !(await keys()).includes('main@' + idK) && await p.evaluate(id => !localStorage.getItem('opo-sync-base@' + id), idK));
+  ok('Suppression recopiée dans le registre du dossier', await until(async () => { const x = await remote(); const t = x.teams.teams.find(y => y.id === idK); return t && t.deleted > 0; }));
+
+  // 9. L'équipe affichée supprimée sur un autre poste : retour à une équipe qui existe
+  r = await remote();
+  await post({ teams: r.teams.teams.map(t => t.id === 'equipec' ? Object.assign({}, t, { deleted: Date.now() + 1000, at: Date.now() + 1000 }) : t) });
+  await reloading(() => tick());
+  s = await st();
+  ok('Équipe affichée supprimée ailleurs : Prism rouvre l’équipe d’origine', s.team === '' && s.order === 49 && await p.locator('#team-sw').isHidden(), JSON.stringify(s.teams));
+  ok('Ses données effacées de ce poste', !(await keys()).some(k => k.includes('@')), JSON.stringify(await keys()));
+
+  ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
+  await b.close();
+  console.log(R.join('\n'));
+  const fail = R.filter(x => x.startsWith('FAIL')).length;
+  console.log(`\n${R.length - fail}/${R.length} réussis`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('CRASH', e); process.exit(1); });
