@@ -560,14 +560,14 @@ PRÉSENTER LA SÉANCE (Sprint planning et Sprint review)
   jalons des 60 prochains jours) ; 5 Clôture. Rien à saisir : tout
   vient de l'onglet.
 - Sprint review, centrée sur le feedback et les indicateurs :
-  1 Le travail de l'équipe (diapositive d'ouverture : annonce la
-  présentation et le programme) ; 2 Objectif et démo (objectif, verdict
-  à choisir, tickets terminés un par un) ; 3 Indicateurs de Pilotage (cartes en lecture seule,
-  « Données insuffisantes » rendu tel quel, mesures collectives de
-  Prévisibilité, Équipe / flux et Technique / qualité) ;
-  4 Retours, à saisir en direct (les mêmes que dans l'onglet) ;
-  5 Impact sur les releases et décisions sur les tickets non terminés ;
-  6 Clôture.
+  1 Ordre du jour (diapositive d'ouverture : annonce la présentation du
+  travail de l'équipe et le programme) ; 2 Indicateurs de Pilotage
+  (cartes en lecture seule, « Données insuffisantes » rendu tel quel,
+  mesures collectives de Prévisibilité, Équipe / flux et Technique /
+  qualité) ; 3 Objectif et démo (objectif, verdict à choisir, tickets
+  terminés un par un) ; 4 Retours, à saisir en direct (les mêmes que
+  dans l'onglet) ; 5 Impact sur les releases et décisions sur les
+  tickets non terminés ; 6 Clôture.
 - Séance validée : la présentation est en lecture seule (aucune saisie).
 - Clôture : le document de la séance (planning : objectif et valeur,
   capacité, tickets retenus, releases ; review : verdict, terminés,

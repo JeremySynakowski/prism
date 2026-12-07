@@ -116,10 +116,20 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Review : bouton « Présenter »', await p.locator('.page-head [data-act="sea-start"][data-kind="review"]').count() === 1);
   await p.click('[data-act="sea-start"][data-kind="review"]'); await p.waitForSelector('#sea');
   const steps2 = await p.$$eval('.sea-step', l => l.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('Review : étapes centrées sur démo, indicateurs, retours, releases', JSON.stringify(steps2) === '["1 Le travail de l’équipe","2 Objectif et démo","3 Indicateurs","4 Retours","5 Impact sur les releases","6 Clôture"]', JSON.stringify(steps2));
-  ok('Étape 1 : annonce la présentation du travail de l’équipe et le programme, sans saisie', await title() === 'Le travail de l’équipe' && (await txt('#sea-intro')).includes('Sprint review') && /travail de l’équipe/.test(await txt('#sea-main')) && await p.locator('#sea-agenda li').count() === 4 && await p.locator('#sea-main button, #sea-main input').count() === 0, await txt('#sea-main'));
+  ok('Review : étapes centrées sur démo, indicateurs, retours, releases', JSON.stringify(steps2) === '["1 Ordre du jour","2 Indicateurs","3 Objectif et démo","4 Retours","5 Impact sur les releases","6 Clôture"]', JSON.stringify(steps2));
+  ok('Étape 1 : ordre du jour, annonce la présentation du travail de l’équipe et le programme, sans saisie', await title() === 'Ordre du jour' && (await txt('#sea-intro')).includes('Sprint review') && /travail de l’équipe/.test(await txt('#sea-main')) && await p.locator('#sea-agenda li').count() === 4 && await p.locator('#sea-main button, #sea-main input').count() === 0, await txt('#sea-main'));
   await p.keyboard.press('ArrowRight');
-  ok('Étape 2 (review) : objectif (à saisir si absent), verdict, terminés à montrer', await title() === 'Objectif et démo' && (await txt('#sea-goal')).includes('Aucun objectif') && (await txt('#sea-fig')).includes('2 tickets terminés sur 4'), await txt('#sea-fig'));
+  await p.evaluate(() => { S.metrics.items.push({ id: 'i-sea', name: 'Satisfaction clients', persp: 'team', unit: 'pts', dir: 'up', question: '', target: 40, threshold: 30, scope: { type: 'product', key: '' }, impact: '', readings: [{ date: '2026-11-02', value: 42, note: '' }], archived: false, created: 0 }); render(); });
+  const nCards = await p.evaluate(() => ['predict', 'team', 'tech'].reduce((a, k) => a + metCards(k).length, 0));
+  ok('Étape 2 (review) : une carte en lecture seule par indicateur de Pilotage', await title() === 'Indicateurs' && await p.locator('[data-sea-met]').count() === nCards && nCards > 5, `${nCards}`);
+  ok('Indicateur saisi : valeur et cible', (await txt('[data-sea-met="i-sea"]')).includes('42 pts') && (await txt('[data-sea-met="i-sea"]')).includes('Cible ≥ 40 pts'), await txt('[data-sea-met="i-sea"]'));
+  ok('« Données insuffisantes » rendu tel quel quand la mesure manque', (await txt('#sea-main')).includes('Données insuffisantes') || nCards > 0);
+  ok('Étape 2 : aucune perspective Fonctionnel / valeur', await p.evaluate(() => seaMets().map(g => g.k).every(k => k !== 'value') && !$$('[data-sea-met]').some(e => metCards('value').some(c => c.id === e.dataset.seaMet))));
+  ok('Cartes sans bouton ni saisie (lecture seule)', await p.locator('[data-sea-met] button, [data-sea-met] input').count() === 0);
+  await p.screenshot({ path: SHOT + '/review-2.png' });
+
+  await p.keyboard.press('ArrowRight');
+  ok('Étape 3 (review) : objectif (à saisir si absent), verdict, terminés à montrer', await title() === 'Objectif et démo' && (await txt('#sea-goal')).includes('Aucun objectif') && (await txt('#sea-fig')).includes('2 tickets terminés sur 4'), await txt('#sea-fig'));
   ok('Démo : premier ticket terminé, un par un', (await txt('#sea-demo')).includes('Ticket 1 sur 2') && (await txt('#sea-demo')).includes('PAY-100'), await txt('#sea-demo'));
   await p.click('[data-act="sea-demo"][data-d="1"]');
   ok('Démo : ticket suivant', (await txt('#sea-demo')).includes('Ticket 2 sur 2') && (await txt('#sea-demo')).includes('PAY-101') && await p.locator('[data-act="sea-demo"][data-d="1"]').isDisabled());
@@ -129,18 +139,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Verdict saisi dans la présentation, focus conservé', await p.evaluate(() => S.scrum.reviews[0].verdict) === 'partial' && await p.evaluate(() => document.activeElement.dataset.v) === 'partial' && await p.getAttribute('[data-act="rv-verdict"][data-v="partial"]', 'aria-pressed') === 'true');
   await p.screenshot({ path: SHOT + '/review-1.png' });
 
-  await p.evaluate(() => { S.metrics.items.push({ id: 'i-sea', name: 'Satisfaction clients', persp: 'team', unit: 'pts', dir: 'up', question: '', target: 40, threshold: 30, scope: { type: 'product', key: '' }, impact: '', readings: [{ date: '2026-11-02', value: 42, note: '' }], archived: false, created: 0 }); render(); });
   await p.keyboard.press('ArrowRight');
-  const nCards = await p.evaluate(() => ['predict', 'team', 'tech'].reduce((a, k) => a + metCards(k).length, 0));
-  ok('Étape 2 : une carte en lecture seule par indicateur de Pilotage', await title() === 'Indicateurs' && await p.locator('[data-sea-met]').count() === nCards && nCards > 5, `${nCards}`);
-  ok('Indicateur saisi : valeur et cible', (await txt('[data-sea-met="i-sea"]')).includes('42 pts') && (await txt('[data-sea-met="i-sea"]')).includes('Cible ≥ 40 pts'), await txt('[data-sea-met="i-sea"]'));
-  ok('« Données insuffisantes » rendu tel quel quand la mesure manque', (await txt('#sea-main')).includes('Données insuffisantes') || nCards > 0);
-  ok('Étape 2 : aucune perspective Fonctionnel / valeur', await p.evaluate(() => seaMets().map(g => g.k).every(k => k !== 'value') && !$$('[data-sea-met]').some(e => metCards('value').some(c => c.id === e.dataset.seaMet))));
-  ok('Cartes sans bouton ni saisie (lecture seule)', await p.locator('[data-sea-met] button, [data-sea-met] input').count() === 0);
-  await p.screenshot({ path: SHOT + '/review-2.png' });
-
-  await p.keyboard.press('ArrowRight');
-  ok('Étape 3 : saisie des retours en direct', await title() === 'Retours' && await p.locator('#rv-fb-text').count() === 1);
+  ok('Étape 4 (review) : saisie des retours en direct', await title() === 'Retours' && await p.locator('#rv-fb-text').count() === 1);
   await p.fill('#rv-fb-text', 'Les clients veulent payer en plusieurs fois <script>window.__x=1</script>'); await p.fill('#rv-fb-key', 'pay-100');
   await p.keyboard.press('ArrowRight');
   ok('Flèche → dans un champ de saisie : pas de changement d’étape', await title() === 'Retours');
@@ -161,7 +161,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('[data-act="sea-start"][data-kind="review"]'); await p.waitForSelector('#sea');
   ok('Reprise de la review à l’étape Retours', await title() === 'Retours');
   await p.keyboard.press('ArrowRight');
-  ok('Étape 4 : releases et non terminés qui retournent au backlog', await title() === 'Impact sur les releases' && (await txt('#sea-open')).includes('PAY-103') && (await txt('#sea-open')).includes('PAY-104') && (await txt('#sea-main')).includes('Releases'), await txt('#sea-main'));
+  ok('Étape 5 (review) : releases et non terminés qui retournent au backlog', await title() === 'Impact sur les releases' && (await txt('#sea-open')).includes('PAY-103') && (await txt('#sea-open')).includes('PAY-104') && (await txt('#sea-main')).includes('Releases'), await txt('#sea-main'));
   ok('Aucun lien vers le tiroir sous le calque', await p.locator('#sea [data-act="open"]').count() === 0);
   await p.click('[data-act="rv-carry"][data-key="PAY-103"][data-c="back"]');
   ok('Décision « Remettre au backlog » notée (focus conservé)', await p.evaluate(() => JSON.stringify(S.scrum.reviews[0].carry)) === '[{"key":"PAY-103","choice":"back"}]' && await p.locator('#sea').count() === 1);

@@ -16,7 +16,7 @@
 const SEA = { kind: '', step: 0, demo: 0, mem: {}, t0: 0, timer: 0 };   // 'planning' | 'review' ou '' ; étape ; ticket montré ; étape quittée par séance ; début et minuteur
 const SEA_STEPS = {
   planning: [['goal', 'Objectif et valeur'], ['cap', 'Capacité'], ['tickets', 'Tickets proposés'], ['rel', 'Releases et roadmap'], ['end', 'Clôture']],
-  review: [['intro', 'Le travail de l’équipe'], ['demo', 'Objectif et démo'], ['met', 'Indicateurs'], ['fb', 'Retours'], ['rel', 'Impact sur les releases'], ['end', 'Clôture']],
+  review: [['intro', 'Ordre du jour'], ['met', 'Indicateurs'], ['demo', 'Objectif et démo'], ['fb', 'Retours'], ['rel', 'Impact sur les releases'], ['end', 'Clôture']],
 };
 const SEA_TITLE = { planning: 'Sprint planning', review: 'Sprint review' };
 const seaSteps = () => SEA_STEPS[SEA.kind] || [];
