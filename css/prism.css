@@ -1295,7 +1295,7 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .disc-cards { margin-top: 16px; } .disc-cards > .disc-cards-body { margin-top: 10px; }
 .met-card header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; } .met-card header h4 { grid-column: 1; } .met-card header .met-chip { grid-column: 1; justify-self: start; } .met-card header .met-tools { grid-column: 2; grid-row: 1; }
 .met-syn-k li { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 0 8px; align-items: baseline; } .met-syn-k li.muted { display: block; } .met-k-v { margin: 0 6px 0 0; }
-.met-over th, .met-over td { background: color-mix(in srgb, var(--warn, #b45309) 12%, transparent); }
+.met-over th, .met-over td { background: var(--warn-soft); }
 
 /* ---- Onglet Opportunités : l'arbre de l'objectif aux idées (opportunites.js). Couleurs : uniquement des jetons du thème. ---- */
 .opp-panel { padding: 14px 18px 12px; }
