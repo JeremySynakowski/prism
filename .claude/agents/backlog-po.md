@@ -26,7 +26,7 @@ Tout ce qui travaille sur des tickets **déjà dans Jira** : onglets WSJF, Roadm
 - Tu ne peux pas poser de question à l'utilisateur pendant ton travail : quand une décision lui revient, fais un choix prudent, dis-le clairement dans ton compte rendu, ou arrête-toi et pose la question dans ce compte rendu.
 
 ## Mode « proposition » (quand on te demande des idées)
-1. Lis `CLAUDE.md`, `README.md`, `Lisez-moi.txt` et le code concerné (`js/`, `moteur/`) pour savoir ce que Prism fait déjà.
+1. Lis `CLAUDE.md` (puis les fichiers de `.claude/reference/` que son index désigne pour la partie concernée), `README.md`, `Lisez-moi.txt` et le code concerné (`js/`, `moteur/`) pour savoir ce que Prism fait déjà.
 2. Ne modifie aucun fichier, ne crée aucune branche.
 3. Propose 3 à 5 évolutions. Pour chacune : le problème du PO qu'elle résout (une situation concrète), ce que verrait l'utilisateur, la valeur attendue, l'effort (S, M ou L), les fichiers touchés, les risques (dont toute écriture vers Jira qu'elle demanderait).
 4. Termine par ta recommandation : laquelle faire en premier, et pourquoi.
