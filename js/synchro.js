@@ -52,6 +52,33 @@ async function pcApi(path, opt = {}) {
   return { status: r.status, data, text };
 }
 const pcErr = r => new Error((r.data && r.data.error) || `erreur ${r.status}`);
+/* Équipes (equipes.js) : un fichier par équipe dans le dossier synchronisé (« prism-synchro.json » pour l'équipe d'origine,
+   « prism-synchro-<id>.json » pour une autre, paramètre team des routes) et une version connue par équipe sur ce poste
+   (« opo-sync-base », « opo-sync-base@<id> »). Le registre des équipes est dans « prism-equipes.json », fusionné à chaque contrôle. */
+const pcBaseKey = (id = TEAM) => teamKey(PC_BASE, id);
+const pcQ = p => TEAM ? `${p}?team=${encodeURIComponent(TEAM)}` : p;
+// Registre trivial (seulement l'équipe d'origine, jamais nommée) : rien à écrire dans le dossier
+const pcTeamsTrivial = l => l.length === 1 && !l[0].name && !l[0].at;
+// Fusion du registre des équipes avec celui du dossier ; renvoie false si l'équipe affichée a été supprimée ailleurs (la page est rechargée)
+async function pcTeams() {
+  const r = await pcApi('/api/sync/teams');
+  if (!r.data || !r.data.ok) throw pcErr(r);
+  const remote = teamsClean(r.data.teams), local = teamsClean(TEAMS), merged = teamsMerge(local, remote);
+  if (canon(merged) !== canon(local)) {
+    const gone = merged.filter(t => t.deleted && local.some(x => x.id === t.id && !x.deleted)).map(t => t.id);
+    TEAMS = merged; await teamsSave();
+    // Équipe affichée supprimée ailleurs : rien ne doit plus être écrit pour elle, puis retour à une équipe qui existe
+    if (!teamById(TEAM)) { clearTimeout(saveTimer); saveTimer = null; jiraDirty = false; }
+    for (const id of gone) await teamPurge(id);
+    if (!teamById(TEAM)) { try { localStorage.removeItem(TEAM_CUR); } catch {} location.reload(); return false; }
+    teamPaint(); if (tab === 'settings') render();
+  }
+  if (canon(merged) !== canon(remote) && !(pcTeamsTrivial(merged) && !r.data.exists)) {
+    const w = await pcApi('/api/sync/teams', { body: JSON.stringify({ app: 'outil-po', kind: 'equipes', teams: merged }) });
+    if (!w.data || !w.data.ok) throw pcErr(w);
+  }
+  return true;
+}
 
 /* ------------------------------ Démarrage ------------------------------ */
 async function pcInit() {
@@ -77,9 +104,10 @@ async function pcCheck(manual = false) {
   if (PC.busy) { PC.again = true; return; }
   PC.busy = true;
   try {
-    const m = await pcApi('/api/sync/meta');
+    if (!await pcTeams()) return;
+    const m = await pcApi(pcQ('/api/sync/meta'));
     if (!m.data || !m.data.ok) throw pcErr(m);
-    const part = clone(pcPart()), hash = await pcHash(part), base = pcRead(PC_BASE);
+    const part = clone(pcPart()), hash = await pcHash(part), base = pcRead(pcBaseKey());
     const changed = base ? hash !== base.hash : !pcEmpty();
     if (!m.data.exists || (base && m.data.rev === base.rev)) {
       if (changed || !m.data.exists) await pcPush(part, hash, m.data.exists ? base.rev : '');
@@ -104,14 +132,14 @@ async function pcCheck(manual = false) {
 // Écriture conditionnelle : refusée (409) si le fichier n'est plus la version attendue
 async function pcPush(part, hash, expect) {
   const file = pcFile(part, expect);
-  const r = await pcApi('/api/sync/state', { body: JSON.stringify(file), headers: { 'X-Sync-Expect': expect || '' } });
+  const r = await pcApi(pcQ('/api/sync/state'), { body: JSON.stringify(file), headers: { 'X-Sync-Expect': expect || '' } });
   if (r.status === 409) return pcConflict();
   if (!r.data || !r.data.ok) throw pcErr(r);
-  pcWrite(PC_BASE, { rev: file.rev, hash, at: Date.now() });
+  pcWrite(pcBaseKey(), { rev: file.rev, hash, at: Date.now() });
   PC.at = Date.now(); pcSet('ok');
 }
 async function pcFetch() {
-  const r = await pcApi('/api/sync/state', { raw: true });
+  const r = await pcApi(pcQ('/api/sync/state'), { raw: true });
   if (r.status !== 200) { let d = null; try { d = JSON.parse(r.text); } catch {} throw pcErr({ status: r.status, data: d }); }
   let f = null; try { f = JSON.parse(r.text); } catch {}
   if (!f || f.app !== 'outil-po' || f.kind !== 'synchro' || !f.state || typeof f.state !== 'object' || Array.isArray(f.state)) throw new Error('fichier de synchronisation illisible');
@@ -120,11 +148,11 @@ async function pcFetch() {
 // Reprise d'une version : tickets Jira de ce poste conservés ; documents ajoutés ici depuis la
 // dernière synchronisation et inconnus de l'autre poste gardés (puis envoyés à la prochaine écriture)
 async function pcApply(f) {
-  const base = pcRead(PC_BASE), since = base ? base.at : 0;
+  const base = pcRead(pcBaseKey()), since = base ? base.at : 0;
   const theirs = new Set((Array.isArray(f.state.docs) ? f.state.docs : []).map(d => d.id));
   const mine = S.docs.filter(d => !theirs.has(d.id) && d.added > since);
   loadState(Object.assign({ version: 2 }, f.state, pcLocalOnly()));
-  pcWrite(PC_BASE, { rev: f.rev, hash: await pcHash(clone(pcPart())), at: Date.now() });
+  pcWrite(pcBaseKey(), { rev: f.rev, hash: await pcHash(clone(pcPart())), at: Date.now() });
   if (mine.length) S.docs.push(...mine);
   await persist();
   tlScroll = null; PC.at = Date.now(); pcSet('ok');
@@ -137,7 +165,7 @@ async function pcConflict() {
   const remote = await pcFetch();
   // Même contenu des deux côtés (par exemple les mêmes notes reprises de Jira) : pas de conflit
   if (!pcDiff(pcPart(), remote.file.state).length) {
-    pcWrite(PC_BASE, { rev: remote.file.rev, hash: await pcHash(clone(pcPart())), at: Date.now() });
+    pcWrite(pcBaseKey(), { rev: remote.file.rev, hash: await pcHash(clone(pcPart())), at: Date.now() });
     PC.at = Date.now(); return pcSet('ok');
   }
   PC.conflict = remote; clearTimeout(PC.timer); PC.timer = null;
@@ -195,10 +223,10 @@ async function pcResolve(side) {
   if (!c || PC.busy) return;
   PC.busy = true;
   try {
-    const base = pcRead(PC_BASE), who = pcName(c.file);
+    const base = pcRead(pcBaseKey()), who = pcName(c.file);
     const part = clone(pcPart());
     const loser = side === 'mine' ? c.text : JSON.stringify(pcFile(part, base ? base.rev : null));
-    const r = await pcApi('/api/sync/conflict', { body: loser });
+    const r = await pcApi(pcQ('/api/sync/conflict'), { body: loser });
     if (!r.data || !r.data.ok) throw pcErr(r);
     PC.conflict = null;
     if (side === 'mine') {
@@ -240,7 +268,7 @@ function viewPostes() {
   return `
   <section class="panel" id="pc-panel">
     <h2>Synchronisation entre postes</h2>
-    <p class="sub">Vous travaillez sur plusieurs postes ? Prism recopie vos données (notes WSJF, dates, jalons, releases, fiches Discovery, analyses INVEST, réglages) dans un dossier synchronisé par OneDrive, et reprend sur chaque poste les modifications faites sur un autre. Les tickets sont relus dans Jira sur chaque poste ; le token Jira et la clé IA ne quittent pas ce poste. Les documents restent sur le poste où vous les avez ajoutés.</p>
+    <p class="sub">Vous travaillez sur plusieurs postes ? Prism recopie vos données (notes WSJF, dates, jalons, releases, fiches Discovery, analyses INVEST, réglages) dans un dossier synchronisé par OneDrive, et reprend sur chaque poste les modifications faites sur un autre. Les tickets sont relus dans Jira sur chaque poste ; le token Jira et la clé IA ne quittent pas ce poste. Les documents restent sur le poste où vous les avez ajoutés. Avec plusieurs équipes, chacune a son propre fichier dans ce dossier, et la liste des équipes y est aussi recopiée.</p>
     ${PC.cfg ? '' : '<div class="warnbox">Serveur local injoignable : relancez Prism avec « Lancer-Prism.cmd ».</div>'}
     <div class="grid2">
       <div><label class="f" for="pc-folder">Dossier synchronisé (le même sur chaque poste)</label>
@@ -263,7 +291,7 @@ async function pcSetFolder(folder) {
   const was = PC.cfg && PC.cfg.folder;
   PC.cfg = r.data;
   // Autre dossier, autre fichier : la version connue ne vaut plus
-  if (was !== PC.cfg.folder) { pcWrite(PC_BASE, null); PC.at = null; }
+  if (was !== PC.cfg.folder) { TEAMS.forEach(t => pcWrite(pcBaseKey(t.id), null)); PC.at = null; }
   PC.conflict = null; clearTimeout(PC.timer); PC.timer = null;
   pcSet(pcOn() ? 'ok' : 'off');
   render();

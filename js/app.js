@@ -19,7 +19,7 @@ function render() {
     g.classList.toggle('on', !!cur); $('.tab-group-btn', g).classList.toggle('on', !!cur);
     $('.cur', g).textContent = cur ? cur.dataset.short : '';
   });
-  paintSync(); paintHealth(); pcPaint();
+  paintSync(); paintHealth(); pcPaint(); teamPaint();
   const v = $('#view');
   v.innerHTML = VIEWS[tab]();
   if (BIND[tab]) BIND[tab](v);
@@ -322,10 +322,14 @@ const ACT = {
   'pc-folder': () => pcSetFolder($('#pc-folder').value.trim()),
   'pc-now': () => pcCheck(true),
   'pc-off': () => pcSetFolder(''),
+  'team-add': () => teamAddModal(),
+  'team-go': a => teamGo(a.dataset.team),
+  'team-ren': a => teamRenameModal(a.dataset.team),
+  'team-del': a => teamDeleteModal(a.dataset.team),
   'wipe': async () => {
-    if (!await confirmBox('Effacer TOUTES les données de l’outil (notes WSJF, dates, jalons, releases, fiches Discovery, entretiens, séances de refinement, préparations de sprint, sprint reviews, liste À faire, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
+    if (!await confirmBox('Effacer TOUTES les données ' + (teamsLive().length > 1 ? `de l’équipe « ${teamName(teamById(TEAM))} »` : 'de l’outil') + ' (notes WSJF, dates, jalons, releases, fiches Discovery, entretiens, séances de refinement, préparations de sprint, sprint reviews, liste À faire, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
       + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
-    await DB.clear('files'); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
+    await clearTeamFiles(); loadState(null); await persist(); tlScroll = null; render(); toast('Données effacées', 'ok');
   },
 };
 document.addEventListener('click', e => {
@@ -604,7 +608,7 @@ function aboutPrism() {
 /* ------------------------------ Démarrage ------------------------------ */
 (async () => {
   themeBtn();
-  try { await DB.open(); loadState(await readState()); if (pendingRestored) save(); }
+  try { await DB.open(); await teamsLoad(); loadState(await readState()); if (pendingRestored) save(); }
   catch (e) { loadState(null); toast('Stockage local indisponible : ' + e.message, 'err'); }
   if (!S.order.length) tab = 'jira';
   render();

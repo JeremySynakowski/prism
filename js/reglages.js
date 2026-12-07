@@ -10,6 +10,7 @@ const SET_HELP = () => [
     <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille de santé du bandeau ; décochez celles qui ne vous concernent pas.</dd>
     <dt>Pilotage</dt><dd>La fenêtre des mesures de flux, les noms des types « Bug » et le statut de départ du cycle time.</dd>
     <dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>
+    <dt>Équipes</dt><dd>Un espace complet par équipe : périmètre Jira, backlog, roadmap, releases, Discovery, séances, liste « À faire » et réglages ; la liste du bandeau change d’équipe.</dd>
     <dt>Synchronisation entre postes</dt><dd>Vos données recopiées dans un dossier OneDrive, pour travailler sur plusieurs postes.</dd></dl>`],
   ['data', 'Vos données', `<p>« Exporter une sauvegarde » crée un fichier .json de toutes vos données, documents compris ; « Restaurer une sauvegarde » le recharge, y compris sur un autre poste.</p>
     <p>Le token Jira et la clé IA ne sont jamais dans une sauvegarde.</p>
@@ -53,6 +54,7 @@ function viewSettings() {
   </section>
   ${pilotSettingsHTML()}
   ${fcSettingsHTML()}
+  ${teamsPanelHTML()}
   ${viewPostes()}
   <section class="panel">
     <h2>Données</h2>

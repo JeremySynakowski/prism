@@ -151,7 +151,13 @@ SESSION = {'auth': None, 'saved': None}
 # Synchronisation entre postes : dossier choisi, fichier de synchro (texte brut) et copies du dossier « conflits »
 # (en mémoire). « stale » : en-tête renvoyé une fois par /api/sync/meta à la place de l'actuel (fichier arrivé entre la
 # lecture de l'en-tête et l'écriture, pour provoquer un 409).
-SYNC = {'folder': '', 'file': None, 'stale': None, 'conflicts': []}
+SYNC = {'folder': '', 'file': None, 'stale': None, 'conflicts': [], 'tfiles': {}, 'teams': None}
+# Équipes : « file » = fichier de l'équipe d'origine (prism-synchro.json), « tfiles » = fichiers des autres équipes par identifiant
+# (prism-synchro-<id>.json), « teams » = texte du registre (prism-equipes.json), comme moteur/Synchro.ps1
+def sync_get(team): return SYNC['tfiles'].get(team) if team else SYNC['file']
+def sync_set(team, text):
+    if team: SYNC['tfiles'][team] = text
+    else: SYNC['file'] = text
 SYNC_HEAD = '{"app":"outil-po","kind":"synchro"'
 def sync_head(text):
     # Comme Get-SyncHeader (moteur/Synchro.ps1) : en-tête lu avant « state », sans analyser tout le fichier
@@ -175,7 +181,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path == '/__test/log':
             with LOCK: return self.send(200, list(LOG))
         if self.path == '/__test/sync':
-            return self.send(200, {'folder': SYNC['folder'], 'file': json.loads(SYNC['file']) if SYNC['file'] else None, 'conflicts': [dict(json.loads(c['text']), _name=c['name']) for c in SYNC['conflicts']]})
+            return self.send(200, {'folder': SYNC['folder'], 'file': json.loads(SYNC['file']) if SYNC['file'] else None, 'conflicts': [dict(json.loads(c['text']), _name=c['name']) for c in SYNC['conflicts']],
+                'tfiles': {k: json.loads(v) for k, v in SYNC['tfiles'].items()}, 'teams': json.loads(SYNC['teams']) if SYNC['teams'] else None})
         if self.path.startswith('/jira/') or self.path.startswith('/api/'): return self.api('GET')
         rel = urllib.parse.unquote(urllib.parse.urlparse(self.path).path.lstrip('/')) or 'prism.html'
         f = os.path.join(ROOT, rel)
@@ -193,9 +200,14 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.path == '/__test/jira': variant(self.body().get('variant')); return self.send(200, {"ok": True})
         if self.path == '/__test/sync':
             # Route de test : fichier écrit par « un autre poste » (stale : l'en-tête annoncé reste l'ancien)
-            d = self.body() or {}; old = SYNC['file']
-            SYNC['file'] = json.dumps(d['file'], ensure_ascii=False, separators=(',', ':')) if d.get('file') else None   # compact, comme JSON.stringify
-            SYNC['stale'] = old if d.get('stale') else None
+            d = self.body() or {}
+            # Registre des équipes écrit par « un autre poste » (teams : liste des équipes)
+            if 'teams' in d:
+                SYNC['teams'] = json.dumps({'app': 'outil-po', 'kind': 'equipes', 'teams': d['teams']}, ensure_ascii=False, separators=(',', ':')) if d['teams'] is not None else None
+                return self.send(200, {"ok": True})
+            team = d.get('team') or ''; old = sync_get(team)
+            sync_set(team, json.dumps(d['file'], ensure_ascii=False, separators=(',', ':')) if d.get('file') else None)   # compact, comme JSON.stringify
+            SYNC['stale'] = old if d.get('stale') and not team else None
             return self.send(200, {"ok": True})
         self.api('POST')
     def do_PUT(self): self.api('PUT')
@@ -209,7 +221,7 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.jira(p[5:], urllib.parse.parse_qs(u.query))
         raw = self.rfile.read(int(self.headers.get('Content-Length', 0) or 0)).decode() if method == 'POST' else ''
         b = json.loads(raw) if raw else None
-        with LOCK: LOG.append({'m': method, 'p': p, 'body': b, **({'expect': self.headers.get('X-Sync-Expect')} if p == '/api/sync/state' else {})})
+        with LOCK: LOG.append({'m': method, 'p': p, 'q': u.query, 'body': b, **({'expect': self.headers.get('X-Sync-Expect')} if p == '/api/sync/state' else {})})
         if p.startswith('/api/sync/'): return self.sync(method, p, raw, b)
         if p == '/api/jira/session':
             a = SESSION['auth'] or {}; sv = SESSION['saved'] or {}
@@ -297,12 +309,22 @@ class H(http.server.BaseHTTPRequestHandler):
                 SYNC['folder'] = f
             return self.send(200, {"ok": True, "folder": SYNC['folder'], "suggested": "C:\\Users\\po\\OneDrive\\Prism", "computer": "PC-TEST"})
         if not SYNC['folder']: return self.send(400, {"ok": False, "error": "Synchronisation entre postes non activée (Réglages)."})
+        if p == '/api/sync/teams':
+            if method == 'POST':
+                if not raw.startswith('{"app":"outil-po","kind":"equipes"') or not isinstance((b or {}).get('teams'), list): return self.send(400, {"ok": False, "error": "Registre des équipes non conforme."})
+                SYNC['teams'] = raw; return self.send(200, {"ok": True})
+            if not SYNC['teams']: return self.send(200, {"ok": True, "exists": False, "teams": []})
+            return self.send(200, {"ok": True, "exists": True, "teams": json.loads(SYNC['teams'])['teams']})
+        team = (urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get('team') or [''])[0]
+        if team and not re.match(r'^[a-z0-9]{1,24}$', team): return self.send(400, {"ok": False, "error": "Équipe inconnue : " + team})
+        cur_file = sync_get(team)
         if p == '/api/sync/meta' and method == 'GET':
-            h = sync_head(SYNC['stale'] or SYNC['file']) or {}; SYNC['stale'] = None   # en-tête périmé : une seule fois
-            return self.send(200, {"ok": True, "exists": bool(SYNC['file']), "rev": h.get('rev', ''), "device": h.get('device'), "savedAt": h.get('savedAt', '')})
+            h = sync_head((SYNC['stale'] if not team else None) or cur_file) or {}
+            if not team: SYNC['stale'] = None   # en-tête périmé : une seule fois
+            return self.send(200, {"ok": True, "exists": bool(cur_file), "rev": h.get('rev', ''), "device": h.get('device'), "savedAt": h.get('savedAt', '')})
         if p == '/api/sync/state' and method == 'GET':
-            if not SYNC['file']: return self.send(404, {"ok": False, "error": "Aucun fichier de synchronisation dans ce dossier."})
-            return self.send(200, SYNC['file'].encode(), 'application/json; charset=utf-8')
+            if not cur_file: return self.send(404, {"ok": False, "error": "Aucun fichier de synchronisation dans ce dossier."})
+            return self.send(200, cur_file.encode(), 'application/json; charset=utf-8')
         if p in ('/api/sync/state', '/api/sync/conflict') and method == 'POST':
             h = sync_head(raw)
             if not h: return self.send(400, {"ok": False, "error": "Fichier de synchronisation non conforme."})
@@ -310,10 +332,11 @@ class H(http.server.BaseHTTPRequestHandler):
                 name = 'prism-' + (re.sub(r'[^A-Za-z0-9-]+', '-', str((h.get('device') or {}).get('name') or '')).strip('-')[:40] or 'poste') + '-' + time.strftime('%Y%m%d-%H%M%S') + '.json'
                 SYNC['conflicts'].append({'name': name, 'text': raw})
                 return self.send(200, {"ok": True, "name": name})
-            cur = sync_head(SYNC['file'])
+            cur = sync_head(cur_file)
             if cur and cur['rev'] != (self.headers.get('X-Sync-Expect') or ''):
                 return self.send(409, {"ok": False, "conflict": True, "rev": cur['rev'], "device": cur.get('device'), "savedAt": cur.get('savedAt', ''), "error": "Le fichier a été modifié par un autre poste."})
-            SYNC['file'] = raw; SYNC['stale'] = None
+            sync_set(team, raw)
+            if not team: SYNC['stale'] = None
             return self.send(200, {"ok": True, "rev": h['rev']})
         return self.send(404, {"ok": False, "error": "route inconnue " + p})
     def jira(self, p, q):

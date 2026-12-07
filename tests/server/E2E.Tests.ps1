@@ -202,6 +202,19 @@ try {
     Assert-True 'synchro : contenu non conforme refusé (400)' ((CallRaw '/api/sync/state' '{"app":"outil-po","state":{}}' 'rev-e2e-2').Status -eq 400)
     $r = CallRaw '/api/sync/conflict' $t1
     Assert-True 'synchro : copie dans conflits' ($r.Data.ok -and (Test-Path -LiteralPath (Join-Path (Join-Path $folder 'conflits') $r.Data.name))) "$($r.Text)"
+    # Équipes : un fichier par équipe (paramètre team), registre des équipes
+    $r = CallRaw '/api/sync/state?team=eq2' $t1 ''
+    Assert-True 'synchro équipes : état d''une autre équipe dans son fichier, celui d''origine intact' ($r.Data.ok -and [IO.File]::ReadAllText((Join-Path $folder 'prism-synchro-eq2.json'), [Text.Encoding]::UTF8) -eq $t1 -and (Call GET '/api/sync/meta').Data.rev -eq 'rev-e2e-2') "$($r.Status) $($r.Text)"
+    Assert-True 'synchro équipes : en-tête de l''équipe' ((Call GET '/api/sync/meta?team=eq2').Data.rev -eq 'rev-e2e-1')
+    Assert-True 'synchro équipes : identifiant invalide refusé (400)' ((Call GET '/api/sync/meta?team=..%5Cx').Status -eq 400)
+    $r = Call GET '/api/sync/teams'
+    Assert-True 'synchro équipes : pas encore de registre' ($r.Status -eq 200 -and $r.Data.ok -and -not $r.Data.exists) "$($r.Text)"
+    $reg = '{"app":"outil-po","kind":"equipes","teams":[{"id":"","name":"Équipe Scrum","at":1},{"id":"eq2","name":"Équipe Kanban","at":2}]}'
+    $r = CallRaw '/api/sync/teams' $reg
+    Assert-True 'synchro équipes : registre écrit tel quel' ($r.Data.ok -and [IO.File]::ReadAllText((Join-Path $folder 'prism-equipes.json'), [Text.Encoding]::UTF8) -eq $reg) "$($r.Status) $($r.Text)"
+    $r = Call GET '/api/sync/teams'
+    Assert-True 'synchro équipes : registre relu' ($r.Data.exists -and @($r.Data.teams).Count -eq 2 -and $r.Data.teams[1].name -eq 'Équipe Kanban') "$($r.Text)"
+    Assert-True 'synchro équipes : registre non conforme refusé (400)' ((CallRaw '/api/sync/teams' '{"app":"outil-po","kind":"equipes","teams":1}').Status -eq 400)
     $r = Call POST '/api/sync/config' @{ folder = '' }
     Assert-True 'synchro : désactivation' ($r.Data.ok -and -not $r.Data.folder -and (Call GET '/api/sync/meta').Status -eq 400)
 

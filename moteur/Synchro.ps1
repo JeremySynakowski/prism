@@ -9,6 +9,38 @@
 # courtes, sans attente réseau), ce qui rend la comparaison de version et l'écriture indivisibles.
 
 $SyncFileName = 'prism-synchro.json'
+# Équipes : l'équipe d'origine garde « prism-synchro.json », une autre équipe a « prism-synchro-<id>.json » (paramètre team) ;
+# le registre des équipes est dans « prism-equipes.json », fusionné par le navigateur puis écrit tel quel.
+$SyncTeamsFileName = 'prism-equipes.json'
+$SyncTeamsMaxBytes = 256KB
+
+function Get-SyncFileName {
+    param([string] $Team)
+    if (-not $Team) { return $SyncFileName }
+    if ($Team -cnotmatch '^[a-z0-9]{1,24}$') { throw "Équipe inconnue : $Team" }
+    return "prism-synchro-$Team.json"
+}
+
+# Registre des équipes reçu du navigateur : { app, kind: 'equipes', teams: [...] }, texte renvoyé tel quel s'il est conforme
+function Test-SyncTeamsText {
+    param([string] $Text)
+    if (-not $Text -or -not $Text.StartsWith('{"app":"outil-po","kind":"equipes"')) { return $false }
+    try { $o = $Text | ConvertFrom-Json } catch { return $false }
+    return ($o.teams -is [array])
+}
+
+function Get-SyncTeamsJson {
+    param([string] $Folder)
+    $file = Join-Path $Folder $SyncTeamsFileName
+    if (Test-Path -LiteralPath $file -PathType Leaf) {
+        $text = $Utf8NoBom.GetString((Read-SharedBytes $file)).TrimStart([char]0xFEFF)
+        if (Test-SyncTeamsText $text) {
+            $o = $text | ConvertFrom-Json
+            return '{"ok":true,"exists":true,"teams":' + (ConvertTo-Json -InputObject @($o.teams) -Compress -Depth 5) + '}'
+        }
+    }
+    return '{"ok":true,"exists":false,"teams":[]}'
+}
 $SyncConflictFolder = 'conflits'
 $SyncMaxBytes = 64MB
 $SyncHeaderStart = '{"app":"outil-po","kind":"synchro"'
@@ -138,10 +170,10 @@ function New-SyncCopyPath {
 # Écriture conditionnelle : $ExpectRev est la version que le navigateur a vue en dernier
 # ('' : pas encore de fichier). Résultat : ok, ou status 400 / 409 et la version actuelle.
 function Save-SyncState {
-    param([string] $Folder, [string] $Text, [string] $ExpectRev)
+    param([string] $Folder, [string] $Text, [string] $ExpectRev, [string] $Team = '')
     $h = Get-SyncHeader $Text
     if (-not $h) { return [ordered]@{ ok = $false; status = 400; error = 'Fichier de synchronisation non conforme.' } }
-    $file = Join-Path $Folder $SyncFileName
+    $file = Join-Path $Folder (Get-SyncFileName $Team)
     if (Test-Path -LiteralPath $file -PathType Leaf) {
         $cur = Read-SyncHeaderFromFile $file
         if ($cur -and [string]$cur.rev -ne [string]$ExpectRev) {
@@ -193,7 +225,20 @@ function Invoke-SyncRequest {
             Send-Json $Context ([ordered]@{ ok = $false; error = "Dossier de synchronisation introuvable : $($script:SyncFolder). OneDrive est-il démarré ?" }) 503
             return
         }
-        $file = Join-Path $script:SyncFolder $SyncFileName
+        if ($Path -eq '/api/sync/teams') {
+            if ($method -eq 'POST') {
+                if ($req.ContentLength64 -gt $SyncTeamsMaxBytes) { Send-Json $Context ([ordered]@{ ok = $false; error = 'Registre des équipes trop volumineux.' }) 413; return }
+                $text = Read-Body $req
+                if (-not (Test-SyncTeamsText $text)) { Send-Json $Context ([ordered]@{ ok = $false; error = 'Registre des équipes non conforme.' }) 400; return }
+                Write-FileAtomic (Join-Path $script:SyncFolder $SyncTeamsFileName) ($Utf8NoBom.GetBytes($text))
+                Send-Json $Context ([ordered]@{ ok = $true })
+                return
+            }
+            Send-Bytes $Context 200 ($Utf8NoBom.GetBytes((Get-SyncTeamsJson $script:SyncFolder))) 'application/json; charset=utf-8'
+            return
+        }
+        $team = [string]$req.QueryString['team']
+        $file = Join-Path $script:SyncFolder (Get-SyncFileName $team)
         if ($Path -eq '/api/sync/meta' -and $method -eq 'GET') {
             $meta = [ordered]@{ ok = $true; exists = (Test-Path -LiteralPath $file -PathType Leaf); rev = ''; device = $null; savedAt = '' }
             $h = Read-SyncHeaderFromFile $file
@@ -210,7 +255,7 @@ function Invoke-SyncRequest {
             if ($req.ContentLength64 -gt $SyncMaxBytes) { Send-Json $Context ([ordered]@{ ok = $false; error = 'Données trop volumineuses pour la synchronisation.' }) 413; return }
             $text = Read-Body $req
             if ($Path -eq '/api/sync/conflict') { $r = Save-SyncConflictCopy $script:SyncFolder $text }
-            else { $r = Save-SyncState $script:SyncFolder $text ([string]$req.Headers['X-Sync-Expect']) }
+            else { $r = Save-SyncState $script:SyncFolder $text ([string]$req.Headers['X-Sync-Expect']) $team }
             Send-SyncResult $Context $r
             return
         }
