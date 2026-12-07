@@ -90,15 +90,18 @@ const MET_CALC = [
       if (!Object.keys(S.issues).length) return null;
       const w = wipStats(); return { value: String(w.n), num: w.n, series: null, sub: w.n === 1 ? 'ticket en cours' : 'tickets en cours' };
     } },
-  { id: 'wip-age', persp: 'team', label: 'Âge du travail en cours', unit: 'jours', dir: 'down', question: 'Des tickets traînent-ils en cours ?',
+  { id: 'wip-age', persp: 'team', label: 'Âge du travail en cours', unit: 'jours ouvrés', dir: 'down', question: 'Des tickets traînent-ils en cours ?',
     why() {   // pourquoi la carte est vide, quand ce n'est pas un simple manque de tickets
       const w = wipStats();
-      return w.unknown ? `${plural(w.n, 'ticket en cours', 'tickets en cours')}, dont ${w.unknown} sans début lisible dans l’historique Jira. Relisez le backlog (onglet Jira) pour lire leur historique ; il en faut ${fluxMinSmall()} avec un début connu.` : '';
+      return w.unknown ? `${plural(w.n, 'ticket en cours', 'tickets en cours')}, dont ${w.unknown} sans début lisible dans l’historique Jira. Relisez le backlog (onglet Jira) pour lire leur historique ; il faut au moins un ticket avec un début connu.` : '';
     },
-    compute() {
-      const w = wipStats(); if (w.ages.length < fluxMinSmall()) return null;
-      return { value: w.p85 + ' j', num: w.p85, series: null, sub: `85 % des tickets en cours ont moins de ${w.p85} j depuis leur passage en cours · ${plural(w.ages.length, 'ticket')}${w.unknown ? ` (${plural(w.unknown, 'autre sans début lisible : historique pas encore lu', 'autres sans début lisible : historique pas encore lu')})` : ''}` };
+    compute(c) {
+      const w = wipStats(); if (!w.rows.length) return null;
+      const o = wipOver(w, c.win), old = w.rows[0];
+      const cmp = o.ref === null ? 'pas assez de tickets terminés pour comparer au cycle time' : o.over.length ? `${plural(o.over.length, 'ticket dépasse', 'tickets dépassent')} le 85e percentile du cycle time (${o.ref} j)` : `aucun ne dépasse le 85e percentile du cycle time (${o.ref} j)`;
+      return { value: w.max + ' j', num: w.max, series: null, sub: `Le plus ancien : ${old.key}, en cours depuis ${plural(w.max, 'jour ouvré', 'jours ouvrés')} · ${cmp} · ${plural(w.rows.length, 'ticket')} en cours${w.unknown ? ` (${plural(w.unknown, 'autre sans début lisible : historique pas encore lu', 'autres sans début lisible : historique pas encore lu')})` : ''}` };
     } },
+
   { id: 'vel-stab', persp: 'team', label: 'Stabilité de la vélocité', unit: '%', dir: 'down', question: 'Peut-on s’appuyer sur la vélocité pour annoncer des dates ?',
     compute() {
       const v = velocityStability(); if (!v) return null;
@@ -250,7 +253,7 @@ function metCardHTML(c) {
   return `<article class="met-card ${c.state}" id="met-${id}">
     <header><h4>${esc(c.label)}</h4>${c.state ? `<span class="met-chip ${c.state}">${MET_STATE[c.state]}</span>` : ''}<span class="met-tools">${metQBtn(c.id, c.question)}${menu}</span></header>
     ${metQText(c.id, c.question)}${body}${target}
-    ${metDecCardHTML(c)}${c.id === 'cycle' && c.res ? '<footer><button type="button" class="link" data-act="met-detail" data-id="cycle" aria-haspopup="dialog">Détail</button></footer>' : ''}${form}</article>`;
+    ${metDecCardHTML(c)}${(c.id === 'cycle' || c.id === 'wip-age') && c.res ? `<footer><button type="button" class="link" data-act="met-detail" data-id="${c.id}" aria-haspopup="dialog">Détail</button></footer>` : ''}${form}</article>`;
 }
 // Question de décision : derrière une icône « ? » (infobulle et libellé accessible), dépliable pour la lire en entier
 const metQBtn = (id, q) => q ? `<button type="button" class="met-qbtn" data-act="met-q" aria-expanded="false" aria-controls="met-q-${esc(id)}" aria-label="${esc('Pour décider : ' + q)}" title="${esc('Pour décider : ' + q)}">?</button>` : '';
@@ -286,7 +289,19 @@ function metScatterHTML() {
       <thead><tr><th scope="col">Ticket</th><th scope="col">Terminé le</th><th scope="col">Cycle time (j)</th></tr></thead><tbody>${rows}</tbody></table></details></div>`;
 }
 // Détail d'une carte, dans une fenêtre : pour le cycle time, le nuage ticket par ticket
-function metDetail(id) { if (id === 'cycle' && metScatterHTML()) modal('Cycle time : détail', metScatterHTML(), [{ label: 'Fermer' }]); }
+function metDetail(id) {
+  if (id === 'cycle' && metScatterHTML()) modal('Cycle time : détail', metScatterHTML(), [{ label: 'Fermer' }]);
+  if (id === 'wip-age') modal('Âge du travail en cours : détail', metAgingHTML(), [{ label: 'Fermer' }]);
+}
+// Travail en cours ticket par ticket, du plus ancien au plus récent, comparé au 85e percentile du cycle time (jamais par personne)
+function metAgingHTML() {
+  const w = wipStats(), o = wipOver(w, S.settings.pilotage.win);
+  const rows = w.rows.map(x => `<tr${o.ref !== null && x.age > o.ref ? ' class="met-over"' : ''}><th scope="row">${esc(x.key)} <span class="muted">${esc(x.summary)}</span></th><td>${esc(frDate(x.start))}</td><td>${x.age}</td><td>${o.ref === null ? '<span class="muted">Non comparé</span>' : x.age > o.ref ? '<b>Dépasse le 85 %</b>' : 'Dans la norme'}</td></tr>`).join('');
+  return `<div id="met-aging" class="met-scatter"><h4>Travail en cours, ticket par ticket</h4>
+    <p class="muted">${o.ref === null ? 'Pas assez de tickets terminés pour fixer un repère : l’âge n’est pas comparé au cycle time.' : `Repère : 85 % des tickets terminés l’ont été en ${o.ref} j ouvrés ou moins. Un ticket en cours au-delà devient prioritaire à la mêlée du jour.`}${w.unknown ? ` ${esc(plural(w.unknown, 'ticket en cours n’a pas de début lisible (historique pas encore lu) : il n’est pas listé.', 'tickets en cours n’ont pas de début lisible (historique pas encore lu) : ils ne sont pas listés.'))}` : ''}</p>
+    <table class="bd-table"><caption class="muted">Jours ouvrés depuis l’entrée dans la période de travail actuelle</caption>
+      <thead><tr><th scope="col">Ticket</th><th scope="col">En cours depuis le</th><th scope="col">Âge (j)</th><th scope="col">Cycle time</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 // Comptes d'états d'une liste de cartes : { bad, warn, ok, plain (mesurée sans cible), none (sans données), n }
 function metCounts(cards) {
   const r = { bad: 0, warn: 0, ok: 0, plain: 0, none: 0, n: cards.length };
@@ -396,10 +411,10 @@ function metHelpSections() {
         'trop de travail en cours allonge tous les délais et cache les blocages. C’est le levier le plus direct pour livrer plus vite : arrêter de commencer, finir.',
         'règle courante : pas plus de tickets en cours que de personnes dans l’équipe ; la pratique Kanban vise souvent la moitié plus un pour un travail en binôme.',
         'cible = la taille de l’équipe de développement ; seuil = environ 1,5 à 2 fois ce nombre.')}
-      ${metHelpInd('Âge du travail en cours', 'jours calendaires · plus bas est mieux', 'le 85e percentile du nombre de jours depuis l’entrée du ticket dans sa période de travail actuelle (jamais depuis sa création). Un ticket sans historique lisible n’est pas compté.',
-        'contrairement au cycle time, il regarde les tickets <b>pas encore finis</b> : il alerte avant la fin, pas après. Un âge supérieur au cycle time habituel désigne un ticket bloqué ou oublié.',
-        'un ticket en cours depuis plus longtemps que la durée du sprint (14 jours calendaires pour 2 semaines) mérite une question à la mêlée du jour.',
-        'cible = le cycle time habituel converti en jours calendaires (7 j pour 5 jours ouvrés) ; seuil = la durée du sprint (14 j).')}
+      ${metHelpInd('Âge du travail en cours', 'jours ouvrés · plus bas est mieux', 'l’âge du ticket en cours le <b>plus ancien</b>, en jours ouvrés depuis son entrée dans sa période de travail actuelle (jamais depuis sa création). Pas de moyenne : elle cacherait le ticket bloqué parmi des tickets récents. Le sous-texte compte les tickets qui dépassent le 85e percentile du cycle time ; « Détail » les liste du plus ancien au plus récent. Un ticket sans historique lisible n’est pas compté.',
+        'contrairement au cycle time, il regarde les tickets <b>pas encore finis</b> : il alerte avant la fin, pas après. Un ticket plus vieux que 85 % des tickets déjà livrés est bloqué, oublié ou trop gros.',
+        'un ticket qui dépasse le 85e percentile du cycle time se traite à la mêlée du jour : le débloquer, le découper ou le finir en priorité.',
+        'cible = le cycle time habituel (85e percentile) ; seuil = la durée du sprint en jours ouvrés (10 j pour 2 semaines).')}
       ${metHelpInd('Stabilité de la vélocité', '% · plus bas est mieux', 'coefficient de variation des points terminés par sprint : l’écart type divisé par la moyenne des 6 derniers sprints clôturés. À 52 %, un sprint s’écarte en moyenne de 52 % de la moyenne.',
         'elle dit si l’on peut s’appuyer sur la vélocité pour annoncer des dates. Instable, la prévision de release a une grande marge d’erreur : annoncez une fourchette.',
         'moins de 20 à 25 % : stable, on peut annoncer des dates ; de 25 à 40 % : variable, plutôt une fourchette qu’une date ; au-dessus de 40 % : instable, annoncer une date à partir de la vélocité est risqué. Causes fréquentes : sprints de durées ou de charges différentes, absences, tickets inégaux, gros tickets qui basculent d’un sprint à l’autre, équipe qui change.',

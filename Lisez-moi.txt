@@ -83,7 +83,9 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    (médiane et 85 % des tickets, en jours ouvrés ; « Détail » sur la carte
    cycle time ouvre le nuage ticket par ticket), flow time des Epics et Features (du premier ticket en cours à la
    clôture), taille moyenne des tickets (en points, pour voir si le découpage
-   est suffisant), travail en cours, stabilité de la vélocité, engagé contre
+   est suffisant), travail en cours, âge du travail en cours (le ticket le
+   plus ancien, comparé au cycle time ; « Détail » liste chaque ticket),
+   stabilité de la vélocité, engagé contre
    livré.
    Technique : répartition du travail par type (part des bugs), bugs ouverts
    et leur âge, bugs créés et résolus par sprint, santé du backlog.
