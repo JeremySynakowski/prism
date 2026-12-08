@@ -47,9 +47,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.setViewportSize({ width: 1500, height: 1000 }); await tab('jira');
   // Clavier : Tab atteint le titre de chaque menu, Entrée l'ouvre, Échap le referme
   await p.focus('nav.tabs .tab-group[data-group="roadmap"] .tab-group-btn'); await p.keyboard.press('Enter');
-  ok('Clavier : Entrée ouvre le menu « Roadmap & releases » et ses entrées se tabulent', await p.locator('nav.tabs .tab-group[data-group="roadmap"] .tab-menu').isVisible());
-  await p.keyboard.press('Tab');
-  ok('Clavier : Tab va à la première entrée du menu', await p.evaluate(() => document.activeElement.dataset.tab) === 'roadmap');
+  ok('Clavier : Entrée ouvre le menu « Roadmap & releases »', await p.locator('nav.tabs .tab-group[data-group="roadmap"] .tab-menu').isVisible());
+  ok('Clavier : le focus va à la première entrée du menu (parcours aux flèches : a11y.test.js)', await p.evaluate(() => document.activeElement.dataset.tab) === 'roadmap');
   await p.keyboard.press('Escape'); await p.mouse.move(5, 600);
   ok('Clavier : Échap referme le menu', !(await p.locator('nav.tabs .tab-group[data-group="roadmap"] .tab-menu').isVisible()));
   ok('Menu « Sprint » : planning, suivi, review', await grp('sprint') === 'planning,suivi,review', await grp('sprint'));
