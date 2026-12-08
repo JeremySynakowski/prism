@@ -59,6 +59,7 @@ function viewSettings() {
   <section class="panel">
     <h2>Données</h2>
     <p class="sub">Vos notes WSJF, dates, jalons, releases, fiches Discovery et documents sont enregistrés automatiquement dans le navigateur de ce poste (http://localhost:47815) : rien à faire pour enregistrer. Exportez une sauvegarde pour en garder une copie ou les reprendre sur un autre poste. Les tickets sont relus depuis Jira à chaque synchronisation.</p>
+    ${storeInfoHTML()}
     <div class="toolbar">
       <button class="btn" data-act="backup" title="Fichier JSON de toutes vos données, à garder ou à restaurer sur un autre poste">Exporter une sauvegarde</button>
       <button class="btn" data-act="restore">Restaurer une sauvegarde</button>
@@ -66,4 +67,11 @@ function viewSettings() {
     </div>
     <p class="muted">${plural(S.order.length, 'ticket')} Jira · ${plural(Object.keys(S.local).length, 'ticket')} annoté${sx(Object.keys(S.local).length)} · ${plural(S.milestones.length, 'jalon')} · ${plural(S.discovery.length, 'fiche')} Discovery · ${plural(S.interviews.length, 'entretien')} · ${plural(S.docs.length, 'document')}</p>
   </section>`;
+}
+// Dernière sauvegarde exportée depuis ce poste et stockage persistant ou non (stockage.js : backupAt, STORE)
+function storeInfoHTML() {
+  const at = backupAt(), mo = STORE.usage ? ` · ${(STORE.usage / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo utilisés dans ce navigateur` : '';
+  const kept = STORE.persisted === true ? 'Stockage persistant : le navigateur n’effacera pas vos données de lui-même.'
+    : STORE.persisted === false ? `Stockage non persistant : le navigateur peut effacer vos données s’il manque d’espace disque. ${pcOn() ? 'La synchronisation entre postes en garde une copie.' : 'Activez la synchronisation entre postes ou exportez régulièrement une sauvegarde.'}` : '';
+  return `<ul class="muted" id="store-info"><li>Dernière sauvegarde exportée depuis ce poste : ${at ? 'le ' + esc(frDate(at)) : 'aucune pour l’instant'}${mo}</li>${kept ? `<li>${esc(kept)}</li>` : ''}</ul>`;
 }

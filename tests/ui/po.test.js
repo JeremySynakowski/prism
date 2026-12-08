@@ -571,7 +571,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-lf="notes"]', 'Dernière frappe gardée');
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
   ok('Frappe gardée malgré un rechargement immédiat', (await st()).local['PAY-13'].notes === 'Dernière frappe gardée', (await st()).local['PAY-13'].notes);
-  // Un état en attente plus ancien que la base (autre onglet fermé avant) ne l'écrase pas
+  // Un état en attente plus ancien que la base (autre onglet fermé avant) ne l'écrase pas ; l'état repris ci-dessus est
+  // enregistré une fois connu l'onglet qui a la main (300 ms au plus, stockage.js : tabLockInit)
+  await p.waitForFunction(() => !TAB.starting && localStorage.getItem('opo-pending') === null, null, { timeout: 5000 });
   await p.evaluate(() => localStorage.setItem('opo-pending', JSON.stringify({ at: 1, user: Object.assign({}, S, { local: {} }) })));
   await p.reload(); await p.waitForSelector('nav.tabs button.on');
   ok('État en attente périmé ignoré', (await st()).local['PAY-13'].notes === 'Dernière frappe gardée' && await p.evaluate(() => localStorage.getItem('opo-pending')) === null);

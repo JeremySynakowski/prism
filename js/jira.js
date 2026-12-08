@@ -159,6 +159,8 @@ async function searchAll(jql, fields, onProgress) {
 let jiraBusy = null;
 async function jiraSync(auto = false) {
   if (jiraBusy) return;
+  if (TAB.starting) await TAB.ready;
+  if (TAB.ro) { if (!auto) tabBlocked(); return; }   // onglet en lecture seule : l'onglet actif lit le backlog (stockage.js)
   const j = J();
   const jql = j.jql || (j.project ? `project = "${j.project}" ORDER BY rank` : '');
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
