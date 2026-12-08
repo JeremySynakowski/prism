@@ -167,7 +167,7 @@ function discInput(el) {
 function discChange(el) {
   const f = discCur(), k = el.dataset.disc; if (!f) return;
   if (k === 'jiraKey') {
-    f.jiraKey = discKeyNorm(el.value); el.value = f.jiraKey; f.updated = Date.now(); save(); discCtxPaint(f);
+    discKeySet(f, el.value); el.value = f.jiraKey; discCtxPaint(f);
     discKeyPaint(f); discRevPaint(f);
     return;
   }
@@ -179,9 +179,76 @@ function discChange(el) {
   }
   save();
 }
+/* ---- Lier la fiche à un ticket du backlog lu (issue #197) ----
+   Liste construite sur les tickets déjà lus (S.issues de l'équipe affichée) : aucun appel réseau, rien n'est écrit dans Jira.
+   Tickets du niveau Feature de l'équipe (type de lvl1Label(), niveau 1) ; à défaut, tous les tickets sans parent.
+   Le choix passe par discKeySet, comme la saisie à la main : mêmes contrôles de forme et de doublon. */
+const DISC_PICK_MAX = 60;
+function discKeySet(f, v) { f.jiraKey = discKeyNorm(v); f.updated = Date.now(); save(); }
+const discBacklogRead = () => Object.keys(S.issues || {}).length > 0;
+function discPickList() {
+  const all = Object.values(S.issues || {}).filter(i => i && i.key && !i.subtask), l1 = lvl1Label();
+  const lvl = all.filter(i => i.level === 1 && i.type === l1), list = lvl.length ? lvl : all.filter(i => !i.parent);
+  const num = k => +String(k).split('-').pop() || 0;
+  return list.map(i => ({ i, fiches: discOf(i.key).filter(x => x.status !== 'drop') }))
+    .sort((a, b) => !!a.fiches.length - !!b.fiches.length || num(b.i.key) - num(a.i.key) || a.i.key.localeCompare(b.i.key));
+}
+const discPickNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function discPickRows(f, q) {
+  const n = discPickNorm(q).trim(), all = discPickList();
+  const hit = !n ? all : all.filter(x => discPickNorm(x.i.key + ' ' + x.i.summary).includes(n));
+  const rows = hit.slice(0, DISC_PICK_MAX).map(({ i, fiches }) => { const other = fiches.filter(x => x !== f), mine = discKey(f) === i.key;
+    return `<li><button type="button" class="disc-pick-i${mine ? ' on' : ''}" data-key="${esc(i.key)}"${mine ? ' aria-current="true"' : ''}>${typeBadge(i)} <b>${esc(i.key)}</b> · ${esc(short(i.summary, 90))} ${stBadge(i)}${mine ? ' <span class="muted">(clé actuelle)</span>' : ''}${other.length ? ` <span class="disc-pick-has">déjà liée à ${other.map(x => `« ${esc(x.title || 'Sans titre')} »`).join(', ')}</span>` : ''}</button></li>`; }).join('');
+  const free = hit.filter(x => !x.fiches.length).length;
+  const cnt = !hit.length ? (n ? 'Aucun ticket ne correspond à la recherche.' : `Aucun ticket ${lvl1Label()} dans le backlog lu.`)
+    : `${plural(hit.length, 'ticket')}${n ? ' trouvé' + sx(hit.length) : ''}, dont ${free} sans fiche${hit.length > DISC_PICK_MAX ? ` : les ${DISC_PICK_MAX} premiers affichés, précisez la recherche` : ''}.`;
+  return { rows, cnt };
+}
+function discPick() {
+  const f = discCur(); if (!f) return;
+  if (!discBacklogRead()) return toast('Le backlog n’a pas encore été lu : synchronisez-le (onglet Jira), ou saisissez la clé à la main.', 'err');
+  const lab = lvl1Label();
+  const m = modal(`Lier la fiche à un ticket ${lab}`, `<p class="muted" style="margin:0 0 8px">Tickets ${esc(lab)} du backlog lu, ceux sans fiche d’abord. Le choix remplit la clé de la fiche, comme une saisie à la main ; rien n’est écrit dans Jira.</p>
+    <label class="f" for="disc-pick-q">Chercher par clé ou par titre</label><input type="search" class="f-input" id="disc-pick-q" autocomplete="off" placeholder="ex. PAY-12 ou paiement">
+    <p class="muted" id="disc-pick-n" aria-live="polite" style="margin:6px 0"></p><ul class="disc-pick" id="disc-pick-list" aria-label="Tickets ${esc(lab)}"></ul>`, [{ label: 'Annuler' }]);
+  m.classList.add('disc-pick-modal');
+  const q = $('#disc-pick-q', m), paint = () => { const r = discPickRows(f, q.value); $('#disc-pick-list', m).innerHTML = r.rows; $('#disc-pick-n', m).textContent = r.cnt; };
+  q.addEventListener('input', paint);
+  $('#disc-pick-list', m).addEventListener('click', e => {
+    const b = e.target.closest('.disc-pick-i'); if (!b) return;
+    const was = discKey(f); discKeySet(f, b.dataset.key); m._close(); render();
+    toast(was === b.dataset.key ? `Clé ${b.dataset.key} inchangée` : `Fiche liée à ${b.dataset.key}`, 'ok');
+  });
+  paint(); q.focus();
+}
+function discUnlink() {
+  const f = discCur(); if (!f || !discKeyNorm(f.jiraKey)) return;
+  const was = discKeyNorm(f.jiraKey); discKeySet(f, ''); render(); toast(`Fiche déliée de ${was}`, 'ok');
+}
+function discKeyActHTML(f) {
+  const ok = discBacklogRead();
+  return `<button type="button" class="btn small" data-act="disc-pick"${ok ? ` title="Choisir le ticket ${esc(lvl1Label())} dans le backlog lu (lecture seule)"` : ' aria-disabled="true" title="Le backlog n’a pas encore été lu : synchronisez-le, ou saisissez la clé à la main"'}>Lier à un ticket du backlog…</button>${discKeyNorm(f.jiraKey) ? ' <button type="button" class="btn small" data-act="disc-unlink" title="Retirer la clé Jira de la fiche (rien n’est modifié dans Jira)">Délier</button>' : ''}`;
+}
+// « Prête pour le backlog » : rubriques de la description encore vides sur une fiche validée (calculé, jamais bloquant)
+const DISC_READY = [['solution', 'solution retenue'], ['behaviors', 'comportements attendus'], ['outOfScope', 'hors périmètre'], ['success', 'critères de succès']];
+const discReadyMiss = f => DISC_READY.filter(([k]) => !String(f[k] || '').trim()).map(([, l]) => l);
+function discReadyHTML(f) {
+  if (!f || f.status !== 'valid' || discDone(f)) return '';
+  const miss = discReadyMiss(f);
+  return miss.length ? `<p class="disc-ready" id="disc-ready">${ico('warn')} <b>Pas encore prête pour le backlog</b> : il manque ${esc(miss.join(', '))}. Vous pouvez tout de même copier ou découper.</p>`
+    : `<p class="disc-ready ok" id="disc-ready">${ico('check')} <b>Prête pour le backlog</b> : les quatre rubriques de la description sont renseignées.</p>`;
+}
+// Fiches validées qui attendent encore leur ticket (Accueil, Plan d'exploration) : liens directs vers chacune
+const discWaiting = () => S.discovery.filter(f => f && f.status === 'valid' && !discKey(f));
+function discWaitingHTML(id) {
+  const l = discWaiting(); if (!l.length) return '';
+  const n = l.length, shown = l.slice(0, 5);
+  return `<p class="disc-wait" id="${esc(id)}">${ico('info')} ${n > 1 ? `${n} fiches validées attendent leur` : '1 fiche validée attend son'} ticket ${esc(lvl1Label())} : ${shown.map(f => `<button type="button" class="link" data-act="disc-open" data-id="${esc(f.id)}">« ${esc(f.title || 'Sans titre')} »</button>`).join(', ')}${n > shown.length ? ` et ${n - shown.length} autre${n - shown.length > 1 ? 's' : ''}` : ''}.</p>`;
+}
 // Champ de la clé : invalide signalé à l'aide technique, message sous le champ (zone annoncée)
 function discKeyPaint(f) {
   const j = $('#disc-jira'); if (j) j.innerHTML = discJiraHTML(f);
+  const a = $('#disc-key-act'); if (a) a.innerHTML = discKeyActHTML(f);
   const el = $('#disc-jiraKey'); if (el) { if (discKeyBad(f)) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid'); }
 }
 function discJiraHTML(f) {
@@ -459,13 +526,13 @@ function discCardsSum(f) {
   const done = hs.filter(h => !discHypOpen(h)).length;
   return `<b>${plural(hs.length, 'hypothèse')}</b> · ${done ? plural(done, 'tranchée') : 'aucune tranchée'}`;
 }
-function discCtxPaint(f) { const k = $('#disc-cards-sum'); if (k) k.innerHTML = discCardsSum(f); const a = $('#disc-ctx-sum'), b = $('#disc-prep-sum'); if (a) a.innerHTML = discFrameSum(f); if (b) b.innerHTML = discPrepSum(f); const c = $('#disc-copyinfo'); if (c) c.innerHTML = discCopyInfo(f); }
+function discCtxPaint(f) { const k = $('#disc-cards-sum'); if (k) k.innerHTML = discCardsSum(f); const a = $('#disc-ctx-sum'), b = $('#disc-prep-sum'); if (a) a.innerHTML = discFrameSum(f); if (b) b.innerHTML = discPrepSum(f); const c = $('#disc-copyinfo'); if (c) c.innerHTML = discCopyInfo(f); const r = $('#disc-ready'); if (r) r.outerHTML = discReadyHTML(f) || '<span id="disc-ready" hidden></span>'; }
 // Avertissement « pas encore validée » et bandeau d'action : « Découper (INVEST)… » et « Copier pour Jira » (sous la Learning Card, ou sous l'invitation d'une fiche sans Test Card)
 // Discovery terminée (ticket créé et découpé) : plus de bouton « Copier pour Jira », il ne reste que le résumé de la description
 function discBandHTML(f, quiet) {
   const done = discDone(f);
   return `${f.status !== 'valid' && !quiet && !done ? `<p class="muted" id="disc-warn" style="margin:8px 0 0">Cette fiche n’est pas encore « Validée » (statut : ${esc(discStatus(f.status))}) : vous pouvez déjà la copier ou la découper, mais d’ordinaire on attend que l’idée soit validée.</p>` : ''}
-    <div class="tc-cta"><p id="disc-copyinfo">${discCopyInfo(f)}</p>${done ? '' : `<button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button>`}</div>`;
+    ${discReadyHTML(f)}<div class="tc-cta"><p id="disc-copyinfo">${discCopyInfo(f)}</p>${done ? '' : `<button type="button" class="btn" data-act="disc-copy" title="Copier une description de ticket ${esc(lvl1Label())} à coller dans Jira">Copier pour Jira</button>`}</div>`;
 }
 // Sous « Cadrage de la solution » : ce que contiendra la copie (les quatre rubriques de la description ; la clé Jira n'en fait pas partie)
 function discCopyInfo(f) {
@@ -896,6 +963,7 @@ function viewDiscovery() {
         <p class="muted" style="margin:0 0 8px">« Copier pour Jira » copie le titre et la description à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas) ; saisissez ensuite sa clé.</p>
         <div class="grid2"><div><label class="f" for="disc-jiraKey"${tt('jiraKey')}>Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12" aria-describedby="disc-jira"${discKeyBad(f) ? ' aria-invalid="true"' : ''}${tt('jiraKey')}></div>
           <div id="disc-jira" style="align-self:end" aria-live="polite">${discJiraHTML(f)}</div></div>
+        <div class="toolbar disc-key-act" id="disc-key-act">${discKeyActHTML(f)}</div>
       </details>${band}</section>`;
   return `
   ${head}

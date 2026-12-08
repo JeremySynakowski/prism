@@ -1,6 +1,7 @@
 // Lien entre une fiche Discovery et son ticket Jira (issue #195) : clé invalide signalée et non liée (frise, liste,
 // Accueil, fil rouge), doublon de clé entre fiches signalé sans bloquer, bilan qui suit les critères de succès retouchés
-// (mesure orpheline affichée « Critère retiré », effaçable). Lecture seule : aucune écriture vers Jira.
+// (mesure orpheline affichée « Critère retiré », effaçable). Issue #197 : lier la fiche à un ticket du backlog lu, « Prête pour le backlog »,
+// fiches validées qui attendent leur ticket. Lecture seule : aucune écriture vers Jira.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const S = __dirname, SHOT = S + '/captures/lien-fiche', ORIGIN = `http://127.0.0.1:${process.env.PRISM_TEST_PORT || 47818}`, URL0 = ORIGIN + '/';
@@ -128,6 +129,67 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   await p.evaluate(() => { S.discovery.push({ id: 'fe', title: 'Fiche E', success: 'Critère ancien', jiraKey: 'PAY-15', status: 'valid', review: [{ crit: 'Critère ancien', value: '12', verdict: 'met', date: '2026-09-01' }] }); save(); render(); });
   await open('Fiche E');
   ok('Ancienne fiche : bilan repris, « Bilan fait »', (await row(0).locator('[data-bil="value"]').inputValue()) === '12' && await pill('Fiche E').count() === 1 && await p.locator('.disc-bil-orph').count() === 0);
+
+  // 7. Lier à un ticket du backlog lu (#197) : liste du niveau Feature, recherche, choix, délier ; aucune requête Jira
+  const jiraReqs = async () => (await readLog()).filter(l => l.p.startsWith('/jira/') || l.p.startsWith('/api/jira/')).length;
+  const req0 = await jiraReqs();
+  await open('Fiche B');
+  await p.click('[data-act="disc-unlink"]');
+  ok('Délier : clé retirée, ③ plus faite, bouton « Délier » disparu', (await fiche('fb')).jiraKey === '' && (await pathStates()).split(',')[2] !== 'done' && await p.locator('[data-act="disc-unlink"]').count() === 0, await pathStates());
+  await p.click('[data-act="disc-pick"]');
+  await p.waitForSelector('.disc-pick-modal');
+  const want = await p.evaluate(() => Object.values(S.issues).filter(i => !i.subtask && i.level === 1 && i.type === lvl1Label()).map(i => i.key).sort());
+  const got = (await p.$$eval('.disc-pick-i', l => l.map(x => x.dataset.key))).sort();
+  ok('Liste : tous les tickets du niveau Feature lus, et eux seuls', want.length > 1 && JSON.stringify(want) === JSON.stringify(got), JSON.stringify([want, got]));
+  const has = await p.$$eval('.disc-pick-i', l => l.map(x => !!x.querySelector('.disc-pick-has')));
+  ok('Liste : tickets sans fiche d’abord, ticket déjà lié marqué avec sa fiche', has.indexOf(true) > 0 && has.slice(has.indexOf(true)).every(Boolean)
+    && (await txt('.disc-pick-i[data-key="PAY-10"]')).includes('déjà liée à « Fiche A »') && (await txt('.disc-pick-i[data-key="PAY-15"]')).includes('« Fiche D »') && !(await txt('.disc-pick-i[data-key="PAY-15"]')).includes('Fiche C'));
+  ok('Liste : la recherche a le focus', await p.evaluate(() => document.activeElement.id === 'disc-pick-q'));
+  await p.fill('#disc-pick-q', 'pay-15');
+  ok('Recherche par clé', JSON.stringify(await p.$$eval('.disc-pick-i', l => l.map(x => x.dataset.key))) === '["PAY-15"]' && (await txt('#disc-pick-n')).startsWith('1 ticket trouvé'));
+  const title = await p.evaluate(() => iss('PAY-10').summary.split(' ').slice(-1)[0].toLowerCase());
+  await p.fill('#disc-pick-q', title);
+  ok('Recherche par titre', (await p.$$eval('.disc-pick-i', l => l.map(x => x.dataset.key))).includes('PAY-10'), title);
+  await p.fill('#disc-pick-q', 'zzzz introuvable');
+  ok('Recherche sans résultat : dit', await p.locator('.disc-pick-i').count() === 0 && (await txt('#disc-pick-n')).includes('Aucun ticket ne correspond'));
+  await p.fill('#disc-pick-q', 'PAY-15');
+  await p.click('.disc-pick-i[data-key="PAY-15"]');
+  ok('Choix : même effet qu’une saisie (clé, ③ faite, doublon signalé)', await p.locator('.disc-pick-modal').count() === 0 && (await fiche('fb')).jiraKey === 'PAY-15' && (await p.inputValue('#disc-jiraKey')) === 'PAY-15'
+    && (await pathStates()).split(',')[2] === 'done' && (await txt('#disc-jira')).includes('PAY-15 est déjà liée à'), [await p.locator('.disc-pick-modal').count(), (await fiche('fb')).jiraKey, await p.inputValue('#disc-jiraKey'), await txt('#disc-jira')].join(' | '));
+  ok('Choix : lien vers le détail du ticket', await p.locator('#disc-jira [data-act="open"][data-key="PAY-15"]').count() === 1);
+  ok('Lier, chercher, délier : aucune requête vers Jira', (await jiraReqs()) === req0);
+  await p.click('[data-act="disc-unlink"]');
+
+  // 8. « Prête pour le backlog » sur une fiche validée : ce qui manque, sans bloquer
+  await open('Fiche A');
+  await p.fill('#disc-behaviors', 'Le client doit pouvoir payer en trois fois');
+  const rd = await txt('#disc-ready');
+  ok('Fiche validée incomplète : ce qui manque est dit', rd.includes('Pas encore prête pour le backlog') && rd.includes('solution retenue') && rd.includes('critères de succès') && !rd.includes('comportements attendus'), rd);
+  ok('Contrôle non bloquant : « Copier pour Jira » reste disponible', await p.locator('[data-act="disc-copy"]').count() === 1);
+  await p.fill('#disc-solution', 'Paiement en trois fois sans frais'); await p.fill('#disc-outOfScope', 'Paiement en dix fois'); await p.fill('#disc-success', 'Conversion + 5 %');
+  ok('Fiche complétée : « Prête pour le backlog », sans recharger', (await txt('#disc-ready')).includes('Prête pour le backlog : les quatre rubriques'));
+  await open('Fiche B');
+  ok('Fiche non validée : pas de contrôle', await p.locator('#disc-ready').count() === 0);
+
+  // 9. Fiches validées qui attendent leur ticket : Accueil et Plan d'exploration, avec lien direct
+  await open('Fiche A'); await p.click('[data-act="disc-unlink"]');
+  await tab('home');
+  const hw = await txt('#home-disc-wait');
+  ok('Accueil : fiche validée sans ticket comptée, avec son lien', hw.includes('1 fiche validée attend son ticket') && hw.includes('« Fiche A »'), hw);
+  await p.click('#home-disc-wait [data-act="disc-open"]');
+  ok('Le lien ouvre la fiche', (await p.inputValue('[data-disc="title"]')) === 'Fiche A');
+  await tab('opportunities');
+  ok('Plan d’exploration : même indicateur', (await txt('#opp-disc-wait')).includes('1 fiche validée attend son ticket'));
+  await tab('discovery'); await open('Fiche A'); await key('PAY-10');
+  await tab('home');
+  ok('Ticket lié : plus d’indicateur', await p.locator('#home-disc-wait').count() === 0);
+
+  // 10. Backlog pas encore lu : le choix est refusé avec une explication, la saisie libre reste
+  await p.evaluate(() => { S.issues = {}; S.order = []; invalidateModel(); render(); });
+  await tab('discovery'); await open('Fiche B');
+  ok('Backlog non lu : bouton marqué indisponible', (await p.getAttribute('[data-act="disc-pick"]', 'aria-disabled')) === 'true');
+  await p.click('[data-act="disc-pick"]', { force: true });
+  ok('Backlog non lu : explication, pas de liste', await p.locator('.disc-pick-modal').count() === 0 && (await txt('#toast')).includes('pas encore été lu'), await txt('#toast'));
 
   ok('Aucune écriture vers Jira', !(await readLog()).some(l => l.p === '/api/jira/wsjf' || l.p === '/api/jira/sprint') && (await readLog()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));

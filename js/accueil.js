@@ -218,7 +218,7 @@ function homeDiscovery() {
   const x = expStats();
   const exp = x.total ? `<p id="home-exp">Expériences : ${x.run} en cours · ${x.todo} à lancer${x.alerts ? ` · <span class="home-warn">${ico('warn')} ${plural(x.alerts, 'alerte')}</span>` : ''}</p>` : '';
   return homeCard('discovery', `Discovery <span class="muted">(${plural(all.length, 'fiche')})</span>`,
-    `<p>${counts}${done ? ` <span class="disc-st done">${done} Discovery terminée${done > 1 ? 's' : ''}</span>` : ''}</p>${list ? `<ul class="home-list">${list}</ul>` : homeOk('Aucune fiche en attente d’une étape')}${bilan}${exp}`,
+    `<p>${counts}${done ? ` <span class="disc-st done">${done} Discovery terminée${done > 1 ? 's' : ''}</span>` : ''}</p>${list ? `<ul class="home-list">${list}</ul>` : homeOk('Aucune fiche en attente d’une étape')}${discWaitingHTML('home-disc-wait')}${bilan}${exp}`,
     more + (x.total ? ' ' + goBtn('Expériences', 'data-act="goto" data-tab="experiences"', 'small') : ''));
 }
 

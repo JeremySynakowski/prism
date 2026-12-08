@@ -1166,6 +1166,18 @@ DISCOVERY
   succès quand vous corrigez sa formulation. Si vous retirez un critère
   déjà mesuré, sa mesure reste affichée « Critère retiré » jusqu'à ce que
   vous l'effaciez (bouton « Effacer ») : rien ne se perd en silence.
+- « Lier à un ticket du backlog… » (sous la clé Jira) : choisissez le
+  ticket Feature (ou Epic, selon votre Jira) parmi ceux déjà lus, avec une
+  recherche par clé ou par titre ; ceux qui n'ont pas encore de fiche
+  viennent d'abord, les autres disent à quelle fiche ils sont liés. Le
+  choix remplit la clé comme une saisie à la main ; « Délier » la retire.
+  Rien n'est lu ni écrit dans Jira : il faut avoir synchronisé le backlog,
+  sinon le bouton l'explique et la saisie à la main reste possible.
+- Fiche validée : au-dessus de « Copier pour Jira », « Prête pour le
+  backlog » ou ce qui manque encore (solution retenue, comportements
+  attendus, hors périmètre, critères de succès). Rien n'est bloqué.
+- L'Accueil (bloc Discovery) et le Plan d'exploration disent combien de
+  fiches validées attendent leur ticket, avec un lien vers chacune.
 - Fiches créées avant ce modèle : elles peuvent porter plusieurs
   hypothèses. Un sélecteur « H1, H2… » apparaît alors au-dessus des cartes
   et chaque hypothèse garde sa Test Card et sa Learning Card : rien n'est
