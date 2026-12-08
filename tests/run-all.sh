@@ -3,6 +3,7 @@
 #   tests/run-all.sh            toutes les suites
 #   tests/run-all.sh serveur    moteur INVEST + serveur de bout en bout (PowerShell, Windows)
 #   tests/run-all.sh ui         interface (Playwright, Linux / WSL)
+#   tests/run-all.sh paquet     zip prêt à l'emploi des Releases (contenu, CRLF, BOM)
 #   tests/run-all.sh ui discovery experiences   seulement ces suites d'interface (nom de tests/ui/<nom>.test.js)
 #   tests/run-all.sh ui @discovery              le groupe Discovery (voir GROUPE_DISCOVERY)
 #   tests/run-all.sh liste      affiche les suites d'interface et les groupes
@@ -124,8 +125,8 @@ run_ui() {   # run_ui [suite|@groupe]… (aucune : toutes)
 }
 
 case "$WHAT" in
-  tout|serveur|ui|liste) ;;
-  *) echo "Argument inconnu : « $WHAT » (attendu : serveur, ui [suites…], liste)." >&2; exit 2 ;;
+  tout|serveur|ui|paquet|liste) ;;
+  *) echo "Argument inconnu : « $WHAT » (attendu : serveur, ui [suites…], paquet, liste)." >&2; exit 2 ;;
 esac
 if [ "$WHAT" = liste ]; then
   echo "Suites d'interface : ${UI_SUITES[*]}"; echo "Groupe @discovery : ${GROUPE_DISCOVERY[*]}"; exit 0
@@ -138,6 +139,10 @@ if [ "$WHAT" = tout ] || [ "$WHAT" = serveur ]; then
   else
     SUMMARY+=("IGNORÉ Suites PowerShell : Windows requis (powershell.exe introuvable)")
   fi
+fi
+if [ "$WHAT" = tout ] || [ "$WHAT" = paquet ]; then
+  echo "== Zip prêt à l'emploi =="; t="$(now)"; log="$(bash "$DIR/paquet/verifier-zip.sh" 2>&1)"; code=$?
+  echo "$log"; record "Zip prêt à l'emploi" "$code" "$(echo "$log" | tail -1)" "$(elapsed "$t")"
 fi
 if [ "$WHAT" = tout ] || [ "$WHAT" = ui ]; then echo "== Interface =="; run_ui "$@"; fi
 
