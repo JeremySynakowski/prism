@@ -27,6 +27,15 @@ jobs:
       - name: Construire et vérifier Prism-X.Y.Z.zip
         run: bash tests/run-all.sh paquet
 
+  documentation:
+    name: Documentation (README court, liens)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Contrôler README.md
+        run: bash tests/run-all.sh docs
+
   interface:
     name: Interface (Playwright)
     runs-on: ubuntu-latest
