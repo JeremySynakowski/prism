@@ -67,6 +67,9 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
     && await p.inputValue('#team-sel') === idK);
   ok('Base : état de la nouvelle équipe sous main@<id> et jira@<id>, l’équipe d’origine sous main / jira', (await keys()).includes('main@' + idK) && (await keys()).includes('jira@' + idK) && (await keys()).includes('main'));
   await p.screenshot({ path: SHOT + '/01-nouvelle-equipe.png' });
+  await tab('settings');
+  ok('Deux équipes : Réglages rappelle l’équipe réglée', (await p.textContent('#view .page-head h2')).trim() === 'Réglages de l’équipe Équipe Kanban', await p.textContent('#view .page-head h2'));
+  ok('Deux équipes : le sommaire mène à « Équipes » sans invitation à en ajouter', await p.locator('#set-toc a[data-to="team-panel"]').textContent() === 'Équipes');
   await addTodo('tk', 'Tâche de l’équipe Kanban');
 
   // 3. Retour à l'équipe d'origine : chaque équipe garde ses données

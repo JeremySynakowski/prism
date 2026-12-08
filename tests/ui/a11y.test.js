@@ -120,6 +120,25 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Jira : un clic sur le libellé place le focus dans la liste', await p.evaluate(() => document.activeElement.tagName === 'SELECT' && document.activeElement.labels[0].textContent === 'Story points'));
   await tab('settings');
   ok('Réglages : « Vélocité utilisée » nomme sa liste', await p.getByRole('combobox', { name: 'Vélocité utilisée' }).count() === 1);
+  /* -------------------- Réglages : sommaire et accès direct aux sections (#207) -------------------- */
+  const toc = () => p.$$eval('#set-toc a', l => l.map(a => a.dataset.to));
+  const tocIds = await toc();
+  const secIds = await p.$$eval('#view section.set-sec', l => l.map(x => x.id));
+  ok('Réglages : un lien du sommaire par section, chacune avec son ancre', tocIds.length === secIds.length && tocIds.length >= 7 && secIds.every(id => tocIds.includes(id)), tocIds.join(','));
+  ok('Réglages : « Équipes », « Synchronisation » et « Données » en tête du sommaire', tocIds.slice(0, 3).join(',') === 'team-panel,pc-panel,set-donnees', tocIds.slice(0, 3).join(','));
+  ok('Réglages : sommaire nommé « Sommaire des réglages »', await p.getByRole('navigation', { name: 'Sommaire des réglages' }).count() === 1);
+  ok('Réglages, une seule équipe : le sommaire propose d’ajouter une équipe', await p.locator('#set-toc a[data-to="team-panel"]').textContent() === 'Équipes : ajouter une équipe');
+  ok('Réglages, une seule équipe : titre « Réglages »', (await p.textContent('#view .page-head h2')).trim() === 'Réglages');
+  await p.focus('#set-toc a[data-to="set-donnees"]'); await p.keyboard.press('Enter');
+  const go = await p.evaluate(() => { const h = $('#set-donnees-h'), r = h.getBoundingClientRect(), top = $('header.top').getBoundingClientRect().bottom;
+    return { focus: document.activeElement === h, under: r.top >= top - 1, seen: r.bottom <= innerHeight, scrolled: scrollY > 0 }; });
+  ok('Entrée sur « Données » : focus sur le titre, visible sous le bandeau', go.focus && go.under && go.seen && go.scrolled, JSON.stringify(go));
+  await p.focus('#set-donnees .set-up'); await p.keyboard.press('Enter');
+  ok('« Sommaire » de la section : retour au sommaire, focus sur lui', await p.evaluate(() => document.activeElement.id === 'set-toc'));
+  await p.evaluate(() => { S.jmode = { ...(S.jmode || {}), mode: 'kanban', from: 'board' }; render(); });
+  const kTxt = await p.textContent('#set-toc');
+  ok('Kanban : sommaire sans « sprint », avec la section « Équipe Kanban »', !/sprint/i.test(kTxt) && (await toc()).includes('kb-settings') && !(await toc()).includes('fc-settings'), kTxt);
+  await p.evaluate(() => { S.jmode = { ...(S.jmode || {}), mode: 'scrum' }; render(); });
   // Bouton de fermeture des notifications d'erreur : cible de 24 × 24 px au moins
   await p.evaluate(() => toast('Erreur de test', 'err'));
   const x = await p.locator('#toast .toast-close').last().boundingBox();

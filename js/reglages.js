@@ -19,9 +19,43 @@ const SET_HELP = () => [
 function setHelp() { helpModal('set-help', 'Réglages : comment ça marche', SET_HELP(), null, [{ label: 'Fermer' }]); }
 
 function viewSettings() {
+  const live = teamsLive(), body = setAnchors(settingsBody());
+  return `${pageHead({ title: live.length > 1 ? `Réglages de l’équipe ${teamName(teamById(TEAM))}` : 'Réglages', help: SET_HELP_BTN,
+    sub: 'Les réglages de Prism sur ce poste, enregistrés dès que vous les modifiez. Le sommaire mène directement à chaque section.',
+    extra: setTocHTML(body.secs, live.length) })}
+  ${body.html}`;
+}
+/* ---- Sommaire (#207) : construit à partir des sections de la page (une seule source) ----
+   Chaque <section class="panel"> suivie de son <h2> reçoit un id (l'existant est gardé) ; son titre devient
+   focalisable (tabindex="-1") et porte un lien « Sommaire » (flèche haut). Équipes, synchronisation et données en tête du sommaire. */
+const SET_KEEP = ['team-panel', 'pc-panel', 'set-donnees'];
+const setSlug = t => 'set-' + t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function setAnchors(html) {
+  const secs = [];
+  html = html.replace(/<section class="panel"( id="([^"]+)")?>(\s*)<h2>([^<]+)<\/h2>/g, (m, _a, id, sp, title) => {
+    id = id || setSlug(title);
+    secs.push({ id, title });
+    return `<section class="panel set-sec" id="${id}">${sp}<div class="set-sec-head"><h2 id="${id}-h" tabindex="-1">${title}</h2>`
+      + `<a class="set-up" href="#set-toc" data-act="set-go" data-to="set-toc">${ico('up')} Sommaire</a></div>`;
+  });
+  return { html, secs };
+}
+function setTocHTML(secs, nTeams) {
+  const link = (x, label) => `<li><a href="#${x.id}" data-act="set-go" data-to="${x.id}">${label || x.title}</a></li>`;
+  const keep = SET_KEEP.map(id => secs.find(x => x.id === id)).filter(Boolean), rest = secs.filter(x => !keep.includes(x));
+  const grp = (name, list) => list.length ? `<div class="set-toc-grp"><span class="set-toc-lbl" id="set-toc-${setSlug(name)}">${name}</span>`
+    + `<ul aria-labelledby="set-toc-${setSlug(name)}">${list.map(x => link(x, x.id === 'team-panel' && nTeams < 2 ? 'Équipes : ajouter une équipe' : '')).join('')}</ul></div>` : '';
+  return `<nav class="set-toc" id="set-toc" tabindex="-1" aria-label="Sommaire des réglages">${grp('Équipes et données', keep)}${grp('Réglages de travail', rest)}</nav>`;
+}
+// Lien du sommaire ou retour « Sommaire » : défilement sous le bandeau (scroll-margin-top), puis focus sur le titre visé
+function setGo(a) {
+  const sec = document.getElementById(a.dataset.to); if (!sec) return;
+  const target = sec.id === 'set-toc' ? sec : document.getElementById(sec.id + '-h') || sec;
+  sec.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true });
+}
+function settingsBody() {
   const s = S.settings;
-  return `${pageHead({ title: 'Réglages', help: SET_HELP_BTN,
-    sub: 'Les réglages de Prism sur ce poste : roadmap et story map, santé du backlog, pilotage, prévision de release, synchronisation entre postes et données.' })}
+  return `
   <section class="panel">
     <h2>Roadmap et story map</h2>
     <p class="sub">Cadence des PI, colonnes de la vue « Maintenant / Ensuite / Plus tard » et releases de la story map.</p>

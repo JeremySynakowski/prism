@@ -237,6 +237,7 @@ const ACT = {
   'doc-help': () => docHelp(),
   'jira-help': () => jiraHelp(),
   'set-help': () => setHelp(),
+  'set-go': a => setGo(a),
   'disc-help-sec': a => helpShow(a.closest('.disc-help-root'), a.dataset.sec),
   'disc-guide': a => discHelp(a.dataset.sec),
   'disc-go': a => discGo(a.dataset.part),
