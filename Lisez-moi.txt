@@ -238,6 +238,13 @@ choisissez ; au clavier, les flèches haut et bas parcourent le menu,
 Début et Fin vont à la première et à la dernière entrée, les flèches
 gauche et droite passent au menu voisin, Échap le referme. Le menu
 affiche l'outil ouvert (« Sprint · Suivi », « Backlog · WSJF »).
+Réglages commence par un sommaire : « Équipes et données » (Équipes,
+Synchronisation entre postes, Données : sauvegarde et restauration)
+puis les réglages de travail. Un lien (ou Tab puis Entrée) mène à la
+section et place le focus sur son titre ; le lien « Sommaire », à droite de
+chaque titre, y ramène. Avec une seule équipe, le lien « Équipes :
+ajouter une équipe » montre où en créer une ; avec plusieurs, le titre
+rappelle l'équipe réglée (« Réglages de l'équipe Mobile »).
 Dans Sprint planning, Suivi du sprint et Sprint review, les tickets sont
 rangés en cascade : release, puis Epic / Feature, puis ses stories.
 Fenêtres (confirmations, aides, formulaires) : à l'ouverture, le curseur

@@ -488,7 +488,7 @@ function tabBlocked() {
 }
 /* Actions permises en lecture seule : consulter, naviguer, exporter, présenter, aide ; toute autre action est refusée
    (garde unique dans la délégation des clics, app.js). Un oubli ici ne perd rien : rien n'est enregistré en lecture seule. */
-const TAB_RO_OK = new Set(['tab-take', 'open', 'close-drawer', 'goto', 'changes', 'health', 'palette', 'sprint', 'pl-open', 'pl-more', 'prep-more', 'rv-open',
+const TAB_RO_OK = new Set(['tab-take', 'set-go', 'open', 'close-drawer', 'goto', 'changes', 'health', 'palette', 'sprint', 'pl-open', 'pl-more', 'prep-more', 'rv-open',
   'home-met', 'filters-clear', 'wsjf-showdone', 'wsjf-sort', 'wsjf-family', 'wsjf-csv', 'rm-export', 'rm-print', 'sm-export', 'sm-print', 'sm-fold', 'sm-levels',
   'doc-preview', 'doc-download', 'iv-goto', 'iv-step', 'iv-filter', 'iv-copyall', 'iv-csv', 'ivc-view', 'ivc-copy', 'disc-sel', 'disc-tab', 'disc-seg', 'disc-filter', 'disc-go', 'disc-guide',
   'disc-help-sec', 'disc-copy', 'disc-export', 'exp-open', 'exp-f-clear', 'itw-sel', 'itw-open', 'opp-plan-sel', 'opp-view', 'opp-show', 'opp-fold', 'ref-sel', 'ref-copy', 'ref-show', 'ref-show-off', 'ref-prev', 'ref-next',
