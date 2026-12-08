@@ -72,10 +72,14 @@ def changelog_of(x):
     return hs
 # Type du board du projet (GET /rest/agile/1.0/board) : 'scrum' par défaut, 'kanban' (variantes « kanban » et « kanban-historique »), None : aucun board lisible
 BOARD = {'type': 'scrum'}
+# Sprints du board en plus de ceux des tickets (variante « sprint-vide » : un sprint à venir sans ticket) ; 'unreadable' : le board répond 404
+BOARD_SPRINTS = {'extra': [], 'unreadable': False}
 def variant(name):
     # Route de test seulement (POST /__test/jira) : simule des changements dans Jira entre deux lectures
     I[:] = copy.deepcopy(BASE)
     BOARD['type'] = 'kanban' if name in ('kanban', 'kanban-historique') else None if name in ('kanban-sans-board', 'scrum-sans-board') else 'scrum'
+    BOARD_SPRINTS['unreadable'] = name == 'sprint-board-illisible'
+    BOARD_SPRINTS['extra'] = [{"id": 15, "name": "Sprint 15", "state": "future", "boardId": 1, "goal": "Objectif du sprint vide"}] if name == 'sprint-vide' else []
     get = lambda k: next(x for x in I if x['key'] == k)
     for k, f in WRITES.items(): get(k)['fields'].update(f)
     if name == 'sante':
@@ -91,13 +95,13 @@ def variant(name):
         get('PAY-105')['fields']['customfield_10020'] = [SP9, SP10, SP11, SP12]
         get('PAY-106')['fields']['customfield_10020'] = [f"com.atlassian.greenhopper.service.sprint.Sprint@1a[id={x['id']},rapidViewId=1,state={x['state'].upper()},name={x['name']},startDate=2026-01-01]" for x in (SP10, SP11, SP12)]
         f = get('PAY-108')['fields']; f['customfield_10020'] = [SP9, SP10, SP11]; f['status'] = st('done')
-    if name in ('prevision', 'scrum', 'sprint', 'sprint-gros'):
+    if name in ('prevision', 'scrum', 'sprint', 'sprint-gros', 'sprint-vide', 'sprint-board-illisible'):
         # Prévision de release : sprints datés (14 jours), stories terminées dans les sprints clos 8 à 11
         # (vélocité 3, 10, 12, 16), versions datées par rapport à aujourd'hui, une version sans date (R3),
         # une au nom à échapper, une entièrement terminée (R0), une story de R1 sans estimation
         dt = lambda d: day(d) + 'T09:00:00.000Z'
         # Variante « sprint » : sprint actif qui finit dans 2 jours (sprints décalés de 5 jours), un sprint futur de plus (14)
-        o = -5 if name in ('sprint', 'sprint-gros') else 0
+        o = -5 if name in ('sprint', 'sprint-gros', 'sprint-vide', 'sprint-board-illisible') else 0
         span = {n: (a + o, b + o) for n, (a, b) in {8: (-63, -49), 9: (-49, -35), 10: (-35, -21), 11: (-21, -7), 12: (-7, 7), 13: (7, 21), 14: (21, 35)}.items()}
         sp = lambda n, state: {"id": n, "name": f"Sprint {n}", "state": state, "boardId": 1, "startDate": dt(span[n][0]), "endDate": dt(span[n][1]),
                                **({"completeDate": dt(span[n][1])} if state == 'closed' else {})}
@@ -115,7 +119,7 @@ def variant(name):
         get('PAY-124')['fields']['fixVersions'] = [{"name": "R3"}, {"name": "<b>R4</b>"}]
         R0 = {"name": "R0", "releaseDate": day(-20)}
         get('PAY-129')['fields']['fixVersions'] = [R0]; get('PAY-134')['fields']['fixVersions'] = [R0]
-    if name in ('sprint', 'sprint-gros'):
+    if name in ('sprint', 'sprint-gros', 'sprint-vide', 'sprint-board-illisible'):
         # Prochain sprint : Sprint 13 (stories de PAY-11, 17 points) trop chargé pour la vélocité de 10 à 16, avec des tickets
         # pas prêts : PAY-106 sans estimation (variante « prevision »), PAY-107 bloqué par PAY-103 (ouvert), PAY-200 sans parent
         # ni estimation ; Sprint 14 prêt (PAY-113 et PAY-114, 13 points, titre à échapper). Sprint 12 en cours, fin dans
@@ -435,6 +439,15 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/rest/agile/1.0/board':   # boards du projet (lecture seule) : leur type dit si l'équipe est Scrum ou Kanban
             return self.send(200, {"startAt": 0, "maxResults": 50, "total": 1 if BOARD['type'] else 0, "isLast": True,
                                    "values": [{"id": 1, "name": "Tableau PAY", "type": BOARD['type']}] if BOARD['type'] else []})
+        m = re.match(r'/rest/agile/1\.0/board/(\d+)/sprint$', p)
+        if m:   # sprints du board (lecture seule) : à venir et en cours, dont un sprint à venir encore vide ; 404 si le board est illisible
+            if BOARD['type'] != 'scrum' or BOARD_SPRINTS['unreadable']: return self.send(404, {"errorMessages": ["board illisible"]})
+            seen = {}
+            for x in I:
+                for s in (x['fields'].get('customfield_10020') or []):
+                    if isinstance(s, dict) and s.get('state') in ('future', 'active'): seen[s['name']] = s
+            for e in BOARD_SPRINTS['extra']: seen[e['name']] = e
+            return self.send(200, {"maxResults": 50, "startAt": 0, "isLast": True, "values": list(seen.values())})
         m = re.match(r'/rest/agile/1\.0/sprint/(\d+)$', p)
         if m:   # un sprint (dates exactes)
             for x in I:

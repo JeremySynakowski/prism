@@ -132,18 +132,44 @@ async function sprintVelocities(list, F) {
    (GET /rest/agile/1.0/board?projectKeyOrId=…, lecture seule) ; un board Scrum = Scrum, sinon un board Kanban = Kanban.
    Sans board lisible (droits, projet géré par l'équipe, requête JQL sur plusieurs projets) : un ticket dans un sprint = Scrum,
    aucun = Kanban, si le champ Sprint est associé ; sinon le mode déjà connu reste. → { mode, from: 'board' | 'sprints' | '', at } */
-async function jiraMode(j, list, F) {
-  const at = Date.now(), keys = new Map();
+async function jiraBoards(j, list) {
+  const keys = new Map();
   list.forEach(i => { const p = String(i.key).split('-')[0]; keys.set(p, (keys.get(p) || 0) + 1); });
   const proj = j.project || ([...keys].sort((a, b) => b[1] - a[1])[0] || [])[0] || '';
-  let types = [];
+  let boards = [];
   if (/^[A-Z][A-Z0-9_]*$/i.test(proj)) {
-    try { const d = await jira(`/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(proj)}&maxResults=50`); types = ((d && d.values) || []).map(b => String((b && b.type) || '')); } catch {}
+    try { const d = await jira(`/rest/agile/1.0/board?projectKeyOrId=${encodeURIComponent(proj)}&maxResults=50`); boards = ((d && d.values) || []).map(b => ({ id: +(b && b.id) || 0, type: String((b && b.type) || '') })); } catch {}
   }
+  return boards;
+}
+async function jiraMode(j, list, F, boards) {
+  const at = Date.now(), types = (boards || []).map(b => b.type);
   if (types.includes('scrum')) return { mode: 'scrum', from: 'board', at };
   if (types.includes('kanban')) return { mode: 'kanban', from: 'board', at };
   if (F.sprint) return { mode: list.some(i => (i.sprints || []).length) ? 'scrum' : 'kanban', from: 'sprints', at };
   return Object.assign(jmodeClean(S.jmode), { at });
+}
+/* Sprints à venir et en cours du board Scrum (GET /rest/agile/1.0/board/{id}/sprint?state=future,active, lecture seule, paginé) :
+   un sprint tout juste créé dans Jira, encore vide, n'apparaît dans aucun ticket. Une erreur (droits, 400, 404) est silencieuse : les
+   sprints des tickets restent la source. → [{ id, name, state, start, end, goal }] */
+async function boardSprints(boards) {
+  const out = [], seen = new Set();
+  for (const b of (boards || []).filter(x => x.type === 'scrum' && x.id > 0)) {
+    try {
+      let at = 0, last = false;
+      while (!last && at < 500) {
+        const d = await jira(`/rest/agile/1.0/board/${b.id}/sprint?state=future,active&startAt=${at}&maxResults=50`), page = (d && d.values) || [];
+        page.forEach(s => {
+          const name = String((s && s.name) || '').trim(), id = +(s && s.id) || 0, state = s && s.state;
+          if (!name || !id || seen.has(name) || (state !== 'future' && state !== 'active')) return;
+          seen.add(name);
+          out.push({ id, name, state, start: String(s.startDate || '').slice(0, 10), end: String(s.endDate || '').slice(0, 10), goal: String(s.goal || '') });
+        });
+        at += page.length; last = !page.length || (d && d.isLast === true);
+      }
+    } catch {}
+  }
+  return out;
 }
 async function searchAll(jql, fields, onProgress) {
   let next = null; const out = [];
@@ -235,7 +261,9 @@ async function jiraSync(auto = false) {
       miss.forEach(k => have.add(k));
     }
     // Mode d'abord : une équipe Kanban n'a pas de vélocité de sprint (le débit la remplace), rien à lire
-    S.jmode = await jiraMode(j, list, F);
+    const boards = await jiraBoards(j, list);
+    S.jmode = await jiraMode(j, list, F, boards);
+    const bsp = S.jmode.mode === 'kanban' ? [] : await boardSprints(boards);
     const vels = S.jmode.mode === 'kanban' ? null : await sprintVelocities(list, F);
     const prev = S.issues, hadSync = S.order.length > 0;
     S.issues = {}; S.order = []; jiraDirty = true;
@@ -255,6 +283,7 @@ async function jiraSync(auto = false) {
     S.changes = !hadSync ? null : { at: Date.now(), since: S.lastSync, ...(S.lastJql && S.lastJql !== jql ? { queryChanged: true } : diffBacklog(prev, S.issues)) };
     S.lastJql = jql; S.lastSync = Date.now();
     S.sprintVel = Object.assign({}, S.sprintVel, vels);
+    S.boardSprints = bsp;
     // Le backlog lu est enregistré avant la lecture, parfois longue, de l'historique des statuts (fermer la page pendant celle-ci ne perd rien)
     save(); render();
     // Historique des statuts (cycle time) : une erreur ici n'annule pas la lecture du backlog

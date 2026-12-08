@@ -103,7 +103,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.emulateMedia({ colorScheme: 'light' });
   await ev(() => { S.scrum.plans = []; save(); render(); });
   ok('Suivi sans engagement figé : repli dit, graphique présent', (await txt('#su-bd-fb')).includes('Aucun engagement figé') && await p.locator('#su-burn svg.bd-svg').count() === 1);
-  await ev(() => { Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => { if (s.state === 'active') { s.start = ''; s.end = ''; } })); render(); });
+  await ev(() => { Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => { if (s.state === 'active') { s.start = ''; s.end = ''; } })); (S.boardSprints || []).forEach(s => { if (s.state === 'active') { s.start = ''; s.end = ''; } }); render(); });
   ok('Suivi sans dates de sprint : message clair, pas de graphique', (await txt('#su-bd-empty')).includes('dates de début et de fin') && await p.locator('#su-burn svg.bd-svg').count() === 0);
   await ev(() => { S.scrum.plans.push({ sprint: 'Sprint 12', goal: '', avail: 100, keys: [], committed: { at: addDays(todayS(), -13), goal: '', items: [{ key: 'PAY-100', sp: 1 }] } }); save(); });
   await tab('review');

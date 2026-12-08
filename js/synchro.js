@@ -8,7 +8,7 @@
    des deux côtés → l'utilisateur choisit, l'autre version est copiée dans le dossier « conflits ». */
 'use strict';
 
-const SYNC_SKIP = ['issues', 'order', 'lastSync', 'lastJql', 'changes', 'sprintVel', 'jmode', 'savedAt'];   // propres à ce poste
+const SYNC_SKIP = ['issues', 'order', 'lastSync', 'lastJql', 'changes', 'sprintVel', 'boardSprints', 'jmode', 'savedAt'];   // propres à ce poste
 const PC_BASE = 'opo-sync-base', PC_DEVICE = 'opo-device', PC_DELAY = 3000;
 const PC = { cfg: null, state: 'off', msg: '', at: null, timer: null, busy: false, again: false, conflict: null };
 

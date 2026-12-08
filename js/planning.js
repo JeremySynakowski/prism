@@ -192,8 +192,8 @@ function plSync(s, m, r, stale) {
   const x = sprintIndex().get(s.name);
   if (!x || !x.id) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>La séance est validée dans Prism.</p>
     ${x ? `<p>Prism ne connaît pas encore l’identifiant du sprint « ${esc(s.name)} » dans Jira : <b>relisez le backlog (« Synchroniser »), puis cliquez sur « Mettre à jour Jira… »</b> pour mettre le sprint à jour.</p>`
-      : `<p>Le sprint « ${esc(s.name)} » n’existe pas dans les tickets lus, et Prism ne crée pas de sprint. <b>Créez le sprint dans Jira, relisez le backlog, puis cliquez sur « Mettre à jour Jira… ».</b></p>
-        <p class="muted">Prism reconnaît un sprint par les tickets qui y sont : placez-y au moins un ticket dans Jira avant de relire.</p>`}</div>`, [{ label: 'Fermer' }], plFocusBanner);
+      : `<p>Le sprint « ${esc(s.name)} » n’existe ni dans les tickets lus ni sur le board Jira, et Prism ne crée pas de sprint. <b>Créez le sprint dans Jira, relisez le backlog, puis cliquez sur « Mettre à jour Jira… ».</b></p>
+        <p class="muted">Prism lit les sprints à venir du board Scrum et ceux des tickets : si le sprint est créé, vérifiez qu’il figure sur le board (droits de lecture).</p>`}</div>`, [{ label: 'Fermer' }], plFocusBanner);
   const li = k => { const i = iss(k), o = i ? plOthers(i, s.name) : [];
     return `<li${r && r.changed.has(k) ? ' data-changed' : ''}><b>${esc(k)}</b> ${esc(short(i ? i.summary : '', 70))}${o.length ? ` <span class="muted">(actuellement dans ${esc(o.join(', '))})</span>` : ''}${r && r.changed.has(k) ? ' <span class="chip chg-mod">modifié dans Jira depuis votre lecture</span>' : ''}</li>`; };
   const fresh = !r ? '' : `<p class="muted" id="pl-reread">Composition des sprints relue dans Jira à ${jiraAt(r.at)}.</p>
