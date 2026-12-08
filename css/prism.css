@@ -1523,3 +1523,7 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .kb-sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
 .kb-old { color: var(--warn); font-weight: 600; }
 .kb-old svg { vertical-align: -2px; }
+#kb-rv-old summary { cursor: pointer; }
+.kb-rv-old-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.kb-rv-old-item { border-top: 1px solid var(--line); padding: 8px 0; }
+.kb-rv-old-item p { margin: 2px 0; }

@@ -22,7 +22,12 @@ const rvFocusBanner = () => { const b = $('#review-banner'); if (b) b.focus(); }
 const rvOf = name => rvReviews().find(r => r.sprint === name) || null;
 function rvEnsure(name) {
   let r = rvOf(name);
-  if (!r) { r = { sprint: name, verdict: '', note: '', feedback: [], carry: [], validatedAt: '', reopenedAt: '' }; rvReviews().push(r); }
+  if (!r) {
+    r = { sprint: name, verdict: '', note: '', feedback: [], carry: [], validatedAt: '', reopenedAt: '' };
+    const p = isKanban() && kbPeriods().find(x => x.name === name);   // revue de période : ses dates, pour la retrouver si les périodes changent
+    if (p) { r.from = p.start; r.to = p.end; }
+    rvReviews().push(r);
+  }
   return r;
 }
 // Sprints que l'on peut passer en revue : celui en cours (la review a lieu le dernier jour), puis les terminés, du plus récent au plus ancien

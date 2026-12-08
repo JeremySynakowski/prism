@@ -85,6 +85,46 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Séance validée : figée', await p.evaluate(() => rvLocked(rvOf(rvCur().name))) && await p.locator('#rv-fb-text').count() === 0);
   await p.screenshot({ path: SHOT + '/02-revue.png', fullPage: true });
 
+  // 5 bis. Revues de période gardées quand la durée ou le premier jour change (jour figé : mercredi 4 nov. 2026)
+  const rvNames = () => p.evaluate(() => S.scrum.reviews.map(r => r.sprint + '|' + (r.from || '') + '|' + (r.to || '')).sort().join(' ; '));
+  const cur0 = await p.evaluate(() => { const r = rvOf(kbCur().name); return r && [r.from, r.to].join(); });
+  ok('Revue de période : ses dates sont gardées', cur0 === '2026-11-02,2026-11-13', cur0);
+  await p.evaluate(() => { const r = rvEnsure(kbPeriods()[1].name); r.note = 'Ancienne revue de la période précédente'; save(); });
+  const mig = await p.evaluate(() => scrumClean({ reviews: [{ sprint: 'Période du 3 nov. au 14 nov. 2025' }, { sprint: 'Période du 29 déc. au 9 janv. 2026' }, { sprint: 'Sprint 12' }] }).reviews.map(r => [r.sprint, r.from, r.to].join()));
+  ok('Migration : dates déduites du nom d’une ancienne revue de période, rien pour une sprint review', mig.join(' ; ') === 'Période du 3 nov. au 14 nov. 2025,2025-11-03,2025-11-14 ; Période du 29 déc. au 9 janv. 2026,2025-12-29,2026-01-09 ; Sprint 12,,', mig.join(' ; '));
+  await tab('settings'); await p.waitForSelector('#kb-settings');
+  ok('Réglages : le texte annonce le rattachement des revues', /rattachée à la nouvelle période/.test(await txt('#kb-settings')) && !/sprint/i.test(await txt('#kb-settings')));
+  await p.fill('#kb-start', '2026-11-09'); await p.locator('#kb-start').dispatchEvent('change'); await p.waitForTimeout(200);
+  ok('Premier jour dans le futur refusé, avec une explication', await p.evaluate(() => S.settings.kanban.start === '') && /pas dans le futur/.test(await txt('#toast')));
+  ok('Premier jour futur écarté au chargement', await p.evaluate(() => kbClean({ weeks: 2, start: '2026-11-09' }).start === '' && kbClean({ weeks: 2, start: '2026-10-19' }).start === '2026-10-19'));
+  ok('Chargement : premier jour futur écarté, ses revues suivent les nouvelles périodes', await p.evaluate(() => {
+    const s0 = S.scrum; S.scrum = { plans: [], reviews: [{ sprint: 'Période du 9 nov. au 20 nov. 2026', from: '2026-11-09', to: '2026-11-20', feedback: [] }] };
+    const k = kbLoad({ weeks: 2, start: '2026-11-09', wip: 0 }), n = S.scrum.reviews[0].sprint; S.scrum = s0; return k.start === '' && n === 'Période du 2 nov. au 13 nov. 2026';
+  }));
+  const before = await rvNames();
+  await p.fill('#kb-start', '2026-10-19'); await p.locator('#kb-start').dispatchEvent('change'); await p.waitForTimeout(200);
+  ok('Premier jour changé sans effet sur les revues : pas de confirmation', await p.locator('.modal-back').count() === 0 && await p.evaluate(() => S.settings.kanban.start === '2026-10-19') && await rvNames() === before, await rvNames());
+  await p.selectOption('#kb-weeks', '4'); await p.waitForSelector('.modal-back');
+  const cf = await txt('.modal-back');
+  ok('Durée changée : confirmation avec le nombre de revues concernées', cf.includes('1 revue sera rattachée') && cf.includes('1 revue passera dans « Revues d’anciennes périodes »') && !/sprint/i.test(cf), cf.slice(0, 300));
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).last().click(); await p.waitForTimeout(200);
+  ok('Confirmation annulée : rien ne change', await p.evaluate(() => S.settings.kanban.weeks === 2) && await p.inputValue('#kb-weeks') === '2' && await rvNames() === before);
+  await p.selectOption('#kb-weeks', '4'); await p.waitForSelector('.modal-back'); await confirm(); await p.waitForTimeout(300);
+  const relinked = await p.evaluate(() => { const c = kbCur(), r = rvOf(c.name); return { c: c.name, fb: r && r.feedback.length, locked: rvLocked(r), old: kbOldReviews().map(x => x.note) }; });
+  ok('Revue validée rattachée à la nouvelle période qui contient son premier jour, toujours validée', relinked.c === 'Période du 19 oct. au 13 nov. 2026' && relinked.fb === 1 && relinked.locked, JSON.stringify(relinked));
+  ok('Deux revues dans la même période : l’autre est gardée dans les anciennes périodes', relinked.old.join() === 'Ancienne revue de la période précédente', JSON.stringify(relinked));
+  ok('Export de la revue rattachée : retours retrouvés', await p.evaluate(() => kbRvExport(rvModel(rvCur())).text.includes('Les clients veulent un reçu')));
+  await tab('review'); await p.waitForSelector('#review');
+  const old = await txt('#kb-rv-old');
+  ok('« Revues d’anciennes périodes » : replié, dates réelles, lecture seule', await p.evaluate(() => !$('#kb-rv-old').open) && old.includes('Du 19/10/2026 au 30/10/2026') && old.includes('Ancienne revue de la période précédente')
+    && await p.locator('#kb-rv-old input, #kb-rv-old textarea, #kb-rv-old button').count() === 0 && !/sprint/i.test(old), old.slice(0, 300));
+  await tab('settings'); await p.waitForSelector('#kb-settings');
+  await p.selectOption('#kb-weeks', '2'); await p.waitForSelector('.modal-back');
+  ok('Retour à 2 semaines : les deux revues retrouvent leur période', (await txt('.modal-back')).includes('2 revues seront rattachées'), await txt('.modal-back'));
+  await confirm(); await p.waitForTimeout(300);
+  ok('Retour à 2 semaines : chaque revue à sa période, plus d’anciennes périodes', await rvNames() === before && await p.evaluate(() => !kbOldReviews().length), await rvNames());
+  await p.evaluate(() => { S.settings.kanban.start = ''; save(); });
+
   // 6. Prêt à tirer et Accueil
   await p.evaluate(() => openSprint()); await p.waitForSelector('#sprint #kb-ready');
   ok('« Prêt à tirer » : haut du backlog et Definition of Ready', (await txt('#sprint')).includes('Prêt à tirer') && (await txt('#kb-ready')).includes('en haut du backlog'));

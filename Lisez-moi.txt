@@ -1572,8 +1572,13 @@ PLUSIEURS ÉQUIPES
 - « Prêt à tirer » (Accueil, pastille du bandeau) : le haut du backlog,
   environ deux semaines de débit, vérifié par la Definition of Ready.
 - Réglages > « Équipe Kanban » : durée d'une période de revue (1 à
-  6 semaines, 2 par défaut), son premier jour (un lundi) et la limite de
-  travail en cours (0 : aucune).
+  6 semaines, 2 par défaut), son premier jour (un lundi qui n'est pas dans
+  le futur) et la limite de travail en cours (0 : aucune). Changer la durée
+  ou le premier jour redécoupe les périodes : Prism dit d'abord combien de
+  revues seront rattachées à leur nouvelle période (celle qui contient leur
+  premier jour) et demande confirmation. Les revues sans place restent
+  consultables, en lecture seule et avec leurs dates, dans « Revues
+  d'anciennes périodes » en bas de la revue de période.
 - La prévision des releases compte des tickets et suit le débit par
   semaine (les story points ne sont pas nécessaires). Pilotage montre le
   « Débit par semaine » et la « Stabilité du débit » ; « Engagé contre
