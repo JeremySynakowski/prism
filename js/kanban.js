@@ -280,7 +280,7 @@ const KB_RV_HELP = () => [
   ['chiffres', 'Les chiffres', `<p><b>Terminés</b> : stories, bugs et tâches clôturés dans Jira entre le premier et le dernier jour de la période. <b>En cours</b> : les tickets en cours aujourd’hui, du plus ancien au plus récent. Ces chiffres sont toujours recalculés depuis Jira, même séance validée.</p>`],
   ['demo', 'La démonstration', `<p>Les tickets terminés sont regroupés par release et par ${esc(lvl1Label())} (ou Epic) : présentez la valeur livrée par thème plutôt que ticket par ticket.</p>`],
   ['retours', 'Les retours', `<p>Notez les retours au fil de la réunion : <b>idée pour le backlog</b>, <b>priorité à revoir</b>, ou simple <b>remarque</b>, avec le ticket concerné s’il y en a un. Ils restent dans Prism.</p>`],
-  ['decider', 'Qu’avons-nous appris ? Quelle décision ?', `<p>Les décisions du journal de Pilotage à réévaluer d’ici la fin de la période, les indicateurs hors seuil et les décisions notées pendant la période. « Noter une décision » l’ajoute au journal.</p>`],
+  ['decider', 'Qu’avons-nous appris ? Quelle décision ?', `<p>Les décisions du journal de Pilotage à réévaluer d’ici la fin de la période, les indicateurs hors seuil et les décisions notées pendant la période, pour les seuls indicateurs de prévisibilité et techniques (sans la santé du backlog) : les autres restent dans Pilotage. « Noter une décision » l’ajoute au journal.</p>`],
   ['valider', 'Valider la séance', `<p><b>« Valider la séance »</b> fige les notes et les retours ; <b>« Rouvrir la séance… »</b> permet de les modifier de nouveau, la réouverture est tracée. Rien n’est écrit dans Jira.</p>`],
 ];
 function kbRvExport(m) {

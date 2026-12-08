@@ -602,6 +602,10 @@ SPRINT REVIEW (menu Sprint)
   date de réévaluation si besoin, puis « Noter la décision » : elle
   rejoint le journal de Pilotage et le compte rendu. Séance validée, le
   bloc reste lisible ; notez alors vos décisions dans Pilotage.
+  Seuls les indicateurs de prévisibilité et techniques y sont repris
+  (la santé du backlog en est exclue) : les autres, qui parlent plutôt
+  du fonctionnement de l'équipe, restent dans Pilotage, avec toutes vos
+  décisions dans le journal et leurs rappels dans « À faire ».
 - Releases : voyant et date probable de chaque release de la prévision
   de release (onglet Releases), recalculés avec ce qui vient d'être
   terminé.

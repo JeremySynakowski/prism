@@ -20,7 +20,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const txt = async sel => (await p.textContent(sel)).replace(/\s+/g, ' ');
   const items = [
     { id: 'ad', name: 'Adoption <i>', persp: 'value', unit: '%', dir: 'up', question: 'Faut-il relancer ?', target: 60, threshold: 30, scope: { type: 'product', key: '' }, readings: [{ date: '2026-10-05', value: 50, note: '' }] },
-    { id: 'inc', name: 'Incidents', persp: 'tech', unit: 'incidents', dir: 'down', question: 'Faut-il stabiliser ?', target: 2, threshold: 5, scope: { type: 'product', key: '' }, readings: [{ date: '2026-10-05', value: 6, note: '' }] }];
+    { id: 'inc', name: 'Incidents', persp: 'tech', unit: 'incidents', dir: 'down', question: 'Faut-il stabiliser ?', target: 2, threshold: 5, scope: { type: 'product', key: '' }, readings: [{ date: '2026-10-05', value: 6, note: '' }] },
+    { id: 'ot', name: 'Tenue <i>', persp: 'predict', unit: '%', dir: 'up', question: 'Tient-on les dates ?', target: 60, threshold: 30, scope: { type: 'product', key: '' }, readings: [{ date: '2026-10-05', value: 50, note: '' }] }];
   const dec = (id, metric, date, review, text = 'Décision ' + id) => ({ id, metric, text, date, value: 1, review });
 
   /* ---------- 1. Rappel « À faire » sans backlog lu ---------- */
@@ -76,8 +77,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.evaluate(([items, sp]) => {
     S.metrics.items = items;
     S.metrics.decisions = [
-      { id: 'n1', metric: 'item:ad', text: 'Notée <b>pendant</b> le sprint', date: sp.start, value: 50, review: '' },
-      { id: 'd1', metric: 'item:ad', text: 'Relancer <i>la campagne</i>', date: '2026-09-01', value: 40, review: '2026-11-02' },
+      { id: 'n1', metric: 'item:ot', text: 'Notée <b>pendant</b> le sprint', date: sp.start, value: 50, review: '' },
+      { id: 'd1', metric: 'item:ot', text: 'Relancer <i>la campagne</i>', date: '2026-09-01', value: 40, review: '2026-11-02' },
       { id: 'd0', metric: 'item:inc', text: 'Avant le sprint', date: '2026-08-01', value: 4, review: '' }];
     save(); render();
   }, [items, sp]);
@@ -87,10 +88,44 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Décision suivie d’une plus récente : pas à réévaluer', await p.locator('#rv-learn-due').count() === 0);
   await world(() => { S.metrics.decisions = S.metrics.decisions.filter(d => d.id !== 'n1'); save(); render(); });
   const due = await txt('#rv-learn-due');
-  ok('Décision à réévaluer : indicateur, date, décision, évolution', due.includes('Adoption <i>') && due.includes('réévaluation prévue le 02/11/2026') && due.includes('Relancer <i>la campagne</i>')
+  ok('Décision à réévaluer : indicateur, date, décision, évolution', due.includes('Tenue <i>') && due.includes('réévaluation prévue le 02/11/2026') && due.includes('Relancer <i>la campagne</i>')
     && due.includes('40 % → 50 % · Mieux') && await p.locator('#rv-learn i').count() === 0, due);
   const al = await txt('#rv-learn-alerts');
   ok('Indicateur hors seuil listé (et pas celui déjà à réévaluer)', al.includes('Hors seuil') && al.includes('Incidents') && al.includes('Faut-il stabiliser ?') && !al.includes('Adoption'), al);
+
+  // Pas de rétrospective dans Prism : la revue ne reprend que les indicateurs de Prévisibilité et de Technique / qualité,
+  // sans la santé du backlog (issue #229). Rien n'est perdu : journal de Pilotage et rappels « À faire » inchangés.
+  await world(() => {
+    S.metrics.calc.health = { target: 0, threshold: 0 }; const st = rvCur().start;
+    S.metrics.decisions.push({ id: 'x1', metric: 'item:ad', text: 'Exclue <b>valeur</b>', date: '2026-09-01', value: 40, review: '2026-10-30' },
+      { id: 'x2', metric: 'throughput', text: 'Exclue équipe', date: st, value: 1, review: '' },
+      { id: 'x3', metric: 'health', text: 'Exclue santé', date: st, value: 1, review: '2026-11-03' });
+    save(); render();
+  });
+  ok('Santé du backlog hors seuil dans Pilotage, Adoption à surveiller', await world(() => metCards('tech').find(c => c.id === 'health').state === 'bad'
+    && metCards('value').find(c => c.id === 'ad').state === 'warn'));
+  const lr = await txt('#rv-learn');
+  ok('Revue : ni indicateur ni décision hors Prévisibilité / Technique, ni santé du backlog', !lr.includes('Exclue') && !lr.includes('Adoption')
+    && await p.locator('#rv-learn-alerts [data-met="health"], #rv-learn-alerts [data-met="item:ad"]').count() === 0
+    && await world(() => rvLearnModel(rvCur()).alerts.every(c => ['predict', 'tech'].includes(c.persp) && c.id !== 'health')), lr);
+  ok('Revue : les indicateurs gardés restent (prévisibilité saisie, technique)', (await txt('#rv-learn-due')).includes('Tenue <i>') && (await txt('#rv-learn-alerts')).includes('Incidents'));
+  ok('Revue : une phrase renvoie vers Pilotage pour les autres', lr.includes('Les autres indicateurs restent dans Pilotage'), lr);
+  const opts = await p.$$eval('#rv-dec-metric option', l => l.map(o => o.value).filter(Boolean));
+  const grp = await p.$$eval('#rv-dec-metric optgroup', l => l.map(o => o.label));
+  ok('Menu « Indicateur… » : seulement Prévisibilité et Technique, sans santé du backlog', ['item:ot', 'item:inc', 'mix', 'bugs-open', 'bugs-flow', 'date-gap', 'on-time'].every(v => opts.includes(v))
+    && !['health', 'throughput', 'cycle', 'item:ad', 'hyp-verdicts'].some(v => opts.includes(v)) && JSON.stringify(grp) === '["Prévisibilité","Technique / qualité","Mes indicateurs (saisis)"]', JSON.stringify([opts, grp]));
+  ok('Compte rendu : décisions exclues absentes', await world(() => !rvLearnLines(rvCur()).some(t => t.includes('Exclue'))));
+  await world(() => rvDecPick('health'));
+  ok('« Noter une décision » sur un indicateur exclu : refusé', await world(() => RV.dec !== 'health') && (await p.textContent('#toast')).includes('Pilotage'));
+  await world(() => { const s = $('#rv-dec-metric'); s.add(new Option('x', 'item:ad')); s.value = 'item:ad'; });
+  await p.fill('#rv-dec-text', 'Forcée'); await p.click('[data-act="rv-dec-add"]');
+  ok('Saisie forcée sur un indicateur exclu : refusée', await world(() => S.metrics.decisions.length === 5 && !S.metrics.decisions.some(d => d.text === 'Forcée')));
+  ok('Décisions exclues conservées et visibles dans le journal de Pilotage', await world(() => { const h = metJournalHTML(); return S.metrics.decisions.length === 5
+    && h.includes('Exclue &lt;b&gt;valeur&lt;/b&gt;') && h.includes('Exclue équipe') && h.includes('Exclue santé'); }));
+  ok('Rappel « À faire » toujours donné pour un indicateur exclu', await world(() => { go('home'); return !!document.querySelector('[data-td-auto="met-review|item:ad|2026-10-30"]'); }));
+  await world(() => { S.metrics.decisions = S.metrics.decisions.filter(d => !d.id.startsWith('x')); save(); go('review'); });
+  await p.waitForSelector('#rv-learn-alerts');
+  await p.fill('#rv-dec-text', '');
 
   await p.click('#rv-learn-alerts [data-act="rv-dec-pick"]');
   ok('« Noter une décision » : indicateur choisi, focus sur la décision', await p.inputValue('#rv-dec-metric') === 'item:inc' && await world(() => document.activeElement.id === 'rv-dec-text'));
@@ -107,7 +142,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Sans indicateur : refusée', await world(() => S.metrics.decisions.length === 3));
   await p.click('#rv-learn-due [data-act="rv-dec-pick"]');
   await p.fill('#rv-dec-text', 'Persévérer'); await p.click('[data-act="rv-dec-add"]');
-  ok('Réévaluée depuis la review : plus « à réévaluer »', await p.locator('#rv-learn-due').count() === 0 && await world(() => S.metrics.decisions[0].metric === 'item:ad'));
+  ok('Réévaluée depuis la review : plus « à réévaluer »', await p.locator('#rv-learn-due').count() === 0 && await world(() => S.metrics.decisions[0].metric === 'item:ot'));
 
   // Compte rendu et document de séance
   await p.click('[data-act="rv-copy"]'); await p.waitForTimeout(300);
@@ -120,7 +155,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.click('[data-act="rv-validate"]'); await p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   await p.waitForFunction(() => rvLocked(rvOf(rvCur().name)));
   ok('Séance validée : bloc lisible, sans saisie ni bouton', await p.locator('#rv-learn-noted').count() === 1 && await p.locator('#rv-dec-text').count() === 0 && await p.locator('#rv-learn [data-act]').count() === 0);
-  const n = await world(() => { RV.dec = 'item:ad'; rvDecPick('item:inc'); return S.metrics.decisions.length; });
+  const n = await world(() => { RV.dec = 'item:ot'; rvDecPick('item:inc'); return S.metrics.decisions.length; });
   ok('Séance validée : action refusée', n === 4 && (await p.textContent('#toast')).includes('Séance validée'));
 
   ok('Aucun appel Jira de plus, aucune écriture', (await readLog()).filter(l => l.p.startsWith('/jira/')).length === calls0
