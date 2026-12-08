@@ -18,6 +18,15 @@ jobs:
       - name: Serveur de bout en bout (faux Jira, fausse IA)
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1
 
+  paquet:
+    name: Zip prêt à l'emploi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construire et vérifier Prism-X.Y.Z.zip
+        run: bash tests/run-all.sh paquet
+
   interface:
     name: Interface (Playwright)
     runs-on: ubuntu-latest

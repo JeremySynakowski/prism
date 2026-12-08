@@ -1,3 +1,16 @@
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
 *.txt text eol=crlf
+
+# Exclus du zip prêt à l'emploi (Prism-X.Y.Z.zip des Releases, construit par « git archive ») :
+# tout ce qui sert au développement. Un nouveau fichier ou dossier de premier niveau doit être ajouté ici,
+# ou à la liste blanche de tests/paquet/verifier-zip.sh s'il est destiné aux utilisateurs.
+/.claude export-ignore
+/.github export-ignore
+/tests export-ignore
+/docs export-ignore
+/CLAUDE.md export-ignore
+/GLOSSARY.md export-ignore
+/skills-lock.json export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore

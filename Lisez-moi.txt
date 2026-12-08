@@ -12,6 +12,27 @@ des tickets quand vous figez l'engagement au sprint planning. L'ordre du
 backlog Jira n'est jamais modifié.
 
 
+INSTALLER OU METTRE À JOUR
+--------------------------
+Prism se télécharge sur la page Releases du dépôt GitHub (accès au dépôt
+requis) : https://github.com/JeremySynakowski/prism/releases/latest
+1. Téléchargez le fichier « Prism-X.Y.Z.zip » de la release marquée
+   « Latest » (X.Y.Z = numéro de version, celui de « À propos », icône ⓘ).
+2. Clic droit sur le zip, « Propriétés » : si une case « Débloquer »
+   apparaît en bas, cochez-la puis « OK ».
+3. Clic droit sur le zip, « Extraire tout… ». Ne lancez pas Prism depuis
+   l'aperçu du zip : il ne démarrerait pas.
+4. Ouvrez le dossier « Prism-X.Y.Z » puis suivez « DÉMARRER » ci-dessous.
+   Si Windows affiche « Windows a protégé votre ordinateur » :
+   « Informations complémentaires », puis « Exécuter quand même ».
+
+Mettre à jour : exportez d'abord une sauvegarde (Réglages, « Exporter une
+sauvegarde »), fermez Prism par le bouton ⏻ du bandeau, remplacez l'ancien
+dossier par le nouveau et relancez. Vos données, votre token Jira mémorisé
+et la synchronisation entre postes sont conservés : ils sont rangés dans le
+navigateur et dans %LOCALAPPDATA%\OutilPO, pas dans le dossier de Prism.
+
+
 DÉMARRER
 --------
 1. Double-cliquez sur « Lancer-Prism.cmd ».

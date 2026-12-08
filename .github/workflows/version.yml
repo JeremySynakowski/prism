@@ -2,6 +2,9 @@ name: Version
 
 # À chaque fusion sur main, incrémente js/version.js : correctif (x.y.Z) si le titre commence par
 # « Correctif », « Correction » ou « Fix », sinon ajout (x.Y.0).
+# Puis publie la release vX.Y.Z (tag sur le commit « Version X.Y.Z », marquée Latest) avec le zip
+# prêt à l'emploi Prism-X.Y.Z.zip. Tout se fait ici : un push fait avec le GITHUB_TOKEN ne déclenche
+# aucun autre workflow. Une version déjà publiée n'est jamais écrasée (le workflow échoue).
 on:
   push:
     branches: [main]
@@ -16,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Incrémenter la version
+        id: version
         run: |
           titre="$(git log -1 --pretty=%s)"
           v="$(grep -oE "[0-9]+\.[0-9]+\.[0-9]+" js/version.js | head -1)"
@@ -25,4 +29,39 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "Version $maj.$min.$pat [skip ci]"
-          git push
+          echo "version=$maj.$min.$pat" >> "$GITHUB_OUTPUT"
+          # Le titre de la pull request fusionnée part dans un fichier (texte libre : jamais interpolé dans un script)
+          printf '%s\n' "$titre" > "$RUNNER_TEMP/titre.txt"
+      - name: Construire et vérifier le zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          zip="$(bash .github/scripts/construire-zip.sh HEAD "$RUNNER_TEMP/paquet")"
+          [ "$(basename "$zip")" = "Prism-$VERSION.zip" ] || { echo "Zip inattendu : $zip"; exit 1; }
+          bash tests/paquet/verifier-zip.sh "$zip"
+      - name: Vérifier que la version n'est pas déjà publiée
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "::error::Le tag $tag existe déjà : la version publiée n'est pas écrasée."; exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::La release $tag existe déjà : elle n'est pas écrasée."; exit 1
+          fi
+      - name: Pousser la version
+        run: git push
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          notes="$RUNNER_TEMP/notes.md"
+          { cat "$RUNNER_TEMP/titre.txt"; echo; sed "s/{{VERSION}}/$VERSION/g" .github/release-notes.md; } > "$notes"
+          gh release create "$tag" "$RUNNER_TEMP/paquet/Prism-$VERSION.zip" \
+            --target "$(git rev-parse HEAD)" --title "Prism $VERSION" --notes-file "$notes" --latest

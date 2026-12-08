@@ -37,6 +37,20 @@ L'outil ne crée rien dans Jira et n'y modifie que deux choses, à votre demande
 
 ## Démarrage (Windows)
 
+### Installer depuis la page Releases
+
+À chaque fusion sur `main`, une release `vX.Y.Z` est publiée avec le zip prêt à l'emploi `Prism-X.Y.Z.zip` : seulement l'outil et son mode d'emploi, sans tests ni fichiers de développement. Le dépôt étant privé, seules les personnes qui y ont accès voient les releases.
+
+1. Sur la [dernière release](https://github.com/JeremySynakowski/prism/releases/latest) (marquée « Latest »), téléchargez `Prism-X.Y.Z.zip`.
+2. Clic droit sur le zip → **Propriétés** → cochez **Débloquer** si la case apparaît, puis **Extraire tout…** (ne lancez pas Prism depuis l'aperçu du zip).
+3. Ouvrez le dossier `Prism-X.Y.Z` et suivez les étapes ci-dessous. Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires** → **Exécuter quand même**.
+
+**Mettre à jour** : exportez une sauvegarde (Réglages), fermez Prism par ⏻, remplacez l'ancien dossier par le nouveau, relancez. Les données restent : elles sont dans le navigateur et dans `%LOCALAPPDATA%\OutilPO`, pas dans le dossier.
+
+Le zip se construit aussi en local (Linux / WSL), comme en CI : `.github/scripts/construire-zip.sh [commit] [dossier]` ; `tests/run-all.sh paquet` le vérifie. Les fichiers exclus du zip sont marqués `export-ignore` dans `.gitattributes`.
+
+### Lancer
+
 1. Double-cliquez sur `Lancer-Prism.cmd`.
 2. Prism s'ouvre sur <http://localhost:47815>. Laissez la fenêtre du serveur ouverte pendant l'utilisation.
 3. Onglet **Jira** : adresse `https://votre-entreprise.atlassian.net`, e-mail Atlassian, [token API](https://id.atlassian.com/manage-profile/security/api-tokens) (option : le mémoriser, chiffré par Windows), puis clé du projet et **Enregistrer et lire le backlog**. Ensuite, **Synchroniser** en haut de l'écran relit Jira depuis n'importe quel onglet.
