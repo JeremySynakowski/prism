@@ -16,29 +16,91 @@ function jmodeClean(o) {
   const x = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
   return { mode: x.mode === 'kanban' ? 'kanban' : 'scrum', from: ['board', 'sprints'].includes(x.from) ? x.from : '', at: Number.isFinite(+x.at) ? +x.at : 0 };
 }
-// Réglages des périodes : durée (1, 2, 3, 4 ou 6 semaines), lundi de départ ('' : KB_ANCHOR), limite de travail en cours (0 : aucune)
+// Réglages des périodes : durée (1, 2, 3, 4 ou 6 semaines), lundi de départ ('' : KB_ANCHOR) qui n'est pas dans le futur
+// (sinon aucune période en cours), limite de travail en cours (0 : aucune)
+const kbIsMonday = s => ((d2n(s) + 3) % 7 + 7) % 7 === 0;
 function kbClean(k) {
   const o = k && typeof k === 'object' && !Array.isArray(k) ? k : {}, w = Math.round(+o.weeks);
-  const start = isDate(o.start) && isWorkDay(o.start) && ((d2n(o.start) + 3) % 7 + 7) % 7 === 0 ? o.start : '';
+  const start = isDate(o.start) && isWorkDay(o.start) && kbIsMonday(o.start) && o.start <= todayS() ? o.start : '';
   return { weeks: KB_WEEKS.includes(w) ? w : 2, start, wip: Math.max(0, Math.min(999, Math.round(+o.wip) || 0)) };
 }
 const kbMonday = s => addDays(s, -(((d2n(s) + 3) % 7 + 7) % 7));
 const kbShort = s => { const d = new Date(s + 'T12:00:00'); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 /* Une période : { name, id (-AAAAMMJJ du premier jour), state, start, end (dernier jour ouvré), last (dernier jour), goal: '', kanban: true }.
-   name sert de clé à la revue de période (S.scrum.reviews[].sprint) : il ne dépend que des dates. */
+   name sert de clé à la revue de période (S.scrum.reviews[].sprint) : il ne dépend que des dates. La revue garde aussi ses dates
+   (from : premier jour, to : dernier jour ouvré) : un changement de durée ou de premier jour la rattache à la nouvelle période
+   qui contient from (kbRelinkPlan). */
 function kbMake(start, weeks, t) {
   const last = addDays(start, weeks * 7 - 1);
   let end = last; while (!isWorkDay(end) && end > start) end = addDays(end, -1);
   return { name: `Période du ${kbShort(start)} au ${kbShort(end)} ${end.slice(0, 4)}`, id: '-' + start.replace(/-/g, ''),
     state: t > last ? 'closed' : t < start ? 'future' : 'active', start, end, last, goal: '', kanban: true };
 }
-// Période en cours puis les précédentes (count au plus), du plus récent au plus ancien
-function kbPeriods(count = 12, t = todayS()) {
-  const k = KB(), start = k.start || KB_ANCHOR, len = k.weeks * 7, n = Math.max(0, Math.floor((d2n(t) - d2n(start)) / len)), out = [];
+// Période en cours puis les précédentes (count au plus), du plus récent au plus ancien ; k : réglages (ceux de l'équipe par défaut)
+function kbPeriods(count = 12, t = todayS(), k = KB()) {
+  const start = k.start || KB_ANCHOR, len = k.weeks * 7, n = Math.max(0, Math.floor((d2n(t) - d2n(start)) / len)), out = [];
   for (let i = n; i >= 0 && out.length < count; i--) out.push(kbMake(addDays(start, i * len), k.weeks, t));
   return out;
 }
 const kbCur = (t = todayS()) => kbPeriods(1, t)[0];
+
+/* ---- Revues de période et changement de réglages ----
+   Dates d'une revue d'après son nom « Période du 3 nov. au 14 nov. 2026 » (revues notées avant que les dates soient gardées) :
+   { from, to } ou null si le nom ne suit pas ce format (revue d'une équipe Scrum : sprint review, jamais touchée). */
+function kbNameDates(name) {
+  const m = /^Période du (\d{1,2}) (\S+) au (\d{1,2}) (\S+) (\d{4})$/.exec(String(name || ''));
+  if (!m) return null;
+  const mi = MONTHS.indexOf(m[2]), mj = MONTHS.indexOf(m[4]), y = +m[5];
+  if (mi < 0 || mj < 0) return null;
+  const d = (yy, mo, dd) => `${yy}-${String(mo + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+  const from = d(mi > mj ? y - 1 : y, mi, +m[1]), to = d(y, mj, +m[3]);
+  return isDate(from) && isDate(to) && from <= to ? { from, to } : null;
+}
+const kbIsReview = r => !!(r && r.from);   // revue de période (dates gardées), pas une sprint review
+/* Plan de rattachement des revues de période pour les réglages k (fonction pure, rien n'est modifié) :
+   chaque revue va à la période (réglages k) qui contient son premier jour ; une seule revue par période, la plus récemment validée
+   ou rouverte, sinon celle dont la période d'origine est la plus récente. Les autres, et celles dont la période n'est plus
+   parmi les périodes affichées, vont dans « Revues d'anciennes périodes » : jamais supprimées, leur nom est seulement rendu unique.
+   Seul le nom (clé) change : notes, retours et validation restent ; une revue validée le reste.
+   → { names: Map(revue → nouveau nom), moved (revues rattachées à une autre période affichée, ou qui y reviennent), orphans (revues affichées
+   aujourd'hui qui passeront dans les anciennes périodes) } */
+function kbRelinkPlan(k, t = todayS(), reviews = rvReviews()) {
+  const kr = reviews.filter(kbIsReview), start = k.start || KB_ANCHOR, len = k.weeks * 7;
+  const shown = new Set(kbPeriods(12, t, k).map(p => p.name)), now = new Set(kbPeriods(12, t).map(p => p.name));
+  const at = r => [r.validatedAt || '', r.reopenedAt || ''].sort().pop(), groups = new Map();
+  kr.forEach(r => {
+    const i = Math.floor((d2n(r.from) - d2n(start)) / len); if (i < 0) return;
+    const name = kbMake(addDays(start, i * len), k.weeks, t).name; (groups.get(name) || groups.set(name, []).get(name)).push(r);
+  });
+  const names = new Map(), taken = new Set(reviews.filter(r => !kbIsReview(r)).map(r => r.sprint));
+  groups.forEach((l, name) => {
+    const w = l.slice().sort((a, b) => at(b).localeCompare(at(a)) || b.from.localeCompare(a.from))[0];
+    names.set(w, name); taken.add(name);
+  });
+  kr.filter(r => !names.has(r)).forEach(r => {   // anciennes périodes : nom gardé s'il ne désigne aucune période affichée
+    let name = r.sprint, n = 1;
+    while (taken.has(name) || shown.has(name)) name = `${r.sprint.slice(0, 100)} (ancienne revue${++n > 2 ? ' ' + (n - 1) : ''})`;
+    names.set(r, name); taken.add(name);
+  });
+  let moved = 0, orphans = 0;
+  names.forEach((name, r) => { if (shown.has(name) && (name !== r.sprint || !now.has(r.sprint))) moved++; if (!shown.has(name) && now.has(r.sprint)) orphans++; });
+  return { names, moved, orphans };
+}
+// Revues des périodes qui ne sont plus affichées (anciens réglages, périodes trop anciennes), de la plus récente à la plus ancienne
+function kbOldReviews() {
+  const shown = new Set(kbPeriods().map(p => p.name));
+  return rvReviews().filter(r => kbIsReview(r) && !shown.has(r.sprint)).sort((a, b) => b.from.localeCompare(a.from));
+}
+function kbOldReviewsHTML() {
+  const l = kbOldReviews(); if (!l.length) return '';
+  const item = r => `<li class="kb-rv-old-item"><p><b>Du ${frDate(r.from)} au ${frDate(r.to)}</b> <span class="muted">· ${r.validatedAt && !r.reopenedAt ? 'séance validée' : 'séance non validée'}</span></p>
+    ${String(r.note || '').trim() ? `<p>${esc(r.note)}</p>` : ''}
+    ${r.feedback.length ? `<ul>${r.feedback.map(f => `<li>${esc(rvKind(f.kind))} : ${esc(f.text)}${f.key ? ` (${esc(f.key)})` : ''}</li>`).join('')}</ul>` : ''}
+    ${!String(r.note || '').trim() && !r.feedback.length ? '<p class="muted">Ni note ni retour.</p>' : ''}</li>`;
+  return `<details class="panel" id="kb-rv-old"><summary><b>Revues d’anciennes périodes</b> <span class="muted">(${l.length})</span></summary>
+    <p class="muted">Revues notées avant un changement de durée ou de premier jour des périodes, sans place dans les périodes actuelles, ou trop anciennes. Lecture seule.</p>
+    <ul class="kb-rv-old-list">${l.map(item).join('')}</ul></details>`;
+}
 const kbLc = s => s.charAt(0).toLowerCase() + s.slice(1);   // « Période du … » au milieu d'une phrase
 const kbTicket = n => plural(n, 'ticket');
 
@@ -248,7 +310,8 @@ function kbReviewView() {
     <section class="panel" id="rv-feedback"><h3>Retours des parties prenantes</h3>${rvFbHTML(m)}</section>
     <section class="panel" id="rv-rel"><h3>Releases</h3>${rvRelHTML()}</section>
   </div>
-  <section class="panel" id="rv-learn"><h3>Qu’avons-nous appris ? Quelle décision ?</h3>${rvLearnHTML(m)}</section>`;
+  <section class="panel" id="rv-learn"><h3>Qu’avons-nous appris ? Quelle décision ?</h3>${rvLearnHTML(m)}</section>
+  ${kbOldReviewsHTML()}`;
 }
 
 /* ---- Accueil : période en cours, prêt à tirer ---- */
@@ -301,16 +364,27 @@ function kbSettingsHTML() {
       <div><label class="f" for="kb-start">Premier jour d’une période (un lundi)</label><input type="date" class="f-input" id="kb-start" data-kb="start" value="${esc(k.start || KB_ANCHOR)}"></div>
       <div><label class="f" for="kb-wip">Limite de travail en cours (0 : aucune)</label><input type="number" min="0" max="999" class="f-input" id="kb-wip" data-kb="wip" value="${esc(k.wip)}"></div>
     </div>
-    <p class="muted">Période en cours : ${esc(kbCur().name)}. Changer la durée ou le premier jour renomme les périodes : les revues déjà notées restent, sous leur ancien nom.</p>
+    <p class="muted">Période en cours : ${esc(kbCur().name)}. Changer la durée ou le premier jour redécoupe les périodes : chaque revue déjà notée est rattachée à la nouvelle période qui contient son premier jour ; celles qui ne trouvent pas de place restent consultables dans la revue de période (« Revues d’anciennes périodes »).</p>
   </section>`;
 }
-function kbSet(k, value) {
+async function kbSet(k, value) {
   const o = Object.assign({}, KB());
   if (k === 'start') {
-    if (isDate(value) && ((d2n(value) + 3) % 7 + 7) % 7 !== 0) { toast('Choisissez un lundi', 'err'); render(); return; }
+    if (isDate(value) && !kbIsMonday(value)) { toast('Choisissez un lundi', 'err'); render(); return; }
+    if (isDate(value) && value > todayS()) { toast('Choisissez un lundi qui n’est pas dans le futur : il faut toujours une période en cours', 'err'); render(); return; }
     o.start = value === KB_ANCHOR ? '' : value;
   } else o[k] = value;
-  S.settings.kanban = kbClean(o); save(); render();
+  const next = kbClean(o);
+  if (next.weeks !== KB().weeks || next.start !== KB().start) {   // nouvelles périodes : rattacher les revues déjà notées
+    const plan = kbRelinkPlan(next);
+    if (plan.moved || plan.orphans) {
+      const msg = ['Changer les périodes ?', plan.moved ? `${plural(plan.moved, 'revue sera rattachée', 'revues seront rattachées')} à la nouvelle période qui contient son premier jour.` : '',
+        plan.orphans ? `${plural(plan.orphans, 'revue passera', 'revues passeront')} dans « Revues d’anciennes périodes » (lecture seule, rien n’est supprimé).` : ''].filter(Boolean).join('\n');
+      if (!await confirmBox(msg)) { render(); return; }
+    }
+    plan.names.forEach((name, r) => { r.sprint = name; });
+  }
+  S.settings.kanban = next; save(); render();
 }
 
 /* ---- Libellés des onglets selon le mode (menu « Sprint » ou « Flux ») ; le sprint planning n'existe pas en Kanban ---- */

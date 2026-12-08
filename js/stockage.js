@@ -185,7 +185,9 @@ function itwClean(v, bad = { n: 0 }) {
    (partial), non atteint (missed) ou '' ; feedback : retours des parties prenantes [{ id, text, kind, key }],
    kind : idea (idée pour le backlog), prio (priorité à revoir) ou note (remarque) ; key : ticket concerné ou '' ;
    carry : décisions sur les tickets non terminés [{ key, choice }] (choice : keep garder, split découper, back remettre au backlog ;
-   une par ticket, 200 au plus ; jamais envoyées à Jira : elles se retrouvent seulement au sprint planning) */
+   une par ticket, 200 au plus ; jamais envoyées à Jira : elles se retrouvent seulement au sprint planning) ;
+   from / to : premier et dernier jour d'une revue de période (équipe Kanban, kanban.js), absents pour une sprint review ;
+   migration : une revue sans dates dont le nom suit « Période du … au … AAAA » les reçoit d'après son nom (kbNameDates) */
 function scrumClean(v) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), str = (x, n) => typeof x === 'string' ? x.slice(0, n) : '';
   const keys = x => [...new Set((Array.isArray(x) ? x : []).filter(k => typeof k === 'string' && k))];
@@ -202,7 +204,8 @@ function scrumClean(v) {
         .map(f => ({ id: f.id, text: f.text.slice(0, 1000), kind: ['idea', 'prio', 'note'].includes(f.kind) ? f.kind : 'note', key: str(f.key, 40) })),
       carry: (() => { const seenK = new Set(); return (Array.isArray(r.carry) ? r.carry : []).filter(d => o(d) && typeof d.key === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/.test(d.key)
         && ['keep', 'split', 'back'].includes(d.choice) && !seenK.has(d.key) && seenK.add(d.key)).map(d => ({ key: d.key, choice: d.choice })).slice(0, 200); })(),
-      validatedAt: str(r.validatedAt, 40), reopenedAt: str(r.reopenedAt, 40) }));
+      validatedAt: str(r.validatedAt, 40), reopenedAt: str(r.reopenedAt, 40),
+      ...(() => { const d = isDate(r.from) && isDate(r.to) && r.from <= r.to ? { from: r.from, to: r.to } : kbNameDates(r.sprint); return d ? { from: d.from, to: d.to } : {}; })() }));
   return { plans, reviews };
 }
 /* Pilotage (onglet Pilotage) : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés).
