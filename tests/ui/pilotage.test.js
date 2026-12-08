@@ -133,6 +133,25 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
     return { base, sub: sub.value, subTxt: sub.sub, both: both.value };
   });
   ok('Débit : par défaut les Stories seulement ; types choisis : sous-tâches (celle sans sprint suit son parent), puis mélange', tp.base === '1 ticket / sprint' && tp.sub === '2 tickets / sprint' && /types comptés : Sous-tâche/.test(tp.subTxt) && tp.both === '3 tickets / sprint', JSON.stringify(tp));
+  // Sprint terminé sans ticket terminé (tout reporté au sprint suivant) : compté à 0, comme dans la vélocité de la prévision de release
+  const tz = await p.evaluate(() => {
+    const S4 = { name: 'S4', state: 'closed', start: '2026-04-01', end: '2026-04-14' }, S5 = { name: 'S5', state: 'active', start: '2026-04-15', end: '2026-04-28' };
+    S.issues['W-1'] = { key: 'W-1', type: 'Story', level: 0, subtask: false, cat: 'indeterminate', status: 'En cours', sp: 5, sprints: [S4, S5] };
+    S.issues['W-2'] = { key: 'W-2', type: 'Story', level: 0, subtask: false, cat: 'done', status: 'Terminé', sp: 3, resolved: '', sprints: [S4, S5] };
+    S.order.push('W-1', 'W-2'); invalidateModel();
+    const card = () => metCards('team', true).find(c => c.id === 'throughput'), r = card().res;
+    S.metrics.calc.throughput = { target: null, threshold: null, hidden: false, types: ['Sous-tâche'] }; invalidateModel(); const sub = card().res;
+    S.metrics.calc.throughput.types = []; S.settings.pilotage.minSmall = 5; invalidateModel(); const few = card().res;
+    S.settings.pilotage.minSmall = 4; invalidateModel(); const four = card().res;
+    S.settings.pilotage.minSmall = 3; invalidateModel();
+    const fc = fcHistory().map(x => x.name).join();
+    delete S.issues['W-1']; delete S.issues['W-2']; S.order = S.order.filter(k => !/^W-/.test(k)); invalidateModel();
+    return { v: r.value, s: r.series, sub: r.sub, subS: sub.series, few, four: !!four, fc };
+  });
+  ok('Débit : un sprint terminé sans ticket terminé compte 0, dans l’ordre des sprints', tz.v === '0,8 ticket / sprint' && JSON.stringify(tz.s) === '[1,1,1,0]' && /· 4 derniers sprints/.test(tz.sub), JSON.stringify(tz));
+  ok('Débit : les types choisis s’appliquent aussi au sprint à 0', JSON.stringify(tz.subS) === '[2,2,2,0]', JSON.stringify(tz.subS));
+  ok('Débit : le minimum porte sur les sprints terminés, y compris ceux à 0', tz.few === null && tz.four, JSON.stringify([tz.few, tz.four]));
+  ok('Débit : mêmes sprints que la vélocité de la prévision de release', tz.fc === 'S1,S2,S3,S4', tz.fc);
   await p.evaluate(() => { go('pilot'); }); await seg('team');
   await menuClick('#met-throughput', 'met-set');
   ok('Régler le débit : liste des types de ticket lus', (await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype))).join() === 'Epic,Feature,Sous-tâche,Story', await p.$$eval('#met-types-throughput [data-mtype]', l => l.map(x => x.dataset.mtype).join()));
