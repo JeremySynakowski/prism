@@ -83,26 +83,106 @@ function teamRenameModal(id) {
   ]);
   setTimeout(() => { const i = $('#team-ren-name', m); if (i) i.select(); }, 0);
 }
-// Données d'une équipe effacées de ce poste : état, documents, état en attente et version synchronisée connue
-async function teamPurge(id) {
-  const main = await DB.get('state', teamKey('main', id));
-  for (const d of (main && Array.isArray(main.docs) ? main.docs : [])) if (d && d.id) await DB.del('files', d.id);
+/* ------------------------------ Corbeille locale ------------------------------
+   Avant d'effacer une équipe de ce poste (suppression ici, ou propagée depuis un autre poste par la synchronisation), sa copie
+   complète sur ce poste est mise de côté 30 jours : clé IndexedDB « trash@<id> » du magasin « state »,
+   { id, name, deletedAt (ms), by (nom du poste qui a supprimé), main, jira, files: { id du document: Blob } }.
+   Restaurable depuis Réglages > Équipes ou depuis le message affiché après la suppression ; exportable comme une sauvegarde.
+   Jamais synchronisée, ni envoyée à Jira ou à l'IA. Purgée après TRASH_DAYS jours calendaires (au démarrage). */
+const TRASH_DAYS = 30, TRASH_MSG = 'opo-team-trash-msg';
+const trashKey = id => 'trash@' + id;
+async function trashList() {
+  const keys = (await DB.keys('state')).filter(k => typeof k === 'string' && k.startsWith('trash@'));
+  const out = [];
+  for (const k of keys) { const x = await DB.get('state', k); if (x && typeof x === 'object' && typeof x.id === 'string') out.push(x); }
+  return out.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+}
+// Copies de plus de 30 jours effacées (démarrage)
+async function trashPurgeOld() {
+  const min = Date.now() - TRASH_DAYS * 864e5;
+  for (const x of await trashList()) if (!(x.deletedAt > min)) await DB.del('state', trashKey(x.id));
+  TRASH.list = await trashList();
+}
+const TRASH = { list: [] };   // copies mises de côté, relues au démarrage et à chaque changement (affichage de Réglages)
+/* Données d'une équipe mises à la corbeille puis effacées de ce poste : état, documents, état en attente et version
+   synchronisée connue. info : { by, at, state } ; state : état en mémoire de l'équipe affichée (saisie pas encore enregistrée
+   comprise), sinon l'état est lu dans la base. */
+async function teamPurge(id, info = {}) {
+  const t = TEAMS.find(x => x.id === id) || {}, at = info.at || Date.now();
+  let main, jira;
+  if (info.state) { const { issues, order, ...user } = info.state; main = user; jira = { issues, order }; }
+  else {
+    [main, jira] = await Promise.all([DB.get('state', teamKey('main', id)), DB.get('state', teamKey('jira', id))]);
+    let pending = null; try { pending = JSON.parse(localStorage.getItem(teamKey(PENDING_KEY, id)) || 'null'); } catch {}
+    if (pending && pending.user && pending.at > ((main && main.savedAt) || 0)) main = Object.assign({}, main || {}, pending.user);
+  }
+  const docs = main && Array.isArray(main.docs) ? main.docs : [], files = {};
+  for (const d of docs) if (d && d.id) { const b = await DB.get('files', d.id); if (b) files[d.id] = b; }
+  if (main || jira) await DB.put('state', trashKey(id), { id, name: teamName(t), deletedAt: at, by: info.by || '', main: main || null, jira: jira || null, files });
+  for (const d of docs) if (d && d.id) await DB.del('files', d.id);
   await DB.del('state', teamKey('main', id)); await DB.del('state', teamKey('jira', id));
   try { localStorage.removeItem(teamKey(PENDING_KEY, id)); localStorage.removeItem(teamKey(PC_BASE, id)); } catch {}
+  TRASH.list = await trashList();
 }
-// Suppression d'une équipe (pas celle affichée), après confirmation, avec la sauvegarde proposée avant
+// Message « supprimée depuis le poste … » : propre au poste (localStorage), affiché jusqu'à « Masquer » ou la restauration
+function trashMsgs() { try { const v = JSON.parse(localStorage.getItem(TRASH_MSG) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.id === 'string') : []; } catch { return []; } }
+function trashMsgSet(l) { try { if (l.length) localStorage.setItem(TRASH_MSG, JSON.stringify(l.slice(-10))); else localStorage.removeItem(TRASH_MSG); } catch {} }
+function trashMsgAdd(x) { trashMsgSet(trashMsgs().filter(y => y.id !== x.id).concat([x])); }
+function trashMsgDrop(id) { trashMsgSet(trashMsgs().filter(y => y.id !== id)); trashPaint(); }
+const trashWhen = ms => new Date(ms).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+function trashPaint() {
+  const box = $('#app-alerts'); if (!box) return;
+  $$('[id^="trash-msg-"]', box).forEach(d => d.remove());
+  trashMsgs().filter(x => TRASH.list.some(y => y.id === x.id)).forEach(x => alertSet('trash-msg-' + x.id, `<span>L’équipe <b>${esc(x.name || 'Mon équipe')}</b> a été supprimée depuis ${x.by ? `le poste <b>${esc(x.by)}</b>` : 'un autre poste'} le ${esc(trashWhen(x.at))}. Une copie de ce poste est gardée ${TRASH_DAYS} jours.</span>
+    <span class="team-acts"><button class="btn small primary" data-act="trash-restore" data-team="${esc(x.id)}">Restaurer</button><button class="btn small" data-act="trash-export" data-team="${esc(x.id)}">Exporter</button><button class="btn small quiet" data-act="trash-hide" data-team="${esc(x.id)}">Masquer</button></span>`, 'warnbox', 'status'));
+}
+// Copie mise de côté exportée comme une sauvegarde ordinaire (documents compris)
+async function trashExport(id) {
+  const x = await DB.get('state', trashKey(id));
+  if (!x) return toast('Cette copie n’existe plus', 'err');
+  await backupDownload(Object.assign({ docs: [] }, x.main || {}, x.jira || {}), x.files, x.name || 'Mon équipe');
+  toast('Sauvegarde téléchargée', 'ok');
+}
+/* Restauration : l'équipe revient dans le registre (même identifiant, date plus récente que la suppression, donc recopiée sur
+   les autres postes), avec son état et ses documents ; sa version synchronisée est réécrite depuis ce poste. */
+async function trashRestore(id) {
+  const x = await DB.get('state', trashKey(id));
+  if (!x) return toast('Cette copie n’existe plus', 'err');
+  if (teamsLive().length >= TEAM_MAX) return toast(`${TEAM_MAX} équipes au plus : supprimez-en une avant de restaurer`, 'err');
+  let name = x.name || 'Mon équipe';
+  if (teamNameError(name, id)) name = teamNameIn(name.slice(0, TEAM_NAME_MAX - 12) + ' (restaurée)');
+  if (!await confirmBox(`Restaurer l’équipe « ${name} » avec ses données de ce poste du ${trashWhen(x.deletedAt)} ?` + (pcOn() ? '\nElle reviendra aussi sur vos autres postes.' : ''))) return;
+  const main = Object.assign({}, x.main || {}, { savedAt: Date.now() });
+  await DB.putMany('state', [[teamKey('main', id), main], [teamKey('jira', id), x.jira || { issues: {}, order: [] }]]);
+  for (const [k, b] of Object.entries(x.files || {})) await DB.put('files', k, b);
+  // Fichier de synchronisation resté dans le dossier : la version de ce poste l'emporte (écrite à la prochaine ouverture de l'équipe)
+  try { localStorage.removeItem(teamKey(PC_BASE, id)); } catch {}
+  if (pcOn()) { try { const m = await pcApi('/api/sync/meta' + (id ? `?team=${encodeURIComponent(id)}` : '')); if (m.data && m.data.ok && m.data.exists) pcWrite(teamKey(PC_BASE, id), { rev: m.data.rev, hash: '' }); } catch {} }
+  const now = Date.now(), t = TEAMS.find(y => y.id === id);
+  if (t) { t.at = Math.max(now, (t.deleted || 0) + 1, (t.at || 0) + 1); delete t.deleted; delete t.by; t.name = name; }
+  else TEAMS.push({ id, name, at: now });
+  TEAMS = teamsClean(TEAMS);
+  await teamsSave();
+  await DB.del('state', trashKey(id));
+  TRASH.list = await trashList(); trashMsgDrop(id);
+  pcSoon(); teamPaint(); render();
+  toast(`Équipe « ${name} » restaurée : ouvrez-la depuis la liste du bandeau`, 'ok');
+}
+
+// Suppression d'une équipe (pas celle affichée), après confirmation, avec la sauvegarde proposée avant ; copie mise à la corbeille
 function teamDeleteModal(id) {
   const t = teamById(id); if (!t) return;
   if (id === TEAM) return toast('Ouvrez une autre équipe avant de supprimer celle-ci', 'err');
   modal('Supprimer une équipe', `<p>Supprimer l’équipe <b>${esc(teamName(t))}</b> et toutes ses données (notes, roadmap, releases, fiches Discovery, entretiens, séances, liste « À faire », documents, réglages) ?</p>
-    <p>Jira n’est pas concerné. Cette action est définitive${pcOn() ? ' et s’applique aussi à vos autres postes' : ''} : exportez d’abord sa sauvegarde si vous voulez la garder.</p>`, [
+    <p>Jira n’est pas concerné. ${pcOn() ? 'La suppression s’applique aussi à vos autres postes : les documents importés sur ces postes y seront effacés. Chaque poste en garde une copie ' : 'Ce poste en garde une copie '}${TRASH_DAYS} jours, restaurable depuis Réglages > Équipes ; exportez sa sauvegarde pour la garder plus longtemps.</p>`, [
     { label: 'Annuler' },
     { label: 'Exporter sa sauvegarde', act: async () => { await exportBackup(id); return false; } },
     { label: 'Supprimer l’équipe', cls: 'danger', act: async () => {
-      await teamPurge(id);
-      t.deleted = t.at = Date.now();
+      const at = Date.now(), d = pcDevice().name, by = d === 'Ce poste' ? '' : d;
+      await teamPurge(id, { by, at });
+      t.deleted = t.at = at; t.by = by;
       await teamsSave(); pcSoon(); teamPaint(); render();
-      toast(`Équipe « ${teamName(t)} » supprimée`, 'ok');
+      toast(`Équipe « ${teamName(t)} » supprimée (restaurable ${TRASH_DAYS} jours depuis Réglages)`, 'ok');
     } },
   ]);
 }
@@ -118,5 +198,11 @@ function teamsPanelHTML() {
       <button class="btn small" data-act="team-ren" data-team="${esc(t.id)}" aria-label="Renommer l’équipe ${esc(teamName(t))}">Renommer</button>
       ${t.id === TEAM ? '' : `<button class="btn small danger" data-act="team-del" data-team="${esc(t.id)}" aria-label="Supprimer l’équipe ${esc(teamName(t))}">Supprimer…</button>`}</span></li>`).join('')}</ul>
     <div class="toolbar"><button class="btn" data-act="team-add">Ajouter une équipe</button></div>
+    ${TRASH.list.length ? `<h3>Équipes supprimées (restaurables)</h3>
+    <p class="muted">Copie de ce poste, gardée ${TRASH_DAYS} jours après la suppression, documents de ce poste compris.</p>
+    <ul class="team-list" id="team-trash">${TRASH.list.map(x => `<li class="team-row"><span class="team-n">${esc(x.name || 'Mon équipe')}</span>
+      <span class="muted">supprimée le ${esc(trashWhen(x.deletedAt))}${x.by ? ` depuis ${esc(x.by)}` : ''}</span>
+      <span class="team-acts"><button class="btn small" data-act="trash-restore" data-team="${esc(x.id)}" aria-label="Restaurer l’équipe ${esc(x.name || 'Mon équipe')}">Restaurer</button>
+      <button class="btn small" data-act="trash-export" data-team="${esc(x.id)}" aria-label="Exporter la copie de l’équipe ${esc(x.name || 'Mon équipe')}">Exporter</button></span></li>`).join('')}</ul>` : ''}
   </section>`;
 }

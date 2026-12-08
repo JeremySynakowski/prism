@@ -1568,6 +1568,15 @@ PLUSIEURS ÉQUIPES
 - « Renommer » change le nom d'une équipe. « Supprimer… » efface une
   autre équipe et toutes ses données (Jira n'est pas concerné), après
   confirmation ; la fenêtre propose d'exporter sa sauvegarde avant.
+  Avec la synchronisation entre postes, la suppression s'applique aussi
+  à vos autres postes, documents importés sur ces postes compris.
+- Filet de sécurité : avant d'effacer une équipe, chaque poste en garde
+  une copie (données et documents de ce poste, saisie pas encore
+  enregistrée comprise) pendant 30 jours. Réglages > Équipes > « Équipes
+  supprimées (restaurables) » : « Restaurer » la remet en place (et sur
+  vos autres postes), « Exporter » en fait une sauvegarde ordinaire.
+  Quand l'équipe a été supprimée depuis un autre poste, un message le
+  dit (nom du poste, date) avec ces mêmes boutons.
 - « Exporter une sauvegarde » et « Effacer toutes les données » ne
   concernent que l'équipe affichée ; « Restaurer une sauvegarde » la
   remplace.

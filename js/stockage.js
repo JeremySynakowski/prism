@@ -28,6 +28,7 @@ const DB = {
   put(store, k, v) { return this.tx(store, 'readwrite', st => st.put(v, k)); },
   putMany(store, entries) { return this.tx(store, 'readwrite', st => { entries.forEach(([k, v]) => st.put(v, k)); }); },
   del(store, k) { return this.tx(store, 'readwrite', st => st.delete(k)); },
+  keys(store) { return this.tx(store, 'readonly', st => st.getAllKeys()); },
   clear(store) { return this.tx(store, 'readwrite', st => st.clear()); },
 };
 
@@ -324,7 +325,8 @@ function homeCleanLayout(v) {
    Registre sous la clé IndexedDB « teams » : { teams: [{ id, name, at, deleted }] }. L'équipe d'origine a l'identifiant ''
    et garde les clés « main » / « jira » (aucune migration) ; une autre équipe range son état sous « main@<id> » / « jira@<id> ».
    at : date (ms) de la dernière modification de l'entrée (création, nom, suppression), qui départage deux postes ;
-   deleted : date de suppression (l'entrée reste, pour que la suppression gagne sur les autres postes).
+   deleted : date de suppression (l'entrée reste, pour que la suppression gagne sur les autres postes) ; by : nom du poste qui a
+   supprimé (affiché sur les autres postes, equipes.js : corbeille).
    Équipe affichée : propre au poste, localStorage « opo-team-cur » (jamais dans S). */
 const TEAM_CUR = 'opo-team-cur', TEAM_ID = /^[a-z0-9]{1,24}$/, TEAM_MAX = 20;
 let TEAM = '', TEAMS = [{ id: '', name: '', at: 0 }];
@@ -339,7 +341,8 @@ function teamsClean(v) {
     if (!t || typeof t !== 'object' || typeof t.id !== 'string' || (t.id && !TEAM_ID.test(t.id)) || seen.has(t.id) || out.length >= 200) return;
     seen.add(t.id);
     const at = Number.isFinite(t.at) ? t.at : 0, name = typeof t.name === 'string' ? t.name.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
-    out.push(Object.assign({ id: t.id, name, at }, Number.isFinite(t.deleted) && t.deleted > 0 ? { deleted: t.deleted } : {}));
+    const del = Number.isFinite(t.deleted) && t.deleted > 0, by = del && typeof t.by === 'string' ? t.by.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+    out.push(Object.assign({ id: t.id, name, at }, del ? { deleted: t.deleted } : {}, by ? { by } : {}));
   });
   if (!seen.has('')) out.unshift({ id: '', name: '', at: 0 });
   if (!out.some(t => !t.deleted)) delete out.find(t => t.id === '').deleted;   // jamais zéro équipe
@@ -490,7 +493,7 @@ const TAB_RO_OK = new Set(['tab-take', 'open', 'close-drawer', 'goto', 'changes'
   'doc-preview', 'doc-download', 'iv-goto', 'iv-step', 'iv-filter', 'iv-copyall', 'iv-csv', 'ivc-view', 'ivc-copy', 'disc-sel', 'disc-tab', 'disc-seg', 'disc-filter', 'disc-go', 'disc-guide',
   'disc-help-sec', 'disc-copy', 'disc-export', 'exp-open', 'itw-sel', 'itw-open', 'opp-plan-sel', 'opp-view', 'opp-show', 'opp-fold', 'ref-sel', 'ref-copy', 'ref-show', 'ref-show-off', 'ref-prev', 'ref-next',
   'fr-show', 'fr-fiche', 'fr-issue', 'fr-go', 'fr-bilan', 'fr-tree', 'met-seg', 'met-detail', 'met-dec-fold', 'td-more', 'sea-off', 'sea-prev', 'sea-next', 'sea-goto', 'sea-copy', 'sea-export', 'sea-print',
-  'pl-copy', 'rv-copy', 'su-unit', 'rv-unit', 'quit', 'about', 'status-pop', 'theme', 'backup', 'pc-status', 'team-go']);
+  'pl-copy', 'rv-copy', 'su-unit', 'rv-unit', 'quit', 'about', 'status-pop', 'theme', 'backup', 'pc-status', 'team-go', 'trash-export', 'trash-hide']);
 const tabActOk = act => !TAB.ro || TAB_RO_OK.has(act) || /-help$/.test(act);
 
 /* ---------------- Stockage persistant et dernière sauvegarde exportée ---------------- */
@@ -525,13 +528,19 @@ async function exportBackup(id = TEAM) {
     const [main, jira] = await Promise.all([DB.get('state', teamKey('main', id)), DB.get('state', teamKey('jira', id))]);
     st = Object.assign({ docs: [] }, main || {}, jira || {});
   }
-  const files = {};
-  for (const d of (Array.isArray(st.docs) ? st.docs : [])) { const b = await DB.get('files', d.id); if (b) files[d.id] = await blobToDataURL(b); }
-  const t = teamById(id), suffix = teamsLive().length > 1 ? '-' + (teamName(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'equipe') : '';
-  download(new Blob([JSON.stringify({ app: 'outil-po', version: 2, exported: new Date().toISOString(), ...(teamsLive().length > 1 ? { team: teamName(t) } : {}), state: st, files })], { type: 'application/json' }), `prism-sauvegarde${suffix}-${todayS()}.json`);
+  const blobs = {};
+  for (const d of (Array.isArray(st.docs) ? st.docs : [])) { const b = await DB.get('files', d.id); if (b) blobs[d.id] = b; }
+  await backupDownload(st, blobs, teamsLive().length > 1 ? teamName(teamById(id)) : '');
   try { localStorage.setItem(teamKey(BACKUP_AT, id), todayS()); } catch {}
   toast('Sauvegarde téléchargée', 'ok');
   if (id === TEAM && (tab === 'settings' || tab === 'home')) render();   // date affichée dans Réglages, rappel « À faire »
+}
+// Fichier de sauvegarde : état, contenu des documents (Blob par identifiant), nom de l'équipe ('' : une seule équipe, pas de nom)
+async function backupDownload(st, blobs, team) {
+  const files = {};
+  for (const [k, b] of Object.entries(blobs || {})) files[k] = await blobToDataURL(b);
+  const suffix = team ? '-' + (team.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'equipe') : '';
+  download(new Blob([JSON.stringify({ app: 'outil-po', version: 2, exported: new Date().toISOString(), ...(team ? { team } : {}), state: st, files })], { type: 'application/json' }), `prism-sauvegarde${suffix}-${todayS()}.json`);
 }
 // Fichiers des documents de l'équipe affichée effacés (restauration, effacement) ; avec une seule équipe, tout le magasin
 async function clearTeamFiles() {
