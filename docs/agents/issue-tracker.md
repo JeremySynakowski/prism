@@ -19,6 +19,24 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
 
+## Dans le cloud : équivalents `gh api`
+
+Dans les fils cloud, seul `gh api` (REST) passe : `gh issue`, `gh pr` et `gh repo` y sont refusés. Dans un clone, `gh api` remplace `{owner}/{repo}` par le dépôt. Ne pas compter sur `--paginate`, qui peut s'arrêter après la première page : paginer avec `per_page=100&page=N`.
+
+- **Vérifier le dépôt cible** : `gh api repos/{owner}/{repo} --jq .full_name`.
+- **Créer une issue** : `gh api repos/{owner}/{repo}/issues -f title="..." -f body="..." -f 'labels[]=ready-for-agent'` (corps long : `-F body=@fichier.md`).
+- **Lire une issue** : `gh api repos/{owner}/{repo}/issues/<n>`, et ses commentaires `gh api repos/{owner}/{repo}/issues/<n>/comments`.
+- **Lister les issues** : `gh api 'repos/{owner}/{repo}/issues?state=open&labels=ready-for-agent&per_page=100&page=1' --jq '.[] | select(.pull_request | not) | {number, title}'` (l'API mêle issues et PR).
+- **Commenter** : `gh api repos/{owner}/{repo}/issues/<n>/comments -f body="..."`.
+- **Ajouter / retirer un label** : `gh api repos/{owner}/{repo}/issues/<n>/labels -f 'labels[]=...'` / `gh api -X DELETE repos/{owner}/{repo}/issues/<n>/labels/<label>`. Créer un label absent : `gh api repos/{owner}/{repo}/labels -f name=ready-for-agent -f color=0E8A16 -f description="Prêt pour un agent"`.
+- **Assigner** : `gh api repos/{owner}/{repo}/issues/<n>/assignees -f 'assignees[]=<login>'`.
+- **Fermer** : commenter d'abord, puis `gh api -X PATCH repos/{owner}/{repo}/issues/<n> -f state=closed -f state_reason=completed`.
+- **Sous-issue** : `gh api repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<id-base-enfant>` ; lister : `gh api repos/{owner}/{repo}/issues/<parent>/sub_issues`. L'identifiant de base est `gh api repos/{owner}/{repo}/issues/<n> --jq .id` (ni le `#numéro`, ni `node_id`).
+- **Dépendance (bloqué par)** : `gh api repos/{owner}/{repo}/issues/<enfant>/dependencies/blocked_by -F issue_id=<id-base-bloquant>` ; lire : `gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by` ; bloquants ouverts : `gh api repos/{owner}/{repo}/issues/<n> --jq .issue_dependencies_summary.blocked_by`.
+- **Ouvrir une PR** : `gh api repos/{owner}/{repo}/pulls -f title="..." -f head=<branche> -f base=main -F body=@corps.md`. Lire : `gh api repos/{owner}/{repo}/pulls/<n>`, ses fichiers `.../pulls/<n>/files`, ses revues `.../pulls/<n>/reviews`, ses commentaires `.../issues/<n>/comments`. Modifier la description : `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@corps.md`.
+- **Lire les contrôles de CI d'une PR** : dernier commit `gh api repos/{owner}/{repo}/pulls/<n> --jq .head.sha`, puis `gh api 'repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100' --jq '.check_runs[] | {name, status, conclusion}'`. Les quatre jobs « Moteur et serveur (Windows PowerShell 5.1) », « Interface (Playwright) », « Zip prêt à l'emploi » et « Documentation » doivent exister, avec `status` à `completed` et `conclusion` à `success`.
+- **Fusionner une PR** : seulement après la confirmation explicite de l'utilisateur sur la carte du fil et une CI verte sur le dernier commit (règles de `CLAUDE.md`) : `gh api -X PUT repos/{owner}/{repo}/pulls/<n>/merge -f merge_method=squash -f sha=<sha>`. Ensuite, workflow « Version » sur `main` : `gh api 'repos/{owner}/{repo}/actions/workflows/version.yml/runs?branch=main&per_page=1' --jq '.workflow_runs[0] | {status, conclusion, head_sha}'`.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
