@@ -248,12 +248,54 @@ function dragScroll(box) {
 }
 
 /* ------------------------------- Modales ------------------------------- */
+/* Accessibilité : la fenêtre porte son titre comme nom (aria-labelledby), prend le focus à l'ouverture (premier champ,
+   sinon le bouton le moins engageant : « Annuler », « Fermer »), le garde (Tab et Maj+Tab bouclent), rend inerte tout ce
+   qui est dessous, et rend le focus au déclencheur à la fermeture (ou au contenu principal s'il a disparu). */
+let modalSeq = 0;
+const MODAL_UNDER = ['header.top', '#app-alerts', '#view', '#drawer-root'];
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+// Éléments focalisables visibles d'un conteneur, dans l'ordre du document
+function focusables(box) {
+  return $$(FOCUSABLE, box).filter(el => !el.closest('[inert], [hidden]') && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+}
+// Tab et Maj+Tab bouclent dans « box » (fenêtre modale, séance plein écran) : renvoie true si la touche a été prise en charge
+function trapTab(e, box) {
+  if (e.key !== 'Tab' || !box) return false;
+  const f = focusables(box); if (!f.length) { e.preventDefault(); return true; }
+  const i = f.indexOf(document.activeElement), first = f[0], last = f[f.length - 1];
+  if (i < 0) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return true; }
+  if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); first.focus(); return true; }
+  if (e.shiftKey && i === 0) { e.preventDefault(); last.focus(); return true; }
+  return false;
+}
+// Seule la fenêtre du dessus reste atteignable ; sans fenêtre, tout redevient actif
+function modalInert() {
+  const backs = $$('#modal-root .modal-back'), top = backs[backs.length - 1];
+  MODAL_UNDER.forEach(sel => { const el = $(sel); if (el) el.inert = !!top; });
+  backs.forEach(b => { b.inert = b !== top; });
+}
+function modalFocusFirst(root) {
+  const field = focusables($('.body', root)).find(el => el.matches('input, select, textarea, [contenteditable="true"]'));
+  const btns = $$('footer button', root);
+  const el = field || btns.find(b => !/\b(primary|danger)\b/.test(b.className)) || btns[0] || focusables(root)[0];
+  if (el) el.focus();
+}
+function modalRestore(prev) {
+  const view = $('#view');
+  const back = () => { if (!view) return; if (!view.hasAttribute('tabindex')) view.tabIndex = -1; view.focus({ preventScroll: true }); };
+  if (prev && prev.isConnected && !prev.closest('[inert]')) prev.focus({ preventScroll: true });
+  else if (!$('#modal-root .modal-back')) back();
+  // Le déclencheur peut être redessiné juste après la fermeture (render) : le focus ne reste pas perdu sur la page
+  setTimeout(() => { if ((!document.activeElement || document.activeElement === document.body) && !$('#modal-root .modal-back')) back(); }, 0);
+}
 function modal(title, html, buttons = [{ label: 'Fermer' }], onClose) {
   const root = document.createElement('div');
+  const tid = 'modal-t-' + (++modalSeq);
+  const prev = document.activeElement && document.activeElement !== document.body ? document.activeElement : null;
   root.className = 'modal-back';
-  root.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><header>${esc(title)}</header><div class="body">${html}</div><footer></footer></div>`;
+  root.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="${tid}"><header id="${tid}">${esc(title)}</header><div class="body">${html}</div><footer></footer></div>`;
   let closed = false;
-  const close = () => { if (closed) return; closed = true; root.remove(); if (onClose) onClose(); };
+  const close = () => { if (closed) return; closed = true; root.remove(); modalInert(); modalRestore(prev); if (onClose) onClose(); };
   buttons.forEach(b => {
     const el = document.createElement('button');
     el.className = 'btn ' + (b.cls || ''); el.textContent = b.label;
@@ -261,16 +303,20 @@ function modal(title, html, buttons = [{ label: 'Fermer' }], onClose) {
     $('footer', root).appendChild(el);
   });
   root.addEventListener('mousedown', e => { if (e.target === root) close(); });
+  root.addEventListener('keydown', e => trapTab(e, $('.modal', root)));
   root._close = close;
   $('#modal-root').appendChild(root);
+  modalInert(); modalFocusFirst(root);
   return root;
 }
 function confirmBox(msg) {
+  // Réponse donnée à la fermeture, une fois la page redevenue active : l'appelant peut y poser le focus
   return new Promise(res => {
+    let yes = false;
     modal('Confirmation', `<p style="white-space:pre-wrap">${esc(msg)}</p>`, [
-      { label: 'Annuler', act: () => res(false) },
-      { label: 'Confirmer', cls: 'primary', act: () => res(true) },
-    ], () => res(false));
+      { label: 'Annuler' },
+      { label: 'Confirmer', cls: 'primary', act: () => { yes = true; } },
+    ], () => res(yes));
   });
 }
 

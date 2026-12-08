@@ -548,6 +548,8 @@ document.addEventListener('keydown', e => {
   if (REF.show && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return refStep(e.key === 'ArrowLeft' ? -1 : 1);
   // Séance de présentation (planning, review) : mêmes flèches, hors saisie
   if (SEA.kind && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.closest('input, textarea, select') && !$('#modal-root .modal-back')) return seaStep(e.key === 'ArrowLeft' ? -1 : 1);
+  // Séance plein écran (refinement, présentation) : Tab reste dans la séance, la page dessous est cachée
+  if (e.key === 'Tab' && !$('#modal-root .modal-back') && !$('#pal-back') && (SEA.kind || REF.show) && trapTab(e, $('#sea') || $('#ref-show'))) return;
   if (e.key !== 'Escape') return;
   if (!$('#status-pop').hidden) { statusPop(false); return $('#sync-info').focus(); }
   if ($('nav.tabs .tab-group.open, nav.tabs .tab-group:focus-within')) return closeMenus(true);
