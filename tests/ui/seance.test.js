@@ -23,6 +23,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const title = async () => txt('#sea-title');
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   const jiraCalls = async () => (await readLog()).filter(l => l.p.startsWith('/jira/') || l.p === '/api/jira/wsjf' || l.p === '/api/jira/sprint');
+  // Relecture du sprint avant une éventuelle écriture (#204) : GET des tickets concernés et du sprint cible, jamais une écriture
+  const reread = l => l.m === 'GET' && /^\/jira\/rest\/(api\/3\/search\/jql|agile\/1\.0\/sprint\/\d+\/issue)$/.test(l.p);
+  const otherCalls = async () => (await jiraCalls()).filter(l => !reread(l));
 
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
   await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
@@ -32,7 +35,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
   await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
-  const calls0 = (await jiraCalls()).length;
+  const calls0 = (await otherCalls()).length;
 
   /* ============================== Sprint planning ============================== */
   await tab('planning'); await p.waitForSelector('#planning');
@@ -107,7 +110,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('[data-act="sea-validate"]'); await confirm();
   await p.waitForSelector('#sea-validated');
   ok('Validée : plan figé, bandeau dans la clôture, plus de bouton « Valider »', await p.evaluate(() => plLocked(plOf('Sprint 13'))) && await p.locator('[data-act="sea-validate"]').count() === 0 && await p.locator('#sea').count() === 1);
-  ok('Aucune écriture Jira (sprint Jira déjà à jour)', (await jiraCalls()).length === calls0 && (await readLog()).filter(l => l.p === '/api/jira/sprint').length === 0);
+  ok('Aucune écriture Jira (sprint Jira déjà à jour, relu seulement)', (await otherCalls()).length === calls0 && (await readLog()).filter(l => l.p === '/api/jira/sprint').length === 0);
   await p.evaluate(() => go('wsjf')); await p.waitForTimeout(150);
   ok('Changement d’onglet : la présentation se ferme', await p.locator('#sea').count() === 0 && await p.evaluate(() => SEA.kind === ''));
 
@@ -205,7 +208,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.keyboard.press('Escape');
   ok('Fin : retour à la review', await p.locator('#sea').count() === 0 && await p.locator('#review').count() === 1);
 
-  ok('Aucune requête Jira de plus (lecture seule, aucune écriture)', (await jiraCalls()).length === calls0, `${calls0} → ${(await jiraCalls()).length}`);
+  ok('Aucune requête Jira de plus que la relecture du sprint (lecture seule, aucune écriture)', (await otherCalls()).length === calls0, `${calls0} → ${(await otherCalls()).length}`);
   ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);
