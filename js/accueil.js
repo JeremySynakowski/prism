@@ -204,8 +204,8 @@ function homeDiscovery() {
   if (!all.length) return homeCard('discovery', 'Discovery', '<p class="muted">Aucune fiche de cadrage pour l’instant.</p>', more);
   const counts = DISC_STATUS.map(([v, l]) => [l, by(v)]).filter(([, k]) => k).map(([l, k]) => `<span class="chip">${esc(l)} : ${k}</span>`).join(' ');
   const todo = [
-    ...all.filter(f => f.status === 'valid' && !f.jiraKey).map(f => [f, `validée, ticket ${lvl1Label()} à créer dans Jira`]),
-    ...all.filter(f => f.jiraKey && !discCutKey(f) && f.status !== 'drop').map(f => [f, 'à découper en User Stories']),
+    ...all.filter(f => f.status === 'valid' && !discKey(f)).map(f => [f, discKeyBad(f) ? 'validée, clé Jira à corriger' : `validée, ticket ${lvl1Label()} à créer dans Jira`]),
+    ...all.filter(f => discKey(f) && !discCutKey(f) && f.status !== 'drop').map(f => [f, 'à découper en User Stories']),
     ...all.filter(f => discCutKey(f) && !discDone(f) && f.status !== 'drop').map(f => [f, 'à compléter : ' + discMissing(f).join(', ')]),
   ];
   const list = todo.slice(0, 4).map(([f, w]) => `<li><button class="link" data-act="disc-open" data-id="${esc(f.id)}">${esc(f.title || 'Sans titre')}</button> <span class="muted">· ${esc(w)}</span></li>`).join('');
