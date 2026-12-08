@@ -77,3 +77,9 @@ Registre sous la clé `teams` (`TEAMS`, `teamsClean`, `teamsMerge` dans `stockag
 À partir de deux équipes, une liste du bandeau change d'équipe : l'état est enregistré, puis la page est rechargée sur l'autre équipe (`opo-team-cur`, propre au poste).
 Une nouvelle équipe reprend le site et l'adresse Jira de l'équipe affichée (le token reste dans le serveur, un seul site).
 Sauvegarde, restauration et effacement ne portent que sur l'équipe affichée ; « Supprimer… » (une autre équipe, après confirmation, sauvegarde proposée) efface ses données de ce poste.
+
+### Onglet Réglages (sommaire)
+
+Onglet **Réglages** (`reglages.js`) : sommaire en tête (`setAnchors()` le tire des `<section class="panel">` et de leur `<h2>`, une seule source : une nouvelle section y apparaît d’elle-même ; ids existants gardés, sinon `set-<titre>`), groupe « Équipes et données » (Équipes, Synchronisation entre postes, Données) en premier, puis « Réglages de travail » ; un lien fait défiler la section sous le bandeau (`scroll-margin-top` sur `--top-h`) et place le focus sur son titre (`tabindex="-1"`), le lien « Sommaire » (flèche vers le haut) de chaque section y ramène (action `set-go`, permise en lecture seule).
+Une seule équipe : lien « Équipes : ajouter une équipe » ; plusieurs : titre « Réglages de l’équipe … ».
+Contenu des réglages inchangé.
