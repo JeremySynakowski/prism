@@ -28,19 +28,20 @@ function metWeekly(pts) {
   pts.forEach(x => { const k = wk(x.day); (m.get(k) || m.set(k, []).get(k)).push(x.days); });
   return [...m.keys()].sort().slice(-12).map(k => percentile(m.get(k), 50));
 }
-// Sprints terminés, du plus récent au plus ancien : { name, tickets (terminés dans ce sprint), pts }
+// 6 derniers sprints terminés, du plus ancien au plus récent : { name, tickets (terminés dans ce sprint), pts } ;
+// tous les sprints terminés connus par les tickets lus, y compris ceux sans ticket terminé (0), comme la vélocité de la prévision (fcHistory)
 // Sprints d'un ticket ; une sous-tâche sans sprint lu suit celui de son parent
 const metSprintsOf = i => (i.sprints && i.sprints.length ? i.sprints : (i.subtask && S.issues[i.parent] && S.issues[i.parent].sprints) || []);
 // types : noms de types de ticket comptés ; vide : Stories, bugs et tâches (ni sous-tâches ni Epics)
 function metClosedSprints(types) {
-  const by = new Map(), pick = Array.isArray(types) && types.length ? i => types.includes(i.type) : i => !i.subtask && (i.level || 0) === 0;
+  const idx = sprintIndex(), pick = Array.isArray(types) && types.length ? i => types.includes(i.type) : i => !i.subtask && (i.level || 0) === 0;
+  const by = new Map([...idx.values()].filter(s => s.state === 'closed').map(s => [s.name, { name: s.name, tickets: 0, pts: 0 }]));
   Object.values(S.issues).forEach(i => {
     if (!pick(i) || i.cat !== 'done') return;
     const l = metSprintsOf(i), n = l.length ? l[l.length - 1].name : '', s = l.find(x => x.name === n);
     if (!s || s.state !== 'closed') return;
     const x = by.get(n) || { name: n, tickets: 0, pts: 0 }; x.tickets++; x.pts += num(i.sp) || 0; by.set(n, x);
   });
-  const idx = sprintIndex();
   return [...by.values()].sort((a, b) => ((idx.get(a.name) || {}).end || '').localeCompare((idx.get(b.name) || {}).end || '') || a.name.localeCompare(b.name, 'fr', { numeric: true })).slice(-6);
 }
 const metDelay = (key, label) => c => {
