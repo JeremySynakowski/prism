@@ -51,6 +51,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await tab('suivi'); await p.waitForSelector('#flux');
   ok('Période en cours, tuiles', (await txt('#flux')).includes('Période du') && await p.locator('#kb-tiles .tile').count() >= 3, await txt('#kb-tiles'));
   ok('Débit par semaine : graphique et tableau de 8 semaines', await p.locator('#kb-thru svg.kb-svg').count() === 1 && await p.locator('#kb-th-table tbody tr').count() === 8);
+  const recent = await p.evaluate(() => {   // espace récent : la fenêtre du débit commence au premier ticket, pas 8 semaines plus tôt
+    const first = Object.values(S.issues).flatMap(i => [i.created, i.resolved]).filter(isDate).sort()[0];
+    const t1 = kbThroughput(KB_THRU_WEEKS, addDays(first, 1)), t3 = kbThroughput(KB_THRU_WEEKS, addDays(first, 15)), full = kbThroughput();
+    return { w1: t1.weeks.length, avg1: t1.avg === t1.total, w3: t3.weeks.length, avg3: Math.abs(t3.avg - t3.total / 3) < 1e-9, full: full.weeks.length };
+  });
+  ok('Débit d’un espace récent : calculé sur les semaines réelles (1 au moins)', recent.w1 === 1 && recent.avg1 && recent.w3 === 3 && recent.avg3 && recent.full === 8, JSON.stringify(recent));
   ok('Flux cumulé dessiné', await p.locator('#kb-cfd svg.kb-svg').count() === 1);
   const age = await txt('#kb-age');
   ok('Tickets en cours : PAY-105 vieillit', age.includes('PAY-105') && await p.locator('#kb-age .kb-old').count() >= 1, age.slice(0, 300));
