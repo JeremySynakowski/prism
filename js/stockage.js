@@ -36,6 +36,7 @@ const DB = {
     S.order  : clés dans l'ordre du backlog Jira (rank)
     S.local  : vos données par clé Jira (WSJF, dates, tranche, objectif, dépendances, notes)
     S.sprintVel : points terminés par nom de sprint clos, lus dans les sprints Jira (sprintVelocities, jira.js), repris par fcHistory ; absent avant la 1re lecture
+    S.boardSprints : sprints à venir et en cours du board Scrum, { id, name, state, start, end, goal } (boardSprints, jira.js), fusionnés par sprintIndex ; absent avant la 1re lecture
     S.changes : changements constatés par la dernière synchro (S.lastJql : requête de cette synchro)
     S.slices : releases (tranches de la story map), dans l'ordre : { id, name, date, delivered } (date prévue saisie, sinon celle de la
                version Jira du même nom ; delivered : date de livraison saisie par le PO, release clôturée, vide si ouverte) ; Epic / Feature rattachée : S.local[clé].release = id (et .releaseAt = date du rattachement, pour le burnup) ; sa date prévue est sa « Date d'échéance » Jira (prevision.js)

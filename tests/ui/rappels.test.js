@@ -69,7 +69,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Boutons de navigation de l’Accueil : classe « go », flèche décorative dans un rond d’accent, libellé sans « → »', gb.length >= 3 && gb.every(b => b.svg && b.round && !b.t.includes('→') && b.t.length > 0), JSON.stringify(gb));
   ok('Aucun bouton de l’Accueil ne finit par une flèche en caractère', await p.$$eval('#view button', l => l.every(b => !/[→➔➜]\s*$/.test(b.textContent))));
   ok('Sous-ligne : tickets pas prêts', /^\d+ tickets? pas prêts?$/.test(x.sub) || /pas prêts?/.test(x.sub), x.sub);
-  await p.evaluate(() => Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => { if (s.name === 'Sprint 13') s.goal = ''; })));
+  await p.evaluate(() => { Object.values(S.issues).forEach(i => (i.sprints || []).forEach(s => { if (s.name === 'Sprint 13') s.goal = ''; })); (S.boardSprints || []).forEach(s => { if (s.name === 'Sprint 13') s.goal = ''; }); });
   await p.evaluate(() => render());
   ok('Sous-ligne : objectif non saisi quand ni Jira ni Prism n’en ont', (await one(PL)).sub.includes('objectif non saisi'), (await one(PL)).sub);
   ok('Rappel marqué d’une icône, hors de la liste des tâches saisies', await p.locator(`#home-todo [data-td-auto="${PL}"] svg`).count() >= 1
