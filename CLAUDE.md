@@ -13,7 +13,9 @@ Le détail de chaque module est dans `.claude/reference/` (non chargé automatiq
 | Sprint : planning, review, reliquat, séance de présentation (équivalents Kanban dans `architecture.md`) | `.claude/reference/sprint.md` |
 | Pilotage : indicateurs calculés et saisis, journal des décisions, flux, jours ouvrés | `.claude/reference/pilotage.md` |
 | Releases, prévision, découpage INVEST, découpages terminés | `.claude/reference/releases-invest.md` |
-| Lancement des tests, ports, inspection de l'interface | `.claude/reference/tests.md` |
+| Backlog : Préparation, Priorisation WSJF, Refinement, santé du backlog, changements Jira, recherche globale | `.claude/reference/backlog.md` |
+| Synchronisation entre postes (dossier partagé, conflits) | `.claude/reference/synchro.md` |
+| Lancement des tests, ports, inspection de l'interface, contrôle de la documentation | `.claude/reference/tests.md` |
 
 Un travail qui touche plusieurs parties lit chacun des fichiers concernés.
 
@@ -44,14 +46,14 @@ Un travail qui touche plusieurs parties lit chacun des fichiers concernés.
 - Tout en **français** : interface, messages, commentaires, commits. Typographie française dans l'interface (« », ’, espaces avant ; : ! ?).
 - Fichiers `.ps1` : **UTF-8 avec BOM** (sinon Windows PowerShell 5.1 abîme les accents), compatibles PowerShell 5.1. Attention dans `New-Object Type(a, b + c)` : la virgule prime sur `+`, calculer l'argument avant.
 - JavaScript sans dépendance, dans le style existant : fonctions courtes, gabarits HTML en template strings, `$`/`$$` pour le DOM, délégation d'événements via `data-act` et l'objet `ACT`.
-- Mettre à jour `README.md` et `Lisez-moi.txt` (mode d'emploi utilisateur) quand un comportement visible ou un fichier change.
+- Documentation : un comportement visible qui change met à jour `Lisez-moi.txt` (mode d'emploi utilisateur). Un changement technique met à jour le fichier de `.claude/reference/` concerné. `README.md` ne change que si une fonction majeure apparaît ou disparaît (une ligne), si le démarrage, la sécurité ou les fichiers de premier niveau changent ; jamais de détail d'implémentation (moins de 12 Ko, lignes de 300 caractères au plus, liens vérifiés : `tests/run-all.sh docs`). La sécurité, pour un lecteur non développeur, est dans `docs/securite.md`.
 
 ## Agents spécialisés
 - `.claude/agents/backlog-po.md` (gestion de backlog : tickets déjà dans Jira), `.claude/agents/discovery-po.md` (Discovery : avant Jira) et `.claude/agents/ui-ux-prism.md` (ergonomie, design et accessibilité de toute l'interface ; inspecte l'application par `tests/ui/inspecter.sh`). Deux temps : « proposition » (aucune modification), puis « réalisation » de l'évolution choisie par l'utilisateur.
 - En réalisation, chacun travaille sur sa branche (`backlog/…`, `discovery/…`, `ux/…`) partie d'`origin/main`, pousse cette branche et ouvre une pull request : **jamais de push ni de fusion sur `main`**, l'utilisateur valide et fusionne.
 
 ## Tests
-- Tout lancer : `tests/run-all.sh` (ou `serveur` / `ui`) ; lancement ciblé `tests/run-all.sh ui <suite>` ou `@discovery`, `tests/run-all.sh liste`. Une nouvelle suite s'ajoute à `UI_SUITES` de `run-all.sh`. Détail (exécution en parallèle, WSL, ports, `inspecter.sh`) : `.claude/reference/tests.md`.
+- Tout lancer : `tests/run-all.sh` (ou `serveur` / `ui` / `paquet` / `docs`) ; lancement ciblé `tests/run-all.sh ui <suite>` ou `@discovery`, `tests/run-all.sh liste`. Une nouvelle suite s'ajoute à `UI_SUITES` de `run-all.sh`. Détail (exécution en parallèle, WSL, ports, `inspecter.sh`) : `.claude/reference/tests.md`.
 - `tests/server/Template.Tests.ps1` : fonctions du moteur. `tests/server/E2E.Tests.ps1` : vrai serveur + faux Jira + fausse IA (Windows uniquement).
 - `tests/ui/*.test.js` : Playwright contre `tests/ui/mock-server.py`, faux serveur qui imite `serveur-prism.ps1` ; les tests lisent son journal des requêtes par la route de test `GET /__test/log` (pas de fichier : sur le disque Windows vu depuis WSL, un fichier lu pendant sa réécriture échoue ou bloque). **Toute route ou tout type de fichier ajouté au serveur doit aussi l'être dans le faux serveur.**
 - Ajouter un test pour chaque comportement nouveau. Lancer `tests/run-all.sh` avant de déclarer une tâche terminée.
