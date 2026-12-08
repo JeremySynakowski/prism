@@ -125,18 +125,18 @@ const TD_RULES = [
       sub: `Fin prévue le ${tdShort(x.h.end)}`, go: tdGo('exp-open', 'Trancher', { id: x.f.id, hid: x.h.id }) }) : null; } },
   // R11 : ticket de la fiche livré depuis 14 à 120 jours (date de clôture Jira), bilan des critères de succès pas fait ; coché quand chaque critère a son verdict
   { id: 'bilan', test: c => {
-    const l = S.discovery.filter(f => f && f.status !== 'drop' && f.jiraKey && discShipped(f) && discLines(f.success).length && tdIn(iss(f.jiraKey).resolved, c.t, TD_BILAN))
-      .map(f => ({ f, done: discRevDone(f) })).sort((a, b) => a.done - b.done || iss(a.f.jiraKey).resolved.localeCompare(iss(b.f.jiraKey).resolved))[0];
+    const l = S.discovery.filter(f => f && f.status !== 'drop' && discShipped(f) && discLines(f.success).length && tdIn(iss(discKey(f)).resolved, c.t, TD_BILAN))
+      .map(f => ({ f, done: discRevDone(f) })).sort((a, b) => a.done - b.done || iss(discKey(a.f)).resolved.localeCompare(iss(discKey(b.f)).resolved))[0];
     if (!l) return null;
     const f = l.f, n = discLines(f.success).length, j = discLines(f.success).filter(k => !discRevOf(f, k).verdict).length;
-    return tdRem('bilan', `${f.id}|${f.jiraKey}`, { text: `Bilan à faire pour la fiche « ${tdName(f)} » : ${f.jiraKey} est livré`, sub: `${j > 1 ? j + ' critères' : '1 critère'} sur ${n} à juger`,
+    return tdRem('bilan', `${f.id}|${discKey(f)}`, { text: `Bilan à faire pour la fiche « ${tdName(f)} » : ${discKey(f)} est livré`, sub: `${j > 1 ? j + ' critères' : '1 critère'} sur ${n} à juger`,
       done: l.done ? 'Bilan fait' : '', go: tdGo('td-disc', 'Mesurer', { id: f.id, part: 'review' }) }); } },
   // R12 : fiche validée depuis 7 à 45 jours (date de la décision) sans ticket Jira lié ; cochée quand la clé est saisie (aucune création dans Jira : le PO copie la fiche)
   { id: 'valid', test: c => {
     const l = S.discovery.filter(f => f && f.status === 'valid').map(f => ({ f, d: (discDecs(f).find(x => x.status === 'valid') || {}).date }))
-      .filter(x => tdIn(x.d, c.t, TD_VALID)).map(x => Object.assign(x, { done: !!x.f.jiraKey })).sort((a, b) => a.done - b.done || a.d.localeCompare(b.d))[0];
+      .filter(x => tdIn(x.d, c.t, TD_VALID)).map(x => Object.assign(x, { done: !!discKey(x.f) })).sort((a, b) => a.done - b.done || a.d.localeCompare(b.d))[0];
     return l ? tdRem('valid', `${l.f.id}|${l.d}`, { text: `Fiche « ${tdName(l.f)} » validée le ${tdShort(l.d)} : créer le ticket dans Jira, puis le lier`,
-      sub: 'Le bouton « Copier pour Jira » prépare la description', done: l.done ? `Ticket lié : ${l.f.jiraKey}` : '', go: tdGo('td-disc', 'Ouvrir', { id: l.f.id, part: 'delivery' }) }) : null; } },
+      sub: 'Le bouton « Copier pour Jira » prépare la description', done: l.done ? `Ticket lié : ${discKey(l.f)}` : '', go: tdGo('td-disc', 'Ouvrir', { id: l.f.id, part: 'delivery' }) }) : null; } },
   // R13 : Pilotage, décision du journal dont la date de réévaluation arrive ; cochée quand une nouvelle décision est notée sur la même mesure.
   // free : ne dépend pas du backlog lu (un indicateur saisi vit sans Jira). Clé d'occurrence = mesure + échéance.
   { id: 'met-review', free: true, test: c => {

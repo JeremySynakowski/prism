@@ -218,6 +218,7 @@ const ACT = {
   'disc-cut': () => discCut(),
   'disc-validate': () => discValidate(),
   'disc-open': a => discOpen(a.dataset.id),
+  'disc-rev-drop': a => discRevDrop(a.dataset.crit),
   'disc-export': () => discExport(),
   'disc-import': () => $('#file-disc').click(),
   'disc-hyp-add': () => discHypAdd(),

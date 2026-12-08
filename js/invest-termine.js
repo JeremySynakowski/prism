@@ -25,7 +25,7 @@ const ivLabelCell = (l, k) => `<td class="key">${esc(l.key)}</td><td>${esc(l.tit
 function ivLink(k) {
   const L = S.discovery || []; if (!L.length) return;
   const body = `<p>Ce découpage a été lancé sans clé Jira : Prism ne peut pas deviner à quelle fiche il appartient. Choisissez la fiche : son étape « Découper en User Stories » sera validée si le découpage est terminé.</p>
-    <label class="f" for="iv-link-pick">Fiche Discovery</label><select class="f-input" id="iv-link-pick"><option value="">Choisir une fiche…</option>${L.map(f => `<option value="${esc(f.id)}">${esc(f.title || 'Sans titre')}${f.jiraKey ? ' (' + esc(f.jiraKey) + ')' : ''}</option>`).join('')}</select>`;
+    <label class="f" for="iv-link-pick">Fiche Discovery</label><select class="f-input" id="iv-link-pick"><option value="">Choisir une fiche…</option>${L.map(f => `<option value="${esc(f.id)}">${esc(f.title || 'Sans titre')}${discKey(f) ? ' (' + esc(discKey(f)) + ')' : ''}</option>`).join('')}</select>`;
   modal('Rattacher à une fiche', body, [{ label: 'Annuler' }, { label: 'Rattacher', cls: 'primary', act: () => {
     const id = $('#iv-link-pick').value, f = L.find(x => x.id === id); if (!f) { toast('Choisissez une fiche', 'err'); return false; }
     S.invClosed.forEach(c => { if (c.featureKey === k) c.ficheId = f.id; });

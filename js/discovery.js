@@ -59,7 +59,7 @@ const DISC_FIELD_TIPS = {
 const DISC = { sel: null, cut: null, list: 'all', tab: 'test', hyp: null, ctx: false, prep: false, cards: true };   // ctx : « Cadrage du problème » ; prep : « Cadrage de la solution » ; cards : partie des cartes (Test Card, Learning Card), dépliée par défaut
 const discStatus = v => (DISC_STATUS.find(s => s[0] === v) || DISC_STATUS[0])[1];
 const discCur = () => S.discovery.find(f => f.id === DISC.sel) || S.discovery[0] || null;
-const discOf = k => S.discovery.filter(f => k && f.jiraKey === k);
+const discOf = k => S.discovery.filter(f => k && discKey(f) === k);
 const discLines = s => String(s || '').split(/\r?\n/).map(x => x.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
 
 // ideaId : idée de l'arbre d'opportunités à laquelle rattacher la fiche (depuis « + Test » de l'onglet Opportunités) ; la fiche s'ouvre alors
@@ -107,7 +107,14 @@ function discCopy() {
 }
 // Envoie le texte de la fiche au découpage INVEST ; retrouve le découpage déjà fait.
 // Avec une clé Jira sur la fiche, la saisie commence par cette clé (le ticket est alors lu dans Jira, son titre s'affiche) ; sans clé, c'est le titre de la fiche qui sert de titre.
-const discKey = f => { const k = String(f.jiraKey || '').trim().toUpperCase(); return /^[A-Z][A-Z0-9_]*-\d+$/.test(k) ? k : ''; };
+/* Clé Jira de la fiche : saisie normalisée (espaces retirés, majuscules) ; seule une clé de la forme d'une clé de ticket (PAY-12) est liée.
+   Une saisie invalide reste dans f.jiraKey pour être corrigée, mais rien ne s'en sert : frise, bilan, fil rouge, rappels lisent discKey(). */
+const DISC_KEY_RE = /^[A-Z][A-Z0-9_]*-\d+$/;
+const discKeyNorm = v => String(v == null ? '' : v).replace(/\s+/g, '').toUpperCase();
+const discKey = f => { const k = discKeyNorm(f && f.jiraKey); return DISC_KEY_RE.test(k) ? k : ''; };
+const discKeyBad = f => !!discKeyNorm(f && f.jiraKey) && !discKey(f);
+// Autres fiches non abandonnées liées au même ticket (signalé, jamais bloqué : un ticket peut nourrir deux hypothèses)
+const discDupes = f => { const k = discKey(f); return k ? S.discovery.filter(x => x && x !== f && x.status !== 'drop' && discKey(x) === k) : []; };
 const discHeads = f => [discKey(f) ? discKey(f) + ' · ' + discHead(f) : '', discHead(f)].filter(Boolean);   // débuts possibles du texte envoyé au découpage
 function discCut() {
   const f = discCur(); if (!f) return;
@@ -153,16 +160,15 @@ async function discDelete() {
 function discInput(el) {
   const f = discCur(), k = el.dataset.disc; if (!f || k === 'status') return;   // statut : à « change » (décision éventuelle)
   if (['when', 'want', 'so'].includes(k)) { f.job = f.job || {}; f.job[k] = el.value; const j = $('#disc-job'); if (j) j.textContent = discJob(f.job) || DISC_JOB_EMPTY; }
-  else f[k] = el.value;
+  else { if (k === 'success') discRevFollow(f, f.success, el.value); f[k] = el.value; }
   f.updated = Date.now(); saveSoon(); discCutPaint(f); discCtxPaint(f);
   if (k === 'title') { const t = $(`.disc-item[data-id="${CSS.escape(f.id)}"] .disc-t`); if (t) t.textContent = f.title || 'Sans titre'; }
 }
 function discChange(el) {
   const f = discCur(), k = el.dataset.disc; if (!f) return;
   if (k === 'jiraKey') {
-    f.jiraKey = el.value.trim().toUpperCase(); el.value = f.jiraKey; save(); discCtxPaint(f);
-    const j = $('#disc-jira'); if (j) j.innerHTML = discJiraHTML(f);
-    discRevPaint(f);
+    f.jiraKey = discKeyNorm(el.value); el.value = f.jiraKey; f.updated = Date.now(); save(); discCtxPaint(f);
+    discKeyPaint(f); discRevPaint(f);
     return;
   }
   if (k === 'success') { save(); discRevPaint(f); return; }   // critères de succès : le bilan suit
@@ -173,11 +179,19 @@ function discChange(el) {
   }
   save();
 }
+// Champ de la clé : invalide signalé à l'aide technique, message sous le champ (zone annoncée)
+function discKeyPaint(f) {
+  const j = $('#disc-jira'); if (j) j.innerHTML = discJiraHTML(f);
+  const el = $('#disc-jiraKey'); if (el) { if (discKeyBad(f)) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid'); }
+}
 function discJiraHTML(f) {
-  if (!f.jiraKey) return `<span class="muted">Créez le ticket ${esc(lvl1Label())} dans Jira (« Copier pour Jira »), puis saisissez sa clé : son détail affichera un lien vers cette fiche.</span>`;
-  const i = iss(f.jiraKey);
-  return i ? `<button class="link" data-act="open" data-key="${esc(i.key)}">${typeBadge(i)} ${esc(i.key)} · ${esc(i.summary)}</button> ${stBadge(i)}`
-    : `<span class="muted">${esc(f.jiraKey)} n’est pas dans le backlog synchronisé.</span>`;
+  const raw = discKeyNorm(f.jiraKey), k = discKey(f);
+  if (raw && !k) return `<span class="disc-key-err">${ico('warn')} « ${esc(raw)} » n’a pas la forme d’une clé Jira : projet en majuscules, tiret, numéro (ex. PAY-12). Elle n’est pas liée à la fiche tant qu’elle n’est pas corrigée.</span>`;
+  if (!raw) return `<span class="muted">Créez le ticket ${esc(lvl1Label())} dans Jira (« Copier pour Jira »), puis saisissez sa clé : son détail affichera un lien vers cette fiche.</span>`;
+  const i = iss(k), dup = discDupes(f);
+  const main = i ? `<button class="link" data-act="open" data-key="${esc(i.key)}">${typeBadge(i)} ${esc(i.key)} · ${esc(i.summary)}</button> ${stBadge(i)}`
+    : `<span class="muted">${esc(k)} n’est pas dans le backlog synchronisé : vérifiez la clé, ou synchronisez le backlog.</span>`;
+  return main + (!dup.length ? '' : `<p class="disc-key-dup">${ico('warn')} ${esc(k)} est déjà ${dup.length > 1 ? `liée à ${dup.length} autres fiches` : 'liée à une autre fiche'} : ${dup.map(x => `<button type="button" class="link" data-act="disc-open" data-id="${esc(x.id)}" title="Ouvrir cette fiche">« ${esc(x.title || 'Sans titre')} »</button>`).join(', ')}. Gardez-la si le même ticket répond aux deux hypothèses.</p>`);
 }
 
 /* ---- Export et import de fiches (fichier JSON à partager) ----
@@ -188,7 +202,7 @@ const discSlug = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/
 function discExport() {
   const f = discCur(); if (!f) return;
   const j = f.job || {};
-  const out = { ...Object.fromEntries(DISC_FIELDS.map(k => [k, f[k] || ''])), job: { when: j.when || '', want: j.want || '', so: j.so || '' }, status: f.status || 'explore', jiraKey: f.jiraKey || '',
+  const out = { ...Object.fromEntries(DISC_FIELDS.map(k => [k, f[k] || ''])), job: { when: j.when || '', want: j.want || '', so: j.so || '' }, status: f.status || 'explore', jiraKey: discKey(f),
     hypotheses: discHyps(f).map(h => ({ id: h.id, ...Object.fromEntries(DISC_HYP_TEXT.map(k => [k, h[k] || ''])), ...Object.fromEntries(DISC_HYP_DATES.map(k => [k, isDate(h[k]) ? h[k] : ''])), type: h.type, importance: h.importance, evidence: h.evidence, cost: discLevel(DISC_COST, h.cost), reliab: discLevel(DISC_RELIAB, h.reliab), verdict: h.verdict })),
     decisions: discDecs(f).map(d => ({ status: d.status, date: d.date || '', reason: d.reason || '', hyps: Array.isArray(d.hyps) ? d.hyps : [] })), review: discRev(f) };
   download(new Blob([JSON.stringify({ app: 'outil-po', type: 'fiche-cadrage', version: 1, exported: new Date().toISOString(), fiches: [out] }, null, 2)], { type: 'application/json' }),
@@ -199,7 +213,7 @@ const discStr = v => typeof v === 'string' || typeof v === 'number' ? String(v).
 const discObjs = v => (Array.isArray(v) ? v : []).filter(o => o && typeof o === 'object' && !Array.isArray(o)).slice(0, 100);
 const discOneOf = (list, v) => list.some(s => s[0] === v) ? v : list[0][0];   // valeur connue, sinon la première de la liste
 function discClean(x) {
-  const j = x.job && typeof x.job === 'object' ? x.job : {}, key = discStr(x.jiraKey).trim().toUpperCase();
+  const j = x.job && typeof x.job === 'object' ? x.job : {}, key = discKeyNorm(discStr(x.jiraKey));
   // Hypothèses : nouveaux identifiants ; les décisions gardent leurs liens vers les hypothèses du même fichier
   const ids = new Map();
   const hypotheses = discObjs(x.hypotheses).map(h => {
@@ -211,7 +225,7 @@ function discClean(x) {
     date: typeof d.date === 'string' && isDate(d.date) ? d.date : '', reason: discStr(d.reason),
     hyps: (Array.isArray(d.hyps) ? d.hyps : []).filter(h => typeof h === 'string' && ids.has(h)).map(h => ids.get(h)), at: Date.now() }));
   return { id: uid(), ...Object.fromEntries(DISC_FIELDS.map(k => [k, discStr(x[k])])), job: { when: discStr(j.when), want: discStr(j.want), so: discStr(j.so) },
-    hypotheses, decisions, review: discRev(x), status: DISC_STATUS.some(s => s[0] === x.status) ? x.status : 'explore', jiraKey: /^[A-Z][A-Z0-9_]*-\d+$/.test(key) ? key : '',
+    hypotheses, decisions, review: discRev(x), status: DISC_STATUS.some(s => s[0] === x.status) ? x.status : 'explore', jiraKey: DISC_KEY_RE.test(key) ? key : '',
     analysisKey: '', created: Date.now(), updated: Date.now() };
 }
 async function discImport(file) {
@@ -433,7 +447,7 @@ const discCutAttrs = f => ` title="${esc(discCanCut(f) ? DISC_CUT_TIP : DISC_CUT
 function discCutPaint(f) { $$('[data-act="disc-cut"]').forEach(b => { const ok = discCanCut(f); b.title = ok ? DISC_CUT_TIP : DISC_CUT_NO; if (ok) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true'); }); }
 /* ---- Contexte en deux blocs : « Cadrage du problème » (avant le test) et « Cadrage de la solution » (après la Learning Card, suivi de « Copier pour Jira ») ---- */
 const discFrame = f => [f.problem, f.persona, discJob(f.job || {}), f.outcome].filter(x => String(x || '').trim()).length;
-const discPrepFilled = f => [f.behaviors, f.solution, f.outOfScope, f.success, f.jiraKey].filter(x => String(x || '').trim()).length;
+const discPrepFilled = f => [f.behaviors, f.solution, f.outOfScope, f.success, discKey(f)].filter(x => String(x || '').trim()).length;
 const discFrameSum = f => { const n = discFrame(f), first = String(f.problem || '').trim().split(/\r?\n/)[0];
   return n ? `<b>${n} sur 4</b> rubriques${first ? ' · ' + esc(short(first, 90)) : ''}` : 'rien de saisi : le problème, pour qui, ce qu’il cherche à faire, le résultat visé'; };
 const discPrepSum = f => { const n = discPrepFilled(f), b = String(f.behaviors || '').trim();
@@ -636,7 +650,7 @@ const discCutDone = f => !!discClosedFor(f);
 // Test Cards réelles (non vides) : « Tester » est faite quand l'une a son verdict ; une fiche ancienne ou importée sans Test Card n'a rien à compléter de ce côté
 const discReal = f => discHyps(f).filter(h => !discHypBlank(h));
 const discTested = f => discReal(f).some(h => !discHypOpen(h));
-const discFacts = f => [discTested(f), f.status === 'valid', !!f.jiraKey, discCutDone(f)];
+const discFacts = f => [discTested(f), f.status === 'valid', !!discKey(f), discCutDone(f)];
 // Étape 1 effective : faite par un verdict, ou rien à compléter (aucune Test Card réelle) alors qu'une étape suivante est faite
 const discFact0 = f => { const x = discFacts(f); return x[0] || (x.slice(1).some(Boolean) && !discReal(f).length); };
 // Étape la plus avancée réellement faite (1 à 4), 0 sans fiche
@@ -647,7 +661,7 @@ function discStep(f) {
   return k < 0 ? 1 : k + 1;
 }
 // Ce qui manque à une fiche découpée pour terminer sa Discovery (critère strict : Validée, clé Jira, découpage)
-const discMissing = f => [f.status !== 'valid' && 'statut « Validée »', !f.jiraKey && 'clé Jira du ticket ' + lvl1Label(), !discCutDone(f) && 'découpage à terminer'].filter(Boolean);
+const discMissing = f => [f.status !== 'valid' && 'statut « Validée »', !discKey(f) && (discKeyBad(f) ? 'clé Jira à corriger' : 'clé Jira du ticket ' + lvl1Label()), !discCutDone(f) && 'découpage à terminer'].filter(Boolean);
 const discDone = f => !!discCutKey(f) && !discMissing(f).length;
 // État de chaque étape : done (faite), todo (sautée ou inachevée alors qu'une suivante est faite : à compléter, non bloquant),
 // on (prochaine étape à faire), '' (à venir). Tester est faite dès qu'une Test Card a son verdict ; un test sans verdict reste « à compléter » si la suite est déjà engagée.
@@ -663,7 +677,7 @@ function discStepNote(f, i, st) {
   if (i === 0) return tested.length ? (hs.length > 1 ? `${tested.length} hypothèse${tested.length > 1 ? 's' : ''} tranchée${tested.length > 1 ? 's' : ''} sur ${hs.length}` : 'Verdict : ' + discLabel(DISC_VERDICTS, tested[0].verdict))
     : !hs.length ? 'Test Card à écrire' : discHypRunning(run) ? 'Test en cours' + when(run) : 'Test à lancer';
   if (i === 1) return f.status === 'valid' ? 'Fiche validée' : 'Statut : ' + discStatus(f.status);
-  if (i === 2) return f.jiraKey ? 'Ticket ' + f.jiraKey : 'Copier-coller, puis saisir la clé';
+  if (i === 2) return discKey(f) ? 'Ticket ' + discKey(f) : discKeyBad(f) ? 'Clé Jira à corriger' : 'Copier-coller, puis saisir la clé';
   return discCutDone(f) ? 'Découpage terminé et figé' : discCutKey(f) ? 'Découpage lancé, à terminer' : 'Pas encore découpée';
 }
 function discPathHTML(f) {
@@ -701,12 +715,14 @@ function discPhase(f) {
   return f.status === 'drop' || f.status === 'valid' || (hs.length && hs.every(h => !discHypOpen(h))) ? 'learned' : 'test';
 }
 // Une seule puce d'état par fiche ; la clé Jira et le nombre d'entretiens restent du texte discret
-const discChipsHTML = x => { const [c, l, t] = discState(x); return `<span class="disc-st ${esc(c)}" title="${esc(t)}">${esc(l)}</span>${x.jiraKey ? `<span class="muted disc-key">${esc(x.jiraKey)}</span>` : ''}${discItwChip(x)}`; };
+const discChipsHTML = x => { const [c, l, t] = discState(x); return `<span class="disc-st ${esc(c)}" title="${esc(t)}">${esc(l)}</span>${discKey(x) ? `<span class="muted disc-key">${esc(discKey(x))}</span>` : ''}${discItwChip(x)}`; };
 function discChipsPaint(f) { const ch = $(`.disc-item[data-id="${CSS.escape(f.id)}"] .chips`); if (ch) ch.innerHTML = discChipsHTML(f); }
 /* ---- 5. Mesurer : bilan après livraison ----
    Quand le ticket Jira lié à la fiche est terminé dans le backlog lu (lecture seule : rien n'est écrit dans Jira),
-   chaque critère de succès reçoit la valeur mesurée, un verdict et une date. Le bilan est rangé par texte de critère
-   (f.review = [{ crit, value, verdict, date }]) : un critère réécrit repart vide, un critère retiré garde sa mesure.
+   chaque critère de succès reçoit la valeur mesurée, un verdict et une date (f.review = [{ crit, value, verdict, date }]).
+   La mesure suit son critère : à chaque frappe dans les critères de succès (discRevFollow), un critère identique garde sa mesure,
+   et un critère retouché la reprend par sa position tant que le nombre de critères ne change pas. Une mesure dont le critère
+   a disparu reste affichée « Critère retiré » jusqu'à ce que le PO l'efface (discRevDrop) : jamais de perte silencieuse.
    Pas de bilan « à la main » sans ticket livré : la mesure n'a de sens qu'après la livraison. Un bilan déjà commencé
    reste affiché si le ticket n'est plus lu (ses mesures ne sont jamais cachées). */
 const DISC_REV = [['', '—'], ['met', 'Atteint'], ['partial', 'Partiel'], ['missed', 'Non atteint']];
@@ -720,9 +736,9 @@ function discRev(f) {
 }
 const discRevOf = (f, c) => discRev(f).find(r => r.crit === c) || { crit: c, value: '', verdict: '', date: '' };
 // Ticket lié terminé dans le backlog lu
-const discShipped = f => { const i = f && f.jiraKey && iss(f.jiraKey); return !!(i && i.cat === 'done'); };
+const discShipped = f => { const k = f && discKey(f), i = k && iss(k); return !!(i && i.cat === 'done'); };
 const discRevBegun = f => discRev(f).some(r => r.value.trim() || r.verdict);
-const discMeasure = f => !!(f && f.jiraKey) && (discShipped(f) || discRevBegun(f));
+const discMeasure = f => !!(f && discKey(f)) && (discShipped(f) || discRevBegun(f));
 // Bilan fait : au moins un critère, et chacun a son verdict
 const discRevDone = f => { const c = discLines(f && f.success); return c.length > 0 && c.every(x => discRevOf(f, x).verdict); };
 function discRevEntry(f, crit) {
@@ -730,6 +746,25 @@ function discRevEntry(f, crit) {
   let r = f.review.find(x => x.crit === crit);
   if (!r) { r = { crit, value: '', verdict: '', date: '' }; f.review.push(r); }
   return r;
+}
+// Les critères de succès changent (before → after) : chaque mesure suit son critère. Identique : rien à faire ; retouché à la même
+// position (même nombre de critères) : la mesure prend le nouveau texte ; disparu : la mesure saisie reste (orpheline), une entrée vide s'en va.
+function discRevFollow(f, before, after) {
+  const was = discLines(before), now = discLines(after);
+  if (!Array.isArray(f.review) || !f.review.length || was.join('\n') === now.join('\n')) return;
+  const rev = discRev(f), has = c => rev.some(r => r.crit === c);
+  if (was.length === now.length) was.forEach((c, i) => {
+    const n = now[i]; if (c === n || has(n) || now.includes(c)) return;
+    const r = rev.find(x => x.crit === c); if (r) r.crit = n;
+  });
+  f.review = rev.filter(r => now.includes(r.crit) || r.value.trim() || r.verdict);
+}
+// Mesures orphelines : critère retiré des critères de succès, valeur ou verdict saisis
+const discRevOrphans = f => { const c = discLines(f && f.success); return discRev(f).filter(r => !c.includes(r.crit) && (r.value.trim() || r.verdict)); };
+function discRevDrop(crit) {
+  const f = discCur(); if (!f || typeof crit !== 'string') return;
+  f.review = discRev(f).filter(r => r.crit !== crit); f.updated = Date.now(); save(); discRevPaint(f);
+  toast('Mesure effacée', 'ok');
 }
 // Valeur mesurée : enregistrée pendant la frappe ; verdict : date du jour proposée, frise et pastilles redessinées
 function discRevInput(el) {
@@ -761,10 +796,13 @@ function discRevSum(f, crits) {
 }
 function discRevHTML(f) {
   if (!discMeasure(f)) return '';
-  const i = iss(f.jiraKey), what = `${i ? i.type : lvl1Label()} ${f.jiraKey}`, crits = discLines(f.success);
+  const k = discKey(f), i = iss(k), what = `${i ? i.type : lvl1Label()} ${k}`, crits = discLines(f.success);
   const state = !i ? 'n’est pas dans le backlog lu' : i.cat === 'done' ? 'est terminé dans Jira' : 'n’est plus terminé dans Jira';
   const head = `<h4 class="disc-h4">${stepNo(5)} Mesurer : bilan après livraison</h4><p class="muted" style="margin:0 0 8px">Le ticket ${esc(what)} ${state}. Pour chaque critère de succès fixé pendant la Discovery, notez la valeur mesurée et votre verdict. Le bilan reste dans Prism : rien n’est écrit dans Jira.</p>`;
-  if (!crits.length) return `<div id="disc-bilan" data-anchor="review">${head}<p class="muted" style="margin:0">Aucun critère de succès sur cette fiche : ajoutez-en ci-dessus (un par ligne) pour faire le bilan.</p></div>`;
+  const orph = discRevOrphans(f), orphHTML = !orph.length ? '' : `<p class="muted disc-bil-orph-h">Mesures dont le critère a été retiré des critères de succès : gardées tant que vous ne les effacez pas.</p>`
+    + orph.map(r => `<div class="disc-bil disc-bil-orph v-${esc(r.verdict || 'none')}"><span class="disc-bil-c"><b>Critère retiré</b> · ${esc(r.crit)}</span><span>${esc(r.value.trim() || '—')}</span><span>${esc(discLabel(DISC_REV, r.verdict))}</span>
+      <span>${r.date ? esc(frDate(r.date)) + ' ' : ''}<button type="button" class="btn small" data-act="disc-rev-drop" data-crit="${esc(r.crit)}" title="Effacer la mesure de ce critère retiré">Effacer</button></span></div>`).join('');
+  if (!crits.length) return `<div id="disc-bilan" data-anchor="review">${head}<p class="muted" style="margin:0">Aucun critère de succès sur cette fiche : ajoutez-en ci-dessus (un par ligne) pour faire le bilan.</p>${orphHTML}</div>`;
   const rows = crits.map((c, n) => {
     const r = discRevOf(f, c), a = `data-crit="${esc(c)}"`;
     return `<div class="disc-bil v-${esc(r.verdict || 'none')}"><span class="disc-bil-c">${esc(c)}</span>
@@ -773,7 +811,7 @@ function discRevHTML(f) {
       <input type="date" class="f-input" data-bil="date" ${a} value="${esc(r.date)}" aria-label="Date de la mesure, critère ${n + 1}"></div>`;
   }).join('');
   return `<div id="disc-bilan" data-anchor="review">${head}<div class="disc-bil-h"><span>Critère de succès</span><span>Valeur mesurée</span><span>Verdict</span><span>Date</span></div>${rows}
-    <p class="${discRevDone(f) ? 'disc-end ok' : 'muted'}" id="disc-bilan-sum" style="margin:6px 0 0">${esc(discRevSum(f, crits))}</p></div>`;
+    <p class="${discRevDone(f) ? 'disc-end ok' : 'muted'}" id="disc-bilan-sum" style="margin:6px 0 0">${esc(discRevSum(f, crits))}</p>${orphHTML}</div>`;
 }
 // Nombre d'entretiens rattachés à la fiche (onglet Entretiens)
 const discItwChip = x => { const n = itwOfFiche(x).length; return n ? `<span class="chip itw-n" title="Entretiens rattachés à cette fiche">${n} entretien${n > 1 ? 's' : ''}</span>` : ''; };
@@ -856,8 +894,8 @@ function viewDiscovery() {
         <div class="grid2"><div>${txt(...DISC_TEXT[4])}</div><div>${txt(...DISC_TEXT[5])}</div></div>
         <h4 class="disc-h4" id="disc-jira-block">Clé Jira</h4>
         <p class="muted" style="margin:0 0 8px">« Copier pour Jira » copie le titre et la description à coller dans un nouveau ticket ${esc(lvl1Label())} (Prism ne le crée pas) ; saisissez ensuite sa clé.</p>
-        <div class="grid2"><div><label class="f" for="disc-jiraKey"${tt('jiraKey')}>Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12"${tt('jiraKey')}></div>
-          <div id="disc-jira" style="align-self:end">${discJiraHTML(f)}</div></div>
+        <div class="grid2"><div><label class="f" for="disc-jiraKey"${tt('jiraKey')}>Clé Jira du ticket ${esc(lvl1Label())}</label><input type="text" class="f-input" id="disc-jiraKey" data-disc="jiraKey" value="${esc(f.jiraKey || '')}" placeholder="ex. PAY-12" aria-describedby="disc-jira"${discKeyBad(f) ? ' aria-invalid="true"' : ''}${tt('jiraKey')}></div>
+          <div id="disc-jira" style="align-self:end" aria-live="polite">${discJiraHTML(f)}</div></div>
       </details>${band}</section>`;
   return `
   ${head}
