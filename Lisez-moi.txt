@@ -233,8 +233,11 @@ Refinement),
 « Roadmap & releases » (Roadmap, Releases, Story map), « Sprint » (Sprint
 planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
 Réglages). Documents reste un onglet direct. Survolez un menu (ou cliquez
-dessus, ou tabulez jusqu'à lui puis Entrée) puis choisissez ; Échap le
-referme. Le menu affiche l'outil ouvert (« Sprint · Suivi », « Backlog · WSJF »).
+dessus, ou tabulez jusqu'à lui puis Entrée, Espace ou Flèche bas) puis
+choisissez ; au clavier, les flèches haut et bas parcourent le menu,
+Début et Fin vont à la première et à la dernière entrée, les flèches
+gauche et droite passent au menu voisin, Échap le referme. Le menu
+affiche l'outil ouvert (« Sprint · Suivi », « Backlog · WSJF »).
 Dans Sprint planning, Suivi du sprint et Sprint review, les tickets sont
 rangés en cascade : release, puis Epic / Feature, puis ses stories.
 Fenêtres (confirmations, aides, formulaires) : à l'ouverture, le curseur

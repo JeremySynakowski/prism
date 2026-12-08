@@ -15,7 +15,8 @@ function render() {
   invalidateModel();
   if (tab === 'planning' && isKanban()) tab = 'suivi';   // équipe Kanban : pas de sprint planning (kanban.js)
   vocPaint();
-  $$('nav.tabs button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  // Onglet affiché : couleur (classe on) et, pour les lecteurs d'écran, aria-current="page"
+  $$('nav.tabs button[data-tab]').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $$('nav.tabs .tab-group').forEach(g => {
     const cur = $(`[data-tab="${tab}"]`, g);
     g.classList.toggle('on', !!cur); $('.tab-group-btn', g).classList.toggle('on', !!cur);
@@ -519,9 +520,52 @@ function toggleMenu(g) {
   closeMenus(); g.classList.remove('shut'); g.classList.toggle('open', open);
   $('.tab-group-btn', g).setAttribute('aria-expanded', String(open));
 }
+// Survol : le menu reste ouvert un court instant après la sortie du curseur, le temps de rejoindre une entrée
+const TAB_LINGER_MS = 150;
 $$('nav.tabs .tab-group').forEach(g => {
-  g.addEventListener('mouseleave', () => g.classList.remove('shut'));
+  g.addEventListener('mouseleave', () => {
+    const shut = g.classList.contains('shut');   // refermé par un choix ou Échap : il ne réapparaît pas
+    g.classList.remove('shut');
+    if (shut || g.classList.contains('open')) return;
+    g.classList.add('linger'); clearTimeout(g._linger);
+    g._linger = setTimeout(() => g.classList.remove('linger'), TAB_LINGER_MS);
+  });
+  g.addEventListener('mouseenter', () => $$('nav.tabs .tab-group.linger').forEach(o => { if (o !== g) { clearTimeout(o._linger); o.classList.remove('linger'); } }));
   g.addEventListener('mouseover', e => { if (e.target.closest('.tab-group-btn')) g.classList.remove('shut'); });   // retour sur le titre du menu
+});
+/* Clavier du bandeau (rôles menu / menuitem) : sur un titre de menu, Entrée, Espace ou Flèche bas ouvrent le menu sur sa
+   première entrée (Flèche haut : la dernière) ; dans le menu, flèches haut / bas, Début et Fin parcourent, Échap ferme et
+   rend le focus au titre ; Flèche gauche / droite passent à l'élément voisin du bandeau (et ouvrent son menu depuis une entrée). */
+const navTop = () => $$('nav.tabs > button, nav.tabs > .tab-group > .tab-group-btn');
+const menuItems = g => $$('.tab-menu [role="menuitem"]', g).filter(b => !b.hidden);   // Kanban : le sprint planning est caché
+function openMenuAt(g, last = false) {
+  $$('nav.tabs .tab-group').forEach(o => { o.classList.remove('open', 'linger'); $('.tab-group-btn', o).setAttribute('aria-expanded', 'false'); });
+  g.classList.remove('shut'); g.classList.add('open'); $('.tab-group-btn', g).setAttribute('aria-expanded', 'true');
+  const it = menuItems(g); if (it.length) it[last ? it.length - 1 : 0].focus();
+}
+function shutMenu(g) {
+  g.classList.remove('open', 'linger'); g.classList.add('shut');
+  const b = $('.tab-group-btn', g); b.setAttribute('aria-expanded', 'false'); b.focus();
+}
+$('nav.tabs').addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const k = e.key, el = e.target, g = el.closest('.tab-group');
+  const title = el.classList.contains('tab-group-btn'), item = el.getAttribute('role') === 'menuitem';
+  const top = navTop(), at = el.closest('.tab-menu') ? top.indexOf($('.tab-group-btn', g)) : top.indexOf(el);
+  if ((k === 'ArrowLeft' || k === 'ArrowRight') && at >= 0) {
+    e.preventDefault();
+    const nx = top[(at + (k === 'ArrowRight' ? 1 : -1) + top.length) % top.length], ng = nx.closest('.tab-group');
+    if (item && ng) return openMenuAt(ng);
+    closeMenus(); if (ng) ng.classList.add('shut');
+    return nx.focus();
+  }
+  if (title && k === 'Escape') { e.preventDefault(); e.stopPropagation(); return shutMenu(g); }
+  if (title && (k === 'Enter' || k === ' ' || k === 'ArrowDown' || k === 'ArrowUp')) { e.preventDefault(); return openMenuAt(g, k === 'ArrowUp'); }
+  if (!item) return;
+  const it = menuItems(g), i = it.indexOf(el);
+  if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); return it[(i + (k === 'ArrowDown' ? 1 : -1) + it.length) % it.length].focus(); }
+  if (k === 'Home' || k === 'End') { e.preventDefault(); return it[k === 'Home' ? 0 : it.length - 1].focus(); }
+  if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); return shutMenu(g); }
 });
 // Accueil personnalisable : glisser-déposer des composants (accueil.js)
 document.addEventListener('pointerdown', homePtrDown);

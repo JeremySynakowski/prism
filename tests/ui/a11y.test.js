@@ -126,6 +126,62 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Notification : « × » d’au moins 24 × 24 px', x && x.width >= 24 && x.height >= 24, JSON.stringify(x));
   await p.evaluate(() => { $('#toast').innerHTML = ''; });
 
+  /* -------------------- Bandeau : onglet courant et menus au clavier (#205) -------------------- */
+  const focused = () => p.evaluate(() => { const a = document.activeElement; return a.dataset.tab || (a.classList.contains('tab-group-btn') ? 'titre:' + a.parentElement.dataset.group : a.tagName); });
+  const menuOpen = g => p.locator(`nav.tabs .tab-group[data-group="${g}"] .tab-menu`).isVisible();
+  const expanded = g => p.getAttribute(`nav.tabs .tab-group[data-group="${g}"] .tab-group-btn`, 'aria-expanded');
+  const current = () => p.$$eval('nav.tabs [aria-current]', l => l.map(x => `${x.dataset.tab}=${x.getAttribute('aria-current')}`).join(','));
+  await tab('home');
+  ok('Onglet courant : Accueil seul porte aria-current="page"', await current() === 'home=page', await current());
+  await p.focus('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn');
+  await p.keyboard.press('ArrowDown');
+  ok('Flèche bas sur « Discovery » : menu ouvert, focus sur la première entrée', await focused() === 'discovery' && await menuOpen('discovery') && await expanded('discovery') === 'true', await focused());
+  await p.keyboard.press('ArrowDown');
+  ok('Flèche bas : entrée suivante', await focused() === 'interviews', await focused());
+  await p.keyboard.press('End');
+  ok('Fin : dernière entrée', await focused() === 'experiences', await focused());
+  await p.keyboard.press('ArrowDown');
+  ok('Flèche bas sur la dernière : revient à la première', await focused() === 'discovery', await focused());
+  await p.keyboard.press('ArrowUp');
+  ok('Flèche haut sur la première : va à la dernière', await focused() === 'experiences', await focused());
+  await p.keyboard.press('Home');
+  ok('Début : première entrée', await focused() === 'discovery', await focused());
+  await p.keyboard.press('Escape');
+  ok('Échap : menu fermé, focus rendu au titre', await focused() === 'titre:discovery' && !(await menuOpen('discovery')) && await expanded('discovery') === 'false', await focused());
+  await p.keyboard.press('ArrowRight');
+  ok('Flèche droite sur un titre : titre du menu suivant', await focused() === 'titre:backlog', await focused());
+  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
+  ok('Flèche gauche : élément précédent du bandeau (Accueil)', await focused() === 'home', await focused());
+  await p.focus('nav.tabs .tab-group[data-group="backlog"] .tab-group-btn');
+  await p.keyboard.press('ArrowUp');
+  ok('Flèche haut sur un titre : ouvre sur la dernière entrée', await focused() === 'refinement', await focused());
+  await p.keyboard.press('ArrowRight');
+  ok('Flèche droite depuis une entrée : ouvre le menu suivant sur sa première entrée', await focused() === 'roadmap' && await menuOpen('roadmap') && !(await menuOpen('backlog')), await focused());
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter');
+  await p.mouse.move(5, 700);
+  ok('Entrée sur une entrée : l’onglet s’ouvre et porte seul aria-current', await p.evaluate(() => tab) === 'storymap' && await current() === 'storymap=page', await current());
+  const rname = await p.evaluate(() => { const b = $('nav.tabs [data-group="roadmap"] .tab-group-btn'); return b.textContent.replace(/\s+/g, ' ').trim(); });
+  ok('Titre du menu courant : annonce le groupe complet et le sous-onglet, à 1366 px', await p.getByRole('button', { name: /Roadmap & releases.*Story map/ }).count() === 1, rname);
+  await p.focus('nav.tabs .tab-group[data-group="sprint"] .tab-group-btn'); await p.keyboard.press(' ');
+  ok('Espace sur un titre : ouvre le menu sur sa première entrée', await focused() === 'planning', await focused());
+  await p.keyboard.press('Enter'); await p.mouse.move(5, 700);
+  ok('Sprint : le titre annonce « Sprint · Planning »', await p.getByRole('button', { name: /^Sprint · Planning/ }).count() === 1 && await current() === 'planning=page');
+  // Souris : le menu reste ouvert un instant quand le curseur sort, puis se ferme
+  await p.hover('nav.tabs .tab-group[data-group="discovery"] .tab-group-btn');
+  ok('Survol : le menu s’ouvre', await menuOpen('discovery'));
+  await p.mouse.move(5, 700);
+  const still = await menuOpen('discovery');
+  await p.waitForTimeout(400);
+  ok('Survol : le menu reste ouvert juste après la sortie du curseur, puis se ferme', still && !(await menuOpen('discovery')));
+  // Équipe Kanban : « Flux », sans sprint planning ; les flèches sautent l'entrée cachée
+  await p.evaluate(() => { S.jmode = { ...(S.jmode || {}), mode: 'kanban', from: 'board' }; tab = 'suivi'; render(); });
+  await p.focus('nav.tabs .tab-group[data-group="sprint"] .tab-group-btn'); await p.keyboard.press('ArrowDown');
+  const k1 = await focused(); await p.keyboard.press('ArrowDown'); const k2 = await focused(); await p.keyboard.press('ArrowDown'); const k3 = await focused();
+  ok('Kanban : les flèches parcourent Suivi et Revue, sans le planning caché', k1 === 'suivi' && k2 === 'review' && k3 === 'suivi', [k1, k2, k3].join(','));
+  await p.keyboard.press('Escape');
+  ok('Kanban : le titre annonce « Flux » et le sous-onglet courant', await p.getByRole('button', { name: /^Flux · / }).count() === 1 && await current() === 'suivi=page', await current());
+  await p.evaluate(() => { S.jmode = { ...(S.jmode || {}), mode: 'scrum' }; tab = 'home'; render(); });
+
   ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

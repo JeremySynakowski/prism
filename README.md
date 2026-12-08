@@ -145,6 +145,8 @@ Tout lancer depuis WSL (ou Linux pour l'interface seule) : `tests/run-all.sh`, o
 
 Accessibilité (`tests/ui/a11y.test.js`) : les fenêtres de `modal()` (`commun.js`) portent leur titre comme nom accessible, prennent le focus (premier champ, sinon « Annuler » ou « Fermer »), le gardent (Tab boucle, la page dessous est `inert`) et le rendent au déclencheur ; les séances plein écran (refinement, présentation) gardent aussi Tab. Chaque champ a un nom accessible : un `<label class="f">` sans `for` est relié automatiquement au champ qui le suit (`linkLabels()`, `commun.js`, par un observateur du DOM) ; un champ sans libellé visible porte un `aria-label`. Le test balaie tous les onglets et le tiroir.
 
+Bandeau (`app.js`) : l’onglet affiché porte `aria-current="page"` ; les menus (`role="menu"`) se parcourent aux flèches (haut / bas, Début / Fin, gauche / droite vers le menu voisin, Échap rend le focus au titre) ; au survol, un menu reste ouvert 150 ms après la sortie du curseur (classe `linger`).
+
 Trois agents Claude Code (`.claude/agents/`) aident à faire évoluer Prism : `backlog-po` (gestion de backlog), `discovery-po` (Discovery produit) et `ui-ux-prism` (ergonomie, design et accessibilité de l'interface, qu'il inspecte en photographiant chaque écran avec `tests/ui/inspecter.sh`). Ils proposent des évolutions, puis implémentent celle choisie sur une branche et ouvrent une pull request, sans jamais toucher à `main`.
 
 La CI GitHub (`.github/workflows/tests.yml`) lance ces suites à chaque push sur `main` et à chaque pull request : moteur et serveur sous Windows PowerShell 5.1, interface sous Ubuntu.

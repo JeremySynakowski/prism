@@ -97,10 +97,10 @@ nav.tabs button.on { background: var(--accent-soft); color: var(--accent); font-
 .tab-group-btn .cur { font-weight: 400; opacity: .8; }
 .tab-group-btn .cur:not(:empty)::before { content: ' · '; }
 /* Écran de portable : le plus long titre de menu (« Roadmap & releases · Story map ») pousserait l'état de Jira hors du bandeau ; ouvert, il se réduit à « Roadmap · Story map » */
-@media (max-width: 1440px) { .tab-group-btn.on .gn-x { display: none; } nav.tabs { gap: 2px; } nav.tabs > button, nav.tabs .tab-group-btn { padding-left: 6px; padding-right: 6px; } }
+@media (max-width: 1440px) { .tab-group-btn.on .gn-x { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }   /* caché à l'écran, mais lu : le nom accessible reste « Roadmap & releases » */ nav.tabs { gap: 2px; } nav.tabs > button, nav.tabs .tab-group-btn { padding-left: 6px; padding-right: 6px; } }
 .tab-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 30; min-width: 210px; flex-direction: column; gap: 2px;
   padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-pop); }
-.tab-group:hover .tab-menu, .tab-group:focus-within .tab-menu, .tab-group.open .tab-menu { display: flex; }
+.tab-group:hover .tab-menu, .tab-group:focus-within .tab-menu, .tab-group.open .tab-menu, .tab-group.linger .tab-menu { display: flex; }   /* linger : le curseur vient de sortir, le menu reste un instant (tabLinger, app.js) */
 .tab-group.shut .tab-menu { display: none; }
 nav.tabs .tab-menu button { text-align: left; width: 100%; }
 .top .spacer { flex: 1; }
