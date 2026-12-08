@@ -400,6 +400,11 @@ ACCUEIL
   sprint). Cliquez sur une clé pour ouvrir le ticket. Préparez le
   sprint dans Jira (ou depuis l'onglet Sprint planning), puis relisez
   le backlog : ce panneau n'écrit rien.
+  Un sprint à venir créé dans Jira, même encore vide, est lu sur le board
+  Scrum (lecture seule) : il apparaît au Sprint planning avec son objectif
+  et ses dates, et « Valider la séance » peut y placer les tickets.
+  Si le board n'est pas lisible (droits), seuls les sprints des tickets
+  sont connus.
 - Carte « Sprint en cours » (Accueil, à côté de « Prochain sprint », absente
   s'il n'y a pas de sprint en cours) : jour du sprint et jours restants,
   objectif, tickets et points terminés avec une barre, rythme, tickets à

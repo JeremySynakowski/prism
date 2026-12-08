@@ -73,6 +73,13 @@ function sprintIndex() {
     x.start = x.start || s.start || ''; x.end = x.end || s.end || ''; x.goal = x.goal || s.goal || ''; x.id = x.id || s.id || 0;
     m.set(s.name, x);
   }));
+  // Sprints du board lus à part (jira.js, boardSprints) : un sprint à venir encore vide y figure ; les tickets l'emportent sur l'état
+  (Array.isArray(S.boardSprints) && !isKanban() ? S.boardSprints : []).forEach(s => {
+    if (!s || !s.name) return;
+    const x = m.get(s.name) || { name: s.name, state: s.state, start: '', end: '', goal: '', id: 0 };
+    x.start = x.start || s.start || ''; x.end = x.end || s.end || ''; x.goal = x.goal || s.goal || ''; x.id = x.id || s.id || 0;
+    m.set(s.name, x);
+  });
   return m;
 }
 // Dernier sprint d'un ticket (celui où il est terminé, comme la vélocité de la prévision de release)
