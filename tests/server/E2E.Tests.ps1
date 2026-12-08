@@ -50,6 +50,18 @@ function CallRaw([string]$Path, [string]$Text, [string]$Expect = '') {
     $data = $null; try { $data = $text | ConvertFrom-Json } catch { $data = $text }
     return [pscustomobject]@{ Status = [int]$r.StatusCode; Data = $data; Text = $text }
 }
+# Requête brute (TCP) : l'adresse arrive au serveur exactement telle qu'écrite, sans normalisation du client HTTP
+function RawGet([string]$Target) {
+    $tcp = New-Object System.Net.Sockets.TcpClient('localhost', $srvPort)
+    try {
+        $stream = $tcp.GetStream()
+        $bytes = [Text.Encoding]::ASCII.GetBytes("GET $Target HTTP/1.1`r`nHost: localhost:$srvPort`r`nX-Outil-Key: $($script:Key)`r`nConnection: close`r`n`r`n")
+        $stream.Write($bytes, 0, $bytes.Length)
+        $line = (New-Object IO.StreamReader($stream)).ReadLine()
+        return [int]($line.Split(' ')[1])
+    } finally { $tcp.Close() }
+}
+function Get-JiraGets { $g = Invoke-RestMethod "$jiraBase/__gets"; return ,@($g | ForEach-Object { $_ }) }
 function Get-RequestText($N) {
     $req = [IO.File]::ReadAllText((Join-Path $requests "req-$N.json"), [Text.Encoding]::UTF8) | ConvertFrom-Json
     return @{ Body = $req; Text = (@($req.messages[0].content) | Where-Object { $_.type -eq 'text' }).text }
@@ -58,6 +70,12 @@ try {
     for ($i = 0; $i -lt 80; $i++) { try { $html = $http.GetStringAsync("$base/").GetAwaiter().GetResult(); break } catch { Start-Sleep -Milliseconds 250 } }
     $script:Key = [regex]::Match($html, "OUTIL_PO_KEY = '([0-9a-f]{32})'").Groups[1].Value
     Assert-True 'page servie avec une clé de session' ($script:Key.Length -eq 32 -and $html.Contains('Découpage INVEST'))
+    # Politique de sécurité du contenu : empreintes des scripts en ligne de la page servie (clé de session comprise)
+    $page = $http.GetAsync("$base/").GetAwaiter().GetResult()
+    $cspHeader = (@($page.Headers.GetValues('Content-Security-Policy')) -join '')
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $inline = @([regex]::Matches($html, '<script>([\s\S]*?)</script>') | ForEach-Object { "'sha256-" + [Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($_.Groups[1].Value))) + "'" })
+    Assert-True 'CSP : page servie avec la politique stricte et les empreintes de ses scripts en ligne' ($inline.Count -ge 2 -and @($inline | Where-Object { -not $cspHeader.Contains($_) }).Count -eq 0 -and $cspHeader -match "default-src 'self'" -and $cspHeader -match "frame-ancestors 'none'" -and $cspHeader -notmatch 'unsafe-eval' -and (@($page.Headers.GetValues('Referrer-Policy')) -join '') -eq 'no-referrer') $cspHeader
     Assert-True 'moteur et tests non exposés' ((Call GET '/moteur/Moteur.ps1' -NoKey).Status -eq 404 -and (Call GET '/moteur/PdfTextExtractor.cs' -NoKey).Status -eq 404 -and (Call GET '/tests/ui/po.test.js' -NoKey).Status -eq 404)
     $lib = $http.GetAsync("$base/lib/xlsx.full.min.js").GetAwaiter().GetResult()
     $etag = $lib.Headers.ETag
@@ -78,6 +96,26 @@ try {
     Assert-True 'sprint : déplacement refusé sans session (401)' ((Call POST '/api/jira/sprint' @{ sprintId = 13; add = @('PAY-11') }).Status -eq 401)
     $r = Call POST '/api/jira/login' @{ url = 'https://evil.example.com'; email = 'po@x.fr'; token = 'bon-token'; remember = $true }
     Assert-True 'adresse non Atlassian refusée' ($r.Status -eq 401 -and $r.Data.error -match 'atlassian')
+    # Connexion vérifiée dans le pool : le serveur répond pendant que Jira met 3 s à répondre
+    function Start-Login([string]$Email) {
+        $m = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, "$base/api/jira/login")
+        [void]$m.Headers.TryAddWithoutValidation('X-Outil-Key', $script:Key)
+        $m.Content = New-Object System.Net.Http.StringContent((@{ url = $jiraBase; email = $Email; token = 'bon-token'; remember = $false } | ConvertTo-Json -Compress), [Text.Encoding]::UTF8, 'application/json')
+        return $http.SendAsync($m)
+    }
+    $pending = Start-Login 'lent@x.fr'
+    Start-Sleep -Milliseconds 300
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $health = Call GET '/api/health'; $pageAgain = $http.GetAsync("$base/js/version.js").GetAwaiter().GetResult()
+    $watch.Stop()
+    Assert-True 'connexion Jira : le serveur reste disponible pendant la vérification' ($health.Data.ok -and [int]$pageAgain.StatusCode -eq 200 -and $watch.ElapsedMilliseconds -lt 1500 -and -not $pending.IsCompleted) "$($watch.ElapsedMilliseconds) ms"
+    $done = $pending.GetAwaiter().GetResult(); $doneText = $done.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+    Assert-True 'connexion Jira lente : session ouverte au retour' ([int]$done.StatusCode -eq 200 -and ($doneText | ConvertFrom-Json).ok -and (Call GET '/api/jira/session').Data.email -eq 'lent@x.fr') $doneText
+    $pending = Start-Login 'lent@x.fr'
+    Start-Sleep -Milliseconds 300
+    [void](Call POST '/api/jira/logout' @{ forget = $false })
+    $done = $pending.GetAwaiter().GetResult()
+    Assert-True 'connexion Jira : une déconnexion pendant la vérification l''emporte' ([int]$done.StatusCode -eq 409 -and -not (Call GET '/api/jira/session').Data.authenticated) "$([int]$done.StatusCode)"
     $r = Call POST '/api/jira/login' @{ url = $jiraBase; email = 'po@x.fr'; token = 'mauvais'; remember = $true }
     Assert-True 'mauvais token refusé' ($r.Status -eq 401 -and -not $r.Data.ok) "$($r.Text)"
     $r = Call POST '/api/jira/login' @{ url = $jiraBase; email = 'po@x.fr'; token = 'bon-token'; remember = $true }
@@ -96,6 +134,15 @@ try {
     $r = Call GET '/jira/rest/api/3/issue/PAY-10/changelog?startAt=0&maxResults=100'
     Assert-True 'relais GET : changelog d''un ticket' ($r.Status -eq 200 -and $r.Data.values[0].items[0].toString -eq 'En cours') ("-> $($r.Status) $($r.Text)")
     Assert-True 'relais : chemin hors API refusé' ((Call GET '/jira/secure/Dashboard.jspa').Status -eq 400)
+    # Adresse ambiguë (segments . et .., séparateurs encodés, barre oblique inverse) : refusée sans aucun appel à Jira
+    $g0 = (Get-JiraGets).Count
+    $ambiguous = @('/jira/rest/api/3/../2/myself', '/jira/rest/api/3/%2e%2e/2/myself', '/jira/rest/api/3/%2E%2E/%2E%2E/wiki/x', '/jira/rest/api/3/./myself',
+                   '/jira/rest/api/3/issue%2f..%2f..%2f2%2fmyself', '/jira/rest/api/3/issue\..\..\2\myself', '/jira/rest/api/3/%5c..%5cmyself', '/jira/rest/api/3/%252e%252e/2/myself')
+    $codes = $ambiguous | ForEach-Object { RawGet $_ }
+    Assert-True 'relais : adresse ambiguë refusée (400), aucun appel à Jira' (@($codes | Where-Object { $_ -ne 400 }).Count -eq 0 -and (Get-JiraGets).Count -eq $g0) "$codes / $((Get-JiraGets).Count - $g0) appel(s)"
+    $r = Call GET '/jira/rest/api/3/search/jql?jql=project%20%3D%20%22PAY%22%20AND%20summary~%22C%2B%2B%20%C3%A9t%C3%A9%22&maxResults=5'
+    $last = (Get-JiraGets)[-1]
+    Assert-True 'relais : JQL avec caractères spéciaux transmise à l''identique' ($r.Status -eq 200 -and $last.p -eq '/rest/api/3/search/jql' -and $last.jql -eq 'project = "PAY" AND summary~"C++ été"') "$($last | ConvertTo-Json -Compress)"
 
     # --- Écriture des notes WSJF : seule écriture autorisée vers Jira
     $r = Call POST '/api/jira/wsjf' @{ updates = @(@{ key = 'PAY-11'; fields = @{ customfield_10050 = 8; customfield_10060 = 4.3 } }, @{ key = 'PAY-12'; fields = @{ customfield_10050 = 5 } }) }
@@ -151,6 +198,10 @@ try {
     Assert-True 'analyse : Feature lue dans Jira' ($a.mode -eq 'jira' -and $a.title -eq 'Paiement en trois fois' -and $a.description -match 'trois fois sans frais') "mode=$($a.mode) jiraError=$($a.jiraError)"
     Assert-True 'analyse : pièce jointe Jira extraite' (@($a.attachments | Where-Object { $_.name -eq 'regles-jira.txt' -and $_.status -match 'extrait' }).Count -eq 1)
     Assert-True 'analyse : document importé extrait' (@($a.attachments | Where-Object { $_.name -eq 'regles.txt' -and $_.status -match 'extrait' }).Count -eq 1)
+    # Token Jira seulement vers le site Jira : pièce jointe hébergée ailleurs jamais lue, redirection suivie sans token
+    $gets = Get-JiraGets
+    Assert-True 'analyse : pièce jointe hors du site Jira non téléchargée, aucun appel' (@($a.attachments | Where-Object { $_.name -eq 'ailleurs.txt' -and $_.status -match 'hors du site Jira' }).Count -eq 1 -and @($gets | Where-Object { $_.p -eq '/attach/2' }).Count -eq 0) "$($a.attachments | ConvertTo-Json -Compress)"
+    Assert-True 'analyse : redirection de pièce jointe suivie sans token' (@($a.attachments | Where-Object { $_.name -eq 'redirigee.txt' -and $_.status -match 'extrait' }).Count -eq 1 -and @($gets | Where-Object { $_.p -eq '/attach/3' -and $_.auth }).Count -ge 1 -and @($gets | Where-Object { $_.p -eq '/attach/4' -and $_.auth }).Count -eq 0 -and @($gets | Where-Object { $_.p -eq '/attach/4' }).Count -ge 1) "$($gets | Where-Object { $_.p -like '/attach/*' } | ConvertTo-Json -Compress)"
     Assert-True 'analyse IA : 2 US au format du template' ($a.aiUsed -and @($a.stories).Count -eq 2) "aiError=$($a.aiError)"
     $r1 = Get-RequestText 2
     Assert-True 'contexte IA : Feature + pièce jointe + document' ($r1.Text -match 'Règle R7' -and $r1.Text -match 'Règle R12' -and $r1.Text -match 'trois fois sans frais')

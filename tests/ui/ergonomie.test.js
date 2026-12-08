@@ -270,6 +270,21 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const jb = (await p.textContent('#disc-job')).trim();
   ok('Discovery : sous « Job à accomplir » vide, une phrase d’aide et non un tiret isolé', jb.length > 10 && jb !== '—', jb);
 
+  // Politique de sécurité du contenu (#191) : même en-tête que le vrai serveur, aucune violation en parcourant chaque onglet
+  const csp = [];
+  p.on('console', m => { if (/Content Security Policy/i.test(m.text())) csp.push(m.text()); });
+  await p.evaluate(() => document.addEventListener('securitypolicyviolation', e => console.error('Content Security Policy : ' + e.violatedDirective + ' ' + e.blockedURI)));
+  const head = await (await ctx.request.get(URL0)).headers();
+  const pol = head['content-security-policy'] || '';
+  ok('CSP : page servie avec une politique stricte et sans référent', /script-src 'self'( 'sha256-[A-Za-z0-9+/=]+')+;/.test(pol) && !/unsafe-eval/.test(pol) && pol.includes("object-src 'none'") && pol.includes("frame-ancestors 'none'") && head['referrer-policy'] === 'no-referrer', pol);
+  for (const t of await p.$$eval('nav.tabs button[data-tab]', l => l.map(b => b.dataset.tab))) { await tab(t); await p.waitForTimeout(150); }
+  await p.locator('.tabs [data-act="theme"], [data-act="theme"]').first().click().catch(() => {});
+  ok('CSP : aucun onglet ne la viole (scripts, styles, images)', csp.length === 0, csp.join(' | '));
+  const injected = await p.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<img src="x" onerror="window.__pwned = 1">'; document.body.appendChild(d); const s = document.createElement('script'); s.textContent = 'window.__pwned = 2'; document.body.appendChild(s); return new Promise(r => setTimeout(() => { d.remove(); s.remove(); r(window.__pwned); }, 300)); });
+  ok('CSP : un script injecté (gestionnaire on…=, script en ligne) ne s’exécute pas', injected === undefined, String(injected));
+  csp.length = 0;
+  for (let i = errors.length - 1; i >= 0; i--) if (/Content Security Policy|Refused to (execute|load)/.test(errors[i])) errors.splice(i, 1);
+
   ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

@@ -30,6 +30,21 @@ function Send-Bytes {
     $res.OutputStream.Close()
 }
 
+function Get-ContentSecurityPolicy {
+    # Politique de sécurité du contenu de la page : seuls les fichiers servis par Prism et les scripts en ligne
+    # de la page telle qu'elle est servie (empreintes calculées ici, après l'injection de la clé de session)
+    # s'exécutent. Un script injecté par un contenu Jira, un document ou une réponse IA est refusé par le navigateur.
+    # connect-src data: : restauration d'une sauvegarde (fichiers joints en data:).
+    param([string] $Html)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $hashes = foreach ($match in [regex]::Matches($Html, '<script>([\s\S]*?)</script>')) {
+            " 'sha256-" + [Convert]::ToBase64String($sha.ComputeHash($Utf8NoBom.GetBytes($match.Groups[1].Value))) + "'"
+        }
+    } finally { $sha.Dispose() }
+    return "default-src 'self'; script-src 'self'" + (@($hashes) -join '') + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+}
+
 function Send-Text {
     param([System.Net.HttpListenerContext] $Context, [int] $Status, [string] $Text)
     Send-Bytes $Context $Status ([Text.Encoding]::UTF8.GetBytes($Text)) 'text/plain; charset=utf-8'

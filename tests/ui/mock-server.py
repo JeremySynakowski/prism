@@ -1,7 +1,7 @@
 # Faux serveur pour les tests d'interface : imite serveur-prism.ps1 (clé de session,
 # session Jira, relais en lecture seule, API du découpage INVEST) et un Jira Cloud
 # à 3 niveaux (Epic → Feature → Story). Usage : python3 mock-server.py <dossier outil> <port>
-import http.server, json, os, sys, base64, urllib.parse, re
+import http.server, json, os, sys, base64, urllib.parse, re, hashlib
 ROOT = sys.argv[1]; PORT = int(sys.argv[2]); KEY = 'k' * 32
 LOG = []
 T = {"Epic": 2, "Feature": 1, "Story": 0, "Bug": 0, "Sous-tâche": -1}
@@ -192,11 +192,19 @@ def sync_head(text):
     try: h = json.loads(text[:i] + '}')
     except ValueError: return None
     return h if re.match(r'^[A-Za-z0-9-]{1,64}$', str(h.get('rev', ''))) else None
+# Même politique de sécurité du contenu que serveur-prism.ps1 (Get-ContentSecurityPolicy) : empreinte de chaque
+# script en ligne de la page servie, pour que les tests d'interface détectent toute violation
+def csp(html):
+    hashes = ''.join(" 'sha256-%s'" % base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() for m in re.findall(r'<script>([\s\S]*?)</script>', html))
+    return ("default-src 'self'; script-src 'self'" + hashes + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data:; "
+            "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def send(self, code, body=b'', ctype='application/json'):
+    def send(self, code, body=b'', ctype='application/json', headers=None):
         if isinstance(body, (dict, list)): body = json.dumps(body, ensure_ascii=False).encode()
-        self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body))); self.end_headers(); self.wfile.write(body)
+        self.send_response(code); self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
+        for k, v in (headers or {}).items(): self.send_header(k, v)
+        self.end_headers(); self.wfile.write(body)
     def body(self):
         n = int(self.headers.get('Content-Length', 0) or 0)
         return json.loads(self.rfile.read(n).decode() or 'null') if n else None
@@ -218,6 +226,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if _fix:
                 clock = ('<script>(function(){var R=Date,o=%d;window.Date=class extends R{constructor(...a){a.length?super(...a):super(R.now()+o)}static now(){return R.now()+o}};})();</script>' % int(_off * 1000)).encode()
                 data = data.replace(b'<head>', b'<head>' + clock, 1)
+            return self.send(200, data, ct, {'Content-Security-Policy': csp(data.decode('utf-8')), 'Referrer-Policy': 'no-referrer'})
         elif f.endswith('.css'): ct = 'text/css; charset=utf-8'
         else: ct = 'application/javascript'
         self.send(200, data, ct)

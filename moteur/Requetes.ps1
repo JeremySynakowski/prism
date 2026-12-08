@@ -31,12 +31,13 @@ function Send-RequestError {
 function Invoke-JiraRelayRequest {
     # Relais en lecture seule vers Jira Cloud. Exécuté dans le pool : une lecture
     # lente du backlog ne bloque ni le service des fichiers, ni les autres appels.
-    param([System.Net.HttpListenerContext] $Context, $Session, [System.Net.Http.HttpClient] $Client)
+    # $Target : chemin et paramètres déjà vérifiés et reconstruits par Get-JiraRelayTarget (jamais l'adresse brute).
+    param([System.Net.HttpListenerContext] $Context, $Session, [System.Net.Http.HttpClient] $Client, [string] $Target)
 
-    $relPath = $Context.Request.RawUrl.Substring(5)   # retire le préfixe "/jira"
     try {
-        $target = $Session.url + $relPath
-        $msg = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $target)
+        if (-not $Target.StartsWith('/rest/')) { throw 'Chemin Jira non vérifié' }
+        $jiraUri = $Session.url + $Target
+        $msg = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Get, $jiraUri)
         $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Session.email + ':' + $Session.token))
         [void]$msg.Headers.TryAddWithoutValidation('Authorization', 'Basic ' + $basic)
         [void]$msg.Headers.TryAddWithoutValidation('Accept', 'application/json')
@@ -45,7 +46,7 @@ function Invoke-JiraRelayRequest {
         $ctype = 'application/json; charset=utf-8'
         if ($resp.Content.Headers.ContentType) { $ctype = $resp.Content.Headers.ContentType.ToString() }
         Send-Bytes $Context ([int]$resp.StatusCode) $bytes $ctype
-        Write-Host ("  Jira GET {0} -> {1}" -f $Context.Request.Url.AbsolutePath.Substring(5), [int]$resp.StatusCode)
+        Write-Host ("  Jira GET {0} -> {1}" -f $Target.Split('?')[0], [int]$resp.StatusCode)
     } catch {
         $inner = $_.Exception
         while ($inner.InnerException) { $inner = $inner.InnerException }
@@ -375,6 +376,9 @@ function Invoke-AnalyzeRequest {
                                 }
                             }
                         }
+                    } elseif (-not (Test-AttachmentUrl (Resolve-AttachmentUrl ([string] $attachment.content) $base) $base)) {
+                        # Le token Jira n'est jamais envoyé hors du site Jira de la session
+                        $status = 'non téléchargée : adresse hors du site Jira'
                     } else {
                         $status = 'téléchargement impossible'
                     }
@@ -784,21 +788,44 @@ function Invoke-RegenerateRequest {
     }
 }
 
+function Invoke-JiraLoginCheck {
+    # Connexion Jira, exécutée dans le pool : vérifie le compte auprès de Jira (jusqu'à 20 s) sans bloquer
+    # le serveur. Ne touche pas à l'état du serveur et ne répond pas : la boucle principale applique le
+    # résultat (session, token mémorisé) puis répond (Complete de Start-BackgroundRequest).
+    param([string] $Url, [string] $Email, [string] $Token)
+    try {
+        $me = Invoke-RestMethod -Uri "$Url/rest/api/3/myself" -Headers (Get-JiraHeaders $Email $Token) -Method Get -TimeoutSec 20
+        $display = if ($me.displayName) { [string]$me.displayName } else { [string]$Email.Split('@')[0] }
+        return [pscustomobject]@{ ok = $true; name = $display }
+    } catch {
+        $detail = $_.Exception.Message
+        if ($detail -match '401|Unauthorized|Non autoris') { $detail = 'Authentification refusée : vérifiez votre e-mail et votre token API.' }
+        return [pscustomobject]@{ ok = $false; error = $detail }
+    }
+}
+
 function Start-BackgroundRequest {
-    param([string] $Command, [hashtable] $Parameters)
+    # $Complete (facultatif) : exécuté dans la boucle principale du serveur quand le travail est fini,
+    # avec son résultat et $State ; seul moyen pour un travail du pool de modifier l'état du serveur.
+    param([string] $Command, [hashtable] $Parameters, [scriptblock] $Complete = $null, $State = $null)
 
     $worker = [PowerShell]::Create()
     $worker.RunspacePool = $script:RequestPool
     [void]$worker.AddCommand($Command).AddParameters($Parameters)
-    $script:BackgroundRequests.Add([pscustomobject]@{ Worker = $worker; Handle = $worker.BeginInvoke() })
+    $script:BackgroundRequests.Add([pscustomobject]@{ Worker = $worker; Handle = $worker.BeginInvoke(); Complete = $Complete; State = $State })
 }
 
 function Clear-BackgroundRequests {
     for ($i = $script:BackgroundRequests.Count - 1; $i -ge 0; $i--) {
         $item = $script:BackgroundRequests[$i]
         if (-not $item.Handle.IsCompleted) { continue }
-        try { [void]$item.Worker.EndInvoke($item.Handle) } catch {}
+        $output = $null
+        try { $output = $item.Worker.EndInvoke($item.Handle) } catch {}
         $item.Worker.Dispose()
         $script:BackgroundRequests.RemoveAt($i)
+        if ($item.Complete) {
+            try { & $item.Complete (@($output) | Select-Object -Last 1) $item.State }
+            catch { Write-Host ("  Erreur : " + $_.Exception.Message) -ForegroundColor Red }
+        }
     }
 }

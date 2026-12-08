@@ -25,6 +25,7 @@ Un travail qui touche plusieurs parties lit chacun des fichiers concernés.
 - **Le token Jira reste dans le serveur** (`$script:JiraSession`, chiffré DPAPI s'il est mémorisé) : jamais renvoyé au navigateur, jamais dans `S`, les sauvegardes ou le localStorage. La clé IA reste dans le localStorage (`opo-ai-key`), hors sauvegardes.
 - **Clé de session** : toute route `/api/` et `/jira/` exige l'en-tête `X-Outil-Key` (valeur injectée dans la page à la place de `__OUTIL_PO_KEY__`).
 - **Échapper tout texte inséré dans le HTML** avec `esc()` (contenu Jira, documents, réponses IA).
+- **Politique de sécurité du contenu** (`Get-ContentSecurityPolicy`, même en-tête dans `tests/ui/mock-server.py`) : ni gestionnaire `on…=` dans le HTML, ni `eval` / `new Function`, ni ressource externe ; les scripts en ligne de `prism.html` sont autorisés par empreinte calculée au service de la page. Une page ouverte en `blob:` hérite de la politique (voir `printDoc()`). Le relais construit l'adresse Jira depuis le chemin vérifié (`Get-JiraRelayTarget`) ; le token ne part que vers le site Jira de la session (`Test-AttachmentUrl`).
 - **Identifiants internes conservés** depuis l'ancien nom « Outil PO », ne pas les renommer : base IndexedDB et marque des sauvegardes `outil-po`, clés localStorage `opo-*`, dossier `%LOCALAPPDATA%\OutilPO`, en-tête `X-Outil-Key`, `__OUTIL_PO_KEY__`. Les changer fait perdre les données ou les tokens des utilisateurs.
 
 ## Architecture

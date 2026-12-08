@@ -38,6 +38,9 @@ $prefix = "http://localhost:$Port/"
 $key = [guid]::NewGuid().ToString('N')
 
 $script:JiraSession = $null
+# Numéro de la dernière connexion ou déconnexion demandée : le résultat d'une connexion vérifiée
+# dans le pool n'est appliqué que si aucune autre connexion ni déconnexion n'est arrivée entre-temps.
+$script:JiraLoginGeneration = 0
 $script:JiraCredentialPath = Join-Path $env:LOCALAPPDATA 'OutilPO\credentials.json'
 # Token mémorisé par l'ancien Jira INVEST Splitter : repris s'il existe.
 $LegacyCredentialPath = Join-Path $env:LOCALAPPDATA 'JiraInvestSplitter\credentials.json'
@@ -127,12 +130,15 @@ function Get-StaticFile([string]$File) {
     $stamp = [IO.File]::GetLastWriteTimeUtc($File).Ticks
     $entry = $StaticCache[$File]
     if (-not $entry -or $entry.Stamp -ne $stamp) {
+        $csp = ''
         if ([IO.Path]::GetExtension($File) -eq '.html') {
-            $bytes = [Text.Encoding]::UTF8.GetBytes([IO.File]::ReadAllText($File, [Text.Encoding]::UTF8).Replace('__OUTIL_PO_KEY__', $key))
+            $html = [IO.File]::ReadAllText($File, [Text.Encoding]::UTF8).Replace('__OUTIL_PO_KEY__', $key)
+            $bytes = [Text.Encoding]::UTF8.GetBytes($html)
+            $csp = Get-ContentSecurityPolicy $html
         } else {
             $bytes = [IO.File]::ReadAllBytes($File)
         }
-        $entry = [pscustomobject]@{ Stamp = $stamp; Bytes = $bytes; ETag = '"' + $stamp.ToString('x') + '"' }
+        $entry = [pscustomobject]@{ Stamp = $stamp; Bytes = $bytes; ETag = '"' + $stamp.ToString('x') + '"'; Csp = $csp }
         $StaticCache[$File] = $entry
     }
     return $entry
@@ -145,9 +151,41 @@ Write-Host "  Pour arrêter l'outil : fermez cette fenêtre."
 Write-Host ""
 if (-not $NoBrowser) { Start-Process $prefix }
 
+# Connexion Jira vérifiée dans le pool (Invoke-JiraLoginCheck) : appliquée ici, dans la boucle principale,
+# qui seule modifie la session et répond ; le token ne quitte jamais ce processus.
+$CompleteJiraLogin = {
+    param($Result, $State)
+    $ctx = $State.Context
+    try {
+        if ($State.Generation -ne $script:JiraLoginGeneration) {
+            Send-Json $ctx ([ordered]@{ ok = $false; error = 'Connexion interrompue par une autre connexion ou une déconnexion : réessayez.' }) 409
+            return
+        }
+        if (-not $Result -or -not $Result.ok) {
+            $script:JiraSession = $null
+            $detail = if ($Result -and $Result.error) { [string]$Result.error } else { 'Vérification de la connexion impossible.' }
+            Send-Json $ctx ([ordered]@{ ok = $false; error = $detail }) 401
+            return
+        }
+        if ($State.Remember) { Save-SavedJiraCredentials -Url $State.Url -Email $State.Email -Token $State.Token }
+        else { Remove-StoredJiraCredentials }
+        $script:JiraSession = [pscustomobject]@{ url = $State.Url; email = $State.Email; token = $State.Token; name = $Result.name }
+        Send-Json $ctx ([ordered]@{ ok = $true; name = $Result.name; url = $State.Url; email = $State.Email; remembered = $State.Remember })
+        Write-Host "  Connecté à Jira : $($Result.name)"
+    } catch {
+        $script:JiraSession = $null
+        try { Send-Json $ctx ([ordered]@{ ok = $false; error = $_.Exception.Message }) 401 } catch { }
+    }
+}
+
 while ($listener.IsListening) {
     try {
-        $ctx  = $listener.GetContext()
+        # Attente de la requête suivante par petites tranches : les travaux du pool terminés entre-temps
+        # (connexion Jira notamment) sont appliqués sans attendre une nouvelle requête.
+        $ctx = $null
+        $nextContext = $listener.GetContextAsync()
+        while (-not $nextContext.Wait(100)) { Clear-BackgroundRequests }
+        $ctx  = $nextContext.Result
         Clear-BackgroundRequests
         $req  = $ctx.Request
         $path = $req.Url.AbsolutePath
@@ -163,9 +201,11 @@ while ($listener.IsListening) {
         # ---------- Relais Jira en lecture seule : /jira/rest/... ----------
         if ($path.StartsWith('/jira/')) {
             if ($req.HttpMethod -ne 'GET') { Send-Text $ctx 405 'Lecture seule : l outil ne modifie jamais Jira.'; continue }
-            if ($path.Substring(5) -notmatch '^/rest/(api/3|agile/1\.0)/') { Send-Text $ctx 400 'Chemin Jira non autorisé'; continue }
+            # Adresse reconstruite à partir du chemin vérifié : seules /rest/api/3/ et /rest/agile/1.0/ sont lues
+            $relayTarget = Get-JiraRelayTarget $req.RawUrl
+            if (-not $relayTarget) { Send-Text $ctx 400 'Chemin Jira non autorisé ou ambigu (segment « . » ou « .. », séparateur encodé, barre oblique inverse).'; continue }
             if (-not $script:JiraSession) { Send-Json $ctx ([ordered]@{ errorMessages = @('Connectez-vous à Jira (onglet Jira).') }) 401; continue }
-            Start-BackgroundRequest 'Invoke-JiraRelayRequest' @{ Context = $ctx; Session = (Get-SessionCopy); Client = $client }
+            Start-BackgroundRequest 'Invoke-JiraRelayRequest' @{ Context = $ctx; Session = (Get-SessionCopy); Client = $client; Target = $relayTarget }
             continue
         }
 
@@ -210,14 +250,10 @@ while ($listener.IsListening) {
                     if ($saved -and $saved.email -eq $email -and (Normalize-BaseUrl $saved.url) -eq $url) { $token = $saved.token }
                     else { throw 'Saisissez votre token API Jira (première connexion ou changement de compte).' }
                 }
-                $headers = Get-JiraHeaders $email $token
-                $me = Invoke-RestMethod -Uri "$url/rest/api/3/myself" -Headers $headers -Method Get -TimeoutSec 20
-                $display = if ($me.displayName) { [string]$me.displayName } else { [string]$email.Split('@')[0] }
-                if ($body.remember) { Save-SavedJiraCredentials -Url $url -Email $email -Token $token }
-                else { Remove-StoredJiraCredentials }
-                $script:JiraSession = [pscustomobject]@{ url = $url; email = $email; token = $token; name = $display }
-                Send-Json $ctx ([ordered]@{ ok = $true; name = $display; url = $url; email = $email; remembered = [bool]$body.remember })
-                Write-Host "  Connecté à Jira : $display"
+                # Appel à Jira (jusqu'à 20 s) dans le pool : le serveur continue de servir la page et l'API
+                $script:JiraLoginGeneration++
+                $loginState = @{ Context = $ctx; Url = $url; Email = $email; Token = $token; Remember = [bool]$body.remember; Generation = $script:JiraLoginGeneration }
+                Start-BackgroundRequest 'Invoke-JiraLoginCheck' @{ Url = $url; Email = $email; Token = $token } -Complete $CompleteJiraLogin -State $loginState
             } catch {
                 $script:JiraSession = $null
                 $detail = $_.Exception.Message
@@ -231,6 +267,7 @@ while ($listener.IsListening) {
             $body = $null
             try { $body = Read-Body $req | ConvertFrom-Json } catch {}
             $script:JiraSession = $null
+            $script:JiraLoginGeneration++
             if ($body -and $body.forget) { Remove-StoredJiraCredentials }
             Send-Json $ctx ([ordered]@{ ok = $true })
             continue
@@ -285,12 +322,13 @@ while ($listener.IsListening) {
         $ext = [IO.Path]::GetExtension($file).ToLower()
         if (-not $types.ContainsKey($ext)) { Send-Text $ctx 404 'Introuvable'; continue }
         $static = Get-StaticFile $file
-        if ($ext -eq '.html') { Send-Bytes $ctx 200 $static.Bytes $types[$ext]; continue }
+        if ($ext -eq '.html') { Send-Bytes $ctx 200 $static.Bytes $types[$ext] @{ 'Content-Security-Policy' = $static.Csp; 'Referrer-Policy' = 'no-referrer' }; continue }
         $cacheHeaders = @{ 'Cache-Control' = 'no-cache'; 'ETag' = $static.ETag }
         if ($req.Headers['If-None-Match'] -eq $static.ETag) { Send-Bytes $ctx 304 ([byte[]]@()) $null $cacheHeaders; continue }
         Send-Bytes $ctx 200 $static.Bytes $types[$ext] $cacheHeaders
     } catch {
+        if (-not $listener.IsListening) { break }
         Write-Host ("  Erreur : " + $_.Exception.Message) -ForegroundColor Red
-        try { $ctx.Response.Abort() } catch { }
+        if ($ctx) { try { $ctx.Response.Abort() } catch { } }
     }
 }

@@ -336,7 +336,68 @@ function Get-AdfText {
     return $result.Trim()
 }
 
+function Get-JiraRelayTarget {
+    # Relais en lecture seule : l'adresse envoyée à Jira est reconstruite à partir du chemin VÉRIFIÉ,
+    # jamais recopiée de l'adresse brute reçue. Renvoie « /rest/…?… » (à ajouter au site de la session),
+    # ou $null si le chemin est ambigu (segment . ou .., séparateur encodé, barre oblique inverse)
+    # ou hors des deux API autorisées (/rest/api/3/ et /rest/agile/1.0/).
+    param([string] $RawUrl)
+
+    $raw = [string] $RawUrl
+    if (-not $raw.StartsWith('/jira/')) { return $null }
+    $q = $raw.IndexOf('?')
+    $rawPath = if ($q -ge 0) { $raw.Substring(0, $q) } else { $raw }
+    $rawQuery = if ($q -ge 0) { $raw.Substring($q + 1) } else { '' }
+    $ambiguous = '(?i)%2e|%2f|%5c|\\|%00'
+    if ($rawPath -match $ambiguous) { return $null }
+    $path = [Uri]::UnescapeDataString($rawPath)
+    if ($path -match $ambiguous -or $path -match '[\x00-\x1f\x7f]') { return $null }
+    $path = $path.Substring(5)   # retire le préfixe « /jira »
+    if ($path -cnotmatch '^/rest/(api/3|agile/1\.0)/') { return $null }
+    $segments = $path.Substring(1).Split('/')
+    foreach ($segment in $segments) { if ($segment -eq '.' -or $segment -eq '..') { return $null } }
+    $target = '/' + (($segments | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/')
+
+    # Paramètres (JQL, pagination, champs) : chaque nom et chaque valeur décodés puis réencodés.
+    # Le « + » (espace dans un formulaire) est gardé tel quel ; un « + » littéral arrive encodé (%2B) et le reste.
+    if ($rawQuery) {
+        $pairs = foreach ($pair in $rawQuery.Split('&')) {
+            if ($pair -eq '') { continue }
+            ($pair.Split([char[]]@('='), 2) | ForEach-Object {
+                ($_.Split('+') | ForEach-Object { [Uri]::EscapeDataString([Uri]::UnescapeDataString($_)) }) -join '+'
+            }) -join '='
+        }
+        if (@($pairs).Count) { $target += '?' + (@($pairs) -join '&') }
+    }
+    return $target
+}
+
+function Resolve-AttachmentUrl {
+    # Adresse d'une pièce jointe : absolue telle quelle, sinon relative au site Jira.
+    param([string] $ContentUrl, [string] $BaseUrl)
+    $url = [string] $ContentUrl
+    if ($url -notmatch '^[A-Za-z][A-Za-z0-9+.-]*:') { $url = ($BaseUrl -replace '/+$','') + '/' + ($url -replace '^/+','') }
+    return $url
+}
+
+function Test-AttachmentUrl {
+    # Le token Jira ne part que vers le site Jira de la session : même schéma, même hôte, même port,
+    # sans identifiants dans l'adresse. Un vrai site est toujours en https (Test-JiraSite du serveur) ;
+    # seul le faux Jira des tests est en http.
+    param([string] $Url, [string] $SiteUrl)
+    try {
+        $u = New-Object Uri($Url, [UriKind]::Absolute)
+        $s = New-Object Uri($SiteUrl, [UriKind]::Absolute)
+    } catch { return $false }
+    if ($u.Scheme -notin @('https', 'http') -or $u.Scheme -ne $s.Scheme) { return $false }
+    if ($u.UserInfo) { return $false }
+    return ($u.Host -ieq $s.Host -and $u.Port -eq $s.Port)
+}
+
 function Download-Attachment {
+    # Le token n'est envoyé qu'au site Jira (Test-AttachmentUrl). Les redirections (Jira Cloud renvoie
+    # vers son service de fichiers) sont suivies à la main, SANS l'en-tête Authorization, en https
+    # seulement (ou sur le site Jira lui-même) : Invoke-WebRequest de PowerShell 5.1 garderait le token.
     param(
         $Attachment,
         [string] $BaseUrl,
@@ -346,16 +407,39 @@ function Download-Attachment {
 
     $name = Get-SafeFileName $Attachment.filename
     $target = Join-Path $Folder $name
-    $contentUrl = [string] $Attachment.content
+    $contentUrl = Resolve-AttachmentUrl ([string] $Attachment.content) $BaseUrl
+    if (-not (Test-AttachmentUrl $contentUrl $BaseUrl)) { return $null }
 
-    if ($contentUrl -notmatch '^https?://') {
-        $contentUrl = ($BaseUrl -replace '/+$','') + '/' + ($contentUrl -replace '^/+','')
+    $current = New-Object Uri($contentUrl, [UriKind]::Absolute)
+    for ($hop = 0; $hop -le 5; $hop++) {
+        $response = $null
+        try {
+            $request = [System.Net.HttpWebRequest]::Create($current)
+            $request.Method = 'GET'
+            $request.AllowAutoRedirect = $false
+            $request.Timeout = 90000
+            $request.ReadWriteTimeout = 90000
+            if ($hop -eq 0) { $request.Headers['Authorization'] = [string] $Headers.Authorization }
+            try { $response = $request.GetResponse() } catch [System.Net.WebException] { return $null }
+            $code = [int] $response.StatusCode
+            if ($code -ge 300 -and $code -lt 400) {
+                $location = [string] $response.Headers['Location']
+                if (-not $location) { return $null }
+                $next = New-Object Uri($current, $location)
+                if ($next.Scheme -ne 'https' -and -not (Test-AttachmentUrl $next.AbsoluteUri $BaseUrl)) { return $null }
+                $current = $next
+                continue
+            }
+            if ($code -ne 200) { return $null }
+            $stream = $response.GetResponseStream()
+            $file = [IO.File]::Create($target)
+            try { $stream.CopyTo($file) } finally { $file.Dispose() }
+            return $target
+        } catch {
+            return $null
+        } finally {
+            if ($response) { $response.Close() }
+        }
     }
-
-    try {
-        Invoke-WebRequest -Uri $contentUrl -Headers $Headers -Method Get -OutFile $target -TimeoutSec 90 -UseBasicParsing | Out-Null
-        return $target
-    } catch {
-        return $null
-    }
+    return $null
 }

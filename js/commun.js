@@ -165,10 +165,23 @@ function toast(msg, cls = '') {
     (old.find(x => x._cls !== 'err') || old[0]).remove();
   }
 }
-// Ouvre un export HTML dans un nouvel onglet, qui lance l'impression
+// Ajuste un export à la largeur de la page imprimée (variable --fit) ; inséré tel quel dans les exports HTML
+function exportFit(d) { var f = d.querySelector('.fit'); if (f) d.documentElement.style.setProperty('--fit', Math.min(1, 1040 / (f.scrollWidth || 1))); }
+// Ouvre un export HTML dans un nouvel onglet et lance l'impression. La page ouverte (blob:) hérite de la politique
+// de sécurité du contenu de Prism, qui y bloquerait le script en ligne de l'export : il est retiré, et l'ajustement
+// et l'impression sont lancés d'ici (même origine).
 function printDoc(html) {
-  const w = window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })) + '#print', '_blank');
-  if (!w) toast('Autorisez les fenêtres pop-up pour imprimer', 'err');
+  const w = window.open(URL.createObjectURL(new Blob([html.replace(/<script>[\s\S]*?<\/script>/g, '')], { type: 'text/html' })), '_blank');
+  if (!w) { toast('Autorisez les fenêtres pop-up pour imprimer', 'err'); return; }
+  const t = setInterval(() => {
+    let ready = false;
+    try { if (w.closed) return clearInterval(t); ready = w.location.protocol === 'blob:' && w.document.readyState === 'complete'; } catch (e) { return clearInterval(t); }
+    if (!ready) return;
+    clearInterval(t);
+    w.addEventListener('beforeprint', () => exportFit(w.document));
+    exportFit(w.document);
+    setTimeout(() => { try { w.print(); } catch (e) {} }, 300);
+  }, 100);
 }
 // Plein écran du navigateur pour un mode présentation (Refinement, séances de planning et de review) ; sinon, le calque couvre la fenêtre
 function fullscreenOn() { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); }
@@ -192,8 +205,7 @@ body{padding:24px;background:var(--panel)} .xhead{display:flex;justify-content:s
 @media print{body{padding:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.tl-scroll,.sm-scroll,.board{overflow:visible}@page{size:landscape;margin:10mm}.fit{zoom:var(--fit,1)}}
 </style></head><body><div class="xhead"><h1>${esc(title)}</h1><span class="muted">Mise à jour du ${frDate(todayS())}</span></div>
 <div class="fit">${inner}</div>
-<script>(function(){var f=document.querySelector('.fit');function fit(){var w=f.scrollWidth||1;document.documentElement.style.setProperty('--fit',Math.min(1,1040/w));}
-window.addEventListener('beforeprint',fit);if(location.hash==='#print'){window.addEventListener('load',function(){fit();setTimeout(function(){window.print()},300)})}})();<\/script>
+<script>(function(){var fit=function(){(${exportFit})(document);};window.addEventListener('beforeprint',fit);})();<\/script>
 </body></html>`;
 }
 

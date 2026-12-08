@@ -352,7 +352,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Export HTML de la frise (autonome, sans interaction)', html.includes('class="bar') && html.includes('Paiement QR code') && !html.includes('data-bar=') && !html.includes('lib/'));
   await rmMenu('export');
   const [pop] = await Promise.all([ctx.waitForEvent('page'), p.click('[data-act="rm-print"]')]);
-  await pop.waitForLoadState(); ok('Imprimer / PDF', (await pop.title()) === 'Roadmap produit'); await pop.close();
+  const popCsp = []; pop.on('console', m => { if (/Content Security Policy|Refused to/i.test(m.text())) popCsp.push(m.text()); });
+  await pop.waitForLoadState(); await pop.waitForFunction(() => document.documentElement.style.getPropertyValue('--fit') !== '', null, { timeout: 5000 }).catch(() => {});
+  ok('Imprimer / PDF', (await pop.title()) === 'Roadmap produit');
+  ok('Imprimer / PDF : page ajustée à la largeur, sans script bloqué par la CSP', await pop.evaluate(() => document.documentElement.style.getPropertyValue('--fit') !== '' && !document.querySelector('script')) && !popCsp.length, popCsp.join(' | '));
+  await pop.close();
   await rmMenu('display'); await p.uncheck('[data-rmopt="simple"]'); await p.keyboard.press('Escape');
   // vue colonnes
   await p.click('[data-act="rm-set"][data-k="view"][data-v="board"]');
