@@ -330,6 +330,9 @@ const ACT = {
   'team-go': a => teamGo(a.dataset.team),
   'team-ren': a => teamRenameModal(a.dataset.team),
   'team-del': a => teamDeleteModal(a.dataset.team),
+  'trash-restore': a => trashRestore(a.dataset.team),
+  'trash-export': a => trashExport(a.dataset.team),
+  'trash-hide': a => trashMsgDrop(a.dataset.team),
   'wipe': async () => {
     if (!await confirmBox('Effacer TOUTES les données ' + (teamsLive().length > 1 ? `de l’équipe « ${teamName(teamById(TEAM))} »` : 'de l’outil') + ' (notes WSJF, dates, jalons, releases, fiches Discovery, entretiens, séances de refinement, ' + (isKanban() ? 'revues de période' : 'préparations de sprint, sprint reviews') + ', liste À faire, documents, réglages) ?\nJira n’est pas concerné. Cette action est définitive.'
       + (pcOn() ? '\nLa synchronisation entre postes est activée : vos autres postes reprendront aussi cet état vide.' : ''))) return;
@@ -632,6 +635,8 @@ function aboutPrism() {
   lock.then(() => { if (pendingRestored && !TAB.ro) save(); });
   // Synchronisation entre postes (si activée sur ce poste) et documents restés sur un autre poste
   pcInit(); checkDocsAbsent(); storeInit();
+  // Corbeille des équipes supprimées : copies de plus de 30 jours effacées, message d'une suppression venue d'un autre poste (equipes.js)
+  trashPurgeOld().then(() => { trashPaint(); if (tab === 'settings') render(); }).catch(() => {});
   // Reconnexion automatique à Jira si un token est mémorisé sur ce poste
   await jiraRefresh();
   if (!jiraSess.authenticated && jiraSess.hasSavedToken) {

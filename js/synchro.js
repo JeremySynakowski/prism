@@ -68,11 +68,18 @@ async function pcTeams() {
   if (!r.data || !r.data.ok) throw pcFail(r);
   const remote = teamsClean(r.data.teams), local = teamsClean(TEAMS), merged = teamsMerge(local, remote);
   if (canon(merged) !== canon(local)) {
-    const gone = merged.filter(t => t.deleted && local.some(x => x.id === t.id && !x.deleted)).map(t => t.id);
+    const gone = merged.filter(t => t.deleted && local.some(x => x.id === t.id && !x.deleted));
+    const names = Object.fromEntries(local.map(t => [t.id, t.name]));
     TEAMS = merged; await teamsSave();
-    // Équipe affichée supprimée ailleurs : rien ne doit plus être écrit pour elle, puis retour à une équipe qui existe
+    // Équipe affichée supprimée ailleurs : rien ne doit plus être écrit pour elle (l'état en mémoire, saisie en attente comprise,
+    // part à la corbeille), puis retour à une équipe qui existe
     if (!teamById(TEAM)) { clearTimeout(saveTimer); saveTimer = null; jiraDirty = false; }
-    for (const id of gone) await teamPurge(id);
+    for (const t of gone) {
+      // Avant d'effacer : copie de ce poste mise de côté (equipes.js), message affiché sur ce poste
+      await teamPurge(t.id, { by: t.by || '', at: t.deleted, state: t.id === TEAM ? S : null });
+      trashMsgAdd({ id: t.id, name: names[t.id] || t.name, by: t.by || '', at: t.deleted });
+    }
+    if (gone.length) trashPaint();
     if (!teamById(TEAM)) { try { localStorage.removeItem(TEAM_CUR); } catch {} location.reload(); return false; }
     teamPaint(); if (tab === 'settings') render();
   }

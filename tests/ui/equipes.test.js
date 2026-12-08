@@ -85,7 +85,7 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   await p.fill('#team-ren-name', 'équipe scrum'); await modalBtn('Enregistrer').click();
   ok('Renommer : nom déjà pris refusé', await p.locator('#toast div:has-text("s’appelle déjà")').count() > 0);
   await p.fill('#team-ren-name', 'Équipe Flux'); await modalBtn('Enregistrer').click();
-  ok('Renommer : liste du bandeau et Réglages à jour', JSON.stringify(await options()) === JSON.stringify(['Équipe Scrum', 'Équipe Flux']) && (await p.textContent('#team-panel')).includes('Équipe Flux'));
+  ok('Renommer : liste du bandeau et Réglages à jour', await until(async () => JSON.stringify(await options()) === JSON.stringify(['Équipe Scrum', 'Équipe Flux']) && (await p.textContent('#team-panel')).includes('Équipe Flux')));
   ok('Équipe affichée : ni « Ouvrir » ni « Supprimer »', await p.locator(`#team-panel [data-team="${idK}"][data-act="team-del"]`).count() === 0 && await p.locator('#team-panel [data-act="team-del"][data-team=""]').count() === 1);
 
   // 5. Sauvegarde de l'équipe affichée : son état seulement, nom de l'équipe dans le fichier
@@ -99,7 +99,7 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
     await until(async () => { const r = await remote(); return r.tfiles[idK] && r.teams && r.teams.teams.length === 2; }));
   let r = await remote();
   ok('Synchro : fichier de l’équipe avec ses données seulement', r.tfiles[idK].state.todo.items[0].id === 'tk' && !r.file, JSON.stringify(Object.keys(r.tfiles)));
-  ok('Synchro : registre sans données d’équipe (identifiant, nom, date)', r.teams.teams.every(t => Object.keys(t).every(k => ['id', 'name', 'at', 'deleted'].includes(k))) && r.teams.teams.find(t => t.id === idK).name === 'Équipe Flux');
+  ok('Synchro : registre sans données d’équipe (identifiant, nom, date)', r.teams.teams.every(t => Object.keys(t).every(k => ['id', 'name', 'at', 'deleted', 'by'].includes(k))) && r.teams.teams.find(t => t.id === idK).name === 'Équipe Flux');
   ok('Synchro : appels de l’équipe affichée avec ?team=', (await log()).filter(l => l.p === '/api/sync/state' && l.m === 'POST').every(l => l.q === 'team=' + idK));
   await reloading(() => p.selectOption('#team-sel', ''));
   ok('Synchro : l’équipe d’origine écrit prism-synchro.json, sans paramètre', await until(async () => { const x = await remote(); return x.file && x.file.state.todo.items[0].id === 'ta'; }));
@@ -117,19 +117,46 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   // 8. Suppression d'une autre équipe : confirmation, données effacées de ce poste, suppression recopiée
   await tab('settings');
   await p.click(`#team-panel [data-act="team-del"][data-team="${idK}"]`);
-  ok('Suppression : confirmation qui propose la sauvegarde', (await p.textContent('.modal-back')).includes('définitive') && await modalBtn('Exporter sa sauvegarde').count() === 1);
+  ok('Suppression : confirmation qui propose la sauvegarde, la copie de 30 jours et la portée sur les autres postes', (await p.textContent('.modal-back')).includes('30 jours')
+    && (await p.textContent('.modal-back')).includes('les documents importés sur ces postes y seront effacés') && await modalBtn('Exporter sa sauvegarde').count() === 1);
   await modalBtn('Supprimer l’équipe').click();
   ok('Suppression : équipe retirée du bandeau et de la base', await until(async () => JSON.stringify(await options()) === JSON.stringify(['Équipe Scrum', 'Équipe C']))
     && !(await keys()).includes('main@' + idK) && await p.evaluate(id => !localStorage.getItem('opo-sync-base@' + id), idK));
   ok('Suppression recopiée dans le registre du dossier', await until(async () => { const x = await remote(); const t = x.teams.teams.find(y => y.id === idK); return t && t.deleted > 0; }));
+  ok('Suppression : copie restaurable dans Réglages > Équipes', await until(async () => (await p.locator('#team-trash').count()) === 1 && (await p.textContent('#team-trash')).includes('Équipe Flux')));
 
-  // 9. L'équipe affichée supprimée sur un autre poste : retour à une équipe qui existe
+  // 9. L'équipe affichée supprimée sur un autre poste : copie de secours (document de ce poste et saisie pas encore enregistrée
+  // comprise), retour à une équipe qui existe, message avec le poste et la date, puis restauration
+  await p.evaluate(async () => { await DB.put('files', 'docC', new Blob(['contenu du poste'], { type: 'text/plain' })); S.docs.push({ id: 'docC', name: 'notes-c.txt', kind: 'txt', size: 16, added: todayS(), key: null }); save(); });
+  await wait(500);
   r = await remote();
-  await post({ teams: r.teams.teams.map(t => t.id === 'equipec' ? Object.assign({}, t, { deleted: Date.now() + 1000, at: Date.now() + 1000 }) : t) });
+  await post({ teams: r.teams.teams.map(t => t.id === 'equipec' ? Object.assign({}, t, { deleted: Date.now() + 1000, at: Date.now() + 1000, by: 'POSTE-B' }) : t) });
+  await p.evaluate(() => { S.todo.items.push({ id: 'tc2', text: 'Saisie pas encore enregistrée', due: '', week: false, key: '', done: '', created: todayS() }); saveSoon(); });
   await reloading(() => tick());
   s = await st();
   ok('Équipe affichée supprimée ailleurs : Prism rouvre l’équipe d’origine', s.team === '' && s.order === 49 && await p.locator('#team-sw').isHidden(), JSON.stringify(s.teams));
-  ok('Ses données effacées de ce poste', !(await keys()).some(k => k.includes('@')), JSON.stringify(await keys()));
+  ok('Ses données effacées de ce poste (seule reste la copie de secours)', !(await keys()).some(k => k.includes('@') && !k.startsWith('trash@')) && await p.evaluate(async () => !(await DB.get('files', 'docC'))), JSON.stringify(await keys()));
+  await p.waitForSelector('#trash-msg-equipec', { timeout: 5000 }).catch(() => {});
+  const msg = await p.locator('#trash-msg-equipec').count() ? await p.textContent('#trash-msg-equipec') : '';
+  ok('Message : équipe, poste qui a supprimé, copie gardée 30 jours, Restaurer et Exporter', msg.includes('Équipe C') && msg.includes('POSTE-B') && msg.includes('30 jours')
+    && await p.locator('#trash-msg-equipec [data-act="trash-restore"]').count() === 1 && await p.locator('#trash-msg-equipec [data-act="trash-export"]').count() === 1, msg);
+  await p.screenshot({ path: SHOT + '/02-supprimee-ailleurs.png' });
+  const [dlc] = await Promise.all([p.waitForEvent('download'), p.click('#trash-msg-equipec [data-act="trash-export"]')]);
+  const bkc = JSON.parse(fs.readFileSync(await dlc.path(), 'utf8'));
+  ok('Exporter : sauvegarde ordinaire de la copie, documents et saisie non enregistrée compris', bkc.app === 'outil-po' && bkc.team === 'Équipe C' && bkc.state.todo.items.some(x => x.id === 'tc2') && !!bkc.files.docC, dlc.suggestedFilename());
+  await p.click('#trash-msg-equipec [data-act="trash-restore"]');
+  await p.locator('.modal-back footer button.primary').last().click();
+  ok('Restaurer : l’équipe revient dans le bandeau, le message disparaît', await until(async () => (await options()).includes('Équipe C')) && await p.locator('#trash-msg-equipec').count() === 0);
+  ok('Restaurer : registre du dossier réécrit (équipe de nouveau présente)', await until(async () => { const x = await remote(); const t = x.teams.teams.find(y => y.id === 'equipec'); return t && !t.deleted; }));
+  await reloading(() => p.selectOption('#team-sel', 'equipec'));
+  ok('Restaurer : données revenues, saisie non synchronisée comprise, document de ce poste présent', await until(async () => { const x = await st(); return x.team === 'equipec' && x.todo.includes('Saisie pas encore enregistrée') && x.todo.includes('Tâche de l’équipe C'); })
+    && await p.evaluate(async () => !!(await DB.get('files', 'docC')) && S.docs.some(d => d.id === 'docC')), JSON.stringify(await st()));
+  ok('Restaurer : la version de ce poste est recopiée dans le dossier', await until(async () => { const x = await remote(); return x.tfiles.equipec && x.tfiles.equipec.state.todo.items.some(y => y.id === 'tc2'); }));
+  // Purge : copie de plus de 30 jours effacée au démarrage
+  await p.evaluate(async id => { const x = await DB.get('state', 'trash@' + id); x.deletedAt = Date.now() - 31 * 864e5; await DB.put('state', 'trash@' + id, x); }, idK);
+  await reloading(() => p.reload());
+  ok('Purge : copie de plus de 30 jours effacée', await until(async () => !(await keys()).includes('trash@' + idK)), JSON.stringify(await keys()));
+  await reloading(() => p.selectOption('#team-sel', ''));
 
   // 10. Serveur lancé avant la mise à jour : la route des équipes n'existe pas (404 « Route inconnue »)
   await p.route('**/api/sync/teams', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{"ok":false,"error":"Route inconnue"}' }));

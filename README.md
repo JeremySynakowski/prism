@@ -97,6 +97,7 @@ Activée dans Réglages, sur chaque poste, avec le même dossier (par défaut `P
 - « Restaurer une sauvegarde » accepte aussi ce fichier et ses copies de `conflits/` : tickets Jira et documents du poste conservés.
 - Au chargement (démarrage, restauration, reprise d’une synchronisation), les fiches Discovery et les entretiens sont remis en forme (`discLoadClean`, `itwClean`) : entrées inutilisables écartées avec un message qui en donne le nombre, identifiants en double rendus uniques (le premier garde le sien), données saines inchangées.
 - Équipes : chaque équipe a son fichier (`prism-synchro.json` pour l'équipe d'origine, `prism-synchro-<id>.json` pour une autre : paramètre `team` des routes `/api/sync/meta`, `state`, `conflict`) et sa version connue (`opo-sync-base@<id>`). Le registre des équipes (`prism-equipes.json`, `GET` / `POST /api/sync/teams` : identifiant, nom, date de modification, date de suppression, aucune donnée d'équipe) est fusionné à chaque contrôle, l'entrée la plus récente l'emportant ; une équipe supprimée ailleurs est effacée de ce poste.
+- Équipe supprimée (ici ou sur un autre poste) : copie de ce poste mise de côté 30 jours (`trash@<id>` dans IndexedDB, documents et saisie non enregistrée compris), message « supprimée depuis le poste … » avec Restaurer / Exporter, liste « Équipes supprimées (restaurables) » dans Réglages > Équipes ; restaurer la remet dans le registre (date plus récente que la suppression) et sur les autres postes.
 
 ### Équipe Kanban
 
