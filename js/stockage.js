@@ -82,7 +82,7 @@ function loadState(st) {
     S.settings = deepMerge(clone(DEFAULT_SETTINGS), st.settings || {});
     S.settings.prep = prepClean(S.settings.prep);
     S.settings.pilotage = pilotClean(S.settings.pilotage);
-    S.settings.kanban = kbClean(S.settings.kanban);   // périodes d'une équipe Kanban (kanban.js)
+    S.settings.kanban = kbLoad(S.settings.kanban);   // périodes d'une équipe Kanban (kanban.js), après S.scrum
     S.jmode = jmodeClean(st.jmode);   // mode lu dans Jira (kanban.js)
     S.settings.forecast = fcClean(S.settings.forecast);   // vélocité moyenne saisie ; reprend l'ancienne fourchette basse / haute (prevision.js)
     S.relMigrated = st.relMigrated === true;

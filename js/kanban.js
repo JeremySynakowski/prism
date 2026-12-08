@@ -58,33 +58,45 @@ function kbNameDates(name) {
 }
 const kbIsReview = r => !!(r && r.from);   // revue de période (dates gardées), pas une sprint review
 /* Plan de rattachement des revues de période pour les réglages k (fonction pure, rien n'est modifié) :
-   chaque revue va à la période (réglages k) qui contient son premier jour ; une seule revue par période, la plus récemment validée
-   ou rouverte, sinon celle dont la période d'origine est la plus récente. Les autres, et celles dont la période n'est plus
+   chaque revue va à la période (réglages k) qui contient son premier jour ; une seule revue par période : celle dont la période
+   d'origine est la plus récente (la revue en cours de saisie l'emporte sur une revue plus ancienne déjà validée). Les autres, et celles dont la période n'est plus
    parmi les périodes affichées, vont dans « Revues d'anciennes périodes » : jamais supprimées, leur nom est seulement rendu unique.
    Seul le nom (clé) change : notes, retours et validation restent ; une revue validée le reste.
-   → { names: Map(revue → nouveau nom), moved (revues rattachées à une autre période affichée, ou qui y reviennent), orphans (revues affichées
-   aujourd'hui qui passeront dans les anciennes périodes) } */
-function kbRelinkPlan(k, t = todayS(), reviews = rvReviews()) {
+   → { names: Map(revue → nouveau nom), moved (revues rattachées à une autre période affichée, ou qui y reviennent), orphans
+   (revues affichées aujourd'hui qui passeront dans les anciennes périodes), locked (revues validées rattachées à une autre période) } ;
+   cur : réglages actuels (ceux de l'équipe par défaut) */
+function kbRelinkPlan(k, t = todayS(), reviews = rvReviews(), cur = KB()) {
   const kr = reviews.filter(kbIsReview), start = k.start || KB_ANCHOR, len = k.weeks * 7;
-  const shown = new Set(kbPeriods(12, t, k).map(p => p.name)), now = new Set(kbPeriods(12, t).map(p => p.name));
-  const at = r => [r.validatedAt || '', r.reopenedAt || ''].sort().pop(), groups = new Map();
+  const shown = new Set(kbPeriods(12, t, k).map(p => p.name)), now = new Set(kbPeriods(12, t, cur).map(p => p.name)), groups = new Map();
   kr.forEach(r => {
     const i = Math.floor((d2n(r.from) - d2n(start)) / len); if (i < 0) return;
     const name = kbMake(addDays(start, i * len), k.weeks, t).name; (groups.get(name) || groups.set(name, []).get(name)).push(r);
   });
   const names = new Map(), taken = new Set(reviews.filter(r => !kbIsReview(r)).map(r => r.sprint));
   groups.forEach((l, name) => {
-    const w = l.slice().sort((a, b) => at(b).localeCompare(at(a)) || b.from.localeCompare(a.from))[0];
+    const w = l.slice().sort((a, b) => b.from.localeCompare(a.from))[0];
     names.set(w, name); taken.add(name);
   });
   kr.filter(r => !names.has(r)).forEach(r => {   // anciennes périodes : nom gardé s'il ne désigne aucune période affichée
+    const base = r.sprint.replace(/ \(ancienne revue(?: \d+)?\)$/, '').slice(0, 100);
     let name = r.sprint, n = 1;
-    while (taken.has(name) || shown.has(name)) name = `${r.sprint.slice(0, 100)} (ancienne revue${++n > 2 ? ' ' + (n - 1) : ''})`;
+    while (taken.has(name) || shown.has(name)) name = `${base} (ancienne revue${++n > 2 ? ' ' + (n - 1) : ''})`;
     names.set(r, name); taken.add(name);
   });
-  let moved = 0, orphans = 0;
-  names.forEach((name, r) => { if (shown.has(name) && (name !== r.sprint || !now.has(r.sprint))) moved++; if (!shown.has(name) && now.has(r.sprint)) orphans++; });
-  return { names, moved, orphans };
+  let moved = 0, orphans = 0, locked = 0;
+  names.forEach((name, r) => {
+    if (shown.has(name) && (name !== r.sprint || !now.has(r.sprint))) { moved++; if (rvLocked(r)) locked++; }
+    if (!shown.has(name) && now.has(r.sprint)) orphans++;
+  });
+  return { names, moved, orphans, locked };
+}
+// Chargement : un premier jour futur (accepté par les versions précédentes) est écarté par kbClean ; les revues de période
+// suivent sans confirmation (rien n'est supprimé, celles sans place vont dans les anciennes périodes). S.scrum doit être chargé.
+function kbLoad(raw) {
+  const k = kbClean(raw);
+  if (raw && isDate(raw.start) && raw.start > todayS() && S.scrum && Array.isArray(S.scrum.reviews))
+    kbRelinkPlan(k, todayS(), S.scrum.reviews, Object.assign({}, k, { start: raw.start })).names.forEach((n, r) => { r.sprint = n; });
+  return k;
 }
 // Revues des périodes qui ne sont plus affichées (anciens réglages, périodes trop anciennes), de la plus récente à la plus ancienne
 function kbOldReviews() {
@@ -376,13 +388,15 @@ async function kbSet(k, value) {
   } else o[k] = value;
   const next = kbClean(o);
   if (next.weeks !== KB().weeks || next.start !== KB().start) {   // nouvelles périodes : rattacher les revues déjà notées
+    // Seul le nom (clé) d'une revue change : sa saisie n'est pas modifiée, une revue validée (rvLocked) reste figée et le reste
     const plan = kbRelinkPlan(next);
     if (plan.moved || plan.orphans) {
       const msg = ['Changer les périodes ?', plan.moved ? `${plural(plan.moved, 'revue sera rattachée', 'revues seront rattachées')} à la nouvelle période qui contient son premier jour.` : '',
+        plan.locked ? `${plural(plan.locked, 'revue validée le reste', 'revues validées le restent')} : notes et retours figés, chiffres recalculés sur la nouvelle période.` : '',
         plan.orphans ? `${plural(plan.orphans, 'revue passera', 'revues passeront')} dans « Revues d’anciennes périodes » (lecture seule, rien n’est supprimé).` : ''].filter(Boolean).join('\n');
       if (!await confirmBox(msg)) { render(); return; }
     }
-    plan.names.forEach((name, r) => { r.sprint = name; });
+    kbRelinkPlan(next).names.forEach((name, r) => { r.sprint = name; });   // recalculé : l'état a pu être rechargé pendant la confirmation
   }
   S.settings.kanban = next; save(); render();
 }

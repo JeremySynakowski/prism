@@ -97,6 +97,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('#kb-start', '2026-11-09'); await p.locator('#kb-start').dispatchEvent('change'); await p.waitForTimeout(200);
   ok('Premier jour dans le futur refusé, avec une explication', await p.evaluate(() => S.settings.kanban.start === '') && /pas dans le futur/.test(await txt('#toast')));
   ok('Premier jour futur écarté au chargement', await p.evaluate(() => kbClean({ weeks: 2, start: '2026-11-09' }).start === '' && kbClean({ weeks: 2, start: '2026-10-19' }).start === '2026-10-19'));
+  ok('Chargement : premier jour futur écarté, ses revues suivent les nouvelles périodes', await p.evaluate(() => {
+    const s0 = S.scrum; S.scrum = { plans: [], reviews: [{ sprint: 'Période du 9 nov. au 20 nov. 2026', from: '2026-11-09', to: '2026-11-20', feedback: [] }] };
+    const k = kbLoad({ weeks: 2, start: '2026-11-09', wip: 0 }), n = S.scrum.reviews[0].sprint; S.scrum = s0; return k.start === '' && n === 'Période du 2 nov. au 13 nov. 2026';
+  }));
   const before = await rvNames();
   await p.fill('#kb-start', '2026-10-19'); await p.locator('#kb-start').dispatchEvent('change'); await p.waitForTimeout(200);
   ok('Premier jour changé sans effet sur les revues : pas de confirmation', await p.locator('.modal-back').count() === 0 && await p.evaluate(() => S.settings.kanban.start === '2026-10-19') && await rvNames() === before, await rvNames());
