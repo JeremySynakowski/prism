@@ -1556,7 +1556,9 @@ PLUSIEURS ÉQUIPES
   disparaît :
   · « Suivi du flux » : travail en cours face à sa limite, tickets qui
     vieillissent (en cours depuis plus longtemps que 85 % des tickets
-    terminés), débit par semaine et flux cumulé des 8 dernières semaines ;
+    terminés), débit par semaine et flux cumulé des 8 dernières semaines 
+    (pour un espace Jira récent, le débit se calcule depuis le premier
+    ticket, sur une semaine au moins) ;
   · « Revue de période » : ce qui a été terminé dans la période, ce qui est
     en cours, les retours des parties prenantes, les releases et les
     décisions. Pas de verdict : « Valider la séance » fige les notes et

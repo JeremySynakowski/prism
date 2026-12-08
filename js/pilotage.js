@@ -64,7 +64,7 @@ const MET_CALC = [
       if (isKanban()) {   // équipe Kanban : tickets terminés par semaine complète (kanban.js)
         const t = kbThroughput(); if (t.total < fluxMin()) return null;
         return { value: metFr(Math.round(t.avg * 10) / 10) + (t.avg >= 2 ? ' tickets / semaine' : ' ticket / semaine'), num: t.avg, series: t.weeks.map(w => w.n),
-          sub: `${plural(t.total, 'ticket terminé', 'tickets terminés')} sur ${KB_THRU_WEEKS} semaines · de ${t.min} à ${t.max} par semaine` };
+          sub: `${plural(t.total, 'ticket terminé', 'tickets terminés')} sur ${plural(t.weeks.length, 'semaine')} · de ${t.min} à ${t.max} par semaine` };
       }
       const types = metSetting('throughput').types, l = metClosedSprints(types); if (l.length < fluxMinSmall()) return null;
       const avg = l.reduce((a, x) => a + x.tickets, 0) / l.length, pts = l.reduce((a, x) => a + x.pts, 0) / l.length;
@@ -113,7 +113,7 @@ const MET_CALC = [
       if (isKanban()) {   // coefficient de variation du débit hebdomadaire
         const t = kbThroughput(); if (t.total < fluxMin() || !t.avg) return null;
         const v = t.weeks.map(w => w.n), cv = Math.sqrt(v.reduce((a, x) => a + (x - t.avg) ** 2, 0) / v.length) / t.avg;
-        return { value: Math.round(cv * 100) + ' %', num: cv * 100, series: v, sub: `variation autour de la moyenne · ${KB_THRU_WEEKS} dernières semaines` };
+        return { value: Math.round(cv * 100) + ' %', num: cv * 100, series: v, sub: `variation autour de la moyenne · ${t.weeks.length > 1 ? t.weeks.length + ' dernières semaines' : 'dernière semaine'}` };
       }
       const v = velocityStability(); if (!v) return null;
       return { value: Math.round(v.cv * 100) + ' %', num: v.cv * 100, series: fcHistory().slice(-6).map(x => x.pts), sub: `variation autour de la moyenne · ${v.n} derniers sprints` };
