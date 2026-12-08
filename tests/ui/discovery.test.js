@@ -646,6 +646,41 @@ const log = readLog;
   await p.keyboard.press('Escape');
   ok('Aide : Échap ferme la fenêtre', await p.locator('#disc-help').count() === 0);
 
+  // 14. Fiches abîmées ou en double au chargement (sauvegarde, synchronisation, données anciennes) : remises en forme, rien ne plante
+  await p.evaluate(() => { $('#toast').innerHTML = ''; });
+  const sane = await p.evaluate(() => { const a = JSON.stringify([S.discovery, S.interviews]); loadState(clone(S)); return a === JSON.stringify([S.discovery, S.interviews]) && !$('#toast').textContent.includes('écarté'); });
+  ok('Chargement : données saines inchangées, aucun message', sane);
+  const fixed = await p.evaluate(() => {
+    const st = clone(S), base = st.discovery[0];
+    st.discovery = [null, 'x', 42, [],
+      { ...clone(base), id: 'dup', title: 123, problem: { x: 1 }, job: 'abîmé', status: 'bizarre', hypotheses: 'abîmé', decisions: { x: 1 }, review: 'abîmé', jiraKey: 7 },
+      { ...clone(base), id: 'dup', title: 'Doublon', hypotheses: [null, { id: 'hx', text: 5, interviews: 'abîmé', start: 3 }, { id: 'hx', text: 'Deux' }, { text: 'Sans id' }],
+        decisions: [null, { status: 'valid', reason: 9, hyps: 'abîmé' }] },
+      { ...clone(base), id: 12, title: 'Id nombre' }, { title: 'Sans id' }];
+    st.opp = { plans: [{ id: 'p1', outcome: { text: '', metric: '' }, nodes: [{ id: 'o1', kind: 'opp', parent: null, text: 'O' }, { id: 'i1', kind: 'idea', parent: 'o1', text: 'I', fiches: ['dup'] }] }] };
+    st.interviews = [{ id: 'e', who: 'P1' }, { id: 'e', who: 'P2' }];
+    loadState(st); render();
+    const d = S.discovery, ids = d.map(f => f.id), hs = d[1].hypotheses;
+    return { n: d.length, uniq: new Set(ids).size === ids.length, first: d[0].id === 'dup' && d[0].title === '123' && d[0].problem === '' && d[0].status === 'explore',
+      arrays: d.slice(0, 2).every(f => Array.isArray(f.hypotheses) && Array.isArray(f.decisions)) && Array.isArray(d[0].review) && typeof d[0].job === 'object' && d[0].jiraKey === '',
+      hyp: hs.length === 3 && hs[0].id === 'hx' && hs[1].id !== 'hx' && !!hs[2].id && hs[0].text === '5' && Array.isArray(hs[0].interviews) && hs[0].start === '',
+      dec: d[1].decisions.length === 1 && d[1].decisions[0].reason === '9' && Array.isArray(d[1].decisions[0].hyps),
+      idNum: d[2].id === '12', link: oppOf('i1').fiches[0] === 'dup' && S.discovery.find(f => f.id === 'dup') === d[0],
+      itw: S.interviews.length === 2 && S.interviews[0].id === 'e' && S.interviews[1].id !== 'e' && S.interviews[1].who === 'P2',
+      toast: $('#toast').textContent };
+  });
+  ok('Chargement abîmé : entrées inutilisables écartées, autres fiches gardées', fixed.n === 4, JSON.stringify(fixed));
+  ok('Chargement abîmé : identifiants de fiches uniques, le premier garde le sien (lien du plan conservé)', fixed.uniq && fixed.first && fixed.link && fixed.idNum, JSON.stringify(fixed));
+  ok('Chargement abîmé : listes et champs remis en forme', fixed.arrays && fixed.hyp && fixed.dec, JSON.stringify(fixed));
+  ok('Chargement abîmé : entretiens en double rendus distincts', fixed.itw, JSON.stringify(fixed));
+  ok('Chargement abîmé : message discret du nombre d’éléments écartés', /6 éléments abîmés écartés/.test(fixed.toast), fixed.toast);
+  const idem = await p.evaluate(() => { const a = JSON.stringify([S.discovery, S.interviews, S.opp]); loadState(clone(S)); return a === JSON.stringify([S.discovery, S.interviews, S.opp]); });
+  ok('Chargement abîmé : remise en forme stable (deux chargements, même état)', idem);
+  for (const t of ['home', 'discovery', 'experiences', 'interviews']) { await tab(t); await p.waitForTimeout(100); }
+  ok('Chargement abîmé : Accueil, fiches, Expériences et Entretiens sans erreur', errors.length === 0, errors.join(' | '));
+  await tab('discovery');
+  ok('Chargement abîmé : les deux fiches au même identifiant s’ouvrent séparément', await p.locator('.disc-item').count() === 4);
+
   // État vide
   await p.evaluate(() => { S.discovery = []; DISC.sel = null; save(); render(); });
   ok('État vide explicite : une fiche = une hypothèse', (await p.textContent('#view .empty')).includes('Une fiche = une hypothèse à tester, puis ce que vous en avez appris') && await p.locator('#view .empty [data-act="disc-new"]').count() === 1);

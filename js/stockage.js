@@ -67,9 +67,11 @@ function loadState(st) {
   if (!st) return;
   if (st.version === 2) {
     Object.assign(S, st);
-    if (!Array.isArray(S.discovery)) S.discovery = [];
+    const bad = { n: 0 };   // entrées abîmées écartées (fiches Discovery, hypothèses, décisions, entretiens)
+    S.discovery = discLoadClean(S.discovery, bad);   // discovery.js
     S.refinement = refClean(S.refinement);
-    S.interviews = itwClean(S.interviews);
+    S.interviews = itwClean(S.interviews, bad);
+    if (bad.n) toast(`${plural(bad.n, 'élément abîmé', 'éléments abîmés')} écarté${sx(bad.n)} au chargement des fiches Discovery et des entretiens`);
     S.opp = oppClean(S.opp);
     S.invClosed = ivcClean(S.invClosed);
     S.scrum = scrumClean(S.scrum);
@@ -155,14 +157,18 @@ function oppClean(v) {
   if (!plans.length) plans.push({ id: 'p1', outcome: { text: '', metric: '' }, nodes: [] });
   return { plans };
 }
-// Entretiens : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés)
-function itwClean(v) {
+// Entretiens : forme contrôlée (état ancien sans cette clé, fichier de synchro ou sauvegarde abîmés). Entrée sans identifiant écartée
+// (comptée dans bad.n) ; identifiant en double : le premier garde le sien (citations et liens le visent toujours), les suivants en reçoivent un nouveau.
+function itwClean(v, bad = { n: 0 }) {
   const o = x => x && typeof x === 'object' && !Array.isArray(x), s = x => typeof x === 'string' || typeof x === 'number' ? String(x) : '';
   // Thèmes de la synthèse : { 'champ|ligne normalisée': libellé } ; absent tant qu'aucune ligne n'a de thème
   const themes = x => Object.entries(o(x) ? x : {}).filter(([k, t]) => k.includes('|') && typeof t === 'string' && t.trim()).slice(0, 2000)
     .map(([k, t]) => [k, t.replace(/\s+/g, ' ').trim().slice(0, 120)]);
-  return (Array.isArray(v) ? v : []).filter(x => o(x) && typeof x.id === 'string').map(x => {
-    const r = Object.assign({}, x, { date: isDate(x.date) ? x.date : '', fiches: Array.isArray(x.fiches) ? x.fiches.filter(i => typeof i === 'string') : [] },
+  const all = Array.isArray(v) ? v : [], kept = all.filter(x => o(x) && typeof x.id === 'string'), seen = new Set();
+  bad.n += all.length - kept.length;
+  return kept.map(x => {
+    const id = !x.id || seen.has(x.id) ? uid() : x.id; seen.add(id);
+    const r = Object.assign({}, x, { id, date: isDate(x.date) ? x.date : '', fiches: Array.isArray(x.fiches) ? x.fiches.filter(i => typeof i === 'string') : [] },
       Object.fromEntries(['who', 'segment', 'quotes', 'pains', 'needs', 'opps'].map(k => [k, s(x[k])])));
     const t = themes(x.themes);
     if (t.length) r.themes = Object.fromEntries(t); else delete r.themes;

@@ -1528,6 +1528,11 @@ VOS DONNÉES
   ou « Exporter une sauvegarde » (onglet Réglages)
   (fichier .json, documents inclus). « Restaurer une sauvegarde »
   (onglet Réglages) recharge une sauvegarde, y compris sur un autre poste.
+- Au démarrage, à la restauration d'une sauvegarde ou à la reprise de la
+  synchronisation, les fiches Discovery et les entretiens abîmés sont
+  remis en forme sans rien perdre de valide (deux fiches ou entretiens
+  au même identifiant deviennent distincts). Si des éléments
+  inutilisables ont dû être écartés, un message en donne le nombre.
 - Vider les données du navigateur efface aussi les données de l'outil.
 
 PLUSIEURS ÉQUIPES
