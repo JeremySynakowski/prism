@@ -55,3 +55,12 @@ Un travail qui touche plusieurs parties lit chacun des fichiers concernés.
 - `tests/ui/*.test.js` : Playwright contre `tests/ui/mock-server.py`, faux serveur qui imite `serveur-prism.ps1` ; les tests lisent son journal des requêtes par la route de test `GET /__test/log` (pas de fichier : sur le disque Windows vu depuis WSL, un fichier lu pendant sa réécriture échoue ou bloque). **Toute route ou tout type de fichier ajouté au serveur doit aussi l'être dans le faux serveur.**
 - Ajouter un test pour chaque comportement nouveau. Lancer `tests/run-all.sh` avant de déclarer une tâche terminée.
 - La CI (`.github/workflows/tests.yml`) lance les mêmes suites à chaque push sur `main` et à chaque pull request.
+
+## Agent skills
+Skills de Matt Pocock dans `.claude/skills/` (source et version : `skills-lock.json`).
+
+### Issue tracker
+Les tickets et spécifications vivent dans GitHub Issues (`JeremySynakowski/prism`, via `gh`) : `to-spec` y publie chaque spécification. Voir `docs/agents/issue-tracker.md`.
+
+### Domain docs
+Un seul contexte : `GLOSSARY.md` et `docs/adr/` à la racine, créés au fil de l'eau. Voir `docs/agents/domain.md`.
