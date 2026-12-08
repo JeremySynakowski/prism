@@ -224,6 +224,37 @@ async function discImport(file) {
   toast(`${plural(added.length, 'fiche')} importée${sx(added.length)}`, 'ok');
 }
 
+/* Fiches au chargement de l'état (démarrage, restauration, reprise d'une synchronisation) : forme contrôlée sans rien perdre.
+   Entrées qui ne sont pas des objets écartées (comptées dans bad.n) ; champ texte présent mais mal typé ramené à du texte
+   (nombre gardé en texte, sauf clé Jira et date ; sinon '') ; job, hypothèses, décisions, bilan et listes d'identifiants ramenés à leur forme ; statut inconnu → « À explorer ».
+   Identifiants de fiches et d'hypothèses uniques sur l'ensemble des fiches : le premier garde le sien (les liens qui le désignent
+   continuent de viser cette fiche ou cette hypothèse), les suivants en reçoivent un nouveau. Une donnée saine n'est pas modifiée
+   (champ absent laissé absent, aucune troncature) et la remise en forme est stable : appliquée deux fois, elle ne change plus rien. */
+function discLoadClean(v, bad) {
+  const o = x => x && typeof x === 'object' && !Array.isArray(x);
+  // num : un nombre se lit comme du texte (titre, champ saisi) ; sans num (clé Jira, date), seule une chaîne est gardée
+  const txt = (r, k, num = true) => { if (k in r && typeof r[k] !== 'string') r[k] = num && typeof r[k] === 'number' ? String(r[k]) : ''; };
+  const objs = x => { const a = Array.isArray(x) ? x : [], k = a.filter(o); bad.n += a.length - k.length; return k; };
+  const strs = x => (Array.isArray(x) ? x : []).filter(s => typeof s === 'string');
+  const fresh = (seen, id) => { id = typeof id === 'string' && id ? id : typeof id === 'number' ? String(id) : ''; if (!id || seen.has(id)) id = uid(); seen.add(id); return id; };
+  const seenF = new Set(), seenH = new Set();
+  return objs(v).map(x => {
+    const f = Object.assign({}, x, { id: fresh(seenF, x.id) });
+    DISC_FIELDS.forEach(k => txt(f, k)); ['jiraKey', 'analysisKey'].forEach(k => txt(f, k, false));
+    if ('job' in f) { f.job = Object.assign({}, o(f.job) ? f.job : {}); ['when', 'want', 'so'].forEach(k => txt(f.job, k)); }
+    if (!DISC_STATUS.some(s => s[0] === f.status)) f.status = 'explore';
+    if ('hypotheses' in f) f.hypotheses = objs(f.hypotheses).map(h => {
+      const r = Object.assign({}, h, { id: fresh(seenH, h.id) });
+      DISC_HYP_TEXT.forEach(k => txt(r, k)); DISC_HYP_DATES.forEach(k => txt(r, k, false));
+      if ('interviews' in r) r.interviews = strs(r.interviews);
+      return r;
+    });
+    if ('decisions' in f) f.decisions = objs(f.decisions).map(d => { const r = Object.assign({}, d); txt(r, 'reason'); ['status', 'date'].forEach(k => txt(r, k, false)); if ('hyps' in r) r.hyps = strs(r.hyps); return r; });
+    if ('review' in f) f.review = objs(f.review);
+    return f;
+  });
+}
+
 /* ---- Hypothèse de la fiche : Test Card puis Learning Card ----
    Test Card : nom du test, échéance, responsable, « Nous pensons que… », « Pour le vérifier, nous allons… » (coût et fiabilité
    des données), « Et nous mesurerons… », « Nous aurons raison si… » (fixé avant le test). Learning Card : « Nous avons observé… »,
