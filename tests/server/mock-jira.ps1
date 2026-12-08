@@ -13,7 +13,7 @@ function Reply($ctx, [int]$code, [string]$text, [string]$type = 'application/jso
 }
 $written = [ordered]@{}   # écritures reçues (PUT d'un ticket), consultables par GET /__written
 $calls = New-Object System.Collections.ArrayList   # toutes les requêtes autres que GET (méthode, chemin, corps), par GET /__calls
-$gets = New-Object System.Collections.ArrayList    # toutes les lectures (hôte, chemin, JQL décodée, avec ou sans token), par GET /__gets
+$gets = New-Object System.Collections.ArrayList    # toutes les lectures (hôte, chemin, JQL décodée en UTF-8, avec ou sans token), par GET /__gets
 while ($true) {
     $ctx = $listener.GetContext()
     $path = $ctx.Request.Url.AbsolutePath
@@ -24,7 +24,7 @@ while ($true) {
     $auth = [string]$ctx.Request.Headers['Authorization']
     $user = ''
     if ($auth.StartsWith('Basic ')) { $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($auth.Substring(6))) }
-    if ($method -eq 'GET') { [void]$gets.Add((([ordered]@{ h = $ctx.Request.Url.Host; p = $path; jql = [string]$ctx.Request.QueryString['jql']; auth = [bool]$auth }) | ConvertTo-Json -Compress)) }
+    if ($method -eq 'GET') { [void]$gets.Add((([ordered]@{ h = $ctx.Request.Url.Host; p = $path; jql = $(if ($ctx.Request.RawUrl -match '[?&]jql=([^&]*)') { [Uri]::UnescapeDataString($Matches[1].Replace('+', ' ')) } else { '' }); auth = [bool]$auth }) | ConvertTo-Json -Compress)) }
     # Pièces jointes : hébergée ailleurs (ne doit jamais être lue) ; service de fichiers vers lequel Jira redirige (sans token)
     if ($path -eq '/attach/2') { Reply $ctx 200 'Contenu hors du site Jira.' 'text/plain'; continue }
     if ($path -eq '/attach/4') { Reply $ctx 200 'Règle R9 : la pièce jointe redirigée est lue sans token.' 'text/plain'; continue }
