@@ -1535,6 +1535,26 @@ VOS DONNÉES
   au même identifiant deviennent distincts). Si des éléments
   inutilisables ont dû être écartés, un message en donne le nombre.
 - Vider les données du navigateur efface aussi les données de l'outil.
+  Au démarrage, Prism demande au navigateur de ne pas effacer ses
+  données de lui-même (stockage persistant). Réglages > Données indique
+  si le navigateur l'a accepté et la date de votre dernière sauvegarde
+  exportée depuis ce poste.
+- Sans synchronisation entre postes, un rappel « Exporter une sauvegarde
+  de vos données » apparaît dans la liste « À faire » quand la dernière
+  sauvegarde date de 10 jours ouvrés ou plus (ou, sans aucune sauvegarde,
+  10 jours ouvrés après vos premières saisies). « Exporter » la
+  télécharge ; « C'est fait » et « Plus tard » fonctionnent comme pour
+  les autres rappels.
+- Si l'enregistrement échoue (disque plein, navigateur), un bandeau rouge
+  reste affiché sous le bandeau du haut jusqu'au prochain enregistrement
+  réussi : exportez une sauvegarde tout de suite avec son bouton.
+- Prism ouvert deux fois sur la même équipe (par exemple en relançant
+  Lancer-Prism.cmd) : le second onglet passe en lecture seule, avec un
+  bandeau « Prism est déjà ouvert dans un autre onglet ». Rien n'y est
+  enregistré, ni lu dans Jira, ni envoyé. « Utiliser cet onglet » y
+  reprend la main : l'autre onglet enregistre d'abord ce qui était en
+  cours, puis passe à son tour en lecture seule. Deux onglets sur deux
+  équipes différentes restent tous deux modifiables.
 
 PLUSIEURS ÉQUIPES
 - Réglages > « Équipes » > « Ajouter une équipe ». Chaque équipe a son

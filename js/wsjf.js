@@ -239,6 +239,7 @@ function wsjfPush() {
   ]);
 }
 async function wsjfSend(list, m) {
+  if (TAB.ro) return tabBlocked();   // jamais d'écriture vers Jira depuis un onglet en lecture seule
   const F = J().fields, body = $('.body', m), done = [], failed = [];
   let stop = '';
   $$('footer button', m).forEach(b => { b.disabled = true; });

@@ -151,6 +151,11 @@ header.top > .btn { padding: 5px 12px; font-size: var(--t-sm); }
   #pc-status:not([hidden]) ~ .hdr-status #sync-short { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 main { padding: 20px; max-width: 1600px; margin: 0 auto; }
+/* Bandeaux persistants sous le bandeau (stockage.js : onglet en lecture seule, échec d’enregistrement) */
+#app-alerts { max-width: 1600px; margin: 0 auto; padding: 12px 20px 0; }
+#app-alerts:empty { display: none; }
+.app-alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 0; white-space: normal; }
+.app-alert + .app-alert { margin-top: 8px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; }
 .panel h2 { margin: 0 0 4px; font-size: var(--t-xl); }
 .panel h3 { margin: 0 0 8px; font-size: var(--t-lg); }

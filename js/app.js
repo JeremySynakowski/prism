@@ -320,6 +320,7 @@ const ACT = {
   'theme': () => toggleTheme(),
   'backup': () => exportBackup(),
   'restore': () => $('#file-backup').click(),
+  'tab-take': () => tabTake(),
   'pc-status': () => { if (PC.conflict) pcConflictBox(); else go('settings'); },
   'pc-suggest': () => { $('#pc-folder').value = PC.cfg.suggested; },
   'pc-folder': () => pcSetFolder($('#pc-folder').value.trim()),
@@ -344,8 +345,18 @@ document.addEventListener('click', e => {
   if (t) { closeMenus(true); return go(t.dataset.tab); }
   if (!e.target.closest('.tab-group')) closeMenus();
   const a = e.target.closest('[data-act]');
-  if (a && !a.disabled && ACT[a.dataset.act]) { e.preventDefault(); ACT[a.dataset.act](a, e); }
+  if (a && !a.disabled && ACT[a.dataset.act]) {
+    e.preventDefault();
+    if (!tabActOk(a.dataset.act)) return tabBlocked();   // onglet en lecture seule (stockage.js)
+    ACT[a.dataset.act](a, e);
+  }
 });
+// Onglet en lecture seule : les saisies dans la page, le tiroir et les fenêtres sont refusées (la recherche reste permise)
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
+  const el = e.target;
+  if (!TAB.ro || !el || !el.closest || el.dataset.filter || el.id === 'hw-q' || !el.closest('#view, #drawer-root, .modal-back')) return;
+  e.stopImmediatePropagation(); tabBlocked(); render();
+}, true));
 document.addEventListener('input', e => {
   const el = e.target, d = el.dataset;
   if (el.id === 'hw-q') return homeFilter(el.value);   // recherche du panneau « Ajouter un composant » (Accueil)
@@ -612,12 +623,15 @@ function aboutPrism() {
 /* ------------------------------ Démarrage ------------------------------ */
 (async () => {
   themeBtn();
-  try { await DB.open(); await teamsLoad(); loadState(await readState()); if (pendingRestored) save(); }
+  // Un autre onglet a-t-il déjà la main sur cette équipe ? (stockage.js) Réponse attendue pendant le premier affichage
+  let lock = Promise.resolve();
+  try { await DB.open(); await teamsLoad(); lock = TAB.ready = tabLockInit(); loadState(await readState()); }
   catch (e) { loadState(null); toast('Stockage local indisponible : ' + e.message, 'err'); }
   if (!S.order.length) tab = 'jira';
   render();
+  lock.then(() => { if (pendingRestored && !TAB.ro) save(); });
   // Synchronisation entre postes (si activée sur ce poste) et documents restés sur un autre poste
-  pcInit(); checkDocsAbsent();
+  pcInit(); checkDocsAbsent(); storeInit();
   // Reconnexion automatique à Jira si un token est mémorisé sur ce poste
   await jiraRefresh();
   if (!jiraSess.authenticated && jiraSess.hasSavedToken) {

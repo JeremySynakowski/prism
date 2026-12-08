@@ -180,7 +180,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('L’état S (donc les sauvegardes) est inchangé par l’ouverture et la recherche', await p.evaluate(() => JSON.stringify(S)) === s0);
   const mid = await p.evaluate(() => JSON.stringify(Object.keys(S)));
   ok('Aucun champ de recherche ou d’index dans S', !/palette|recherche/i.test(mid));
-  ok('Seule la clé des récents est ajoutée au localStorage', await p.evaluate(k => Object.keys(localStorage).filter(x => !k.split(',').includes(x)).every(x => ['opo-palette-recent', 'opo-pilot-seg', 'opo-theme', 'opo-opp-cur', 'opo-opp-open'].includes(x)), keysBefore));
+  ok('Seule la clé des récents est ajoutée au localStorage', await p.evaluate(k => Object.keys(localStorage).filter(x => !k.split(',').includes(x)).every(x => ['opo-palette-recent', 'opo-pilot-seg', 'opo-theme', 'opo-opp-cur', 'opo-opp-open', 'opo-backup-since'].includes(x)), keysBefore));
   await world(() => { document.documentElement.setAttribute('data-theme', 'dark'); });
   await open(); await type('paiement'); await p.screenshot({ path: SHOT + '/sombre.png' });
   const ov = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);

@@ -42,6 +42,8 @@ const TD_PLAN_BEFORE = 2, TD_PLAN_AFTER = 1, TD_REVIEW_BEFORE = 1, TD_REVIEW_AFT
 const TD_HLATE = [1, 30], TD_BILAN = [14, 120], TD_VALID = [7, 45];
 // Pilotage : réévaluer une décision, de 2 jours ouvrés avant la date de réévaluation à 20 jours ouvrés après
 const TD_DEC_BEFORE = 2, TD_DEC_AFTER = 20;
+// Sauvegarde : rappel quand la dernière exportée date de 10 jours ouvrés ou plus (sans synchronisation entre postes)
+const TD_BACKUP_DAYS = 10;
 const tdDays = (d, t) => workDays(t, d);   // jours ouvrés de t à d (négatif : d est passée) ; tous les délais des rappels sont en jours ouvrés
 // Date pivot J : début du prochain sprint ; les sprints à venir n'en ont souvent pas dans Jira, alors la fin du sprint en cours
 function tdPivot(r) {
@@ -145,6 +147,16 @@ const TD_RULES = [
     return tdRem('met-review', `${d.metric}|${d.review}`, { text: `Réévaluer la décision sur « ${name} »`, due: d.review,
       sub: `Décision du ${tdShort(d.date)} : ${short(d.text, 80)}`, done: l.n ? `Nouvelle décision le ${tdShort(l.n.date)}` : '',
       go: tdGo('home-met', 'Réévaluer', { persp: metDecSeg(d.metric) }) }); } },
+  // R14 : sans synchronisation entre postes, sauvegarde à exporter quand la dernière (ou, sans aucune, le premier jour où des données ont
+  // été vues) date de TD_BACKUP_DAYS jours ouvrés ou plus. Clé d'occurrence = date de la dernière sauvegarde : le rappel revient après
+  // chaque nouvel intervalle. free : ne dépend pas du backlog lu. Date propre au poste (stockage.js : backupAt, backupSince).
+  { id: 'backup-old', free: true, test: c => {
+    if (pcOn() || pcEmpty()) return null;
+    const at = backupAt(), from = at || backupSince();
+    if (workDays(from, c.t) < TD_BACKUP_DAYS) return null;
+    return tdRem('backup-old', at || 'aucune', { text: 'Exporter une sauvegarde de vos données',
+      sub: at ? `Dernière sauvegarde exportée le ${tdShort(at)} ; la synchronisation entre postes n’est pas activée` : 'Aucune sauvegarde exportée depuis ce poste ; la synchronisation entre postes n’est pas activée',
+      go: tdGo('backup', 'Exporter') }); } },
 ];
 // Date d (AAAA-MM-JJ) dont le nombre de jours écoulés est dans la fenêtre [min, max]
 const tdIn = (d, t, w) => isDate(d) && -tdDays(d, t) >= w[0] && -tdDays(d, t) <= w[1];

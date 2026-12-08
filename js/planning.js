@@ -183,6 +183,7 @@ function plSync(s, m) {
   ], plFocusBanner);
 }
 async function plSend(s, x, add, rem, md) {
+  if (TAB.ro) return tabBlocked();   // jamais d'écriture vers Jira depuis un onglet en lecture seule
   const body = $('.body', md), done = [], failed = [];
   let stop = '';
   $$('footer button', md).forEach(b => { b.disabled = true; });

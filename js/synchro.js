@@ -93,7 +93,7 @@ async function pcInit() {
 }
 // Après chaque enregistrement (persist) : contrôle différé, une seule écriture pour une série de saisies
 function pcSoon() {
-  if (!pcOn() || PC.conflict) return;
+  if (!pcOn() || PC.conflict || TAB.ro) return;
   clearTimeout(PC.timer);
   PC.timer = setTimeout(() => { PC.timer = null; pcCheck(); }, PC_DELAY);
 }
@@ -102,7 +102,8 @@ function pcTick() { if (pcOn() && !PC.conflict && !PC.timer && document.visibili
 
 /* ------------------------------ Contrôle ------------------------------ */
 async function pcCheck(manual = false) {
-  if (!pcOn()) return;
+  if (TAB.starting) await TAB.ready;
+  if (!pcOn() || TAB.ro) return;   // onglet en lecture seule : l'onglet actif synchronise (stockage.js)
   if (PC.conflict) { if (manual) pcConflictBox(); return; }
   if (PC.busy) { PC.again = true; return; }
   PC.busy = true;

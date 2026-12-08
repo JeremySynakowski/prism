@@ -12,7 +12,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 (async () => {
   await fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.stringify({ variant: 'sprint' }), headers: { 'Content-Type': 'application/json' } });
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true });
   const p = await ctx.newPage();
   const errors = [];
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
@@ -249,6 +249,36 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     'mauvais|1': 'x', 'mauvais|2': { done: 'hier' }, 'mauvais|3': null, 'deux|S': { done: t, until: t, autre: 1 } } }).auto; });
   ok('todoClean : décisions gardées, plus de 60 jours purgées, formes abîmées retirées', JSON.stringify(Object.keys(clean).sort()) === JSON.stringify(['deux|S', 'planning|Sprint 15', 'recent|S', 'review|S']) && JSON.stringify(clean['deux|S']) === JSON.stringify({ done: await day(0) }), JSON.stringify(clean));
   ok('Rien n’est stocké pour un rappel non décidé', await p.evaluate(() => Object.keys(S.todo.auto).length) === 0);
+
+  // 11. Sauvegarde à exporter (sans synchronisation entre postes) : 10 jours ouvrés après la dernière, ou après le premier jour de données sans sauvegarde
+  await setup(sp(20, 30));
+  const bk = async o => p.evaluate(o => {
+    const set = (k, v) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+    set('opo-backup-at', o.at === null ? null : addWorkDays(todayS(), o.at)); set('opo-backup-since', o.since === null ? null : addWorkDays(todayS(), o.since));
+    S.todo.items = o.data ? [{ id: 'bk', text: 'Une tâche', due: '', week: false, key: '', done: '', created: todayS() }] : [];
+    PC.cfg = o.sync ? { folder: 'C:\\OneDrive\\Prism' } : null; render();
+  }, o);
+  const bkRow = async () => (await rem()).find(y => y.id.startsWith('backup-old|'));
+  await bk({ at: -12, since: null, data: true });
+  let r = await bkRow();
+  ok('Sauvegarde : rappel quand la dernière date de 10 jours ouvrés ou plus, avec sa date et « Exporter »', r && r.text === 'Exporter une sauvegarde de vos données' && r.sub.includes('Dernière sauvegarde exportée le')
+    && r.btns.includes('Exporter') && r.btns.includes('C’est fait') && r.btns.includes('Plus tard') && !/sprint/i.test(r.text + r.sub), JSON.stringify(r));
+  await bk({ at: -9, since: null, data: true });
+  ok('Sauvegarde récente (9 jours ouvrés) : pas de rappel', !await bkRow());
+  await bk({ at: -12, since: null, data: true, sync: true });
+  ok('Synchronisation entre postes activée : pas de rappel', !await bkRow());
+  await bk({ at: null, since: -12, data: true });
+  r = await bkRow();
+  ok('Aucune sauvegarde, données saisies depuis 10 jours ouvrés : rappel', r && r.sub.includes('Aucune sauvegarde exportée'), JSON.stringify(r));
+  await bk({ at: null, since: null, data: true });
+  ok('Aucune sauvegarde, premières données aujourd’hui : pas encore de rappel (point de départ retenu)', !await bkRow() && await p.evaluate(() => localStorage.getItem('opo-backup-since') === todayS()));
+  await bk({ at: -12, since: null, data: true });
+  await p.click('#home-todo [data-td-auto^="backup-old|"] [data-do="later"]');
+  ok('Sauvegarde : « Plus tard » masque le rappel', !await bkRow());
+  await p.evaluate(() => { S.todo.auto = {}; render(); });
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#home-todo [data-td-auto^="backup-old|"] [data-act="backup"]')]);
+  ok('Sauvegarde : « Exporter » télécharge la sauvegarde et le rappel disparaît', /^prism-sauvegarde-\d{4}-\d\d-\d\d\.json$/.test(dl.suggestedFilename()) && !await bkRow(), dl.suggestedFilename());
+  await p.evaluate(() => { localStorage.removeItem('opo-backup-at'); localStorage.removeItem('opo-backup-since'); PC.cfg = null; });
 
   const log = await readLog();
   ok('Aucune écriture vers Jira', log.every(l => l.p !== '/api/jira/wsjf' && l.p !== '/api/jira/sprint' && (!l.p.startsWith('/jira/') || l.m === 'GET')));

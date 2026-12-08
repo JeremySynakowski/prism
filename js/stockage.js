@@ -379,24 +379,26 @@ async function readState() {
   return st;
 }
 function persist() {
+  if (TAB.ro) return Promise.resolve();   // onglet en lecture seule : un autre onglet a la main sur cette équipe
   S.savedAt = Date.now();
   const { issues, order, ...user } = S, entries = [[teamKey('main'), user]], withJira = jiraDirty;
   if (withJira) entries.push([teamKey('jira'), { issues, order }]);
   jiraDirty = false;
   // Puis recopie vers les autres postes, si la synchronisation est activée (synchro.js)
-  return DB.putMany('state', entries).then(() => { clearPending(); pcSoon(); }, e => { if (withJira) jiraDirty = true; throw e; });
+  return DB.putMany('state', entries).then(() => { clearPending(); saveErr(null); pcSoon(); }, e => { if (withJira) jiraDirty = true; saveErr(e); throw e; });
 }
 // Enregistrement immédiat après chaque action ; différé (saveSoon) seulement pendant la frappe
 function save() {
   clearTimeout(saveTimer); saveTimer = null;
-  if (DB.db) persist().catch(e => toast('Erreur de sauvegarde : ' + e.message, 'err'));
+  if (DB.db) persist().catch(() => {});   // échec signalé par le bandeau persistant (saveErr)
 }
 function saveSoon() {
+  if (TAB.ro) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 300);
 }
 function flushSave() {
-  if (saveTimer === null) return;
+  if (saveTimer === null || TAB.ro) return;
   const { issues, order, ...user } = S;
   try { localStorage.setItem(teamKey(PENDING_KEY), JSON.stringify({ at: Date.now(), user })); } catch {}
   save();
@@ -404,6 +406,115 @@ function flushSave() {
 // Enregistre immédiatement si l'onglet est fermé ou rechargé juste après une modification
 window.addEventListener('pagehide', flushSave);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+
+/* ---------------- Bandeaux persistants (zone #app-alerts, sous le bandeau) ---------------- */
+// Contenu d'un bandeau : html (déjà échappé) ou '' pour le retirer
+function alertSet(id, html, cls, role) {
+  const box = $('#app-alerts'); if (!box) return;
+  let d = $('#' + id, box);
+  if (!html) { if (d) d.remove(); return; }
+  if (!d) { d = document.createElement('div'); d.id = id; box.appendChild(d); }
+  d.className = 'app-alert ' + cls; d.setAttribute('role', role); d.innerHTML = html;
+}
+/* Échec d'enregistrement (quota dépassé, base indisponible) : bandeau affiché jusqu'au prochain enregistrement réussi,
+   qui propose d'exporter une sauvegarde tout de suite (les données en mémoire, elles, sont intactes). */
+function saveErr(e) {
+  alertSet('save-err', e ? `<span><b>L’enregistrement sur ce poste a échoué</b> (${esc((e && e.message) || String(e))}) : vos dernières modifications ne sont pas à l’abri. Exportez une sauvegarde maintenant, puis libérez de la place sur le disque si besoin.</span>
+    <button class="btn small primary" data-act="backup">Exporter une sauvegarde</button>` : '', 'errbox', 'alert');
+}
+
+/* ---------------- Un seul onglet actif par équipe ----------------
+   Deux onglets sur la même équipe écraseraient chacun l'enregistrement de l'autre (« main » est réécrit entier). Le premier
+   onglet ouvert a la main ; un onglet ouvert ensuite sur la même équipe passe en lecture seule (rien n'y est enregistré, ni
+   lu dans Jira, ni envoyé) jusqu'à « Utiliser cet onglet » : l'onglet actif enregistre ce qui est en attente, cède la main,
+   puis celui-ci relit la base. Canal BroadcastChannel propre à l'équipe (« outil-po-onglets », « outil-po-onglets@<id> »),
+   repli sur l'événement « storage » du localStorage (« opo-onglets », « opo-onglets@<id> »). Deux équipes : deux canaux,
+   deux onglets actifs. Départage au démarrage simultané : le plus petit identifiant garde la main. */
+const TAB = { id: uid(), ro: false, starting: false, here: false, ch: null, wait: null, ready: Promise.resolve() };   // ready : fin de la vérification au démarrage
+const TAB_START_MS = 300, TAB_TAKE_MS = 1500;
+const tabStoreKey = () => teamKey('opo-onglets');
+function tabSend(m) {
+  m = Object.assign({ from: TAB.id }, m);
+  if (TAB.ch) { try { TAB.ch.postMessage(m); } catch {} return; }
+  try { localStorage.setItem(tabStoreKey(), JSON.stringify(Object.assign(m, { n: Math.random() }))); } catch {}
+}
+function tabOn(m) {
+  if (!m || typeof m !== 'object' || m.from === TAB.id) return;
+  if (m.t === 'hello') { if ((!TAB.starting && !TAB.ro) || (TAB.starting && TAB.id < m.from)) tabSend({ t: 'here' }); }
+  else if (m.t === 'here') { if (TAB.starting) TAB.here = true; }
+  else if (m.t === 'take') { if (!TAB.starting && !TAB.ro) tabYield(m.from); }
+  else if (m.t === 'given') { if (m.to === TAB.id && TAB.wait) TAB.wait(); }
+}
+// Au démarrage, une fois l'équipe connue (teamsLoad) : un autre onglet a-t-il déjà la main sur cette équipe ?
+async function tabLockInit() {
+  if (typeof BroadcastChannel === 'function') { TAB.ch = new BroadcastChannel(teamKey('outil-po-onglets')); TAB.ch.onmessage = e => tabOn(e.data); }
+  else window.addEventListener('storage', e => { if (e.key === tabStoreKey() && e.newValue) { try { tabOn(JSON.parse(e.newValue)); } catch {} } });
+  TAB.starting = true; TAB.here = false;
+  tabSend({ t: 'hello' });
+  await new Promise(r => setTimeout(r, TAB_START_MS));
+  TAB.starting = false; TAB.ro = TAB.here;
+  if (TAB.ro) { clearTimeout(saveTimer); saveTimer = null; render(); }
+  tabPaint();
+}
+// L'onglet actif cède la main : ce qui est en attente est enregistré, puis il passe en lecture seule
+async function tabYield(to) {
+  clearTimeout(saveTimer); saveTimer = null;
+  try { if (DB.db) await persist(); } catch {}
+  TAB.ro = true; clearTimeout(PC.timer); PC.timer = null;
+  tabSend({ t: 'given', to });
+  render(); tabPaint();
+}
+// « Utiliser cet onglet » : demande la main (sans réponse : l'autre onglet est fermé), puis relit la base
+async function tabTake() {
+  if (!TAB.ro) return;
+  await new Promise(r => { TAB.wait = r; tabSend({ t: 'take' }); setTimeout(r, TAB_TAKE_MS); });
+  TAB.wait = null;
+  try { loadState(await readState()); } catch (e) { return toast('Stockage local indisponible : ' + e.message, 'err'); }
+  TAB.ro = false; pendingRestored = false;
+  render(); tabPaint(); pcSoon();
+  toast('Cet onglet a la main : vos modifications y sont enregistrées', 'ok');
+}
+function tabPaint() {
+  alertSet('tab-ro', TAB.ro ? `<span><b>Prism est déjà ouvert dans un autre onglet</b> : fermez celui-ci ou reprenez la main ici. Cet onglet est en lecture seule : rien n’y est enregistré.</span>
+    <button class="btn small primary" data-act="tab-take">Utiliser cet onglet</button>` : '', 'warnbox', 'status');
+}
+// Action refusée dans l'onglet en lecture seule : le bandeau est rappelé
+function tabBlocked() {
+  toast('Cet onglet est en lecture seule : cliquez sur « Utiliser cet onglet » pour y travailler', 'err');
+  const b = $('#tab-ro button'); if (b) b.focus();
+}
+/* Actions permises en lecture seule : consulter, naviguer, exporter, présenter, aide ; toute autre action est refusée
+   (garde unique dans la délégation des clics, app.js). Un oubli ici ne perd rien : rien n'est enregistré en lecture seule. */
+const TAB_RO_OK = new Set(['tab-take', 'open', 'close-drawer', 'goto', 'changes', 'health', 'palette', 'sprint', 'pl-open', 'pl-more', 'prep-more', 'rv-open',
+  'home-met', 'filters-clear', 'wsjf-showdone', 'wsjf-sort', 'wsjf-family', 'wsjf-csv', 'rm-export', 'rm-print', 'sm-export', 'sm-print', 'sm-fold', 'sm-levels',
+  'doc-preview', 'doc-download', 'iv-goto', 'iv-step', 'iv-filter', 'iv-copyall', 'iv-csv', 'ivc-view', 'ivc-copy', 'disc-sel', 'disc-tab', 'disc-seg', 'disc-filter', 'disc-go', 'disc-guide',
+  'disc-help-sec', 'disc-copy', 'disc-export', 'exp-open', 'itw-sel', 'itw-open', 'opp-plan-sel', 'opp-view', 'opp-show', 'opp-fold', 'ref-sel', 'ref-copy', 'ref-show', 'ref-show-off', 'ref-prev', 'ref-next',
+  'fr-show', 'fr-fiche', 'fr-issue', 'fr-go', 'fr-bilan', 'fr-tree', 'met-seg', 'met-detail', 'met-dec-fold', 'td-more', 'sea-off', 'sea-prev', 'sea-next', 'sea-goto', 'sea-copy', 'sea-export', 'sea-print',
+  'pl-copy', 'rv-copy', 'su-unit', 'rv-unit', 'quit', 'about', 'status-pop', 'theme', 'backup', 'pc-status', 'team-go']);
+const tabActOk = act => !TAB.ro || TAB_RO_OK.has(act) || /-help$/.test(act);
+
+/* ---------------- Stockage persistant et dernière sauvegarde exportée ---------------- */
+// Demandé une fois au démarrage, sans bloquer : en mode « best-effort », le navigateur peut effacer la base s'il manque d'espace
+const STORE = { persisted: null, usage: null };
+async function storeInit() {
+  const n = navigator.storage;
+  if (!n || typeof n.persisted !== 'function') return;
+  try { STORE.persisted = await n.persisted() || (typeof n.persist === 'function' ? await n.persist() : false); } catch { STORE.persisted = null; }
+  try { if (typeof n.estimate === 'function') STORE.usage = (await n.estimate()).usage; } catch {}
+  if (typeof tab !== 'undefined' && tab === 'settings') render();
+}
+/* Date (AAAA-MM-JJ) de la dernière sauvegarde exportée, propre au poste et à l'équipe (une sauvegarde est un fichier de ce
+   poste) : localStorage « opo-backup-at », « opo-backup-at@<id> ». « opo-backup-since » : premier jour où des données ont
+   été vues sans aucune sauvegarde (point de départ du rappel « À faire », afaire.js). Jamais dans S ni synchronisées. */
+const BACKUP_AT = 'opo-backup-at', BACKUP_SINCE = 'opo-backup-since';
+function backupAt(id = TEAM) { try { const v = localStorage.getItem(teamKey(BACKUP_AT, id)); return isDate(v) ? v : ''; } catch { return ''; } }
+function backupSince() {
+  try {
+    const k = teamKey(BACKUP_SINCE), v = localStorage.getItem(k);
+    if (isDate(v)) return v;
+    const t = todayS(); localStorage.setItem(k, t); return t;
+  } catch { return todayS(); }
+}
 
 /* ----------------------- Sauvegarde / restauration ----------------------- */
 
@@ -418,7 +529,9 @@ async function exportBackup(id = TEAM) {
   for (const d of (Array.isArray(st.docs) ? st.docs : [])) { const b = await DB.get('files', d.id); if (b) files[d.id] = await blobToDataURL(b); }
   const t = teamById(id), suffix = teamsLive().length > 1 ? '-' + (teamName(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'equipe') : '';
   download(new Blob([JSON.stringify({ app: 'outil-po', version: 2, exported: new Date().toISOString(), ...(teamsLive().length > 1 ? { team: teamName(t) } : {}), state: st, files })], { type: 'application/json' }), `prism-sauvegarde${suffix}-${todayS()}.json`);
+  try { localStorage.setItem(teamKey(BACKUP_AT, id), todayS()); } catch {}
   toast('Sauvegarde téléchargée', 'ok');
+  if (id === TEAM && (tab === 'settings' || tab === 'home')) render();   // date affichée dans Réglages, rappel « À faire »
 }
 // Fichiers des documents de l'équipe affichée effacés (restauration, effacement) ; avec une seule équipe, tout le magasin
 async function clearTeamFiles() {
