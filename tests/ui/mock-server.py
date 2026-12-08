@@ -91,13 +91,13 @@ def variant(name):
         get('PAY-105')['fields']['customfield_10020'] = [SP9, SP10, SP11, SP12]
         get('PAY-106')['fields']['customfield_10020'] = [f"com.atlassian.greenhopper.service.sprint.Sprint@1a[id={x['id']},rapidViewId=1,state={x['state'].upper()},name={x['name']},startDate=2026-01-01]" for x in (SP10, SP11, SP12)]
         f = get('PAY-108')['fields']; f['customfield_10020'] = [SP9, SP10, SP11]; f['status'] = st('done')
-    if name in ('prevision', 'scrum', 'sprint'):
+    if name in ('prevision', 'scrum', 'sprint', 'sprint-gros'):
         # Prévision de release : sprints datés (14 jours), stories terminées dans les sprints clos 8 à 11
         # (vélocité 3, 10, 12, 16), versions datées par rapport à aujourd'hui, une version sans date (R3),
         # une au nom à échapper, une entièrement terminée (R0), une story de R1 sans estimation
         dt = lambda d: day(d) + 'T09:00:00.000Z'
         # Variante « sprint » : sprint actif qui finit dans 2 jours (sprints décalés de 5 jours), un sprint futur de plus (14)
-        o = -5 if name == 'sprint' else 0
+        o = -5 if name in ('sprint', 'sprint-gros') else 0
         span = {n: (a + o, b + o) for n, (a, b) in {8: (-63, -49), 9: (-49, -35), 10: (-35, -21), 11: (-21, -7), 12: (-7, 7), 13: (7, 21), 14: (21, 35)}.items()}
         sp = lambda n, state: {"id": n, "name": f"Sprint {n}", "state": state, "boardId": 1, "startDate": dt(span[n][0]), "endDate": dt(span[n][1]),
                                **({"completeDate": dt(span[n][1])} if state == 'closed' else {})}
@@ -115,7 +115,7 @@ def variant(name):
         get('PAY-124')['fields']['fixVersions'] = [{"name": "R3"}, {"name": "<b>R4</b>"}]
         R0 = {"name": "R0", "releaseDate": day(-20)}
         get('PAY-129')['fields']['fixVersions'] = [R0]; get('PAY-134')['fields']['fixVersions'] = [R0]
-    if name == 'sprint':
+    if name in ('sprint', 'sprint-gros'):
         # Prochain sprint : Sprint 13 (stories de PAY-11, 17 points) trop chargé pour la vélocité de 10 à 16, avec des tickets
         # pas prêts : PAY-106 sans estimation (variante « prevision »), PAY-107 bloqué par PAY-103 (ouvert), PAY-200 sans parent
         # ni estimation ; Sprint 14 prêt (PAY-113 et PAY-114, 13 points, titre à échapper). Sprint 12 en cours, fin dans
@@ -127,6 +127,11 @@ def variant(name):
         get('PAY-104')['fields']['customfield_10020'] = [S11, S12]
         # Objectif du Sprint 13 saisi dans Jira (sprint planning), à échapper
         S13['goal'] = 'Payer sans contact <b>en magasin</b>'
+    if name == 'sprint-gros':
+        # Variante « sprint » avec de gros volumes (envois par lots) : 120 stories sans sprint (PAY-600 à PAY-719, sans note
+        # WSJF dans Jira) et 60 stories de plus dans le Sprint 13 (PAY-800 à PAY-859)
+        for j in range(120): add(f'PAY-{600 + j}', f'Story à planifier {j + 1}', 'Story', 'new', 'PAY-11', customfield_10016=1)
+        for j in range(60): add(f'PAY-{800 + j}', f'Story déjà dans le sprint {j + 1}', 'Story', 'new', 'PAY-11', customfield_10016=1, customfield_10020=[S13])
     if name == 'scrum':
         # Jira Scrum à deux niveaux (Epic → Story) : les Features disparaissent, leurs stories passent sous l'Epic,
         # qui devient le niveau juste au-dessus des stories (hierarchyLevel 1)
@@ -164,6 +169,10 @@ def variant(name):
 LOCK = threading.Lock()
 INV = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'invest')
 SESSION = {'auth': None, 'saved': None}
+# Échec forcé d'une écriture (route de test POST /__test/fail) : { path, status, after } ; la requête vers path qui suit
+# « after » requêtes réussies échoue une fois : 401 (session perdue, comme un serveur redémarré), 404 (serveur trop ancien
+# pour connaître la route), 0 (connexion coupée sans réponse : erreur réseau), autre (erreur du serveur)
+FAIL = {}
 # Synchronisation entre postes : dossier choisi, fichier de synchro (texte brut) et copies du dossier « conflits »
 # (en mémoire). « stale » : en-tête renvoyé une fois par /api/sync/meta à la place de l'actuel (fichier arrivé entre la
 # lecture de l'en-tête et l'écriture, pour provoquer un 409).
@@ -214,6 +223,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(200, data, ct)
     def do_POST(self):
         if self.path == '/__test/jira': variant(self.body().get('variant')); return self.send(200, {"ok": True})
+        if self.path == '/__test/fail': FAIL.clear(); FAIL.update(self.body() or {}); return self.send(200, {"ok": True})
         if self.path == '/__test/sync':
             # Route de test : fichier écrit par « un autre poste » (stale : l'en-tête annoncé reste l'ancien)
             d = self.body() or {}
@@ -239,6 +249,14 @@ class H(http.server.BaseHTTPRequestHandler):
         b = json.loads(raw) if raw else None
         with LOCK: LOG.append({'m': method, 'p': p, 'q': u.query, 'body': b, **({'expect': self.headers.get('X-Sync-Expect')} if p == '/api/sync/state' else {})})
         if p.startswith('/api/sync/'): return self.sync(method, p, raw, b)
+        if FAIL.get('path') == p:
+            if FAIL.get('after', 0) > 0: FAIL['after'] -= 1
+            else:
+                code = FAIL.pop('status', 500); FAIL.clear()
+                if code == 0: self.close_connection = True; return   # aucune réponse : le navigateur voit une erreur réseau
+                if code == 401: SESSION['auth'] = None; return self.send(401, {"ok": False, "error": "Connectez-vous à Jira (onglet Jira)."})
+                if code == 404: return self.send(404, {"ok": False, "error": "route inconnue " + p})
+                return self.send(code, {"ok": False, "error": "Jira ne répond pas (délai dépassé)."})
         if p == '/api/jira/session':
             a = SESSION['auth'] or {}; sv = SESSION['saved'] or {}
             return self.send(200, {"ok": True, "authenticated": bool(SESSION['auth']), "name": a.get('name', ''), "url": a.get('url') or sv.get('url', ''), "email": a.get('email') or sv.get('email', ''), "hasSavedToken": bool(SESSION['saved'])})
