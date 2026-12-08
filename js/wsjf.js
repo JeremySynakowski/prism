@@ -168,7 +168,7 @@ function viewWsjf() {
         <button class="${w.sort === 'jira' ? 'on' : ''}" data-act="wsjf-sort" data-v="jira">Ordre Jira</button>
         <button class="${w.sort === 'wsjf' ? 'on' : ''}" data-act="wsjf-sort" data-v="wsjf">Ordre WSJF</button>
       </div>
-      <input type="search" placeholder="Rechercher (clé, résumé, objectif)…" data-filter="q" value="${esc(filters.q)}" style="min-width:240px">
+      <input type="search" aria-label="Rechercher un ticket (clé, résumé, objectif)" placeholder="Rechercher (clé, résumé, objectif)…" data-filter="q" value="${esc(filters.q)}" style="min-width:240px">
       <label class="chk"><input type="checkbox" data-wsjfopt="showDone" ${w.showDone ? 'checked' : ''}> Inclure les tickets terminés</label>
     </div>
     <div class="toolbar chips"><span class="muted">Types :</span>

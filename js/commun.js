@@ -247,6 +247,25 @@ function dragScroll(box) {
   dragScrollStop = stop; raf = requestAnimationFrame(tick);
 }
 
+/* ------------------------- Libellés des champs -------------------------- */
+/* Un libellé de formulaire (<label class="f">) sans « for » est relié au champ qui le suit immédiatement (input, select,
+   textarea) : le champ prend le libellé comme nom accessible et un clic sur le libellé y place le focus. Les gabarits
+   n'ont donc pas à répéter des paires for / id ; un libellé suivi d'autre chose (groupe de cases, texte) est laissé tel quel. */
+let fieldSeq = 0;
+function linkLabels(root) {
+  if (!root || root.nodeType !== 1) return;
+  const list = root.matches('label.f:not([for])') ? [root] : $$('label.f:not([for])', root);
+  list.forEach(l => {
+    if (l.control) return;   // champ déjà imbriqué dans le libellé
+    const f = l.nextElementSibling;
+    if (!f || !f.matches('input:not([type="hidden"]), select, textarea')) return;
+    if (!f.id) f.id = 'fld-' + (++fieldSeq);
+    l.htmlFor = f.id;
+  });
+}
+linkLabels(document.body);
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(linkLabels))).observe(document.body, { childList: true, subtree: true });
+
 /* ------------------------------- Modales ------------------------------- */
 /* Accessibilité : la fenêtre porte son titre comme nom (aria-labelledby), prend le focus à l'ouverture (premier champ,
    sinon le bouton le moins engageant : « Annuler », « Fermer »), le garde (Tab et Maj+Tab bouclent), rend inerte tout ce

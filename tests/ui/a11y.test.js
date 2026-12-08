@@ -82,6 +82,50 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // Toutes les fenêtres de Prism passent par modal() : une fenêtre d'aide en profite aussi
   ok('Aucune fenêtre sans nom accessible', await p.evaluate(() => { const r = modal('Aide', '<p>Texte</p>'); const okName = !!r.querySelector('[role="dialog"][aria-labelledby]') && document.getElementById(r.querySelector('[role="dialog"]').getAttribute('aria-labelledby')).textContent === 'Aide'; r._close(); return okName; }));
 
+  /* ------------------------- Noms accessibles des champs (#203) ------------------------- */
+  // Nom calculé comme le navigateur : aria-labelledby, aria-label, puis libellés associés (for / imbrication)
+  const unnamed = () => p.evaluate(() => {
+    const vis = el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]');
+    const name = el => {
+      const by = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(id => (document.getElementById(id) || {}).textContent || '').join(' ').trim();
+      return by || (el.getAttribute('aria-label') || '').trim() || [...(el.labels || [])].map(l => l.textContent).join(' ').trim();
+    };
+    return $$('input:not([type="hidden"]), select, textarea').filter(el => vis(el) && !name(el))
+      .map(el => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${[...el.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}=${a.value}]`).join('')}`);
+  });
+  const synced = async fn => { await fn(); await p.waitForFunction(() => !jiraBusy, null, { timeout: 15000 }); };
+  await tab('jira');
+  await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
+  await p.fill('[data-j="email"]', 'po@entreprise.com');
+  await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
+  await p.waitForSelector('.okbox:has-text("Connecté à")');
+  await p.fill('[data-j="project"]', 'PAY');
+  await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
+  await synced(() => p.locator('#view [data-act="jira-fields"]').click());
+  const tabs = await p.$$eval('nav.tabs button[data-tab]', l => l.map(x => x.dataset.tab));
+  const missing = [];
+  for (const t of tabs) { await tab(t); await p.waitForTimeout(100); (await unnamed()).forEach(x => missing.push(`${t}: ${x}`)); }
+  ok('Tous les onglets : aucun champ visible sans nom accessible', !missing.length, missing.join(' | '));
+  // Tiroir du détail d'un ticket (dates de roadmap, objectif, release) : un ticket de chaque niveau
+  const keys = await p.evaluate(() => { const l = S.order.map(k => S.issues[k]).filter(Boolean); return [...new Set(l.map(i => i.level))].map(v => l.find(i => i.level === v).key); });
+  const inDrawer = [];
+  for (const k of keys) { await p.evaluate(k => openDrawer(k), k); (await unnamed()).forEach(x => inDrawer.push(`${k}: ${x}`)); }
+  await p.evaluate(() => closeDrawer());
+  ok(`Tiroir (${keys.length} niveaux de ticket) : aucun champ sans nom accessible`, keys.length > 1 && !inDrawer.length, inDrawer.join(' | '));
+  // Un libellé visible relié : le nom est le libellé, et un clic sur le libellé place le focus dans le champ
+  await tab('jira');
+  const sp = p.locator('#view label.f', { hasText: /^Story points$/ });
+  ok('Jira : « Story points » nomme sa liste', await p.getByRole('combobox', { name: 'Story points', exact: true }).count() === 1);
+  await sp.click();
+  ok('Jira : un clic sur le libellé place le focus dans la liste', await p.evaluate(() => document.activeElement.tagName === 'SELECT' && document.activeElement.labels[0].textContent === 'Story points'));
+  await tab('settings');
+  ok('Réglages : « Vélocité utilisée » nomme sa liste', await p.getByRole('combobox', { name: 'Vélocité utilisée' }).count() === 1);
+  // Bouton de fermeture des notifications d'erreur : cible de 24 × 24 px au moins
+  await p.evaluate(() => toast('Erreur de test', 'err'));
+  const x = await p.locator('#toast .toast-close').last().boundingBox();
+  ok('Notification : « × » d’au moins 24 × 24 px', x && x.width >= 24 && x.height >= 24, JSON.stringify(x));
+  await p.evaluate(() => { $('#toast').innerHTML = ''; });
+
   ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
   await b.close();
   console.log(R.join('\n')); console.log(`\n${R.filter(r => r.startsWith('PASS')).length}/${R.length} réussis`);

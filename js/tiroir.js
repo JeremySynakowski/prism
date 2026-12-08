@@ -82,10 +82,10 @@ function renderDrawer() {
       ${jEdges.map(e => `<div class="attach"><span class="chip">Jira</span><span class="n">${e.from === i.key ? 'Bloque' : 'Bloqué par'} <b>${esc(e.from === i.key ? e.to : e.from)}</b> · ${esc((iss(e.from === i.key ? e.to : e.from) || {}).summary || '')}</span></div>`).join('')}
       ${deps.map(k2 => `<div class="attach"><span class="chip">Outil</span><span class="n">Dépend de <b>${esc(k2)}</b> · ${esc((iss(k2) || {}).summary || '')}</span><button class="btn small" data-act="dep-del" data-dep="${esc(k2)}">Retirer</button></div>`).join('')}
       ${!jEdges.length && !deps.length ? '<p class="muted">Aucune dépendance.</p>' : ''}
-      ${cands.length ? `<div class="toolbar" style="margin-top:6px"><select id="dep-add" style="flex:1"><option value="">Ajouter : dépend de…</option>${cands.map(c => `<option value="${esc(c.key)}">${esc(c.key + ' · ' + short(c.summary, 60))}</option>`).join('')}</select><button class="btn small" data-act="dep-add">Ajouter</button></div>` : ''}
+      ${cands.length ? `<div class="toolbar" style="margin-top:6px"><select id="dep-add" style="flex:1" aria-label="Ajouter une dépendance : dépend de…"><option value="">Ajouter : dépend de…</option>${cands.map(c => `<option value="${esc(c.key)}">${esc(c.key + ' · ' + short(c.summary, 60))}</option>`).join('')}</select><button class="btn small" data-act="dep-add">Ajouter</button></div>` : ''}
 
       <h4>Notes</h4>
-      <textarea rows="4" data-lf="notes" placeholder="Notes personnelles (non envoyées à Jira)">${esc(l.notes || '')}</textarea>
+      <textarea rows="4" data-lf="notes" aria-label="Notes personnelles (non envoyées à Jira)" placeholder="Notes personnelles (non envoyées à Jira)">${esc(l.notes || '')}</textarea>
 
       <h4>Documents</h4>
       ${docs.map(x => `<div class="attach"><span class="kind">${x.kind}</span><span class="n" title="${esc(x.name)}">${esc(x.name)}</span>${absentTag(x)}
