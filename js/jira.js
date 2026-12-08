@@ -157,6 +157,56 @@ async function searchAll(jql, fields, onProgress) {
   } while (next && out.length < 5000);
   return out;
 }
+/* ---- Relecture ciblée avant une écriture vers Jira (notes WSJF : wsjf.js ; sprint des tickets : planning.js) ----
+   Lecture seule (GET search/jql par lots de 50 clés ; tickets du sprint cible par GET /rest/agile/1.0/sprint/{id}/issue s'il est
+   donné) des seuls champs utiles : champs WSJF associés, story points, Sprint. La copie locale des tickets relus suit (jw, sp, sprints,
+   sprint) ; les autres champs attendent la prochaine lecture du backlog. → { at, keys : clés relues, changed : clés dont une valeur
+   WSJF ou un sprint a changé dans Jira depuis la lecture }. Une erreur (réseau, session expirée) est levée : l'appelant n'écrit rien. */
+const JIRA_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
+const sprintSig = l => (Array.isArray(l) ? l : []).map(s => s.name + '|' + s.state).join(';');
+async function jiraReread(keys, sprintId) {
+  const F = J().fields, fields = [...new Set(['sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => F[k]).filter(Boolean))].join(',');
+  const uniq = [...new Set(keys)].filter(k => JIRA_KEY.test(k)), raw = [];
+  for (let n = 0; n < uniq.length; n += 50) raw.push(...await searchAll(`key in (${uniq.slice(n, n + 50).join(',')})`, fields));
+  if (sprintId) {
+    let at = 0, total = 1;
+    while (at < total && at < 2000) {
+      const d = await jira(`/rest/agile/1.0/sprint/${Number(sprintId)}/issue?fields=${fields}&startAt=${at}&maxResults=50`), page = (d && d.issues) || [];
+      raw.push(...page); total = (d && d.total) || 0; at += page.length || total;
+    }
+  }
+  const seen = new Set(), changed = new Set();
+  raw.forEach(x => {
+    const i = x && S.issues[x.key]; if (!i || seen.has(x.key)) return;
+    seen.add(x.key);
+    const f = parseIssue(x), before = JSON.stringify(i.jw || {}) + sprintSig(i.sprints);
+    i.jw = f.jw;
+    if (F.sp) i.sp = f.sp;
+    if (F.sprint) { i.sprints = f.sprints; i.sprint = f.sprint; }
+    if (JSON.stringify(i.jw) + sprintSig(i.sprints) !== before) changed.add(x.key);
+  });
+  if (seen.size) { jiraDirty = true; save(); }
+  return { at: Date.now(), keys: seen, changed };
+}
+const jiraAt = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+// Relecture avec fenêtre d'attente (« Annuler » l'abandonne : rien ne s'ouvre ensuite) → résultat, { error } ou null si abandonnée
+async function jiraRereadWait(title, keys, sprintId) {
+  let gone = false;
+  const n = new Set(keys).size;
+  const w = modal(title, `<p id="jira-reread" role="status">Relecture dans Jira ${sprintId ? 'des tickets concernés' : `de ${plural(n, 'ticket')}`}, pour partir des valeurs actuelles…</p>`, [{ label: 'Annuler' }], () => { gone = true; });
+  let r;
+  try { r = await jiraReread(keys, sprintId); } catch (e) { r = { error: e.message || String(e) }; }
+  if (gone) return null;
+  w._close(); render();
+  return r;
+}
+// Relecture en échec : l'écriture est bloquée (pas d'« écrire quand même ») ; « Réessayer » relance la relecture puis l'aperçu
+function jiraRereadFailed(title, msg, retry, onClose) {
+  modal(title, `<div class="errbox" id="jira-reread-err">Prism n’a pas pu relire les tickets dans Jira : rien n’a été écrit.<br>${esc(msg)}</div>
+    <p>Prism n’écrit que sur des valeurs relues juste avant. Réessayez quand Jira répond, ou après vous être reconnecté (onglet Jira). Si un ticket a été supprimé dans Jira, relisez d’abord le backlog (« Synchroniser »).</p>`,
+    [{ label: 'Fermer' }, { label: 'Réessayer', cls: 'primary', act: () => { setTimeout(retry); } }], onClose);
+}
+
 // Lecture en cours (bandeau du haut) : { n: tickets lus } ou null
 let jiraBusy = null;
 async function jiraSync(auto = false) {

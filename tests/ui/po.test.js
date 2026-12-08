@@ -148,6 +148,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.modal-back button', { hasText: 'Fermer' }).click();
   await p.unroute('**/api/jira/wsjf');
   await p.click('[data-act="wsjf-push"]');
+  await p.waitForSelector('#wsjf-reread');   // aperçu après la relecture des tickets dans Jira
   const preview = await p.locator('.modal').last().textContent();
   const nPreview = await p.locator('.modal').last().locator('tbody tr').count();
   ok('Aperçu avant envoi : seulement ce qui diffère de Jira', preview.includes('Score WSJF : — → 41') && preview.includes('Valeur métier : 8 → 13') && preview.includes('l’ordre du backlog n’est pas modifié'), preview.slice(0, 300));
@@ -163,7 +164,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const bilan = await p.locator('.modal').last().textContent();
   ok('Bilan : tickets mis à jour et refus de Jira expliqué', bilan.includes(`${nPreview - 1} tickets mis à jour`) && bilan.includes('PAY-101') && bilan.includes('écran approprié'), bilan);
   await p.locator('.modal-back button', { hasText: 'Fermer' }).click();
-  await p.click('[data-act="wsjf-push"]');
+  await p.click('[data-act="wsjf-push"]'); await p.waitForSelector('#wsjf-reread');
   const again = p.locator('.modal').last().locator('tbody tr');
   ok('Après l’envoi, seul le ticket refusé reste à envoyer', await again.count() === 1 && (await again.textContent()).includes('PAY-101'));
   await p.locator('.modal-back button', { hasText: 'Annuler' }).click();

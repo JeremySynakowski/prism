@@ -112,7 +112,7 @@ async function plCommit() {
   save(); render();
   const b = $('#planning-banner'); if (b) b.focus();
   toast(`Séance validée : ${plural(m2.sel.length, 'ticket')}, ${sprPt(m2.pts)}`, 'ok');
-  plSync(cur, m2);
+  plSyncFresh(cur, false);
 }
 async function plReopen() {
   const s = plCur(), p = s && plOf(s.name); if (!p || !plLocked(p)) return;
@@ -125,9 +125,30 @@ async function plReopen() {
 // Relance de la mise à jour du sprint Jira d'une séance validée (id du sprint absent, Jira injoignable, annulation : plus besoin de valider à nouveau)
 function plSyncNow() {
   const s = plCur(); if (!s || !plLocked(plOf(s.name))) return;
-  const m = plModel(s);
-  if (!m.toAdd.length && !m.notProposed.length) return toast('Le sprint Jira est déjà à jour', 'ok');
-  plSync(s, m);
+  plSyncFresh(s, true);
+}
+// Avant l'aperçu, relit dans Jira (jiraReread, jira.js) les tickets proposés, ceux que Prism croit dans le sprint et ceux du sprint
+// cible dans Jira : listes « à ajouter / à retirer » et aperçu viennent de la composition actuelle des sprints. Relecture en échec :
+// rien n'est écrit. Sans identifiant de sprint ou sans session, aucune écriture n'est possible : plSync donne la consigne, sans relire.
+// asked : demandé par « Mettre à jour Jira… » (dit aussi quand le sprint est déjà à jour)
+async function plSyncFresh(s, asked) {
+  const m0 = plModel(s), x = sprintIndex().get(s.name), stale = [...m0.toAdd, ...m0.notProposed];
+  if (!x || !x.id || !jiraSess.authenticated || !J().fields.sprint) {
+    if (stale.length) plSync(s, m0); else if (asked) toast('Le sprint Jira est déjà à jour', 'ok');
+    return;
+  }
+  if (TAB.ro) return tabBlocked();   // jamais d'écriture vers Jira depuis un onglet en lecture seule
+  const keys = m0.cand.filter(c => c.on || c.jira).map(c => c.i.key);
+  const r = await jiraRereadWait('Mettre à jour le sprint dans Jira', keys, x.id);
+  if (!r) return plFocusBanner();
+  if (r.error) return jiraRereadFailed('Mettre à jour le sprint dans Jira', r.error, () => plSyncNow(), plFocusBanner);
+  const cur = plCur(); if (!cur || cur.name !== s.name || !plLocked(plOf(s.name))) return;
+  const m = plModel(cur);
+  if (!m.toAdd.length && !m.notProposed.length) {
+    if (asked || stale.length) toast(`Le sprint Jira est déjà à jour (relu à ${jiraAt(r.at)})`, 'ok');
+    return;
+  }
+  plSync(cur, m, r, stale);
 }
 
 /* ---- Ajout d'un ticket hors candidats, par sa clé ou par recherche parmi les tickets lus ---- */
@@ -161,21 +182,31 @@ function plAdd(raw) {
 /* ---- Mise à jour du sprint dans Jira, après aperçu et confirmation ---- */
 // Écarts entre l'engagement qui vient d'être figé et le sprint Jira : tickets à y placer, tickets à renvoyer dans le backlog.
 // Annuler n'envoie rien ; l'engagement reste figé dans Prism.
-function plSync(s, m) {
-  const add = m.toAdd, rem = m.notProposed;
-  if (!add.length && !rem.length) return;
+// r (relecture, plSyncFresh) : tickets non relus écartés (jamais écrits sur des données non vérifiées), tickets modifiés dans Jira
+// signalés, heure de relecture ; stale : écarts d'après la lecture du backlog (ceux que l'équipe a réglés depuis sont cités)
+function plSync(s, m, r, stale) {
+  const lost = r ? [...m.toAdd, ...m.notProposed].filter(k => !r.keys.has(k)) : [];
+  const add = m.toAdd.filter(k => !lost.includes(k)), rem = m.notProposed.filter(k => !lost.includes(k));
+  const done = r && stale ? stale.filter(k => !m.toAdd.includes(k) && !m.notProposed.includes(k)) : [];
+  if (!add.length && !rem.length && !lost.length) return;
   const x = sprintIndex().get(s.name);
   if (!x || !x.id) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>La séance est validée dans Prism.</p>
     ${x ? `<p>Prism ne connaît pas encore l’identifiant du sprint « ${esc(s.name)} » dans Jira : <b>relisez le backlog (« Synchroniser »), puis cliquez sur « Mettre à jour Jira… »</b> pour mettre le sprint à jour.</p>`
       : `<p>Le sprint « ${esc(s.name)} » n’existe pas dans les tickets lus, et Prism ne crée pas de sprint. <b>Créez le sprint dans Jira, relisez le backlog, puis cliquez sur « Mettre à jour Jira… ».</b></p>
         <p class="muted">Prism reconnaît un sprint par les tickets qui y sont : placez-y au moins un ticket dans Jira avant de relire.</p>`}</div>`, [{ label: 'Fermer' }], plFocusBanner);
-  const li = k => { const i = iss(k), o = i ? plOthers(i, s.name) : []; return `<li><b>${esc(k)}</b> ${esc(short(i ? i.summary : '', 70))}${o.length ? ` <span class="muted">(actuellement dans ${esc(o.join(', '))})</span>` : ''}</li>`; };
+  const li = k => { const i = iss(k), o = i ? plOthers(i, s.name) : [];
+    return `<li${r && r.changed.has(k) ? ' data-changed' : ''}><b>${esc(k)}</b> ${esc(short(i ? i.summary : '', 70))}${o.length ? ` <span class="muted">(actuellement dans ${esc(o.join(', '))})</span>` : ''}${r && r.changed.has(k) ? ' <span class="chip chg-mod">modifié dans Jira depuis votre lecture</span>' : ''}</li>`; };
+  const fresh = !r ? '' : `<p class="muted" id="pl-reread">Composition des sprints relue dans Jira à ${jiraAt(r.at)}.</p>
+    ${done.length ? `<p id="pl-uptodate">Déjà à jour dans Jira depuis votre lecture du backlog, rien à faire : ${esc(done.join(', '))}.</p>` : ''}
+    ${lost.length ? `<div class="hint" id="pl-lost">Introuvable${lost.length > 1 ? 's' : ''} dans Jira (supprimé${lost.length > 1 ? 's' : ''} ou inaccessible${lost.length > 1 ? 's' : ''}), donc pas relu${lost.length > 1 ? 's' : ''} et pas déplacé${lost.length > 1 ? 's' : ''} : ${esc(lost.join(', '))}.</div>` : ''}`;
+  if (!add.length && !rem.length) return modal('Mettre à jour le sprint dans Jira', `<div id="pl-sync-none">${fresh}<p>Rien d’autre à mettre à jour dans Jira.</p></div>`, [{ label: 'Fermer' }], plFocusBanner);
   const lists = `${add.length ? `<h4>À ajouter au sprint ${esc(s.name)} dans Jira (${add.length})</h4><ul>${add.map(li).join('')}</ul>` : ''}
     ${rem.length ? `<h4>À retirer du sprint ${esc(s.name)} (retour au backlog Jira) (${rem.length})</h4><ul>${rem.map(li).join('')}</ul>` : ''}`;
   if (!jiraSess.authenticated) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>La séance est validée dans Prism, mais le sprint Jira diffère.
     <b>Connectez-vous à Jira (onglet Jira), puis cliquez sur « Mettre à jour Jira… »</b> pour le mettre à jour.</p>${lists}</div>`, [{ label: 'Fermer' }], plFocusBanner);
   const md = modal('Mettre à jour le sprint dans Jira', `<div id="pl-sync"><p>La séance est validée dans Prism. Le sprint « ${esc(s.name)} » diffère dans Jira : le mettre à jour ?</p>
     ${x.state === 'active' ? '<div class="hint">Ce sprint est en cours : le modifier change son périmètre, visible dans les rapports de sprint de Jira.</div>' : ''}
+    ${fresh}
     <div style="max-height:50vh;overflow:auto">${lists}</div>
     <p class="muted">Seul le sprint de ces tickets change dans Jira : ni l’ordre du backlog, ni aucun autre champ. Annuler n’envoie rien : la séance reste validée dans Prism, « Mettre à jour Jira… » relance l’aperçu.</p></div>`, [
     { label: 'Annuler' },

@@ -463,6 +463,12 @@ SPRINT PLANNING (menu Sprint)
   raison) ; relisez ensuite le backlog pour vérifier. « Annuler »
   n'envoie rien : la séance reste validée dans Prism, et « Mettre à jour
   Jira… » (dans le bandeau) relance cet aperçu sans valider à nouveau.
+  Juste avant l'aperçu, Prism relit dans Jira les tickets concernés et
+  ceux du sprint (lecture seule) : un ticket déjà placé par l'équipe
+  n'est pas déplacé à nouveau, un ticket modifié dans Jira depuis votre
+  lecture est signalé, et l'heure de la relecture est indiquée. Si la
+  relecture échoue (réseau, session expirée), rien n'est écrit :
+  « Réessayer » relance la relecture.
   Seul le sprint
   des tickets change, rien d'autre (ni l'ordre du backlog, ni les
   autres champs). Il faut être connecté à Jira.
@@ -740,7 +746,12 @@ WSJF (PRIORISATION)
   « Effort : — → 45 ») : modifier les story points touche l'estimation
   de l'équipe, l'aperçu le rappelle. Un aperçu liste d'abord, ticket par
   ticket, les valeurs qui diffèrent de Jira ; rien n'est écrit avant
-  « Écrire dans Jira ». Un
+  « Écrire dans Jira ».
+  Juste avant l'aperçu, Prism relit dans Jira les tickets notés (lecture
+  seule) : l'ancienne valeur affichée est celle de Jira à l'instant
+  (« relues dans Jira à HH:MM »), et un ticket modifié dans Jira depuis
+  votre lecture du backlog est signalé. Si la relecture échoue, rien
+  n'est écrit : « Réessayer » la relance. Un
   bilan indique ensuite les tickets mis à jour et, pour les autres, la
   raison donnée par Jira (droits, champ absent de l'écran du ticket…).
   Une note vidée dans Prism n'efface pas la valeur de Jira, et l'ordre du
