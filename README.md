@@ -129,6 +129,8 @@ Tout lancer depuis WSL (ou Linux pour l'interface seule) : `tests/run-all.sh`, o
 - Serveur de bout en bout (faux Jira, fausse IA, Windows) : `powershell -NoProfile -ExecutionPolicy Bypass -File tests\server\E2E.Tests.ps1`
 - Interface (Playwright, Linux / WSL), dont la synchronisation entre postes (`synchro.test.js`) : `cd tests/ui && npm install && npx playwright install chromium && ./run-tests.sh`. Si Chromium signale des bibliothèques système manquantes : `sudo npx playwright install-deps` (le script `run-all.sh` sait s'en passer).
 
+Accessibilité (`tests/ui/a11y.test.js`) : les fenêtres de `modal()` (`commun.js`) portent leur titre comme nom accessible, prennent le focus (premier champ, sinon « Annuler » ou « Fermer »), le gardent (Tab boucle, la page dessous est `inert`) et le rendent au déclencheur ; les séances plein écran (refinement, présentation) gardent aussi Tab.
+
 Trois agents Claude Code (`.claude/agents/`) aident à faire évoluer Prism : `backlog-po` (gestion de backlog), `discovery-po` (Discovery produit) et `ui-ux-prism` (ergonomie, design et accessibilité de l'interface, qu'il inspecte en photographiant chaque écran avec `tests/ui/inspecter.sh`). Ils proposent des évolutions, puis implémentent celle choisie sur une branche et ouvrent une pull request, sans jamais toucher à `main`.
 
 La CI GitHub (`.github/workflows/tests.yml`) lance ces suites à chaque push sur `main` et à chaque pull request : moteur et serveur sous Windows PowerShell 5.1, interface sous Ubuntu.

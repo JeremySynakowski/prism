@@ -216,6 +216,10 @@ dessus, ou tabulez jusqu'à lui puis Entrée) puis choisissez ; Échap le
 referme. Le menu affiche l'outil ouvert (« Sprint · Suivi », « Backlog · WSJF »).
 Dans Sprint planning, Suivi du sprint et Sprint review, les tickets sont
 rangés en cascade : release, puis Epic / Feature, puis ses stories.
+Fenêtres (confirmations, aides, formulaires) : à l'ouverture, le curseur
+va au premier champ ou, pour une confirmation, sur « Annuler » (Entrée
+n'engage donc rien par erreur) ; Tab reste dans la fenêtre, Échap la
+ferme et vous ramène où vous étiez.
 
 Personnaliser l'Accueil : le bouton « Personnaliser l'Accueil » (sous le
 message d'accueil) ouvre un mode d'édition. Chaque composant (la liste
