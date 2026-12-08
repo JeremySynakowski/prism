@@ -508,7 +508,7 @@ function viewOpportunities() {
   const pa = many ? ` id="opp-pview" role="tabpanel" aria-labelledby="opp-ptab-${esc(oppPlan().id)}"` : '';
   if (!o.text) { if (!OPP_UI.edit || OPP_UI.edit.mode !== 'outcome') OPP_UI.edit = { mode: 'outcome', n: ++OPP_UI.n }; return head + oppHeroHTML(pa); }
   if (OPP_UI.edit && OPP_UI.edit.mode === 'outcome') OPP_UI.edit = null;
-  if (oppViewGet() === 'thread') return head + frSegHTML() + frHTML(pa);
+  if (oppViewGet() === 'thread') return head + frSegHTML() + frHTML(pa) + discWaitingHTML('opp-disc-wait');
   const ed = OPP_UI.edit, tops = oppTop(), orphans = oppSib(null, 'idea'), adding = ed && ed.mode === 'add' && !ed.parent;
   if (!OPP_UI.cur || (OPP_UI.cur !== 'outcome' && !oppOf(OPP_UI.cur) && !(oppIsT(OPP_UI.cur) && oppFicheOf(oppTidOf(OPP_UI.cur)) && oppIdeaOfFiche(oppTidOf(OPP_UI.cur))))) OPP_UI.cur = 'outcome';
   const np = oppCount('opp'), ni = oppCount('idea'), nt = oppTests(), na = oppAttention();
@@ -521,7 +521,7 @@ function viewOpportunities() {
   const group = `<ul class="opp-group" role="group">${empty}${shown(tops).map(oppNodeHTML).join('')}${shown(orphans).map(oppNodeHTML).join('')}${adding ? oppAddHTML(null, 'opp') : oppAddRowHTML()}</ul>`;
   const goal = `<li class="opp-li k-goal" role="treeitem" aria-level="1" aria-expanded="true" data-oid="outcome" tabindex="${OPP_UI.cur === 'outcome' ? 0 : -1}" aria-label="${esc('Objectif : ' + o.text)}">${oppGoalHTML()}${group}</li>`;
   return `${head}${frSegHTML()}<section class="panel opp-panel"${pa}>${bar}<ul class="opp-tree" role="tree" aria-label="De l’objectif aux idées">${goal}</ul>
-    <p class="opp-keys muted">Au clavier : flèches haut et bas pour parcourir, flèches droite et gauche pour déplier et replier, Entrée pour renommer (sur un test : pour ouvrir sa fiche), Suppr pour supprimer (sur un test : pour le détacher), Alt + flèche haut ou bas pour déplacer, Maj + F10 pour le menu ⋯.</p></section>${oppFreeHTML()}`;
+    <p class="opp-keys muted">Au clavier : flèches haut et bas pour parcourir, flèches droite et gauche pour déplier et replier, Entrée pour renommer (sur un test : pour ouvrir sa fiche), Suppr pour supprimer (sur un test : pour le détacher), Alt + flèche haut ou bas pour déplacer, Maj + F10 pour le menu ⋯.</p></section>${oppFreeHTML()}${discWaitingHTML('opp-disc-wait')}`;
 }
 function bindOpportunities(v) {
   const inp = $('[data-opp-in]', v), pf = OPP_UI.pfocus && ($(`[data-plan-tab="${CSS.escape(OPP_UI.pfocus)}"]`, v) || $('#opp-plan-sel', v));
