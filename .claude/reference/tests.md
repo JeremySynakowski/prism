@@ -13,3 +13,7 @@ Lu à la demande (voir l'index de `CLAUDE.md`). Les règles essentielles (faux s
 ## Inspection de l'interface
 
 - `tests/ui/inspecter.sh` (hors des suites, rien n'échoue) : captures de chaque onglet et panneau avec des données de démonstration, en clair et en sombre (`--portable` : largeur d'un portable, 1366 px ; Prism ne vise ni le téléphone ni la tablette ; `--style=essai.css` : feuille ajoutée le temps des captures), dans `tests/ui/captures/inspection/` ; signale erreurs JavaScript et débordements horizontaux.
+
+## Politique de sécurité du contenu dans les tests
+
+- Le faux serveur envoie la même `Content-Security-Policy` que `serveur-prism.ps1` (sans `'unsafe-eval'`) : toute violation apparaît en erreur de console et fait échouer les suites qui les relèvent. Playwright 1.48 évaluant le prédicat de `waitForFunction()` par `eval()` dans la page, `tests/ui/csp-compat.js` (préchargé par `run-tests.sh` et `inspecter.sh`) le remplace par une attente fondée sur `evaluate()`. Une suite lancée à la main se lance donc avec `node --require tests/ui/csp-compat.js …`.
