@@ -44,9 +44,22 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
         ], created: 1, updated: 1, jiraKey: '', analysisKey: '' },
       { id: 'f2', title: 'Fiche abandonnée', status: 'drop', job: {}, decisions: [],
         hypotheses: [{ id: 'h9', text: 'Nous pensons que personne ne verra ceci', importance: 'high', evidence: 'weak', verdict: 'open', start: addDays(t, -9), end: addDays(t, -1) }], created: 1, updated: 1 },
+      // Fiche abandonnée dont l'hypothèse a été infirmée (apprentissage gardé) et dont un autre test est resté ouvert (masqué)
+      { id: 'f5', title: 'Programme fidélité', status: 'drop', job: {}, decisions: [],
+        hypotheses: [
+          { id: 'h10', text: 'Nous pensons que les points fidélité font revenir', name: 'Test des points', method: 'A/B', criterion: '+10 % de retours', result: '+1 %', verdict: 'refuted', start: addDays(t, -40), end: addDays(t, -20), learned: 'les clients ignorent les points', next: 'abandonner la piste' },
+          { id: 'h11', text: 'Nous pensons que le parrainage marche', method: 'Sondage', criterion: '', verdict: 'open', start: addDays(t, -10), end: addDays(t, -3) },
+        ], created: 1, updated: 1 },
       { id: 'f3', title: 'Fiche sans hypothèse', status: 'explore', job: {}, created: 1, updated: 1 },
       { id: 'f4', title: 'Fiche neuve', status: 'explore', job: {}, decisions: [], hypotheses: [{ id: 'h0', text: '', verdict: 'open' }], created: 1, updated: 1 },
     ];
+    S.opp = { plans: [
+      { id: 'p1', outcome: { text: 'Augmenter le panier moyen', metric: '' }, nodes: [
+        { id: 'o1', kind: 'opp', parent: null, text: 'Paniers abandonnés', interviews: [], fiches: [], order: 0, created: 1 },
+        { id: 'i1', kind: 'idea', parent: 'o1', text: 'Payer en plusieurs fois', interviews: [], fiches: ['f1'], order: 0, created: 1 }] },
+      { id: 'p2', outcome: { text: 'Fidéliser les clients', metric: '' }, nodes: [
+        { id: 'o2', kind: 'opp', parent: null, text: 'Clients qui ne reviennent pas', interviews: [], fiches: [], order: 0, created: 1 },
+        { id: 'i2', kind: 'idea', parent: 'o2', text: 'Points fidélité', interviews: [], fiches: ['f5'], order: 0, created: 1 }] }] };
     save(); render();
   });
 
@@ -63,8 +76,14 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Chaque carte cite sa fiche et son numéro d’hypothèse', (await card('prestataire').textContent()).includes('Paiement fractionné') && (await card('prestataire').textContent()).includes('H2'));
   ok('Nom du test, mesure, responsable : repris quand ils sont saisis', (await card('prestataire').textContent()).includes('Appel au prestataire') && (await card('prestataire').textContent()).includes('Responsable') && (await card('prestataire').textContent()).includes('Camille')
     && (await card('prestataire').textContent()).includes('Mesure'));
-  ok('Fiches abandonnées non reprises', !(await p.textContent('#exp-board')).includes('personne ne verra'));
-  ok('Test Card vide d’une fiche neuve non reprise', !(await p.textContent('#exp-board')).includes('Fiche neuve') && (await p.$$eval('#exp-board .exp-card', l => l.length)) === 5);
+  ok('Fiche abandonnée : test non terminé non repris (ni à lancer ni en cours)', !(await p.textContent('#exp-board')).includes('personne ne verra') && !(await p.textContent('#exp-board')).includes('parrainage'));
+  ok('Fiche abandonnée : test à verdict rendu repris dans « Apprises », avec son enseignement', (await colTxt('done')).includes('points fidélité font revenir') && (await colTxt('done')).includes('les clients ignorent les points') && (await colTxt('done')).includes('Infirmée'));
+  ok('Fiche abandonnée : étiquette « Fiche abandonnée » sur sa carte seulement', (await card('points fidélité').locator('.exp-drop').textContent()).trim() === 'Fiche abandonnée'
+    && await p.locator('#exp-board .exp-drop').count() === 1);
+  ok('Fiche abandonnée : ni alerte ni bouton de suite sur sa carte', await card('points fidélité').locator('.exp-alert').count() === 0 && await card('points fidélité').locator('[data-act="exp-next"]').count() === 0);
+  ok('Test Card vide d’une fiche neuve non reprise', !(await p.textContent('#exp-board')).includes('Fiche neuve') && (await p.$$eval('#exp-board .exp-card', l => l.length)) === 6);
+  ok('Compteurs et alertes : fiches actives seulement (Accueil inchangé)', await p.evaluate(() => { const x = expStats(); return x.total === 5 && x.done === 1 && x.run === 2 && x.alerts === 2; }));
+  ok('Bas d’onglet : la règle des fiches abandonnées est expliquée', (await p.textContent('#view')).includes('Les tests des fiches abandonnées sont repris dans « Apprises » quand leur verdict est rendu'));
   ok('Aucun contenu d’entretien dans le tableau', !(await p.textContent('#view')).includes('confidentielle'));
   ok('Texte échappé (aucune balise interprétée)', await p.evaluate(() => window.__exp === undefined) && await p.locator('#exp-board img').count() === 0);
   // Alertes
@@ -99,6 +118,55 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.evaluate(k => { S.discovery = JSON.parse(k); render(); }, keep);
   ok('Bouton d’aide : même taille que sur Discovery', await p.evaluate(() => { const b = $('#view .page-head-top > .disc-help-btn').getBoundingClientRect(); return b.height >= 30; })
     && await p.locator('#view .disc-help-btn.small').count() === 0);
+
+  // 1 ter. Filtres : verdict, idée ou plan, texte ; compteurs après filtre ; effacer
+  const cards = () => p.$$eval('#exp-board .exp-card .exp-t', l => l.map(x => x.textContent));
+  ok('Filtres étiquetés (verdict, idée, recherche), sans bouton « Effacer » au départ', await p.locator('#exp-f-v').count() === 1 && await p.locator('label:has(#exp-f-v)').textContent().then(t => t.includes('Verdict'))
+    && (await p.locator('label:has(#exp-f-idea)').textContent()).includes('Idée du plan') && (await p.locator('label:has(#exp-f-q)').textContent()).includes('Rechercher')
+    && await p.locator('[data-act="exp-f-clear"]').isHidden() && (await p.textContent('#exp-fstat')).trim() === '' && await p.getAttribute('#exp-fstat', 'role') === 'status');
+  await p.selectOption('#exp-f-v', 'refuted');
+  ok('Filtre par verdict « Infirmée » : seule la carte infirmée', (await cards()).length === 1 && (await cards())[0].includes('points fidélité'), (await cards()).join(' | '));
+  ok('Compteurs après filtre : « n sur total »', (await colTxt('done')).includes('(1 sur 2)') && (await colTxt('todo')).includes('(0 sur 2)'), await colTxt('done'));
+  ok('État du filtre annoncé', (await p.textContent('#exp-fstat')).includes('1 expérience sur 6 correspond aux filtres'), await p.textContent('#exp-fstat'));
+  ok('Bouton « Effacer les filtres » visible', await p.locator('[data-act="exp-f-clear"]').isVisible());
+  await p.selectOption('#exp-f-v', 'confirmed');
+  ok('Filtre par verdict « Confirmée »', (await cards()).length === 1 && (await cards())[0].includes('3 % cliqueront'));
+  await p.selectOption('#exp-f-v', '');
+  ok('Liste des idées : idées de tous les plans, préfixées du plan, et un choix par plan', (await p.$$eval('#exp-f-idea optgroup', l => l.map(x => x.label).join('|'))).includes('Fidéliser les clients ›')
+    && await p.locator('#exp-f-idea option[value="plan:p2"]').count() === 1 && await p.locator('#exp-f-idea option[value="i1"]').count() === 1);
+  await p.selectOption('#exp-f-idea', 'i2');
+  ok('Filtre par idée : tests de la fiche rattachée', (await cards()).length === 1 && (await cards())[0].includes('points fidélité'));
+  await p.selectOption('#exp-f-idea', 'plan:p1');
+  ok('Filtre par plan d’exploration : tests des fiches de ses idées', (await cards()).length === 5 && !(await cards()).some(t => t.includes('fidélité')));
+  await p.selectOption('#exp-f-idea', 'none');
+  ok('Filtre « Sans idée rattachée »', (await cards()).length === 0 && (await p.textContent('#exp-fstat')).includes('Aucune expérience ne correspond'));
+  await p.selectOption('#exp-f-idea', '');
+  await p.locator('#exp-f-q').fill('IGNORENT les');
+  ok('Recherche dans l’enseignement, sans tenir compte de la casse ; le focus reste dans le champ', (await cards()).length === 1 && (await cards())[0].includes('points fidélité')
+    && await p.evaluate(() => document.activeElement && document.activeElement.id === 'exp-f-q'));
+  await p.locator('#exp-f-q').fill('fidelite');
+  ok('Recherche sans accents dans le titre de la fiche', (await cards()).length === 1);
+  await p.locator('#exp-f-q').fill('confidentielle');
+  ok('Recherche : jamais dans le contenu des entretiens', (await cards()).length === 0 && !(await p.textContent('#exp-board')).includes('confidentielle'));
+  await p.locator('#exp-f-q').fill('nous pensons');
+  await p.selectOption('#exp-f-v', 'refuted'); await p.selectOption('#exp-f-idea', 'plan:p2');
+  ok('Filtres combinés : verdict, plan et texte', (await cards()).length === 1 && (await cards())[0].includes('points fidélité') && await p.inputValue('#exp-f-q') === 'nous pensons');
+  await p.selectOption('#exp-f-idea', 'i1');
+  ok('Combinaison sans résultat : message et colonnes « Aucune »', (await cards()).length === 0 && (await p.textContent('#exp-fstat')).includes('Aucune expérience ne correspond') && (await colTxt('done')).includes('Aucune'));
+  ok('Alertes inchangées par le filtre', (await p.textContent('#exp-alerts')).replace(/\s+/g, ' ').includes('2 alertes'));
+  ok('Filtre jamais enregistré dans les données', !JSON.stringify(await st()).includes('nous pensons') && await p.evaluate(() => !('expFilter' in S)));
+  await p.screenshot({ path: SHOT + '/01-filtre.png', fullPage: true });
+  await p.click('[data-act="exp-f-clear"]');
+  ok('« Effacer les filtres » : vue complète, focus sur la recherche', (await cards()).length === 6 && await p.inputValue('#exp-f-q') === '' && await p.inputValue('#exp-f-v') === '' && await p.inputValue('#exp-f-idea') === ''
+    && await p.evaluate(() => document.activeElement && document.activeElement.id === 'exp-f-q') && await p.locator('[data-act="exp-f-clear"]').isHidden());
+  await p.evaluate(() => { EXP_F.idea = 'idee-d-une-autre-equipe'; render(); });
+  ok('Idée inconnue (autre équipe) : filtre ignoré', (await cards()).length === 6 && await p.inputValue('#exp-f-idea') === '');
+  await p.evaluate(() => { EXP_F.idea = ''; render(); });
+  await card('points fidélité').locator('button[data-act="exp-open"]').click();
+  await p.waitForSelector('.disc-edit');
+  ok('Carte d’une fiche abandonnée : ouvre sa Learning Card', await p.evaluate(() => DISC.sel === 'f5' && DISC.hyp === 'h10' && DISC.tab === 'learn') && await p.locator('#disc-panel-learn').isVisible());
+  await tab('experiences');
+  ok('Kanban : aucun « sprint » dans l’onglet', await p.evaluate(() => { const k = S.jmode; S.jmode = Object.assign({}, k, { mode: 'kanban' }); render(); const t = isKanban() && $('#view').textContent; S.jmode = k; render(); return t && !/sprint/i.test(t); }));
 
   // 2. Aide : la même fenêtre que celle de la fiche
   ok('Aide : un bouton « Comment ça marche ? », celui de la fiche', await p.locator('#view [data-act="disc-guide"]', { hasText: 'Comment ça marche' }).count() === 1 && await p.locator('#view [data-act="exp-help"]').count() === 0);

@@ -48,7 +48,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   ok('Silence : autre fiche sur la même idée', await al('Hyp-F') === 0);
   ok('Silence : pas de date d’apprentissage', await al('Hyp-H') === 0);
   ok('Confirmée sans suite : alerte aussi', await al('Hyp-I') === 1 && (await card('Hyp-I').textContent()).includes('H1 confirmée'));
-  ok('Fiche abandonnée : non reprise', await card('Hyp-J').count() === 0);
+  ok('Fiche abandonnée : apprentissage repris (étiquette « Fiche abandonnée »), sans alerte « sans suite » ni bouton', await card('Hyp-J').count() === 1 && await card('Hyp-J').locator('.exp-drop').count() === 1
+    && await card('Hyp-J').locator('.exp-alert').count() === 0 && await card('Hyp-J').locator('[data-act="exp-next"]').count() === 0);
   ok('Bouton seulement sur les cartes en alerte', await p.locator('#exp-board [data-act="exp-next"]').count() === 2 && await card('Hyp-A').locator('[data-act="exp-next"]').count() === 1);
   ok('Résumé : 2 apprentissages sans suite', (await p.textContent('#exp-alerts')).includes('2 apprentissages sans suite'), await p.textContent('#exp-alerts'));
   ok('Texte échappé', await p.locator('#exp-board b').count() === 0 || (await p.$$eval('#exp-board b', l => l.every(x => /^H\d+$/.test(x.textContent)))));

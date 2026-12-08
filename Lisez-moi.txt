@@ -1508,8 +1508,20 @@ EXPÉRIENCES (menu Discovery)
   passée porte un badge « Échéance dépassée ». Une colonne vide (souvent
   « À lancer ») se réduit pour laisser la place aux autres. Sans Test Card, l'onglet vous
   dit quoi faire.
-- Les fiches abandonnées ne sont pas reprises. Le contenu des entretiens
-  n'apparaît jamais dans cet onglet. Rien n'est envoyé à Jira ni à l'IA.
+- Fiches abandonnées : leurs tests à verdict rendu restent dans
+  « Apprises », avec l'étiquette « Fiche abandonnée » (une idée écartée
+  est souvent une hypothèse infirmée : l'apprentissage est gardé). Leurs
+  tests non terminés ne sont pas repris, et les alertes comme les
+  compteurs (onglet et Accueil) ne comptent que les fiches actives.
+- Filtres en haut du tableau : par verdict (Confirmée, Infirmée, Non
+  concluante), par idée ou par plan d'exploration (ou « Sans idée
+  rattachée »), et par texte (titre de la fiche, hypothèse, nom du test,
+  observation, enseignement, suite ; sans tenir compte des accents). Les
+  colonnes affichent alors « n sur total » et une phrase dit combien
+  d'expériences correspondent. « Effacer les filtres » revient à la vue
+  complète. Le filtre n'est pas enregistré.
+- Le contenu des entretiens n'apparaît jamais dans cet onglet, ni dans
+  la recherche. Rien n'est envoyé à Jira ni à l'IA.
 - « Comment ça marche ? », en haut de l'onglet, ouvre la même fenêtre
   d'aide que la fiche (« Test Card et Learning Card »). Échap la ferme.
 
