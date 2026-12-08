@@ -156,6 +156,7 @@ if (-not $NoBrowser) { Start-Process $prefix }
 $CompleteJiraLogin = {
     param($Result, $State)
     $ctx = $State.Context
+    $opened = $false
     try {
         if ($State.Generation -ne $script:JiraLoginGeneration) {
             Send-Json $ctx ([ordered]@{ ok = $false; error = 'Connexion interrompue par une autre connexion ou une déconnexion : réessayez.' }) 409
@@ -170,9 +171,12 @@ $CompleteJiraLogin = {
         if ($State.Remember) { Save-SavedJiraCredentials -Url $State.Url -Email $State.Email -Token $State.Token }
         else { Remove-StoredJiraCredentials }
         $script:JiraSession = [pscustomobject]@{ url = $State.Url; email = $State.Email; token = $State.Token; name = $Result.name }
-        Send-Json $ctx ([ordered]@{ ok = $true; name = $Result.name; url = $State.Url; email = $State.Email; remembered = $State.Remember })
+        $opened = $true
         Write-Host "  Connecté à Jira : $($Result.name)"
+        Send-Json $ctx ([ordered]@{ ok = $true; name = $Result.name; url = $State.Url; email = $State.Email; remembered = $State.Remember })
     } catch {
+        # Page fermée ou rechargée avant la réponse : la session ouverte reste ouverte
+        if ($opened) { return }
         $script:JiraSession = $null
         try { Send-Json $ctx ([ordered]@{ ok = $false; error = $_.Exception.Message }) 401 } catch { }
     }
@@ -237,6 +241,8 @@ while ($listener.IsListening) {
         }
 
         if ($path -eq '/api/jira/login' -and $req.HttpMethod -eq 'POST') {
+            # Toute nouvelle demande, même refusée ensuite, l'emporte sur une vérification encore en cours
+            $script:JiraLoginGeneration++
             try {
                 $body  = Read-Body $req | ConvertFrom-Json
                 $url   = Normalize-BaseUrl ([string]$body.url)
@@ -251,7 +257,6 @@ while ($listener.IsListening) {
                     else { throw 'Saisissez votre token API Jira (première connexion ou changement de compte).' }
                 }
                 # Appel à Jira (jusqu'à 20 s) dans le pool : le serveur continue de servir la page et l'API
-                $script:JiraLoginGeneration++
                 $loginState = @{ Context = $ctx; Url = $url; Email = $email; Token = $token; Remember = [bool]$body.remember; Generation = $script:JiraLoginGeneration }
                 Start-BackgroundRequest 'Invoke-JiraLoginCheck' @{ Url = $url; Email = $email; Token = $token } -Complete $CompleteJiraLogin -State $loginState
             } catch {

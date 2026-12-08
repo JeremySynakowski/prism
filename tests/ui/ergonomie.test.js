@@ -270,6 +270,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const jb = (await p.textContent('#disc-job')).trim();
   ok('Discovery : sous « Job à accomplir » vide, une phrase d’aide et non un tiret isolé', jb.length > 10 && jb !== '—', jb);
 
+  // Connexion Jira vérifiée en arrière-plan (#191) : une autre connexion l'emporte (409) mais le serveur est connecté → connecté
+  const conc = await p.evaluate(async () => { const j = S.settings.jira, e = j.email; j.email = 'concurrence@entreprise.com';
+    const r = await jiraLogin('bon-token', false, true), a = jiraSess.authenticated; j.email = e; await jiraLogin('bon-token', false, true); return r === true && a && jiraSess.authenticated; });
+  ok('Connexion Jira : 409 (autre connexion gagnante) relit la session au lieu de déconnecter', conc);
   // Politique de sécurité du contenu (#191) : même en-tête que le vrai serveur, aucune violation en parcourant chaque onglet
   const csp = [];
   p.on('console', m => { if (/Content Security Policy/i.test(m.text())) csp.push(m.text()); });

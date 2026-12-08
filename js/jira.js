@@ -21,6 +21,8 @@ async function jiraRefresh() {
 async function jiraLogin(token, remember, silent) {
   const j = J();
   const r = await api('/api/jira/login', { url: normSite(j.site), email: (j.email || '').trim(), token: token || '', remember: !!remember });
+  // 409 : une autre connexion (autre onglet, double clic) l'a emporté pendant la vérification : la session du serveur fait foi
+  if (r.status === 409 && (await jiraRefresh()).authenticated) { if (!silent) toast(`Connecté à Jira : ${jiraSess.name}`, 'ok'); return true; }
   if (!r.data || !r.data.ok) { jiraSess.authenticated = false; if (!silent) toast('Connexion Jira impossible : ' + ((r.data && r.data.error) || r.status), 'err'); return false; }
   j.site = r.data.url; j.email = r.data.email; save();
   await jiraRefresh();

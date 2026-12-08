@@ -272,6 +272,10 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == '/api/jira/login':
             tok = b.get('token') or (SESSION['saved'] or {}).get('token', '')
             if not re.match(r'^https://[a-z0-9-]+\.atlassian\.net$', b.get('url', '')): return self.send(401, {"ok": False, "error": "Adresse Jira non prise en charge"})
+            # Connexion concurrente (autre onglet) qui l'emporte pendant la vérification : 409, session ouverte par l'autre
+            if b.get('email') == 'concurrence@entreprise.com':
+                SESSION['auth'] = {'url': b['url'], 'email': b['email'], 'name': 'Jérémy Test'}
+                return self.send(409, {"ok": False, "error": "Connexion interrompue par une autre connexion ou une déconnexion : réessayez."})
             if tok != 'bon-token': SESSION['auth'] = None; return self.send(401, {"ok": False, "error": "Authentification refusée : vérifiez votre e-mail et votre token API."})
             SESSION['auth'] = {'url': b['url'], 'email': b['email'], 'name': 'Jérémy Test'}
             SESSION['saved'] = {'url': b['url'], 'email': b['email'], 'token': tok} if b.get('remember') else None

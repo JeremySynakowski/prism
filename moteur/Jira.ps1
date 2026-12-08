@@ -395,9 +395,9 @@ function Test-AttachmentUrl {
 }
 
 function Download-Attachment {
-    # Le token n'est envoyé qu'au site Jira (Test-AttachmentUrl). Les redirections (Jira Cloud renvoie
-    # vers son service de fichiers) sont suivies à la main, SANS l'en-tête Authorization, en https
-    # seulement (ou sur le site Jira lui-même) : Invoke-WebRequest de PowerShell 5.1 garderait le token.
+    # Le token n'est envoyé qu'au site Jira (Test-AttachmentUrl), à chaque requête. Les redirections (Jira Cloud
+    # renvoie vers son service de fichiers) sont suivies à la main : hors du site Jira, SANS l'en-tête
+    # Authorization et en https seulement (Invoke-WebRequest de PowerShell 5.1 garderait le token).
     param(
         $Attachment,
         [string] $BaseUrl,
@@ -411,6 +411,7 @@ function Download-Attachment {
     if (-not (Test-AttachmentUrl $contentUrl $BaseUrl)) { return $null }
 
     $current = New-Object Uri($contentUrl, [UriKind]::Absolute)
+    $siteScheme = (New-Object Uri($BaseUrl, [UriKind]::Absolute)).Scheme
     for ($hop = 0; $hop -le 5; $hop++) {
         $response = $null
         try {
@@ -419,14 +420,15 @@ function Download-Attachment {
             $request.AllowAutoRedirect = $false
             $request.Timeout = 90000
             $request.ReadWriteTimeout = 90000
-            if ($hop -eq 0) { $request.Headers['Authorization'] = [string] $Headers.Authorization }
+            if (Test-AttachmentUrl $current.AbsoluteUri $BaseUrl) { $request.Headers['Authorization'] = [string] $Headers.Authorization }
             try { $response = $request.GetResponse() } catch [System.Net.WebException] { return $null }
             $code = [int] $response.StatusCode
             if ($code -ge 300 -and $code -lt 400) {
                 $location = [string] $response.Headers['Location']
                 if (-not $location) { return $null }
                 $next = New-Object Uri($current, $location)
-                if ($next.Scheme -ne 'https' -and -not (Test-AttachmentUrl $next.AbsoluteUri $BaseUrl)) { return $null }
+                # https seulement (un vrai site Jira est en https ; le faux Jira des tests est en http)
+                if ($next.Scheme -ne 'https' -and $next.Scheme -ne $siteScheme) { return $null }
                 $current = $next
                 continue
             }

@@ -72,7 +72,7 @@ while ($true) {
             } }
             Reply $ctx 200 ($issue | ConvertTo-Json -Depth 12 -Compress)
         }
-        '^/attach/3$' { $ctx.Response.RedirectLocation = "$base/attach/4"; Reply $ctx 302 '' 'text/plain' }
+        '^/attach/3$' { $ctx.Response.RedirectLocation = "http://localhost:$Port/attach/4"; Reply $ctx 302 '' 'text/plain' }
         '^/attach/1$' { Reply $ctx 200 "Règle R7 : le paiement en trois fois est refusé si une échéance précédente est impayée." 'text/plain' }
         '^/rest/api/3/search/jql$' { Reply $ctx 200 '{"issues":[],"isLast":true}' }
         default { Reply $ctx 404 ('{"errorMessages":["introuvable ' + $path + '"]}') }

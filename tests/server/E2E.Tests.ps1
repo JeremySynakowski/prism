@@ -198,10 +198,10 @@ try {
     Assert-True 'analyse : Feature lue dans Jira' ($a.mode -eq 'jira' -and $a.title -eq 'Paiement en trois fois' -and $a.description -match 'trois fois sans frais') "mode=$($a.mode) jiraError=$($a.jiraError)"
     Assert-True 'analyse : pièce jointe Jira extraite' (@($a.attachments | Where-Object { $_.name -eq 'regles-jira.txt' -and $_.status -match 'extrait' }).Count -eq 1)
     Assert-True 'analyse : document importé extrait' (@($a.attachments | Where-Object { $_.name -eq 'regles.txt' -and $_.status -match 'extrait' }).Count -eq 1)
-    # Token Jira seulement vers le site Jira : pièce jointe hébergée ailleurs jamais lue, redirection suivie sans token
+    # Token Jira seulement vers le site Jira : pièce jointe hébergée ailleurs jamais lue, redirection vers un autre hôte suivie sans token
     $gets = Get-JiraGets
     Assert-True 'analyse : pièce jointe hors du site Jira non téléchargée, aucun appel' (@($a.attachments | Where-Object { $_.name -eq 'ailleurs.txt' -and $_.status -match 'hors du site Jira' }).Count -eq 1 -and @($gets | Where-Object { $_.p -eq '/attach/2' }).Count -eq 0) "$($a.attachments | ConvertTo-Json -Compress)"
-    Assert-True 'analyse : redirection de pièce jointe suivie sans token' (@($a.attachments | Where-Object { $_.name -eq 'redirigee.txt' -and $_.status -match 'extrait' }).Count -eq 1 -and @($gets | Where-Object { $_.p -eq '/attach/3' -and $_.auth }).Count -ge 1 -and @($gets | Where-Object { $_.p -eq '/attach/4' -and $_.auth }).Count -eq 0 -and @($gets | Where-Object { $_.p -eq '/attach/4' }).Count -ge 1) "$($gets | Where-Object { $_.p -like '/attach/*' } | ConvertTo-Json -Compress)"
+    Assert-True 'analyse : redirection de pièce jointe suivie sans token' (@($a.attachments | Where-Object { $_.name -eq 'redirigee.txt' -and $_.status -match 'extrait' }).Count -eq 1 -and @($gets | Where-Object { $_.p -eq '/attach/3' -and $_.auth }).Count -ge 1 -and @($gets | Where-Object { $_.p -eq '/attach/4' -and $_.auth }).Count -eq 0 -and @($gets | Where-Object { $_.p -eq '/attach/4' -and $_.h -eq 'localhost' }).Count -ge 1) "$($gets | Where-Object { $_.p -like '/attach/*' } | ConvertTo-Json -Compress)"
     Assert-True 'analyse IA : 2 US au format du template' ($a.aiUsed -and @($a.stories).Count -eq 2) "aiError=$($a.aiError)"
     $r1 = Get-RequestText 2
     Assert-True 'contexte IA : Feature + pièce jointe + document' ($r1.Text -match 'Règle R7' -and $r1.Text -match 'Règle R12' -and $r1.Text -match 'trois fois sans frais')
