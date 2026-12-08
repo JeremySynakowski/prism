@@ -592,8 +592,8 @@ function viewInvest() {
   <div class="iv-grid">
     <section class="panel">
       <h3>${ico('cut')} ${esc(lvl1Label())} à découper</h3>
-      ${feats.length ? `<select class="f-input" data-ivpick="1" ${IV.running ? 'disabled' : ''} style="margin-bottom:8px"><option value="">Choisir un ticket ${esc(lvl1Label())} du backlog Jira…</option>${feats.map(i => `<option value="${esc(i.key)}" ${key === i.key ? 'selected' : ''}>${esc(i.key + ' · ' + short(i.summary, 70))}</option>`).join('')}</select>` : ''}
-      <textarea class="f-input" rows="7" data-iv="input" ${IV.running ? 'disabled' : ''} placeholder="Clé ou URL Jira (ex. PAY-12)&#10;&#10;ou décrivez votre ${esc(lvl1Label())} ici…">${esc(IV.running && view && view.title ? view.title + '\n\nTraitement en cours…' : IV.input)}</textarea>
+      ${feats.length ? `<select class="f-input" data-ivpick="1" aria-label="${esc('Choisir un ticket ' + lvl1Label() + ' du backlog Jira')}" ${IV.running ? 'disabled' : ''} style="margin-bottom:8px"><option value="">Choisir un ticket ${esc(lvl1Label())} du backlog Jira…</option>${feats.map(i => `<option value="${esc(i.key)}" ${key === i.key ? 'selected' : ''}>${esc(i.key + ' · ' + short(i.summary, 70))}</option>`).join('')}</select>` : ''}
+      <textarea class="f-input" rows="7" data-iv="input" aria-label="${esc(lvl1Label() + ' à découper : clé, URL Jira ou description')}" ${IV.running ? 'disabled' : ''} placeholder="Clé ou URL Jira (ex. PAY-12)&#10;&#10;ou décrivez votre ${esc(lvl1Label())} ici…">${esc(IV.running && view && view.title ? view.title + '\n\nTraitement en cours…' : IV.input)}</textarea>
       <div id="iv-featinfo">${ivFeatInfoHTML()}</div>
       <div class="toolbar" style="margin:10px 0 0"><button class="btn primary" data-act="iv-go" ${IV.running ? 'disabled' : ''}>${ico('ai')} Générer les User Stories</button>
         <button class="btn" data-act="iv-reset" title="Effacer le ticket ${esc(lvl1Label())}, la sélection de documents, la progression et le résultat affiché">${ico('reset')} Tout réinitialiser</button></div>
