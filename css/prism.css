@@ -779,6 +779,11 @@ table.grid th.th-help { text-decoration: underline dotted; text-underline-offset
 .disc-bil.v-met { border-left-color: var(--ok); }
 .disc-bil.v-partial { border-left-color: var(--warn); }
 .disc-bil.v-missed { border-left-color: var(--danger); }
+.disc-bil-orph { color: var(--muted); border-left-style: dashed; }
+.disc-bil-orph-h { margin: 10px 0 4px; font-size: var(--t-sm); }
+.disc-key-err, .disc-key-dup { display: block; color: var(--warn); font-size: var(--t-sm); }
+.disc-key-dup { margin: 6px 0 0; }
+.disc-key-err .ico, .disc-key-dup .ico { vertical-align: -2px; }
 @media (max-width: 700px) { .disc-bil { grid-template-columns: 1fr 1fr; } .disc-bil-c { grid-column: 1 / -1; } .disc-bil-h { display: none; } }
 /* ---- Refinement : séances, ordre du jour, Example Mapping par Story (composant .ex-map) ---- */
 .ref-agenda { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }

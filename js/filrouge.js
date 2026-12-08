@@ -31,11 +31,11 @@ function frStory(x, featureKey) {
 function frSteps(f, ctx) {
   const st = oppTestState(f);
   if (f.status === 'drop') return { note: 'Fiche abandonnée : on garde ce qu’on a appris, pas de suite.', steps: [] };
-  const raw = discKey(f) || String(f.jiraKey || '').trim().slice(0, 40), i = raw && iss(raw), valid = f.status === 'valid';
+  const raw = discKey(f), i = raw && iss(raw), valid = f.status === 'valid', bad = discKeyBad(f) && discKeyNorm(f.jiraKey).slice(0, 40);
   if (st.cls !== 'done' && !valid && !raw) return { note: 'Pas encore de suite : le test n’a pas de verdict.', steps: [] };
   const steps = [], link = (act, attrs, txt, tip) => `<button type="button" class="fr-link" data-act="${act}" ${attrs} title="${esc(tip)}">${txt}</button>`;
   steps.push({ k: 'Fiche', miss: !valid, html: link('fr-fiche', `data-id="${esc(f.id)}"`, valid ? 'Validée' : 'Pas encore validée', `Ouvrir la fiche « ${oppTitle(f)} »`) });
-  if (!raw) steps.push({ k: 'Ticket Jira', miss: true, html: 'pas de ticket Jira' });
+  if (!raw) steps.push({ k: 'Ticket Jira', miss: true, html: bad ? `clé « ${esc(bad)} » à corriger : ce n’est pas une clé Jira` : 'pas de ticket Jira' });
   else if (!i) steps.push({ k: 'Ticket Jira', miss: false, html: `${esc(raw)} <span class="muted">(absent du backlog lu)</span>` });
   else steps.push({ k: 'Ticket Jira', miss: false, html: `${link('fr-issue', `data-key="${esc(i.key)}"`, `${esc(i.key)} · ${esc(short(i.summary, 70))}`, `Ouvrir le ticket ${i.key}`)} <span class="muted">${esc(i.type || '')}${relItemDone(i) ? ', livré' : i.status ? ', ' + esc(i.status) : ''}</span>` });
   const c = discClosedFor(f), kept = c && Array.isArray(c.stories) ? c.stories.filter(x => x && x.reviewStatus === 'accepted') : [], na = kept.length;
