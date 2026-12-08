@@ -125,6 +125,21 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     document.querySelectorAll('#modal-root .disc-help-root').forEach(r => { const t = strip(r.textContent); if (re.test(t)) { const i = t.search(re); out.push(`${w} · aide : …${t.slice(Math.max(0, i - 60), i + 40)}…`); } });
     return out;
   }, where);
+  // 8 bis. Équipe passée de Scrum à Kanban : les anciens sprints restent dans les tickets (gardés pour un retour en Scrum),
+  // sans jamais être affichés, et la vélocité des sprints n'est pas lue (le débit la remplace)
+  const nVel = async () => (await readLog()).filter(l => l.p.startsWith('/jira/rest/agile/1.0/sprint/')).length;
+  await variant('kanban-historique'); await sync();
+  ok('Historique des sprints gardé dans les tickets', await p.evaluate(() => isKanban() && iss('PAY-105').sprints.length === 3 && iss('PAY-106').sprint === 'Sprint 12'),
+    await p.evaluate(() => JSON.stringify([iss('PAY-105').sprints, iss('PAY-106').sprint])));
+  ok('Kanban : aucune lecture de la vélocité des sprints', await nVel() === 0, String(await nVel()));
+  ok('Kanban : un changement de sprint seul ne compte pas dans « Changements »', await p.evaluate(() => S.changes && S.changes.changed.some(x => x.key === 'PAY-106') && chgCount(S.changes) === 0),
+    await p.evaluate(() => JSON.stringify(S.changes)));
+  await tab('wsjf'); await p.waitForTimeout(150);
+  ok('Liste WSJF : pas de pastille « reporté »', await p.locator('main .chip.carried').count() === 0);
+  await p.evaluate(() => openDrawer('PAY-105')); await p.waitForTimeout(100);
+  const dr = await txt('.drawer');
+  ok('Tiroir : ni ligne « Sprints » ni pastille « reporté »', !/sprint/i.test(dr) && await p.locator('.drawer .chip.carried').count() === 0, dr.slice(0, 300));
+  await p.evaluate(() => closeDrawer());
   await p.evaluate(() => { refNew(); discNew(); itwNew(); });   // une séance de refinement, une fiche, un entretien : leurs formulaires sont lus aussi
   const found = [];
   const tabs = await p.$$eval('nav.tabs button[data-tab]', l => l.filter(x => !x.hidden).map(x => x.dataset.tab));
@@ -143,6 +158,20 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     await p.evaluate(x => window[x](), f); await p.waitForTimeout(150);
     found.push(...await scan('panneau ' + n)); await p.evaluate(() => closeDrawer());
   }
+  for (const k of ['PAY-105', 'PAY-106']) {   // tickets aux anciens sprints
+    await p.evaluate(x => openDrawer(x), k); await p.waitForTimeout(100);
+    found.push(...await scan('tiroir ' + k)); await p.evaluate(() => closeDrawer());
+  }
+  // Confirmation de l'effacement des données (fermée sans confirmer)
+  await tab('settings'); await p.click('[data-act="wipe"]'); await p.waitForSelector('.modal-back');
+  found.push(...await scan('confirmation de l’effacement'));
+  await p.locator('.modal-back button', { hasText: 'Annuler' }).last().click();
+  // Synchronisation entre postes : différences entre deux états (préparations et revues comprises)
+  found.push(...(await p.evaluate(() => pcDiff({ scrum: { plans: [{ sprint: 'P1' }], reviews: [{ sprint: 'P1' }] } }, { scrum: { plans: [], reviews: [] } })))
+    .filter(t => /sprint/i.test(t)).map(t => 'synchronisation entre postes : ' + t));
+  // Onglet Jira : la liste des champs (regroupement « Équipe ») ne propose pas le champ Sprint
+  await tab('jira'); await p.waitForTimeout(100);
+  found.push(...(await p.$$eval('select[data-jfield] option', l => l.map(o => o.textContent).filter(t => /sprint/i.test(t)).map(t => 'onglet Jira, champ proposé : ' + t))));
   await p.evaluate(() => aboutPrism()); await p.waitForTimeout(100);
   found.push(...(await p.evaluate(() => [...document.querySelectorAll('#modal-root details')].map(d => d.textContent).filter(t => /sprint/i.test(t)).map(t => 'À propos : ' + t.slice(0, 80)))));
   await p.keyboard.press('Escape');
@@ -163,8 +192,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.screenshot({ path: SHOT + '/03-accueil.png', fullPage: true });
 
   // 10. Retour au board Scrum : l'équipe Scrum n'est pas changée
+  const vel0 = await nVel();
   await variant('prevision'); await sync();
   ok('Board Scrum : mode Scrum', await p.evaluate(() => S.jmode.mode === 'scrum' && !isKanban()));
+  ok('Scrum : vélocité des sprints lue à nouveau (GET)', await nVel() > vel0, `${vel0} → ${await nVel()}`);
+  await p.evaluate(() => openDrawer('PAY-102')); await p.waitForTimeout(100);
+  ok('Scrum : ligne « Sprints » du tiroir', (await txt('.drawer')).includes('Sprints'), (await txt('.drawer')).slice(0, 300));
+  await p.evaluate(() => closeDrawer());
   ok('Menu « Sprint », planning visible', (await txt(grp + ' .tab-group-btn')).trim().startsWith('Sprint') && await p.locator(grp + ' [data-tab="planning"]').isVisible() === false
     && await p.evaluate(() => !document.querySelector('nav.tabs [data-tab="planning"]').hidden));
   ok('« Suivi du sprint » et « Sprint review »', (await p.textContent(grp + ' [data-tab="suivi"]')).trim() === 'Suivi du sprint' && (await p.textContent(grp + ' [data-tab="review"]')).trim() === 'Sprint review');

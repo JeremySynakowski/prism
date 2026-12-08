@@ -1573,7 +1573,12 @@ PLUSIEURS ÉQUIPES
   « Débit par semaine » et la « Stabilité du débit » ; « Engagé contre
   livré » n'existe pas en Kanban. Seul rappel d'équipe : la revue de la
   période qui se termine.
-- Nulle part le mot « sprint » n'apparaît pour une équipe Kanban.
+- Nulle part le mot « sprint » n'apparaît pour une équipe Kanban, même si
+  des tickets gardent dans Jira les sprints d'avant le passage en Kanban :
+  pas de pastille « N sprints », pas de ligne « Sprints » dans le détail
+  d'un ticket, pas de changement de sprint dans « Changements ». Ces
+  sprints restent lus (ils reviennent si l'équipe repasse en Scrum), mais
+  la vélocité des sprints n'est plus lue dans Jira (le débit la remplace).
 
 PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
 - Réglages > « Synchronisation entre postes ». Sur chaque poste, choisissez

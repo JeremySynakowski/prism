@@ -9,11 +9,12 @@ const HEALTH = '#health';
 const isOpen = i => i.cat !== 'done';
 // Fin propre d'un ticket (dates de l'outil, échéance ou date de version), sans l'enveloppe déduite des enfants
 const ownEnd = i => LV(i.key).end || i.due || (i.fixVersions || []).map(v => v.date).filter(isDate).sort().pop() || '';
-// Tickets reportés : sprints terminés traversés par un ticket encore ouvert (0 sans historique, ex. ticket lu avant cette version)
-const closedSprints = i => isOpen(i) && Array.isArray(i.sprints) ? i.sprints.filter(s => s.state === 'closed') : [];
+// Tickets reportés : sprints terminés traversés par un ticket encore ouvert (0 sans historique, ex. ticket lu avant cette version).
+// Équipe Kanban : aucun (les anciens sprints d'une équipe passée de Scrum à Kanban restent dans i.sprints, jamais montrés)
+const closedSprints = i => isOpen(i) && !isKanban() && Array.isArray(i.sprints) ? i.sprints.filter(s => s.state === 'closed') : [];
 const minSprints = () => Math.max(1, +S.settings.health.sprints || 2);
 const SPRINT_STATES = { active: 'en cours', closed: 'terminé', future: 'à venir' };
-// Pastille « N sprints » (icône de reprise) (liste WSJF, tiroir), à partir du seuil réglé
+// Pastille « N sprints » (icône de reprise) (liste WSJF, tiroir), à partir du seuil réglé ; jamais en Kanban (closedSprints)
 function carriedChip(i) {
   const n = closedSprints(i).length;
   return n >= minSprints() ? ` <span class="chip carried" title="${esc(`Encore ouvert après ${n} sprints terminés : story trop grosse ou bloquée ?`)}">${ico('sync')} ${n} sprints</span>` : '';

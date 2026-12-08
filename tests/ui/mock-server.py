@@ -70,12 +70,12 @@ def changelog_of(x):
     hs = [mk(x["fields"]["created"], "À faire", "En cours")]
     if cat == "done": hs.append(mk(x["fields"]["resolutiondate"], "En cours", "Terminé"))
     return hs
-# Type du board du projet (GET /rest/agile/1.0/board) : 'scrum' par défaut, 'kanban' (variante « kanban »), None : aucun board lisible
+# Type du board du projet (GET /rest/agile/1.0/board) : 'scrum' par défaut, 'kanban' (variantes « kanban » et « kanban-historique »), None : aucun board lisible
 BOARD = {'type': 'scrum'}
 def variant(name):
     # Route de test seulement (POST /__test/jira) : simule des changements dans Jira entre deux lectures
     I[:] = copy.deepcopy(BASE)
-    BOARD['type'] = 'kanban' if name == 'kanban' else None if name in ('kanban-sans-board', 'scrum-sans-board') else 'scrum'
+    BOARD['type'] = 'kanban' if name in ('kanban', 'kanban-historique') else None if name in ('kanban-sans-board', 'scrum-sans-board') else 'scrum'
     get = lambda k: next(x for x in I if x['key'] == k)
     for k, f in WRITES.items(): get(k)['fields'].update(f)
     if name == 'sante':
@@ -141,7 +141,7 @@ def variant(name):
         f = x['fields']; l = f.get('customfield_10020')
         if f['status']['statusCategory']['key'] == 'done' and isinstance(l, list) and l and isinstance(l[-1], dict) and l[-1].get('completeDate'):
             f['resolutiondate'] = l[-1]['completeDate']
-    if name in ('kanban', 'kanban-sans-board'):
+    if name in ('kanban', 'kanban-sans-board', 'kanban-historique'):
         # Équipe Kanban : aucun ticket dans un sprint ; stories terminées étalées sur les 8 dernières semaines (débit par semaine),
         # PAY-105 en cours depuis longtemps (il vieillit), PAY-110 et PAY-115 en cours depuis peu
         for x in I: x['fields'].pop('customfield_10020', None)
@@ -149,6 +149,11 @@ def variant(name):
         for k, x in enumerate(done):
             d = 2 + 4 * k; x['fields']['resolutiondate'] = ago(d); x['fields']['created'] = ago(d + 3 + k % 4)
         get('PAY-105')['fields']['created'] = ago(45)
+    if name == 'kanban-historique':
+        # Équipe passée de Scrum à Kanban : des tickets ouverts gardent leurs anciens sprints dans le champ Sprint
+        # (PAY-105 : 3 sprints clos ; PAY-106 : un sprint clos et un sprint resté actif dans Jira)
+        get('PAY-105')['fields']['customfield_10020'] = [SP9, SP10, SP11]
+        get('PAY-106')['fields']['customfield_10020'] = [SP11, SP12]
     if name != 'modifie': return
     get('PAY-106')['fields']['status'] = st('done')
     f = get('PAY-107')['fields']; f['status'] = st('indeterminate'); f['customfield_10016'] = 13; f['customfield_10020'] = [SP12]

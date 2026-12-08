@@ -180,8 +180,9 @@ async function jiraSync(auto = false) {
       }
       miss.forEach(k => have.add(k));
     }
-    const vels = await sprintVelocities(list, F);
+    // Mode d'abord : une équipe Kanban n'a pas de vélocité de sprint (le débit la remplace), rien à lire
     S.jmode = await jiraMode(j, list, F);
+    const vels = S.jmode.mode === 'kanban' ? null : await sprintVelocities(list, F);
     const prev = S.issues, hadSync = S.order.length > 0;
     S.issues = {}; S.order = []; jiraDirty = true;
     list.forEach(i => {
@@ -309,7 +310,9 @@ function diffBacklog(before, after) {
   Object.values(before).filter(o => !o.subtask && !after[o.key]).forEach(o => c.removed.push({ key: o.key, type: o.type, level: o.level, summary: o.summary, sprint: o.sprint }));
   return c;
 }
-const chgCount = c => c && !c.queryChanged ? c.added.length + c.done.length + c.changed.length + c.removed.length : 0;
+// Tickets modifiés à montrer : en Kanban, un changement de sprint (anciens sprints d'une équipe passée de Scrum à Kanban) n'est ni affiché ni compté
+const chgChanged = c => isKanban() ? c.changed.map(x => Object.assign({}, x, { what: x.what.filter(w => w.f !== 'sprint') })).filter(x => x.what.length) : c.changed;
+const chgCount = c => c && !c.queryChanged ? c.added.length + c.done.length + chgChanged(c).length + c.removed.length : 0;
 function changesHTML() {
   const c = S.changes;
   if (!c) return '<p class="muted">Pas encore de comparaison : elle commence à la deuxième lecture du backlog.</p>';
@@ -322,7 +325,7 @@ function changesHTML() {
   const entries = [
     ...c.added.map(k => ({ g: 'Nouveaux', i: iss(k), detail: stBadge })),
     ...c.done.map(k => ({ g: 'Terminés', i: iss(k), detail: stBadge })),
-    ...c.changed.map(x => ({ g: 'Modifiés', i: iss(x.key), detail: () => what(x) })),
+    ...chgChanged(c).map(x => ({ g: 'Modifiés', i: iss(x.key), detail: () => what(x) })),
     ...c.removed.map(x => ({ g: 'Sortis du backlog', i: x, gone: true, detail: () => 'supprimé dans Jira ou hors de la requête' })),
   ].filter(e => e.i);
   // Périmètre : sprint actif (le ticket y est aujourd'hui, ou y était s'il est sorti) ou backlog général
@@ -334,7 +337,7 @@ function changesHTML() {
   const item = e => {
     const i = e.i, u = jiraUrl(i.key);
     const key = !e.gone ? keyBtn(i.key) : u ? `<a class="key" href="${esc(u)}" target="_blank" rel="noopener">${esc(i.key)}</a>` : `<span class="key">${esc(i.key)}</span>`;
-    return `<div class="chg-item"><div>${typeBadge(i)} ${key} ${esc(i.summary)}${scope === 'all' && i.sprint ? ` <span class="chip">${esc(i.sprint)}</span>` : ''}</div><div class="muted">${e.detail(i)}</div></div>`;
+    return `<div class="chg-item"><div>${typeBadge(i)} ${key} ${esc(i.summary)}${scope === 'all' && !kb && i.sprint ? ` <span class="chip">${esc(i.sprint)}</span>` : ''}</div><div class="muted">${e.detail(i)}</div></div>`;
   };
   const shown = entries.filter(inScope(scope));
   const sum = hasSprint && scope === 'sprint' ? sprintSummary(c) : '';
@@ -365,7 +368,7 @@ function chgMark(k) {
   if (chgMarksFor !== S.changes) {
     chgMarksFor = S.changes; chgMarks = new Map();
     const c = S.changes;
-    if (c && !c.queryChanged) { c.added.forEach(x => chgMarks.set(x, 'nouveau')); c.changed.forEach(x => chgMarks.set(x.key, 'modifié')); }
+    if (c && !c.queryChanged) { c.added.forEach(x => chgMarks.set(x, 'nouveau')); chgChanged(c).forEach(x => chgMarks.set(x.key, 'modifié')); }
   }
   const m = chgMarks.get(k);
   return m ? ` <span class="chip ${m === 'nouveau' ? 'chg-new' : 'chg-mod'}" title="Depuis la lecture précédente du backlog">${m}</span>` : '';
@@ -415,7 +418,8 @@ function jiraModeHTML() {
 function viewJira() {
   const j = J(), f = j.fields, all = j.allFields || [];
   const sel = (k, types) => {
-    const opts = all.filter(x => !types || types.includes(x.type));
+    // En Kanban, le champ Sprint (associé tout seul, sélecteur masqué) n'est proposé nulle part
+    const opts = all.filter(x => (!types || types.includes(x.type)) && !(isKanban() && (x.id === f.sprint || /gh-sprint$/.test(x.custom))));
     return `<select class="f-input" data-jfield="${k}"><option value="">— non utilisé —</option>
       ${opts.map(x => `<option value="${esc(x.id)}" ${f[k] === x.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.id)})</option>`).join('')}
       ${f[k] && !opts.some(x => x.id === f[k]) ? `<option value="${esc(f[k])}" selected>${esc(f[k])}</option>` : ''}</select>`;
