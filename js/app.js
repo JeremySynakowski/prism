@@ -243,6 +243,7 @@ const ACT = {
   'disc-filter': a => { DISC.list = a.dataset.v; render(); const b = $(`.disc-filter [data-v="${a.dataset.v}"]`); if (b) b.focus(); },
   'exp-next': a => discNextFrom(a.dataset.id, a.dataset.hid),
   'exp-open': a => { if (a.tagName === 'ARTICLE' && String(window.getSelection())) return; expOpen(a.dataset.id, a.dataset.hid); },   // carte entière cliquable, sauf pendant une sélection de texte
+  'exp-f-clear': () => expFClear(),
   'itw-new': a => itwNew(a.dataset.fiche),
   'itw-sel': a => { ITW.sel = a.dataset.id; render(); },
   'itw-del': () => itwDelete(),
@@ -361,7 +362,7 @@ document.addEventListener('click', e => {
 // Onglet en lecture seule : les saisies dans la page, le tiroir et les fenêtres sont refusées (la recherche reste permise)
 ['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
   const el = e.target;
-  if (!TAB.ro || !el || !el.closest || el.dataset.filter || el.id === 'hw-q' || !el.closest('#view, #drawer-root, .modal-back')) return;
+  if (!TAB.ro || !el || !el.closest || el.dataset.filter || el.dataset.expf || el.id === 'hw-q' || !el.closest('#view, #drawer-root, .modal-back')) return;
   e.stopImmediatePropagation(); tabBlocked(); render();
 }, true));
 document.addEventListener('input', e => {
@@ -375,6 +376,7 @@ document.addEventListener('input', e => {
   if (d.td) { tdDraft()[d.td] = el.value; return; }
   if (d.disc) { discInput(el); return; }
   if (d.hyp) { discHypInput(el); return; }
+  if (d.expf) { expFInput(el); return; }   // filtre de l'onglet Expériences (listes et recherche)
   if (d.bil) { discRevInput(el); return; }
   if (d.ref) { refInput(el); return; }
   if (d.pl) { plInput(el); return; }

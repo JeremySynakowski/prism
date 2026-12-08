@@ -1549,3 +1549,13 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .kb-rv-old-list { list-style: none; padding: 0; margin: 8px 0 0; }
 .kb-rv-old-item { border-top: 1px solid var(--line); padding: 8px 0; }
 .kb-rv-old-item p { margin: 2px 0; }
+/* Expériences : filtre de l'onglet et cartes des fiches abandonnées */
+.exp-filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 0 0 8px; }
+.exp-fl { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-sm); color: var(--muted); min-width: 0; }
+.exp-fl select, .exp-fl input { max-width: 100%; }
+.exp-fl select { max-width: min(320px, 100%); }
+.exp-fq { flex: 1 1 220px; }
+.exp-fstat { margin: 0 0 6px; min-height: 1em; font-size: var(--t-sm); }
+.exp-fstat:empty { margin: 0; min-height: 0; }
+.exp-drop { display: inline-flex; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-size: var(--t-xs); font-weight: 600; }
+.exp-card.is-drop { border-style: dashed; border-left-style: solid; }
