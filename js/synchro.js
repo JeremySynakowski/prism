@@ -194,7 +194,7 @@ function pcDiff(a, b) {
     [n(byId(a.interviews), byId(b.interviews)), ['entretien', 'entretiens']],
     [n(byId(oppNd(a)), byId(oppNd(b))) + (oppOut(a) !== oppOut(b) ? 1 : 0), ['élément du plan d’exploration différent', 'éléments du plan d’exploration différents']],
     [n(byId(a.invClosed), byId(b.invClosed)), ['découpage INVEST terminé', 'découpages INVEST terminés']],
-    [n(bySprint(obj(a.scrum).plans), bySprint(obj(b.scrum).plans)), ['préparation de sprint planning', 'préparations de sprint planning']],
+    [n(bySprint(obj(a.scrum).plans), bySprint(obj(b.scrum).plans)), isKanban() ? ['préparation de séance', 'préparations de séance'] : ['préparation de sprint planning', 'préparations de sprint planning']],
     [n(bySprint(obj(a.scrum).reviews), bySprint(obj(b.scrum).reviews)), isKanban() ? ['revue de période', 'revues de période'] : ['sprint review', 'sprint reviews']],
     [n(byId(obj(a.metrics).items), byId(obj(b.metrics).items)) + n(byId(obj(a.metrics).decisions), byId(obj(b.metrics).decisions)) + n(obj(obj(a.metrics).calc), obj(obj(b.metrics).calc)), ['indicateur ou décision de pilotage différent', 'indicateurs ou décisions de pilotage différents']],
     [n(byId(obj(a.todo).items), byId(obj(b.todo).items)), ['tâche à faire', 'tâches à faire']],
