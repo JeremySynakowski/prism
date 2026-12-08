@@ -233,6 +233,11 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == '/__test/jira': variant(self.body().get('variant')); return self.send(200, {"ok": True})
         if self.path == '/__test/fail': FAIL.clear(); FAIL.update(self.body() or {}); return self.send(200, {"ok": True})
+        if self.path == '/__test/set':
+            # Route de test : un collègue modifie des tickets dans Jira après la lecture du backlog ({ 'PAY-1': { champ: valeur } }) ;
+            # gardé jusqu'au prochain POST /__test/jira
+            for k, f in (self.body() or {}).items(): next(x for x in I if x['key'] == k)['fields'].update(f)
+            return self.send(200, {"ok": True})
         if self.path == '/__test/sync':
             # Route de test : fichier écrit par « un autre poste » (stale : l'en-tête annoncé reste l'ancien)
             d = self.body() or {}
@@ -250,9 +255,16 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.headers.get('X-Outil-Key') != KEY: return self.send(403, b'bad key', 'text/plain')
         u = urllib.parse.urlparse(self.path); p = u.path
         if p.startswith('/jira/'):
-            with LOCK: LOG.append({'m': method, 'p': p, 'auth': self.headers.get('Authorization')})
+            with LOCK: LOG.append({'m': method, 'p': p, 'q': u.query, 'auth': self.headers.get('Authorization')})
             if method != 'GET': return self.send(405, b'lecture seule', 'text/plain')
             if not SESSION['auth']: return self.send(401, {"errorMessages": ["Connectez-vous"]})
+            if FAIL.get('path') == p:   # lecture en échec forcée (relecture avant une écriture) : 401 = session expirée, 0 = réseau
+                if FAIL.get('after', 0) > 0: FAIL['after'] -= 1
+                else:
+                    code = FAIL.pop('status', 500); FAIL.clear()
+                    if code == 0: self.close_connection = True; return
+                    if code == 401: SESSION['auth'] = None
+                    return self.send(code, {"errorMessages": ["Connectez-vous" if code == 401 else "Jira ne répond pas (délai dépassé)."]})
             return self.jira(p[5:], urllib.parse.parse_qs(u.query))
         raw = self.rfile.read(int(self.headers.get('Content-Length', 0) or 0)).decode() if method == 'POST' else ''
         b = json.loads(raw) if raw else None

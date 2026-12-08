@@ -206,32 +206,49 @@ function wsjfCSV() {
 const fmtN = v => v === null || v === undefined ? '—' : String(v).replace('.', ',');
 // Taille : nommée par son champ Jira (« Story point estimate », « Effort »), car elle peut toucher l'estimation de l'équipe
 const fieldName = (id, label) => ((J().allFields || []).find(x => x.id === id) || {}).name || `${label} (${id})`;
-function wsjfPending() {
+// all : toute valeur notée qui partirait si Jira différait (tickets à relire avant l'aperçu), pas seulement celles qui diffèrent
+function wsjfPending(all) {
   const F = J().fields, out = [];
   ordered().filter(i => !i.subtask).forEach(i => {
     const jw = i.jw || {}, what = [];
     wsjfFieldsOf(i).forEach(([f, label]) => {
       const v = num(LV(i.key)[f]);
-      if (F[f] && v !== null && v !== num(jw[f])) what.push({ f, label: f === 'js' || f === 'jd' ? fieldName(F[f], label) : label, from: jw[f], to: v });
+      if (F[f] && v !== null && (all || v !== num(jw[f]))) what.push({ f, label: f === 'js' || f === 'jd' ? fieldName(F[f], label) : label, from: jw[f], to: v });
     });
     const s = scoreRound(i.key);
-    if (F.ws && s !== null && s !== num(jw.ws)) what.push({ f: 'ws', label: 'Score WSJF', from: jw.ws, to: s });
+    if (F.ws && s !== null && (all || s !== num(jw.ws))) what.push({ f: 'ws', label: 'Score WSJF', from: jw.ws, to: s });
     if (what.length) out.push({ i, what });
   });
   return out;
 }
-function wsjfPush() {
+// Avant l'aperçu, les tickets qui ont des notes à envoyer sont relus dans Jira (jiraReread, jira.js) : « ancienne valeur » et
+// « Rien à envoyer » viennent de Jira à jour ; un ticket modifié dans Jira depuis la lecture du backlog est signalé. Relecture en
+// échec : rien n'est écrit. Le corps envoyé (wsjfSend) ne change pas.
+async function wsjfPush() {
   const F = J().fields;
+  if (TAB.ro) return tabBlocked();
   if (!jiraSess.authenticated) { go('jira'); return toast('Connectez-vous à Jira pour envoyer vos notes', 'err'); }
   if (![...WSJF_FIELDS.map(([f]) => f), 'jd', 'ws'].some(f => F[f])) { go('jira'); return toast('Associez d’abord vos champs WSJF (onglet Jira, « Champs Jira utilisés »)', 'err'); }
   if (ordered().some(i => !i.jw)) return toast('Relisez d’abord le backlog Jira : Prism doit connaître les valeurs actuelles de Jira', 'err');
-  const list = wsjfPending();
-  if (!list.length) return toast('Rien à envoyer : Jira a déjà vos notes', 'ok');
-  const n = list.reduce((a, x) => a + x.what.length, 0);
+  const keys = wsjfPending(true).map(x => x.i.key);
+  if (!keys.length) return toast('Rien à envoyer : Jira a déjà vos notes', 'ok');
+  const r = await jiraRereadWait('Envoyer vers Jira', keys);
+  if (!r) return;
+  if (r.error) return jiraRereadFailed('Envoyer vers Jira', r.error, () => wsjfPush());
+  const at = jiraAt(r.at), lost = keys.filter(k => !r.keys.has(k));
+  const lostHTML = lost.length ? `<div class="hint" id="wsjf-lost">${plural(lost.length, 'ticket')} introuvable${lost.length > 1 ? 's' : ''} dans Jira (supprimé${lost.length > 1 ? 's' : ''} ou inaccessible${lost.length > 1 ? 's' : ''}), donc pas relu${lost.length > 1 ? 's' : ''} et pas envoyé${lost.length > 1 ? 's' : ''} : ${esc(lost.join(', '))}.</div>` : '';
+  const list = wsjfPending().filter(x => r.keys.has(x.i.key));
+  if (!list.length) {
+    if (lost.length) return modal('Envoyer vers Jira', `<p id="wsjf-reread">Relu dans Jira à ${at}. Rien d’autre à envoyer : Jira a déjà vos notes.</p>${lostHTML}`);
+    return toast(`Rien à envoyer : Jira a déjà vos notes (relu à ${at})`, 'ok');
+  }
+  const n = list.reduce((a, x) => a + x.what.length, 0), nch = list.filter(x => r.changed.has(x.i.key)).length;
   const sp = list.some(x => x.what.some(w => w.f === 'js'));
-  const rows = list.map(({ i, what }) => `<tr><td class="key">${esc(i.key)}</td><td>${esc(short(i.summary, 60))}</td>
+  const rows = list.map(({ i, what }) => `<tr${r.changed.has(i.key) ? ' data-changed' : ''}><td class="key">${esc(i.key)}</td><td>${esc(short(i.summary, 60))}${r.changed.has(i.key) ? '<br><span class="chip chg-mod">modifié dans Jira depuis votre lecture</span>' : ''}</td>
     <td>${what.map(w => `${esc(w.label)} : ${esc(fmtN(w.from))} → ${esc(fmtN(w.to))}`).join('<br>')}</td></tr>`).join('');
   const m = modal('Envoyer vers Jira', `<p>${plural(list.length, 'ticket')}, ${plural(n, 'valeur')} à écrire dans Jira. Seules les valeurs qui diffèrent sont envoyées ; l’ordre du backlog n’est pas modifié.</p>
+    <p class="muted" id="wsjf-reread">Valeurs actuelles relues dans Jira à ${at}${nch ? ` · ${nch} ticket${nch > 1 ? 's' : ''} modifié${nch > 1 ? 's' : ''} dans Jira depuis votre lecture du backlog : vérifiez avant d’écraser` : ''}.</p>
+    ${lostHTML}
     ${sp ? `<div class="hint">La taille des stories / tâches est écrite dans « ${esc(fieldName(F.js, 'Taille'))} »${F.js === F.sp ? ', le champ des story points' : ''} : c’est l’estimation de l’équipe, vérifiez avec elle avant d’envoyer.</div>` : ''}
     <div style="max-height:55vh;overflow:auto"><table class="grid"><tbody>${rows}</tbody></table></div>`, [
     { label: 'Annuler' },

@@ -277,8 +277,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { S.settings.jira.fields.sprint = ''; render(); });
   ok('Champ Sprint non associé : comment l’associer', (await txt('#view')).includes('Associez le champ « Sprint »'));
   await p.evaluate(() => { S.settings.jira.fields.sprint = 'customfield_10020'; render(); });
-  const log = await jiraCalls();
-  ok('Aucune requête Jira de plus que les trois envois confirmés', log.length === calls0 + 3, `${calls0} → ${log.length}`);
+  const log = await jiraCalls(), w = l => !l.p.startsWith('/jira/');
+  // Relectures avant l'aperçu (#204) : lecture seule, seulement les tickets concernés et ceux du sprint cible
+  const extra = log.slice(calls0);
+  ok('Aucune écriture Jira de plus que les trois envois confirmés', extra.filter(w).length === 3, `${extra.filter(w).length} écriture(s)`);
+  ok('Autres requêtes : relectures ciblées en GET seulement', extra.filter(l => !w(l)).every(l => l.m === 'GET' && /^\/jira\/rest\/(api\/3\/search\/jql|agile\/1\.0\/sprint\/\d+\/issue)$/.test(l.p)), JSON.stringify(extra.filter(l => !w(l)).map(l => l.m + ' ' + l.p)));
   ok('Seule écriture : le sprint, par /api/jira/sprint', log.every(l => (l.m === 'GET' && l.p.startsWith('/jira/')) || (l.m === 'POST' && l.p === '/api/jira/sprint')), JSON.stringify(log.filter(l => l.m !== 'GET')));
   ok('Aucune erreur JavaScript', !errors.length, errors.join(' | '));
   await b.close();
