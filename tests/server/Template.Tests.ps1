@@ -284,4 +284,46 @@ Assert-Equal 'rejets PO : US déjà rejetée écartée (casse et ponctuation ign
 Assert-Equal 'rejets PO : les autres US restent' (@($res.kept) | ForEach-Object { $_.title }) 'Suivre mes échéances'
 Assert-Equal 'rejets PO : accents ignorés' (Get-StoryMatchKey 'Régler à l''échéance') 'regler a l echeance'
 
+# --- Relais Jira : adresse reconstruite à partir du chemin vérifié (#191)
+Assert-Equal 'relais : chemin simple' (Get-JiraRelayTarget '/jira/rest/api/3/issue/PAY-10/changelog') '/rest/api/3/issue/PAY-10/changelog'
+Assert-Equal 'relais : API Agile' (Get-JiraRelayTarget '/jira/rest/agile/1.0/board/7/sprint?state=active,future') '/rest/agile/1.0/board/7/sprint?state=active%2Cfuture'
+Assert-Equal 'relais : JQL encodée gardée à l''identique (espaces, guillemets, « + » littéral)' (Get-JiraRelayTarget '/jira/rest/api/3/search/jql?jql=project%20%3D%20%22PAY%22%20AND%20summary~%22C%2B%2B%22&maxResults=100') '/rest/api/3/search/jql?jql=project%20%3D%20%22PAY%22%20AND%20summary~%22C%2B%2B%22&maxResults=100'
+Assert-Equal 'relais : « + » de formulaire gardé' (Get-JiraRelayTarget '/jira/rest/api/3/search/jql?jql=project+%3D+PAY') '/rest/api/3/search/jql?jql=project+%3D+PAY'
+Assert-Equal 'relais : caractères bruts réencodés' (Get-JiraRelayTarget '/jira/rest/api/3/search/jql?jql=statut = "Terminé"&fields=summary,status') '/rest/api/3/search/jql?jql=statut%20%3D%20%22Termin%C3%A9%22&fields=summary%2Cstatus'
+Assert-Equal 'relais : paramètre sans valeur et & vide' (Get-JiraRelayTarget '/jira/rest/api/3/myself?expand&&x=1') '/rest/api/3/myself?expand&x=1'
+foreach ($bad in @('/jira/rest/api/3/../2/issue/PAY-1', '/jira/rest/api/3/%2e%2e/2/issue/PAY-1', '/jira/rest/api/3/%2E%2E/2/issue/PAY-1',
+                   '/jira/rest/api/3/.%2e/2/issue', '/jira/rest/api/3/./issue/PAY-1', '/jira/rest/api/3/issue%2f..%2f..%2f2/x',
+                   '/jira/rest/api/3/issue\..\..\2', '/jira/rest/api/3/issue/%5c..', '/jira/rest/api/3/%252e%252e/2', '/jira/rest/api/3/..',
+                   '/jira/rest/api/3/issue/PAY-1%00', '/jira/rest/api/2/issue/PAY-1', '/jira/wiki/rest/api/content', '/jira/secure/Dashboard.jspa',
+                   '/jira/REST/API/3/myself', '/jira/rest/api/30/myself', '/api/jira/login', 'http://evil/jira/rest/api/3/myself', '', $null)) {
+    Assert-True "relais : « $bad » refusé" ($null -eq (Get-JiraRelayTarget $bad))
+}
+
+# --- Pièces jointes : le token ne part que vers le site Jira de la session (#191)
+$site = 'https://acme.atlassian.net'
+Assert-True 'pièce jointe : site Jira accepté' (Test-AttachmentUrl 'https://acme.atlassian.net/rest/api/3/attachment/content/10001' $site)
+Assert-True 'pièce jointe : casse de l''hôte ignorée' (Test-AttachmentUrl 'https://ACME.atlassian.net/secure/attachment/1/a.txt' $site)
+Assert-True 'pièce jointe : faux Jira des tests (http, même origine)' (Test-AttachmentUrl 'http://127.0.0.1:5000/attach/1' 'http://127.0.0.1:5000')
+foreach ($bad in @('http://acme.atlassian.net/rest/api/3/attachment/content/1', 'https://evil.example.com/a.txt', 'https://acme.atlassian.net.evil.com/a',
+                   'https://evil.atlassian.net/a', 'https://acme.atlassian.net:8443/a', 'https://user:pw@acme.atlassian.net/a', 'ftp://acme.atlassian.net/a',
+                   'file:///C:/Windows/win.ini', '/relative/a.txt', 'pas une adresse', '')) {
+    Assert-True "pièce jointe : « $bad » sans token" (-not (Test-AttachmentUrl $bad $site))
+}
+Assert-True 'pièce jointe : autre port que le faux Jira refusé' (-not (Test-AttachmentUrl 'http://127.0.0.1:5001/attach/1' 'http://127.0.0.1:5000'))
+Assert-True 'pièce jointe : localhost n''est pas 127.0.0.1' (-not (Test-AttachmentUrl 'http://localhost:5000/attach/1' 'http://127.0.0.1:5000'))
+Assert-Equal 'pièce jointe : adresse relative rattachée au site' (Resolve-AttachmentUrl '/secure/attachment/1/a.txt' $site) 'https://acme.atlassian.net/secure/attachment/1/a.txt'
+Assert-Equal 'pièce jointe : adresse absolue gardée' (Resolve-AttachmentUrl 'https://evil.example.com/a' $site) 'https://evil.example.com/a'
+Assert-True 'pièce jointe : hors site, aucun téléchargement' ($null -eq (Download-Attachment ([pscustomobject]@{ filename = 'a.txt'; content = 'https://evil.example.com/a.txt' }) $site @{ Authorization = 'Basic x' } ([IO.Path]::GetTempPath())))
+
+# --- Politique de sécurité du contenu (#191)
+$csp = Get-ContentSecurityPolicy "<head><script>alert(1)</script></head><body><script src=`"js/a.js`"></script><script>window.K = 'é';</script></body>"
+$sha = [Security.Cryptography.SHA256]::Create()
+$h1 = [Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes('alert(1)')))
+$h2 = [Convert]::ToBase64String($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes("window.K = 'é';")))
+Assert-True 'CSP : empreinte de chaque script en ligne, rien d''autre' ($csp -like "*script-src 'self' 'sha256-$h1' 'sha256-$h2';*" -and ([regex]::Matches($csp, 'sha256-')).Count -eq 2) $csp
+foreach ($part in @("default-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'none'", "connect-src 'self' data:", "img-src 'self' data: blob:")) {
+    Assert-True "CSP : $part" ($csp.Contains($part)) $csp
+}
+Assert-True 'CSP : ni unsafe-eval ni unsafe-inline pour les scripts' ($csp -notmatch 'unsafe-eval' -and ($csp -split ';' | Where-Object { $_ -match 'script-src' }) -notmatch 'unsafe-inline')
+
 Complete-Tests

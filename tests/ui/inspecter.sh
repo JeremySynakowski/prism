@@ -14,6 +14,6 @@ deps="$DIR/.deps/root/usr/lib/$(uname -m)-linux-gnu"
 port="${PRISM_TEST_PORT:-$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')}"
 python3 -I "$DIR/mock-server.py" "$ROOT" "$port" >/dev/null 2>&1 & pid=$!
 sleep 1
-PRISM_TEST_PORT="$port" node "$DIR/inspecter.js" "$@"; status=$?
+PRISM_TEST_PORT="$port" node --require "$DIR/csp-compat.js" "$DIR/inspecter.js" "$@"; status=$?
 kill $pid 2>/dev/null; wait $pid 2>/dev/null
 exit $status

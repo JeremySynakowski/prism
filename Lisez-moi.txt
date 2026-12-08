@@ -193,6 +193,10 @@ seul compte Windows, dans %LOCALAPPDATA%\OutilPO. Un token déjà mémorisé
 par l'ancien Jira INVEST Splitter est repris automatiquement (le fichier du
 Splitter n'est jamais modifié).
 « Se déconnecter et oublier le token » le supprime du poste.
+Le token n'est envoyé qu'à votre site Jira : une pièce jointe hébergée
+ailleurs est signalée « non téléchargée : adresse hors du site Jira » et le
+découpage continue avec les autres documents. Prism reste utilisable
+pendant la vérification de la connexion à Jira.
 Vérifiez auprès de votre DSI que l'usage d'un token API et de scripts
 PowerShell est autorisé dans l'entreprise.
 
