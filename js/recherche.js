@@ -69,6 +69,7 @@ const PAL_SOURCES = [
     isKanban() ? palItem('act', 'sprint', 'Prêt à tirer : le haut du backlog et la Definition of Ready', 'Action · ouvre le panneau', () => openSprint())
       : palItem('act', 'sprint', 'Prochain sprint : charge et Definition of Ready', 'Action · ouvre le panneau', () => openSprint()),
     palItem('act', 'about', 'À propos de Prism', 'Action', () => aboutPrism()),
+    ...teamsLive().filter(t => t.id !== TEAM).map(t => palItem('act', 'team:' + t.id, 'Changer d’équipe : ' + teamName(t), 'Action · recharge Prism sur cette équipe', () => teamGo(t.id))),
   ],
 ];
 // Un module en échec (donnée abîmée) ne prive pas des autres
