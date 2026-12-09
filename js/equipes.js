@@ -33,6 +33,7 @@ document.addEventListener('change', e => {
   if (!e.target || e.target.id !== 'team-sel') return;
   if (e.target.value !== TEAM_ADD) return teamGo(e.target.value);
   e.target.value = TEAM;   // le sélecteur reste sur l'équipe affichée : annuler n'a rien changé
+  if (TAB.ro) return toast('Cet onglet est en lecture seule : ajoutez l’équipe depuis l’onglet actif', 'err');
   teamAddModal();
 });
 
