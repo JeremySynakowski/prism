@@ -232,7 +232,9 @@ Plan d'exploration, Expériences), « Backlog » (Préparation, Priorisation WSJ
 Refinement),
 « Roadmap & releases » (Roadmap, Releases, Story map), « Sprint » (Sprint
 planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
-Réglages). Documents reste un onglet direct. Survolez un menu (ou cliquez
+Réglages). Documents reste un onglet direct. Les titres de menu n'ont pas
+de flèche : un titre s'éclaire et son menu s'ouvre dès qu'on le survole.
+Survolez un menu (ou cliquez
 dessus, ou tabulez jusqu'à lui puis Entrée, Espace ou Flèche bas) puis
 choisissez ; au clavier, les flèches haut et bas parcourent le menu,
 Début et Fin vont à la première et à la dernière entrée, les flèches

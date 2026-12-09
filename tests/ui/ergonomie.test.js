@@ -51,6 +51,18 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Clavier : le focus va à la première entrée du menu (parcours aux flèches : a11y.test.js)', await p.evaluate(() => document.activeElement.dataset.tab) === 'roadmap');
   await p.keyboard.press('Escape'); await p.mouse.move(5, 600);
   ok('Clavier : Échap referme le menu', !(await p.locator('nav.tabs .tab-group[data-group="roadmap"] .tab-menu').isVisible()));
+  // Titres de menu sans flèche : le menu s'annonce par aria-haspopup et par le titre éclairé au survol, menu ouvert
+  const ttl = await p.$$eval('nav.tabs .tab-group-btn', l => l.map(b => ({ svg: b.querySelectorAll('svg').length, pop: b.getAttribute('aria-haspopup'), exp: b.getAttribute('aria-expanded'), txt: /[▾▼⌄›>]/.test(b.textContent) })));
+  ok('Titres de menu : ni flèche ni glyphe, aria-haspopup et aria-expanded gardés', ttl.length === 5 && ttl.every(t => !t.svg && !t.txt && t.pop === 'true' && t.exp === 'false'), JSON.stringify(ttl));
+  ok('Onglets directs (Accueil, Pilotage, Documents) sans aria-haspopup', await p.$$eval('nav.tabs > button', l => l.length >= 3 && l.every(b => !b.hasAttribute('aria-haspopup'))));
+  const bgOf = sel => p.$eval(sel, b => getComputedStyle(b).backgroundColor);
+  const bkSel = 'nav.tabs .tab-group[data-group="backlog"] .tab-group-btn', bkRest = await bgOf(bkSel);
+  await p.hover(bkSel);
+  ok('Survol d’un titre de menu : le titre s’éclaire et son menu s’ouvre', (await bgOf(bkSel)) !== bkRest && await p.locator('nav.tabs .tab-group[data-group="backlog"] .tab-menu').isVisible(), bkRest + ' → ' + await bgOf(bkSel));
+  await p.hover('nav.tabs .tab-group[data-group="backlog"] .tab-menu button[data-tab]');
+  ok('Pointeur dans le menu : le titre reste éclairé', (await bgOf(bkSel)) !== bkRest);
+  await p.mouse.move(5, 600); await p.waitForTimeout(250);
+  ok('Pointeur sorti : le titre revient à son fond de repos', (await bgOf(bkSel)) === bkRest);
   ok('Menu « Sprint » : planning, suivi, review', await grp('sprint') === 'planning,suivi,review', await grp('sprint'));
   ok('Libellé « Priorisation WSJF » dans le bandeau et la page', (await p.textContent('nav.tabs button[data-tab="wsjf"]')).trim() === 'Priorisation WSJF');
   ok('Onglet Jira : section « Synchronisation avec Jira » (fréquence et lecture à l’ouverture)', (await p.textContent('#view')).includes('Synchronisation avec Jira')

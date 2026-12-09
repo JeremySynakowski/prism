@@ -141,7 +141,7 @@ const PAIRS = [
           esc: d.innerHTML.includes('&lt;b&gt;'), carets: document.querySelectorAll('.tab-group-btn svg.ico').length };
         d.remove(); return out;
       });
-      ok('Icônes : flèches, menus, lien externe, losange… dans ico() ; menus du bandeau avec leur flèche SVG', !ic2.missing.length && ic2.carets === 5, JSON.stringify(ic2));
+      ok('Icônes : flèches, menus, lien externe, losange… dans ico() ; titres des menus du bandeau sans flèche', !ic2.missing.length && ic2.carets === 0, JSON.stringify(ic2));
       ok('Numéro d’étape (stepNo) : chiffre dans un rond, échappé', ic2.step === '3' && ic2.round && ic2.esc, JSON.stringify(ic2));
     }
     // Composants : surfaces plates, ombre réservée à ce qui flotte, cibles de 32 px, segment choisi lisible sans la couleur

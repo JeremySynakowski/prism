@@ -102,6 +102,11 @@ nav.tabs button.on { background: var(--accent-soft); color: var(--accent); font-
   padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-pop); }
 .tab-group:hover .tab-menu, .tab-group:focus-within .tab-menu, .tab-group.open .tab-menu, .tab-group.linger .tab-menu { display: flex; }   /* linger : le curseur vient de sortir, le menu reste un instant (tabLinger, app.js) */
 .tab-group.shut .tab-menu { display: none; }
+/* Titres de menu sans flèche : le menu s'annonce au survol, au focus et au clic (fond du titre, menu qui glisse en place) ; aria-haspopup le dit aux lecteurs d'écran */
+.tab-group:hover .tab-group-btn, .tab-group:focus-within .tab-group-btn, .tab-group.open .tab-group-btn { background: var(--panel2); color: var(--text); }
+.tab-group:hover .tab-group-btn.on, .tab-group:focus-within .tab-group-btn.on, .tab-group.open .tab-group-btn.on { background: var(--accent-soft); color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .tab-menu { animation: tab-menu-in .12s ease-out; } }
+@keyframes tab-menu-in { from { opacity: 0; transform: translateY(-3px); } }
 nav.tabs .tab-menu button { text-align: left; width: 100%; }
 .top .spacer { flex: 1; }
 /* Équipe affichée (equipes.js) : liste du bandeau, à partir de deux équipes ; liste des équipes dans Réglages */
