@@ -252,7 +252,7 @@ function teamFiguresHTML() {
     if (!s) out.push(row(voc('cur'), '<span class="muted">Aucun sprint en cours dans les tickets lus.</span>'));
     else {
       const f = sprFigures(s), m = sprTime(s, t), total = f.items.length;
-      out.push(row(voc('cur'), `<b>${esc(s.name)}</b>${m.left === null ? '' : ` · ${plural(Math.max(0, m.left), 'jour ouvré')} restant${m.left > 1 ? 's' : ''}`}${total ? ` · ${f.done.length} sur ${plural(total, 'ticket')} terminé${f.done.length > 1 ? 's' : ''}` : ' · aucun ticket'}`));
+      out.push(row(voc('cur'), `<b>${esc(s.name)}</b>${m.left === null ? ' · dates inconnues' : ` · ${plural(Math.max(0, m.left), 'jour ouvré')} restant${m.left > 1 ? 's' : ''}`}${total ? ` · ${f.done.length} sur ${plural(total, 'ticket')} terminé${f.done.length > 1 ? 's' : ''}` : ' · aucun ticket'}`));
     }
   }
   out.push(row('À faire', plural(tdOpen().length + tdAutos(t, r).open.length, 'élément')));
@@ -276,7 +276,7 @@ async function teamsFetch() {
   try {
     const ids = teamsLive().filter(t => t.id !== TEAM).map(t => t.id);
     const l = await Promise.all(ids.map(async id => [id, await teamStateRead(id)]));
-    TU.states = new Map(l); TU.loaded = true;
+    if (tab === 'teams') { TU.states = new Map(l); TU.loaded = true; }   // page quittée pendant la lecture : résultat écarté, relu à la prochaine ouverture
   } finally { TU.busy = false; }
   if (tab === 'teams') render();
 }
