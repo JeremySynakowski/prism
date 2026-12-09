@@ -115,6 +115,12 @@ nav.tabs .tab-menu button { text-align: left; width: 100%; }
 .team-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .team-row .team-n { font-weight: 600; }
 .team-row .team-acts { margin-left: auto; display: flex; gap: 6px; }
+.team-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.team-card h3 { margin: 0 0 8px; }
+.team-figs { margin: 0 0 8px; }
+.team-fig { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 3px 0; }
+.team-fig dt { color: var(--muted); min-width: 11em; }
+.team-fig dd { margin: 0; }
 header.top > .btn { padding: 5px 12px; font-size: var(--t-sm); }
 /* Partie droite du bandeau : pastilles qui demandent d'agir (santé, conflit entre postes), indicateur d'état, « Synchroniser ».
    L'indicateur d'état (Jira, heure de lecture, changements) ouvre un panneau : Jira, dernière lecture, postes, sauvegarde. */

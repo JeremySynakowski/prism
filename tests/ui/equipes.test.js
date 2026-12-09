@@ -29,7 +29,7 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   const st = () => p.evaluate(() => ({ team: TEAM, teams: TEAMS, order: S.order.length, todo: S.todo.items.map(x => x.text), site: S.settings.jira.site, project: S.settings.jira.project }));
   const keys = () => p.evaluate(() => new Promise(res => { const r = indexedDB.open('outil-po'); r.onsuccess = () => { const q = r.result.transaction('state').objectStore('state').getAllKeys(); q.onsuccess = () => { res(q.result); r.result.close(); }; }; }));
   const addTodo = (id, text) => p.evaluate(([id, text]) => { S.todo.items.push({ id, text, due: '', week: false, key: '', done: '', created: todayS() }); save(); render(); }, [id, text]);
-  const options = () => p.$$eval('#team-sel option', o => o.map(x => x.textContent));
+  const options = () => p.$$eval('#team-sel option', o => o.filter(x => x.value !== '@ajouter').map(x => x.textContent));
   const tick = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   const modalBtn = name => p.locator('.modal-back footer button', { hasText: name });
 
@@ -77,6 +77,59 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   s = await st();
   ok('Retour à l’équipe d’origine : ses tickets et sa tâche, pas celle de l’autre équipe', s.team === '' && s.order === 49 && JSON.stringify(s.todo) === JSON.stringify(['Tâche de l’équipe Scrum']), JSON.stringify(s.todo));
   ok('Équipe affichée mémorisée sur ce poste', await p.evaluate(() => localStorage.getItem('opo-team-cur')) === '');
+
+  // 3b. Sélecteur : « ＋ Ajouter une équipe… » en dernière entrée (clavier compris), annuler laisse l'équipe affichée
+  const allOpts = () => p.$$eval('#team-sel option', o => o.map(x => x.textContent));
+  const lastOpt = (await allOpts()).slice(-1)[0];
+  ok('Sélecteur : « ＋ Ajouter une équipe… » en dernière entrée, après les équipes', lastOpt === '＋ Ajouter une équipe…' && (await allOpts()).length === 3, JSON.stringify(await allOpts()));
+  const teamsBefore = await p.evaluate(() => teamsLive().length);
+  await p.focus('#team-sel'); await p.keyboard.press('End');
+  await p.waitForSelector('.modal-back .modal, .modal-back');
+  ok('Sélecteur : l’entrée d’ajout, choisie au clavier, ouvre la fenêtre d’ajout', (await p.textContent('.modal-back')).includes('Ajouter une équipe') && await p.locator('#team-new-name').count() === 1);
+  ok('Sélecteur : l’équipe affichée reste sélectionnée pendant la fenêtre', await p.inputValue('#team-sel') === '');
+  await modalBtn('Annuler').click();
+  ok('Annuler : rien n’est créé, le sélecteur reste sur l’équipe affichée', await p.evaluate(() => teamsLive().length) === teamsBefore && await p.inputValue('#team-sel') === '' && await p.evaluate(() => TEAM) === '' && await p.locator('.modal-back').count() === 0);
+
+  // 3c. Palette (Ctrl + K) : « Changer d'équipe : <nom> » pour chaque autre équipe, jamais pour l'équipe affichée
+  await p.keyboard.press('Control+k');
+  await p.fill('#pal-q', 'changer equipe');
+  const palRows = await p.$$eval('#pal-list .pal-o', o => o.map(x => x.textContent));
+  ok('Palette : « Changer d’équipe » pour l’autre équipe seulement', palRows.length === 1 && palRows[0].includes('Changer d’équipe : Équipe Kanban'), JSON.stringify(palRows));
+  await reloading(() => p.keyboard.press('Enter'));
+  ok('Palette : bascule sur l’équipe choisie, comme le sélecteur', (await st()).team === idK && await p.evaluate(() => localStorage.getItem('opo-team-cur')) === idK);
+  await p.keyboard.press('Control+k'); await p.fill('#pal-q', 'changer equipe');
+  ok('Palette : l’équipe affichée n’est plus proposée, l’autre l’est', (await p.$$eval('#pal-list .pal-o', o => o.map(x => x.textContent))).join('|').includes('Équipe Scrum') && !(await p.textContent('#pal-list')).includes('Équipe Kanban'));
+  await p.keyboard.press('Escape');
+  await reloading(() => p.selectOption('#team-sel', ''));
+
+  // 3d. Page « Équipes » : un résumé par équipe vivante, lu dans l'état enregistré, sans Jira ni écriture
+  await p.evaluate(async () => {
+    const st = clone(S); st.jmode = { mode: 'kanban', from: 'board', at: Date.now() }; st.settings.kanban.wip = 3;
+    const { issues, order, ...user } = st;
+    await DB.putMany('state', [[teamKey('main', 'zflux'), user], [teamKey('jira', 'zflux'), { issues, order }]]);
+    await DB.put('state', teamKey('main', 'zbad'), 'abîmé');   // état abîmé
+    TEAMS.push({ id: 'zflux', name: 'Équipe Zéro flux', at: Date.now() }, { id: 'zbad', name: 'Équipe abîmée', at: Date.now() }, { id: 'zvide', name: 'Équipe sans état', at: Date.now() });   // registre en mémoire seulement
+  });
+  const snap = () => p.evaluate(() => JSON.stringify(S));
+  const stateBefore = await snap(), jiraCalls = async () => (await log()).filter(l => String(l.p).startsWith('/jira/')).length, callsBefore = await jiraCalls();
+  const mainBefore = await p.evaluate(() => DB.get('state', 'main').then(m => m.savedAt));
+  await p.evaluate(() => go('teams'));
+  await p.waitForSelector('#team-cards');
+  const names = await p.$$eval('#team-cards h3', h => h.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
+  ok('Équipes : une ligne par équipe lisible, l’affichée d’abord puis par nom, l’illisible ignorée', JSON.stringify(names) === JSON.stringify(['Équipe Scrum affichée', 'Équipe Kanban', 'Équipe Zéro flux']), JSON.stringify(names));
+  const card = id => p.locator(`#team-cards li[data-team="${id}"]`);
+  const cs = await card('').textContent();
+  ok('Équipes : carte Scrum (équipe affichée, état en mémoire) : sprint, À faire, santé, lecture de Jira', cs.includes('Sprint en cours') && cs.includes('À faire') && cs.includes('Santé du backlog') && cs.includes('Dernière lecture de Jira') && !cs.includes('Jamais lu') && await card('').locator('[data-act="team-go"]').count() === 0, cs);
+  const cf = await card('zflux').textContent(), cfh = await card('zflux').innerHTML();
+  ok('Équipes : carte d’une autre équipe lue dans son état enregistré, en Kanban (flux, limite, débit)', cf.includes('Travail en cours') && cf.includes('limite de 3') && cf.includes('Débit') && cf.includes('Dernière lecture de Jira'), cf);
+  ok('Équipes : aucun « sprint » sur la carte d’une équipe Kanban (texte, title, aria-label)', !/sprint/i.test(cfh), cfh.slice(0, 200));
+  const ck = await card(idK).textContent();
+  ok('Équipes : équipe sans backlog lu : état vide clair, « Jamais lu », pas de zéros trompeurs', ck.includes('Pas encore lu') && ck.includes('Jamais lu') && !ck.includes('Santé du backlog'), ck);
+  ok('Équipes : aucun nom d’une personne, seulement des chiffres d’équipe', !/assign|par personne|responsable/i.test(await p.textContent('#team-cards')));
+  ok('Équipes : aucune requête vers Jira, S inchangé, rien d’écrit', await jiraCalls() === callsBefore && await snap() === stateBefore && await p.evaluate(() => DB.get('state', 'main').then(m => m.savedAt)) === mainBefore);
+  ok('Équipes : l’état affiché est bien rétabli (équipe d’origine, 49 tickets)', await p.evaluate(() => TEAM === '' && S.order.length === 49 && S.jmode.mode === 'scrum'));
+  await p.screenshot({ path: SHOT + '/03-page-equipes.png' });
+  await p.evaluate(async () => { TEAMS = TEAMS.filter(t => !['zflux', 'zbad', 'zvide'].includes(t.id)); await DB.del('state', teamKey('main', 'zflux')); await DB.del('state', teamKey('jira', 'zflux')); await DB.del('state', teamKey('main', 'zbad')); go('home'); });
   await reloading(() => p.selectOption('#team-sel', idK));
   s = await st();
   ok('Et inversement', s.team === idK && s.order === 0 && JSON.stringify(s.todo) === JSON.stringify(['Tâche de l’équipe Kanban']));
@@ -167,6 +220,14 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   const msg404 = await p.evaluate(() => PC.msg);
   ok('Serveur à redémarrer : consigne claire au lieu de « Route inconnue »', msg404.includes('relancez « Lancer-Prism.cmd »') && !msg404.includes('Route inconnue'), msg404);
   await p.unroute('**/api/sync/teams');
+
+  // 11. Ajouter depuis le sélecteur : l'équipe est créée et ouverte, comme depuis Réglages
+  await p.selectOption('#team-sel', '@ajouter');
+  await p.fill('#team-new-name', 'Équipe Sélecteur');
+  await reloading(() => modalBtn('Ajouter et ouvrir').click());
+  s = await st();
+  ok('Ajout depuis le sélecteur : équipe créée, ouverte, espace vide', s.teams.some(t => t.name === 'Équipe Sélecteur' && !t.deleted) && s.team !== '' && s.order === 0, JSON.stringify(s.teams));
+  ok('Ajout depuis le sélecteur : la nouvelle équipe est choisie, l’entrée d’ajout reste la dernière', await p.inputValue('#team-sel') === s.team && (await p.$$eval('#team-sel option', o => o.slice(-1)[0].textContent)) === '＋ Ajouter une équipe…');
 
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();

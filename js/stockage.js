@@ -64,7 +64,7 @@ function deepMerge(base, over) {
   Object.keys(over).forEach(k => { out[k] = (base && typeof base[k] === 'object' && base[k] !== null && !Array.isArray(base[k])) ? deepMerge(base[k], over[k]) : over[k]; });
   return out;
 }
-function loadState(st) {
+function loadState(st, quiet = false) {   // quiet : état d'une autre équipe lu pour son résumé (equipes.js), sans message
   S = emptyState(); jiraDirty = true;
   if (!st) return;
   if (st.version === 2) {
@@ -73,7 +73,7 @@ function loadState(st) {
     S.discovery = discLoadClean(S.discovery, bad);   // discovery.js
     S.refinement = refClean(S.refinement);
     S.interviews = itwClean(S.interviews, bad);
-    if (bad.n) toast(`${plural(bad.n, 'élément abîmé', 'éléments abîmés')} écarté${sx(bad.n)} au chargement des fiches Discovery et des entretiens`);
+    if (bad.n && !quiet) toast(`${plural(bad.n, 'élément abîmé', 'éléments abîmés')} écarté${sx(bad.n)} au chargement des fiches Discovery et des entretiens`);
     S.opp = oppClean(S.opp);
     S.invClosed = ivcClean(S.invClosed);
     S.scrum = scrumClean(S.scrum);

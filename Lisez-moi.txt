@@ -1661,6 +1661,17 @@ PLUSIEURS ÉQUIPES
 - À partir de deux équipes, une liste à gauche du bandeau permet de
   passer de l'une à l'autre (Prism enregistre, puis se recharge sur
   l'équipe choisie). L'équipe affichée est propre à chaque poste.
+  Sa dernière entrée, « ＋ Ajouter une équipe… », ouvre la fenêtre
+  d'ajout (comme dans Réglages) ; « Annuler » laisse l'équipe affichée.
+  Ctrl + K propose aussi « Changer d'équipe : <nom> » pour chaque autre
+  équipe.
+- La page « Équipes » (adresse interne, pas encore dans le bandeau)
+  résume chaque équipe sur une ligne : sprint en cours (ou, en Kanban,
+  travail en cours face à la limite et débit), éléments « À faire »,
+  santé du backlog, dernière lecture de Jira (« Jamais lu » sinon).
+  Les chiffres viennent de ce qui est déjà enregistré sur ce poste :
+  aucune relecture de Jira, rien n'est modifié, aucune mesure par
+  personne. Une équipe dont les données sont illisibles est ignorée.
 - « Renommer » change le nom d'une équipe. « Supprimer… » efface une
   autre équipe et toutes ses données (Jira n'est pas concerné), après
   confirmation ; la fenêtre propose d'exporter sa sauvegarde avant.

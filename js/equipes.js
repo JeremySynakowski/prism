@@ -23,11 +23,19 @@ function teamPaint() {
   const live = teamsLive();
   box.hidden = live.length < 2;
   if (box.hidden) return;
-  sel.innerHTML = live.map(t => `<option value="${esc(t.id)}"${t.id === TEAM ? ' selected' : ''}>${esc(teamName(t))}</option>`).join('');
+  // Dernière entrée : « ＋ Ajouter une équipe… » (valeur TEAM_ADD, jamais un identifiant d'équipe : ceux-ci n'ont ni @ ni majuscule)
+  sel.innerHTML = live.map(t => `<option value="${esc(t.id)}"${t.id === TEAM ? ' selected' : ''}>${esc(teamName(t))}</option>`).join('') + `<option value="${TEAM_ADD}">＋ Ajouter une équipe…</option>`;
   sel.title = `Équipe affichée : ${teamName(teamById(TEAM))}`;
   topH();
 }
-document.addEventListener('change', e => { if (e.target && e.target.id === 'team-sel') teamGo(e.target.value); });
+const TEAM_ADD = '@ajouter';
+document.addEventListener('change', e => {
+  if (!e.target || e.target.id !== 'team-sel') return;
+  if (e.target.value !== TEAM_ADD) return teamGo(e.target.value);
+  e.target.value = TEAM;   // le sélecteur reste sur l'équipe affichée : annuler n'a rien changé
+  if (TAB.ro) return toast('Cet onglet est en lecture seule : ajoutez l’équipe depuis l’onglet actif', 'err');
+  teamAddModal();
+});
 
 /* ------------------------------ Actions ------------------------------ */
 // Ouvrir une autre équipe : état enregistré, puis page rechargée sur cette équipe
@@ -205,4 +213,78 @@ function teamsPanelHTML() {
       <span class="team-acts"><button class="btn small" data-act="trash-restore" data-team="${esc(x.id)}" aria-label="Restaurer l’équipe ${esc(x.name || 'Mon équipe')}">Restaurer</button>
       <button class="btn small" data-act="trash-export" data-team="${esc(x.id)}" aria-label="Exporter la copie de l’équipe ${esc(x.name || 'Mon équipe')}">Exporter</button></span></li>`).join('')}</ul>` : ''}
   </section>`;
+}
+
+/* ------------------------------ Page « Équipes » : résumé de chaque équipe ------------------------------
+   Lecture seule, sur l'état déjà enregistré : aucune requête vers Jira ou l'IA, aucune écriture. L'équipe affichée utilise l'état en
+   mémoire ; une autre équipe, son état lu dans la base (main@id / jira@id, saisie en attente comprise), chargé le temps du calcul
+   par teamWith (S, jiraDirty et les caches du modèle sont rétablis ensuite, sans rendu ni attente entre les deux). Une équipe dont
+   l'état est absent ou abîmé n'a pas de ligne. Jamais de mesure par personne. Page interne (onglet « teams », hors bandeau). */
+const TU = { loaded: false, busy: false, states: new Map() };   // states : identifiant → état lu (ou null : illisible)
+// État enregistré d'une autre équipe (même lecture que readState), null s'il manque ou est abîmé
+async function teamStateRead(id) {
+  try {
+    const [main, jira] = await Promise.all([DB.get('state', teamKey('main', id)), DB.get('state', teamKey('jira', id))]);
+    if (!main || typeof main !== 'object' || main.version !== 2) return null;
+    let st = Object.assign({}, main, jira && typeof jira === 'object' ? jira : {}), pending = null;
+    try { pending = JSON.parse(localStorage.getItem(teamKey(PENDING_KEY, id)) || 'null'); } catch {}
+    if (pending && pending.user && pending.at > (main.savedAt || 0)) st = Object.assign(st, pending.user);
+    return st;
+  } catch { return null; }
+}
+// Exécute fn avec st comme état affiché, puis rétablit l'état d'origine (synchrone : rien d'autre ne s'exécute entre les deux)
+function teamWith(st, fn) {
+  const keepS = S, keepJ = jiraDirty;
+  try { loadState(st, true); invalidateModel(); return fn(); }
+  finally { S = keepS; jiraDirty = keepJ; invalidateModel(); }
+}
+// Résumé de l'état affiché (S) : HTML des lignes de la carte, avec le vocabulaire de cette équipe
+function teamFiguresHTML() {
+  const t = todayS(), jira = S.order.length > 0, kb = isKanban(), row = (k, v) => `<div class="team-fig"><dt>${k}</dt><dd>${v}</dd></div>`, out = [];
+  const r = jira ? sprintReport() : null;
+  if (!jira) out.push(row('Backlog', '<span class="muted">Pas encore lu : connectez Jira dans cette équipe.</span>'));
+  else if (kb) {
+    const w = kbWip(), th = kbThroughput();
+    out.push(row('Travail en cours', w.lim > 0 ? `${w.n} pour une limite de ${w.lim}${w.above ? ' <b>(limite dépassée)</b>' : ''}` : `${w.n} (aucune limite fixée)`));
+    out.push(row('Débit', th.total ? esc(kbRate(th.avg)) : '<span class="muted">pas encore connu</span>'));
+  } else {
+    const s = [...sprintIndex().values()].find(x => x.state === 'active');
+    if (!s) out.push(row(voc('cur'), '<span class="muted">Aucun sprint en cours dans les tickets lus.</span>'));
+    else {
+      const f = sprFigures(s), m = sprTime(s, t), total = f.items.length;
+      out.push(row(voc('cur'), `<b>${esc(s.name)}</b>${m.left === null ? ' · dates inconnues' : ` · ${plural(Math.max(0, m.left), 'jour ouvré')} restant${m.left > 1 ? 's' : ''}`}${total ? ` · ${f.done.length} sur ${plural(total, 'ticket')} terminé${f.done.length > 1 ? 's' : ''}` : ' · aucun ticket'}`));
+    }
+  }
+  out.push(row('À faire', plural(tdOpen().length + tdAutos(t, r).open.length, 'élément')));
+  if (jira) { const n = healthReport().keys.size; out.push(row('Santé du backlog', n ? `${plural(n, 'ticket')} à corriger` : 'rien à signaler')); }
+  out.push(row('Dernière lecture de Jira', S.lastSync ? esc(new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })) : 'Jamais lu'));
+  return out.join('');
+}
+// Lignes de la page : l'équipe affichée d'abord, puis par nom ; une équipe illisible est ignorée
+function teamCards() {
+  const live = teamsLive().slice().sort((a, b) => (b.id === TEAM) - (a.id === TEAM) || teamName(a).localeCompare(teamName(b), 'fr', { sensitivity: 'base' }));
+  return live.map(t => {
+    try {
+      const st = t.id === TEAM ? null : TU.states.get(t.id);
+      if (t.id !== TEAM && !st) return null;
+      return { t, html: st ? teamWith(st, teamFiguresHTML) : teamFiguresHTML() };
+    } catch { return null; }
+  }).filter(Boolean);
+}
+async function teamsFetch() {
+  TU.busy = true;
+  try {
+    const ids = teamsLive().filter(t => t.id !== TEAM).map(t => t.id);
+    const l = await Promise.all(ids.map(async id => [id, await teamStateRead(id)]));
+    if (tab === 'teams') { TU.states = new Map(l); TU.loaded = true; }   // page quittée pendant la lecture : résultat écarté, relu à la prochaine ouverture
+  } finally { TU.busy = false; }
+  if (tab === 'teams') render();
+}
+function viewTeams() {
+  if (!TU.loaded && !TU.busy) teamsFetch();
+  const head = `<div class="page-head"><h2>Équipes</h2></div><p class="sub">Un résumé de chaque équipe, calculé sur ce qui est déjà enregistré sur ce poste : rien n’est relu dans Jira, rien n’est modifié.</p>`;
+  if (!TU.loaded) return `${head}<p class="muted" role="status">Lecture des équipes…</p>`;
+  return `${head}<ul class="team-cards" id="team-cards">${teamCards().map(({ t, html }) => `<li class="panel team-card" data-team="${esc(t.id)}">
+    <h3>${esc(teamName(t))}${t.id === TEAM ? ' <span class="chip">affichée</span>' : ''}</h3><dl class="team-figs">${html}</dl>
+    ${t.id === TEAM ? '' : `<p><button class="btn small" data-act="team-go" data-team="${esc(t.id)}" aria-label="Ouvrir l’équipe ${esc(teamName(t))}">Ouvrir</button></p>`}</li>`).join('')}</ul>`;
 }
