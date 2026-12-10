@@ -223,7 +223,16 @@ function kbCfdSVG(m) {
     <title id="kb-cfd-title">Diagramme de flux cumulé</title><desc id="kb-cfd-desc">Tickets terminés, en cours et à faire, jour ouvré par jour ouvré depuis le ${esc(frDate(m.rows[0].d))}.</desc>
     ${grid}${band(() => 0, r => r.done, 'kb-cfd-done')}${band(r => r.done, r => r.done + r.indeterminate, 'kb-cfd-doing')}${band(r => r.done + r.indeterminate, r => r.done + r.indeterminate + r.new, 'kb-cfd-todo')}${xl}</svg>`;
 }
-const KB_CFD_LEGEND = `<ul class="bd-legend"><li><span class="kb-sw kb-cfd-todo" aria-hidden="true"></span> À faire</li><li><span class="kb-sw kb-cfd-doing" aria-hidden="true"></span> En cours</li><li><span class="kb-sw kb-cfd-done" aria-hidden="true"></span> Terminés</li></ul>`;
+// Légende (de la bande du haut à celle du bas) et mode de lecture, affichés sous le graphique
+const kbCfdKeyHTML = from => `<ul class="bd-legend">
+    <li><span class="kb-sw kb-cfd-todo" aria-hidden="true"></span> <b>À faire</b> : pas encore commencés (bande du haut)</li>
+    <li><span class="kb-sw kb-cfd-doing" aria-hidden="true"></span> <b>En cours</b> : commencés, pas finis (au milieu)</li>
+    <li><span class="kb-sw kb-cfd-done" aria-hidden="true"></span> <b>Terminés</b> depuis le ${esc(frDate(from))} (en bas)</li></ul>
+  <div id="kb-cfd-read"><h4>Comment lire ce graphique</h4><ul class="spr-help">
+    <li>De gauche à droite, les jours ouvrés ; en hauteur, le nombre de tickets. L’<b>épaisseur</b> d’une bande à une date donne le nombre de tickets dans cet état ce jour-là.</li>
+    <li><b>En cours</b> s’élargit : l’équipe commence plus qu’elle ne finit. Une épaisseur stable et fine est bon signe.</li>
+    <li><b>Terminés</b> monte régulièrement : l’équipe livre à un rythme constant. Un palier : rien n’a été terminé pendant ces jours.</li>
+    <li><b>À faire</b> s’épaissit : des tickets arrivent plus vite que l’équipe ne les commence.</li></ul></div>`;
 
 /* ---- Onglet Suivi du flux (à la place du suivi du sprint) ---- */
 const KB_FLOW_HELP_BTN = '<button class="btn small disc-help-btn" data-act="kb-flow-help" title="Le travail en cours, le débit, le flux cumulé, les tickets qui vieillissent, les périodes">Comment ça marche ?</button>';
@@ -269,7 +278,7 @@ function viewFlux() {
     <section class="panel" id="kb-age"><h3>Tickets en cours, du plus ancien au plus récent <span class="muted">(${w.n})</span></h3>${kbAgeHTML(w)}</section>
     <section class="panel" id="kb-thru"><h3>Débit par semaine</h3>${th.total ? `<p><b>${esc(kbRate(th.avg))}</b> <span class="muted">en moyenne sur ${plural(th.weeks.length, 'semaine')} · ${th.now} cette semaine</span></p>${kbThruSVG(th)}${tbl}` : '<p class="muted">Aucun ticket terminé ces dernières semaines : le débit apparaîtra avec les premiers tickets terminés.</p>'}</section>
   </div>
-  <section class="panel" id="kb-cfd"><h3>Flux cumulé <span class="muted">(${KB_THRU_WEEKS} dernières semaines)</span></h3>${kbCfdSVG(cfd) || '<p class="muted">Pas encore assez de jours à représenter.</p>'}${KB_CFD_LEGEND}
+  <section class="panel" id="kb-cfd"><h3>Flux cumulé <span class="muted">(${KB_THRU_WEEKS} dernières semaines)</span></h3>${cfd.rows.length > 1 ? kbCfdSVG(cfd) + kbCfdKeyHTML(cfd.rows[0].d) : '<p class="muted">Pas encore assez de jours à représenter.</p>'}
     <p class="muted">L’historique des statuts vient de Jira (lu après chaque lecture du backlog) ; sans historique, un ticket compte « à faire » jusqu’à sa clôture.</p></section>`;
 }
 

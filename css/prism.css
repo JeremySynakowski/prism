@@ -1570,6 +1570,11 @@ text.bu-mk { font-size: var(--t-2xs); font-weight: 600; } text.bu-target { fill:
 .kb-cfd-doing { fill: var(--accent); opacity: .6; }
 .kb-cfd-todo { fill: var(--muted); opacity: .3; }
 .kb-sw { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
+/* Les carrés de la légende sont en HTML : `fill` ne les colore pas */
+.kb-sw.kb-cfd-done { background: var(--ok); }
+.kb-sw.kb-cfd-doing { background: var(--accent); }
+.kb-sw.kb-cfd-todo { background: var(--muted); }
+#kb-cfd-read h4 { margin: 12px 0 4px; }
 .kb-old { color: var(--warn); font-weight: 600; }
 .kb-old svg { vertical-align: -2px; }
 #kb-rv-old summary { cursor: pointer; }
