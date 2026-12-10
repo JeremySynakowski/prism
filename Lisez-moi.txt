@@ -102,7 +102,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    Stories, bugs et tâches par défaut ; « Régler » permet de choisir les types
    comptés, par exemple les sous-tâches ; un sprint terminé sans ticket terminé
    compte 0, comme dans la prévision de release), lead time et cycle time
-   (médiane et 85 % des tickets, en jours ouvrés ; « Détail » sur la carte
+   (moyenne et 85 % des tickets, en jours ouvrés ; « Détail » sur la carte
    cycle time ouvre le nuage ticket par ticket), flow time des Epics et Features (du premier ticket en cours à la
    clôture), taille moyenne des tickets (en points, pour voir si le découpage
    est suffisant), travail en cours, âge du travail en cours (le ticket le

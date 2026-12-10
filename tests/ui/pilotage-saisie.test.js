@@ -178,7 +178,7 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   const sc = await world(() => [scoreText('E-1'), scoreText('E-2')]);
   ok('Comparaison : WSJF prévu des deux Epics', cmp.includes(sc[0]) && cmp.includes(sc[1]) && sc[0] !== '', cmp.slice(0, 300));
   ok('Comparaison : avancement en tickets et points', /4 \/ 5 tickets/.test(cmp) && /12 \/ 17 pts/.test(cmp) && /1 \/ 2 tickets/.test(cmp), cmp);
-  ok('Comparaison : lead time et cycle time du périmètre, « Données insuffisantes » sous 3 tickets', /3 j/.test(cmp) && /2 j/.test(cmp) && /Données insuffisantes/.test(cmp), cmp);
+  ok('Comparaison : lead time et cycle time du périmètre, « Données insuffisantes » sous 3 tickets', /3,8 j en moyenne/.test(cmp) && /2,8 j en moyenne/.test(cmp) && /Données insuffisantes/.test(cmp), cmp);
   ok('Comparaison : indicateurs rattachés avec valeur et état, indicateur d’impact repéré', /Adoption : 45 %/.test(cmp) && /À surveiller/.test(cmp) && /Satisfaction : 4\/5/.test(cmp) && /impact/.test(cmp) && /Aucun indicateur rattaché/.test(cmp), cmp);
   ok('Comparaison : titre d’Epic échappé', await world(() => window.__xss3 === undefined) && (await p.innerHTML('#met-compare')).includes('&lt;img'));
   // Epics livrées : WSJF prévu et impact constaté

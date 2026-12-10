@@ -22,11 +22,11 @@ function metState(card, st) {
   if (has(h)) return good(n, h) ? (has(t) ? 'warn' : 'ok') : 'bad';
   return 'warn';
 }
-// Médiane par semaine (lundi), de la plus ancienne à la plus récente, des points { day, days } d'un indicateur de délai
+// Moyenne par semaine (lundi), de la plus ancienne à la plus récente, des points { day, days } d'un indicateur de délai
 function metWeekly(pts) {
   const wk = d => addDays(d, -((d2n(d) + 3) % 7)), m = new Map();
   pts.forEach(x => { const k = wk(x.day); (m.get(k) || m.set(k, []).get(k)).push(x.days); });
-  return [...m.keys()].sort().slice(-12).map(k => percentile(m.get(k), 50));
+  return [...m.keys()].sort().slice(-12).map(k => average(m.get(k)));
 }
 // 6 derniers sprints terminés, du plus ancien au plus récent : { name, tickets (terminés dans ce sprint), pts } ;
 // tous les sprints terminés connus par les tickets lus, y compris ceux sans ticket terminé (0), comme la vélocité de la prévision (fcHistory)
@@ -48,7 +48,7 @@ const metDelay = (key, label) => c => {
   const f = flowStats(c.win); if (!f) return null;
   const d = f[key], n = d.pts.length;
   if (n < fluxMin()) return null;   // le seuil porte sur les tickets mesurés (le cycle time exige un début de travail lu)
-  return { value: d.p50 + ' j', num: d.p50, series: metWeekly(d.pts),
+  return { value: metFr(d.avg) + ' j', num: d.avg, series: metWeekly(d.pts),
     sub: `85 % en ${d.p85} j · ${plural(n, 'ticket')} sur ${c.win} jours${key === 'cycle' && d.excluded ? ` · ${d.excluded} sans début lu` : ''}` };
 };
 
@@ -278,7 +278,7 @@ const metQText = (id, q) => q ? `<p class="met-q" id="met-q-${esc(id)}" hidden><
 const metMenu = (label, items) => `<details class="met-more"><summary aria-label="${esc('Actions de « ' + label + ' »')}" title="Actions" aria-haspopup="true">⋯</summary><div class="met-menu">${items.join('')}</div></details>`;
 document.addEventListener('click', e => { $$('.met-more[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.met-menu button')) d.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('.met-more[open]').forEach(d => { d.open = false; const sm = $('summary', d); if (sm) sm.focus(); }); });
-// Nuage du cycle time : un point par ticket terminé (date de fin, durée), médiane et 85e percentile ; tableau équivalent dessous
+// Nuage du cycle time : un point par ticket terminé (date de fin, durée), moyenne et 85e percentile ; tableau équivalent dessous
 function metScatterHTML() {
   const win = S.settings.pilotage.win, f = flowStats(win);
   if (!f || f.cycle.pts.length < fluxMin()) return '';
@@ -288,16 +288,16 @@ function metScatterHTML() {
   const sum = i => (S.issues[i.key] || {}).summary || '';
   const dots = c.pts.map(pt => `<circle class="met-dot" cx="${n1(x(pt.day))}" cy="${n1(y(pt.days))}" r="4"><title>${esc(`${pt.key} ${sum(pt)} · terminé le ${frDate(pt.day)} · ${pt.days} j`)}</title></circle>`).join('');
   const rows = c.pts.slice().sort((a, b) => a.day.localeCompare(b.day)).map(pt => `<tr><th scope="row">${esc(pt.key)} <span class="muted">${esc(sum(pt))}</span></th><td>${esc(frDate(pt.day))}</td><td>${pt.days}</td></tr>`).join('');
-  const label = `Nuage du cycle time : ${plural(c.pts.length, 'ticket')}, médiane ${c.p50} j, 85 % en ${c.p85} j ou moins`;
+  const label = `Nuage du cycle time : ${plural(c.pts.length, 'ticket')}, moyenne ${metFr(c.avg)} j, 85 % en ${c.p85} j ou moins`;
   const sw = cls => `<svg viewBox="0 0 28 10" aria-hidden="true" focusable="false">${cls === 'dot' ? '<circle class="met-dot" cx="14" cy="5" r="4"/>' : `<line class="met-line ${cls}" x1="1" x2="27" y1="5" y2="5"/>`}</svg>`;
   const legend = `<ul class="met-legend" aria-label="Légende du nuage">
     <li>${sw('dot')}<span><b>Un point = un ticket terminé</b> : sa hauteur est son cycle time en jours ouvrés (0 : terminé le jour même), sa position la date de fin.</span></li>
-    <li>${sw('met-p50')}<span><b>Médiane (${c.p50} j)</b> : la moitié des tickets a été terminée plus vite, l’autre moitié moins vite.</span></li>
+    <li>${sw('met-avg')}<span><b>Moyenne (${metFr(c.avg)} j)</b> : la somme des cycle times divisée par le nombre de tickets ; quelques tickets très longs la tirent vers le haut.</span></li>
     <li>${sw('met-p85')}<span><b>85 % (${c.p85} j)</b> : 85 % des tickets ont été terminés en ${c.p85} j ou moins ; seuls 15 % ont pris plus de temps. C’est la valeur à retenir pour annoncer un délai.</span></li></ul>`;
   return `<div id="met-scatter" class="met-scatter"><h4>Cycle time, ticket par ticket</h4>${legend}
     <svg class="bd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
       ${ticks.map(t => `<line class="bd-grid" x1="${L}" x2="${W - R}" y1="${n1(y(t))}" y2="${n1(y(t))}"/><text class="bd-t" x="${L - 6}" y="${n1(y(t) + 4)}" text-anchor="end">${t}</text>`).join('')}
-      <line class="met-line met-p50" x1="${L}" x2="${W - R}" y1="${n1(y(c.p50))}" y2="${n1(y(c.p50))}"/><text class="bd-t" x="${W - R}" y="${n1(y(c.p50) + 13)}" text-anchor="end">médiane ${c.p50} j</text>
+      <line class="met-line met-avg" x1="${L}" x2="${W - R}" y1="${n1(y(c.avg))}" y2="${n1(y(c.avg))}"/><text class="bd-t" x="${W - R}" y="${n1(y(c.avg) + 13)}" text-anchor="end">moyenne ${metFr(c.avg)} j</text>
       <line class="met-line met-p85" x1="${L}" x2="${W - R}" y1="${n1(y(c.p85))}" y2="${n1(y(c.p85))}"/><text class="bd-t" x="${W - R}" y="${n1(y(c.p85) - 4)}" text-anchor="end">85 % : ${c.p85} j</text>
       ${dots}
       <text class="bd-t" x="${L}" y="${H - 6}">${esc(frDate(from))}</text><text class="bd-t" x="${W - R}" y="${H - 6}" text-anchor="end">aujourd’hui</text></svg>
@@ -394,13 +394,13 @@ function metHelpSections() {
     ['but', 'À quoi ça sert', `<p>Pilotage réunit des mesures de <b>flux</b>, de <b>qualité</b>, de <b>prévisibilité</b> et de <b>valeur</b> pour éclairer vos décisions de Product Owner : arbitrer entre deux Epics, annoncer des dates fiables, voir si une livraison a eu l’effet voulu, justifier d’arrêter une fonctionnalité.</p>
       <p>Chaque carte porte la question à laquelle elle sert. Une mesure sans décision derrière n’a pas sa place ici.</p>`, G1],
     ['lire', 'Lire un indicateur', `<ul class="disc-help-ul"><li><b>Lead time</b> : jours ouvrés de la création d’un ticket à sa fin. <b>Cycle time</b> : du début du travail à sa fin (lu dans l’historique des statuts de Jira, en lecture seule).</li>
-      <li>La médiane dit « la moitié des tickets va plus vite » ; le <b>85e percentile</b> dit « 85 % des tickets vont au moins aussi vite », plus utile pour annoncer une date.</li>
-      <li><b>Données insuffisantes</b> : pas assez de tickets (5 par défaut, 3 dans un périmètre) ${k('ou de sprints, releases, fiches', 'ou de releases, fiches')} (3 par défaut) dans la fenêtre. Prism ne montre pas un chiffre qui ne tiendrait pas ; la carte dit ce qui manque quand elle le sait. Ces minimums se règlent dans Réglages (de 2 à 20 tickets, ${k('de 2 à 10 sprints', 'de 2 à 10 releases ou fiches')}), mais sous 3 une médiane ne veut presque rien dire.</li>
+      <li>La <b>moyenne</b> donne le délai typique, que quelques tickets très longs tirent vers le haut ; le <b>85e percentile</b> dit « 85 % des tickets vont au moins aussi vite », plus utile pour annoncer une date.</li>
+      <li><b>Données insuffisantes</b> : pas assez de tickets (5 par défaut, 3 dans un périmètre) ${k('ou de sprints, releases, fiches', 'ou de releases, fiches')} (3 par défaut) dans la fenêtre. Prism ne montre pas un chiffre qui ne tiendrait pas ; la carte dit ce qui manque quand elle le sait. Ces minimums se règlent dans Réglages (de 2 à 20 tickets, ${k('de 2 à 10 sprints', 'de 2 à 10 releases ou fiches')}), mais sous 3 un chiffre ne veut presque rien dire.</li>
       <li>La fenêtre (30 à 365 jours), le statut de départ du cycle time, les noms de « Bug » et les minimums se règlent dans Réglages.</li></ul>`, G1],
     ['seuils', 'Fixer une cible et un seuil', `<p>« Régler » sur une carte fixe deux valeurs. La <b>cible</b> est la valeur visée ; le <b>seuil</b> est la limite à ne pas franchir. La carte indique « Dans la cible », « À surveiller » (entre la cible et le seuil) ou « Hors seuil », en texte et en couleur. Pour un indicateur où <b>plus bas est mieux</b> (délais, bugs…), la cible est la plus petite valeur et le seuil un plafond. Pour un indicateur où <b>plus haut est mieux</b> (débit, pourcentages de réussite…), le seuil est un plancher.</p>
       <ul class="disc-help-ul"><li><b>Mesurez d’abord, réglez ensuite.</b> Laissez la carte tourner deux à trois mois ${k('(6 sprints pour les mesures par sprint)', '(8 semaines pour le débit)')} avant de fixer quoi que ce soit : un seuil posé au hasard n’apprend rien.</li>
       <li><b>Cible = ce que vous visez de façon réaliste</b>, un peu mieux que votre niveau habituel. <b>Seuil = le niveau à partir duquel vous agissez</b> (en parler en rétrospective, relancer un refinement, annoncer une fourchette).</li>
-      <li>La carte compare la valeur affichée en gros (la <b>médiane</b> pour les délais, la <b>moyenne</b> ${k('pour les mesures par sprint', 'pour le débit')}), pas le 85e percentile écrit dessous.</li>
+      <li>La carte compare la valeur affichée en gros (la <b>moyenne</b> pour le lead time, le cycle time et ${k('les mesures par sprint', 'le débit')}, la <b>médiane</b> pour les autres délais), pas le 85e percentile écrit dessous.</li>
       <li>Les repères de chaque fiche sont des ordres de grandeur issus de la pratique agile courante. Votre contexte (taille d’équipe, ${k('durée de sprint', 'rythme de livraison')}, nature du produit) prime : adaptez-les.</li>
       <li><b>Une mesure devenue un objectif cesse d’être une bonne mesure</b> : si le débit devient une cible à augmenter, les tickets deviennent plus petits et plus nombreux, pas plus utiles. Servez-vous des seuils pour déclencher une conversation, jamais pour juger une équipe.</li></ul>`, G1],
     ['team', 'Équipe / flux', `<p>Ces mesures décrivent comment le travail circule. Elles se lisent <b>ensemble</b> : par la loi de Little, le délai moyen est proportionnel au travail en cours divisé par le débit.</p>
@@ -424,14 +424,14 @@ function metHelpSections() {
         'c’est le « Flow time » du Flow Framework, à l’échelle de la valeur livrée plutôt que du ticket : il dit combien de temps passe entre le premier travail sur une fonctionnalité et le moment où elle est terminée. Il inclut les attentes, les blocages et les tickets laissés de côté. Un flow time bien supérieur à la somme des cycle times des stories signale des Epics qui restent « ouvertes » alors que le travail est fait, ou des stories ajoutées tard : regardez aussi la clôture dans Jira (une Epic terminée par ses stories mais pas passée à « Terminé » n’est pas comptée).',
         'une Feature devrait tenir dans un incrément de programme (PI) : 8 à 12 semaines, soit 40 à 60 jours ouvrés. ' + k('Pour une équipe en sprints de 2 semaines', 'Pour une équipe qui livre en continu') + ', une Feature de 4 à 6 semaines (20 à 30 jours ouvrés) est courante ; une Epic couvre souvent plusieurs incréments. Comparez Features avec Features, Epics avec Epics.',
         'cible = environ 30 jours ouvrés pour des Features ; seuil = un incrément, environ 50 à 60 jours ouvrés. Adaptez à votre niveau (Epic ou Feature) et à votre rythme de livraison. Avec peu de clôtures par fenêtre, élargissez la fenêtre (180 ou 365 jours).')}
-      ${metHelpInd('Lead time', 'jours ouvrés · plus bas est mieux', 'durée de la création d’un ticket à sa fin, médiane (la moitié des tickets va plus vite) et 85e percentile en dessous. Il inclut l’attente dans le backlog.',
+      ${metHelpInd('Lead time', 'jours ouvrés · plus bas est mieux', 'durée de la création d’un ticket à sa fin, en moyenne, avec le 85e percentile en dessous. Il inclut l’attente dans le backlog.',
         'un lead time long avec un cycle time court veut dire que les tickets attendent avant d’être commencés : le problème est la priorisation ou le backlog, pas l’équipe.',
         'il suit la politique de backlog : un backlog très rempli donne un lead time long sans que l’équipe ralentisse. Pour un flux sain, comparez-le au cycle time.',
         k('cible = environ 2 sprints en jours ouvrés pour une demande standard (20 jours pour des sprints de 2 semaines) ; seuil = au plus 3 à 4 sprints. À ajuster à votre backlog.', 'cible = environ 20 jours ouvrés (4 semaines) pour une demande standard ; seuil = au plus 30 à 40 jours ouvrés. À ajuster à votre backlog.'))}
-      ${metHelpInd('Cycle time', 'jours ouvrés · plus bas est mieux', 'durée du début du travail à la fin, médiane et 85e percentile. Le début est la première entrée dans un statut « en cours » (ou le statut choisi dans Réglages).',
-        'c’est la mesure du rythme réel de l’équipe. Un 85e percentile bien supérieur à la médiane indique quelques tickets qui traînent : cliquez sur « Détail » sur la carte pour voir le nuage ticket par ticket.',
-        k('une Story devrait tenir dans un sprint : un 85e percentile qui dépasse la durée du sprint (10 jours ouvrés pour 2 semaines) signale des tickets trop gros. Beaucoup d’équipes visent une médiane de 3 à 5 jours ouvrés.', 'un 85e percentile au-delà de 10 jours ouvrés (2 semaines) signale des tickets trop gros. Beaucoup d’équipes visent une médiane de 3 à 5 jours ouvrés.'),
-        k('cible = environ la moitié d’un sprint (5 jours ouvrés pour des sprints de 2 semaines) ; seuil = la durée du sprint (10 jours). Rappel : la carte compare la médiane, le 85e percentile est écrit dessous.', 'cible = 5 jours ouvrés ; seuil = 10 jours ouvrés. Rappel : la carte compare la médiane, le 85e percentile est écrit dessous.'))}
+      ${metHelpInd('Cycle time', 'jours ouvrés · plus bas est mieux', 'durée du début du travail à la fin, en moyenne, avec le 85e percentile en dessous. Le début est la première entrée dans un statut « en cours » (ou le statut choisi dans Réglages).',
+        'c’est la mesure du rythme réel de l’équipe. Un 85e percentile bien supérieur à la moyenne indique quelques tickets qui traînent : cliquez sur « Détail » sur la carte pour voir le nuage ticket par ticket.',
+        k('une Story devrait tenir dans un sprint : un 85e percentile qui dépasse la durée du sprint (10 jours ouvrés pour 2 semaines) signale des tickets trop gros. Beaucoup d’équipes visent une moyenne de 3 à 5 jours ouvrés.', 'un 85e percentile au-delà de 10 jours ouvrés (2 semaines) signale des tickets trop gros. Beaucoup d’équipes visent une moyenne de 3 à 5 jours ouvrés.'),
+        k('cible = environ la moitié d’un sprint (5 jours ouvrés pour des sprints de 2 semaines) ; seuil = la durée du sprint (10 jours). Rappel : la carte compare la moyenne, le 85e percentile est écrit dessous.', 'cible = 5 jours ouvrés ; seuil = 10 jours ouvrés. Rappel : la carte compare la moyenne, le 85e percentile est écrit dessous.'))}
       ${metHelpInd('Travail en cours', 'tickets · plus bas est mieux', 'nombre de Stories, bugs et tâches dans un statut « en cours » (y compris « En attente », « Bloqué », « Test » si Jira les classe ainsi), à l’instant de la lecture.',
         'trop de travail en cours allonge tous les délais et cache les blocages. C’est le levier le plus direct pour livrer plus vite : arrêter de commencer, finir.',
         'règle courante : pas plus de tickets en cours que de personnes dans l’équipe ; la pratique Kanban vise souvent la moitié plus un pour un travail en binôme.',
@@ -556,7 +556,7 @@ function pilotSettingsHTML() {
       <div><label class="f" for="pil-bug">Types « Bug » (noms séparés par |)</label>
         <input id="pil-bug" class="f-input" data-pil="bugRe" value="${esc(c.bugRe)}"><p class="muted">Utile si votre Jira est en français : bug|anomalie|défaut|incident.</p></div>
       <div><label class="f" for="pil-mt">Minimum de tickets pour afficher une mesure</label>
-        <select id="pil-mt" class="f-input" data-pil="minTickets">${pilOpts(2, 20, c.minTickets)}</select><p class="muted">Lead time, cycle time, répartition du travail. Par défaut 5 ; en dessous de 3, la médiane et le 85e percentile pèsent très peu.</p></div>
+        <select id="pil-mt" class="f-input" data-pil="minTickets">${pilOpts(2, 20, c.minTickets)}</select><p class="muted">Lead time, cycle time, répartition du travail. Par défaut 5 ; en dessous de 3, la moyenne et le 85e percentile pèsent très peu.</p></div>
       <div><label class="f" for="pil-ms">${isKanban() ? 'Minimum de releases ou de fiches' : 'Minimum de sprints, releases ou fiches'}</label>
         <select id="pil-ms" class="f-input" data-pil="minSmall">${pilOpts(2, 10, c.minSmall)}</select><p class="muted">${isKanban() ? 'Écart de date, Discovery, âge du travail en cours' : 'Débit, engagé contre livré, écart de date, Discovery, âge du travail en cours'}. Par défaut 3.</p></div>
       <div><fieldset class="pil-fs"><legend class="f">Statuts de départ du cycle time (facultatif)</legend>

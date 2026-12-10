@@ -160,7 +160,7 @@ function metEpicFacts(key) {
   const i = iss(key); if (!i) return null;
   const lv = leaves(key), done = lv.filter(x => x.cat === 'done'), pts = l => l.reduce((a, x) => a + (num(x.sp) || 0), 0);
   const f = flowStats(S.settings.pilotage.win, { type: 'epic', key }), rel = relModel().of.get(key);
-  const delay = d => d && d.pts.length >= fluxMinSmall() ? `${d.p50} j (85 % en ${d.p85} j) · ${plural(d.pts.length, 'ticket')}` : '';
+  const delay = d => d && d.pts.length >= fluxMinSmall() ? `${metFr(d.avg)} j en moyenne (85 % en ${d.p85} j) · ${plural(d.pts.length, 'ticket')}` : '';
   const inds = S.metrics.items.filter(x => !x.archived && x.scope.type === 'epic' && x.scope.key === key).map(metItemCard);
   return { i, wsjf: scoreText(key), tickets: `${done.length} / ${lv.length} tickets`, pts: `${pts(done)} / ${pts(lv)} pts`, lead: f ? delay(f.lead) : '', cycle: f ? delay(f.cycle) : '',
     release: rel && relById(rel.id) ? relById(rel.id).name : '', inds };
