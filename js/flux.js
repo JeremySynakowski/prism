@@ -121,12 +121,14 @@ function flowIssues(win, scope) {
   else if (scope && scope.type === 'release') list = list.filter(i => { const r = relModel().of.get(i.key); return r && r.id === scope.key; });
   return list;
 }
-// { n, lead: { p50, p85, pts }, cycle: { p50, p85, pts, excluded } } ; pts : [{ key, day (résolution), days }] ; null sous le seuil
+// Moyenne arrondie à une décimale (la valeur affichée est celle comparée à la cible) ; null sans valeur
+const average = v => v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length * 10) / 10 : null;
+// { n, lead: { avg, p85, pts }, cycle: { avg, p85, pts, excluded } } ; pts : [{ key, day (résolution), days }] ; null sous le seuil
 function flowStats(win, scope) {
   const items = flowIssues(win, scope);
   if (items.length < (scope ? fluxMinSmall() : fluxMin())) return null;
   const pts = f => items.map(i => ({ key: i.key, day: i.resolved, days: f(i) })).filter(x => x.days !== null);
-  const sum = l => ({ p50: percentile(l.map(x => x.days), 50), p85: percentile(l.map(x => x.days), 85), pts: l });
+  const sum = l => ({ avg: average(l.map(x => x.days)), p85: percentile(l.map(x => x.days), 85), pts: l });
   const lead = sum(pts(leadDays)), cycle = sum(pts(cycleDays));
   return { n: items.length, lead, cycle: { ...cycle, excluded: items.length - cycle.pts.length } };
 }
