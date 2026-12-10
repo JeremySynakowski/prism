@@ -23,16 +23,24 @@ function teamPaint() {
   const live = teamsLive();
   box.hidden = live.length < 2;
   if (box.hidden) return;
-  // Dernière entrée : « ＋ Ajouter une équipe… » (valeur TEAM_ADD, jamais un identifiant d'équipe : ceux-ci n'ont ni @ ni majuscule)
-  sel.innerHTML = live.map(t => `<option value="${esc(t.id)}"${t.id === TEAM ? ' selected' : ''}>${esc(teamName(t))}</option>`).join('') + `<option value="${TEAM_ADD}">＋ Ajouter une équipe…</option>`;
+  // Après les équipes : la vue d'ensemble puis l'ajout (valeurs TEAM_VIEW et TEAM_ADD, jamais un identifiant d'équipe : ceux-ci
+  // n'ont ni @ ni majuscule). Sur la page « Équipes », la vue d'ensemble est la sélection.
+  const cur = teamSelValue(), opt = (v, label) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
+  sel.innerHTML = live.map(t => opt(t.id, teamName(t))).join('') + opt(TEAM_VIEW, 'Vue d’ensemble des équipes…') + opt(TEAM_ADD, '＋ Ajouter une équipe…');
   sel.title = `Équipe affichée : ${teamName(teamById(TEAM))}`;
   topH();
 }
-const TEAM_ADD = '@ajouter';
+const TEAM_ADD = '@ajouter', TEAM_VIEW = '@vue';
+const teamSelValue = () => tab === 'teams' ? TEAM_VIEW : TEAM;
 document.addEventListener('change', e => {
   if (!e.target || e.target.id !== 'team-sel') return;
-  if (e.target.value !== TEAM_ADD) return teamGo(e.target.value);
-  e.target.value = TEAM;   // le sélecteur reste sur l'équipe affichée : annuler n'a rien changé
+  const v = e.target.value;
+  if (v === TEAM_VIEW) return go('teams');
+  if (v !== TEAM_ADD) {   // depuis la vue d'ensemble, choisir une équipe (même celle affichée) mène à son Accueil
+    if (tab !== 'teams') return teamGo(v);
+    return v === TEAM ? go('home') : teamGo(v, true);
+  }
+  e.target.value = teamSelValue();   // le sélecteur reste sur la sélection précédente : annuler n'a rien changé
   if (TAB.ro) return toast('Cet onglet est en lecture seule : ajoutez l’équipe depuis l’onglet actif', 'err');
   teamAddModal();
 });
