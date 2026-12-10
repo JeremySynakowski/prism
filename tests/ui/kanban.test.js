@@ -58,6 +58,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   });
   ok('Débit d’un espace récent : calculé sur les semaines réelles (1 au moins)', recent.w1 === 1 && recent.avg1 && recent.w3 === 3 && recent.avg3 && recent.full === 8, JSON.stringify(recent));
   ok('Flux cumulé dessiné', await p.locator('#kb-cfd svg.kb-svg').count() === 1);
+  const cfd = await p.evaluate(() => {   // espace récent : le graphique commence au premier ticket, pas 8 semaines plus tôt
+    const first = Object.values(S.issues).flatMap(i => [i.created, i.resolved]).filter(isDate).sort()[0];
+    let start = first; while (!isWorkDay(start)) start = addDays(start, 1);
+    const later = addDays(first, 100), young = kbCfd(KB_THRU_WEEKS, addDays(first, 15)), full = kbCfd(KB_THRU_WEEKS, later);
+    return { start, young: young.rows[0].d, yr: young.recent, full: full.rows[0].d, fr: full.recent, window: addDays(kbMonday(later), -7 * KB_THRU_WEEKS) };
+  });
+  ok('Flux cumulé d’un espace récent : commence au premier ticket', cfd.young === cfd.start && cfd.yr === true && cfd.full >= cfd.window && cfd.fr === false, JSON.stringify(cfd));
   const sw = await p.$$eval('#kb-cfd .bd-legend .kb-sw', l => l.map(e => getComputedStyle(e).backgroundColor));
   ok('Flux cumulé : trois couleurs visibles et distinctes en légende', sw.length === 3 && !sw.includes('rgba(0, 0, 0, 0)') && new Set(sw).size === 3, JSON.stringify(sw));
   const read = await txt('#kb-cfd-read');
