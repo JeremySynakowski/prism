@@ -118,11 +118,16 @@ const kbTicket = n => plural(n, 'ticket');
 
 /* ---- Débit : tickets de travail (stories, bugs, tâches) terminés par semaine, d'après leur date de clôture Jira ----
    { weeks: [{ start, n }] (semaines glissantes de 7 jours finissant aujourd’hui, de la plus ancienne à la plus récente), avg, min, max, now (semaine en cours), total } */
-/* Historique réel : un espace Jira récent n'a pas 8 semaines de tickets. La fenêtre part du plus ancien ticket créé (ou terminé)
-   et compte au moins une semaine, au plus `n` : sinon les semaines d'avant l'espace, vides, font baisser la moyenne. */
-function kbHistWeeks(n = KB_THRU_WEEKS, t = todayS()) {
+// Début de l'espace Jira : date du plus ancien ticket créé (ou terminé) jusqu'au jour t ; '' si aucune date
+function kbFirstDay(t = todayS()) {
   let first = '';
   ordered().forEach(i => [i.created, i.resolved].forEach(d => { if (isDate(d) && d <= t && (!first || d < first)) first = d; }));
+  return first;
+}
+/* Historique réel : un espace Jira récent n'a pas 8 semaines de tickets. La fenêtre part du début de l'espace
+   et compte au moins une semaine, au plus `n` : sinon les semaines d'avant l'espace, vides, font baisser la moyenne. */
+function kbHistWeeks(n = KB_THRU_WEEKS, t = todayS()) {
+  const first = kbFirstDay(t);
   if (!first) return n;
   return Math.max(1, Math.min(n, Math.ceil((d2n(t) - d2n(first) + 1) / 7)));
 }
@@ -197,11 +202,13 @@ function kbThruSVG(th) {
     <title id="kb-th-title">Débit par semaine</title><desc id="kb-th-desc">Tickets terminés chaque semaine sur ${n > 1 ? `les ${n} dernières semaines` : 'la dernière semaine'}, en moyenne ${esc(kbRate(th.avg))} ; valeurs dans le tableau sous le graphique.</desc>
     ${grid}${bars}<line x1="${L}" x2="${W - R}" y1="${y(th.avg)}" y2="${y(th.avg)}" class="bd-ideal"/></svg>`;
 }
-/* Diagramme de flux cumulé : chaque jour ouvré des `weeks` dernières semaines, nombre de tickets à faire, en cours et terminés
+/* Diagramme de flux cumulé : chaque jour ouvré des `weeks` dernières semaines, ou depuis le début de l'espace Jira s'il est plus
+   récent (recent : true), nombre de tickets à faire, en cours et terminés
    (historique des statuts lu dans Jira, flux.js ; sans historique, la création et la clôture Jira). Tickets de travail créés avant le jour. */
 function kbCfd(weeks = KB_THRU_WEEKS, t = todayS()) {
-  const days = []; for (let d = addDays(kbMonday(t), -7 * weeks); d <= t && days.length < 400; d = addDays(d, 1)) if (isWorkDay(d)) days.push(d);
-  const from = days[0] || t, list = flowWork().filter(i => isDate(i.created) && !(i.cat === 'done' && isDate(i.resolved) && i.resolved < from));
+  const window = addDays(kbMonday(t), -7 * weeks), first = kbFirstDay(t), recent = first > window, from = recent ? first : window;
+  const days = []; for (let d = from; d <= t && days.length < 400; d = addDays(d, 1)) if (isWorkDay(d)) days.push(d);
+  const list = flowWork().filter(i => isDate(i.created) && !(i.cat === 'done' && isDate(i.resolved) && i.resolved < from));
   const at = (i, d) => {
     if (i.created > d) return '';
     if (i.cat === 'done' && isDate(i.resolved) && i.resolved <= d) return 'done';
@@ -210,7 +217,7 @@ function kbCfd(weeks = KB_THRU_WEEKS, t = todayS()) {
     return i.cat === 'done' ? 'indeterminate' : 'new';
   };
   const rows = days.map(d => { const c = { d, new: 0, indeterminate: 0, done: 0 }; list.forEach(i => { const k = at(i, d); if (k) c[k]++; }); return c; });
-  return { days, rows, doneBase: list.filter(i => i.cat === 'done').length };
+  return { days, rows, recent, doneBase: list.filter(i => i.cat === 'done').length };
 }
 function kbCfdSVG(m) {
   const W = 640, H = 240, L = 40, R = 16, T = 18, B = 36, pw = W - L - R, ph = H - T - B, n = m.rows.length;
@@ -278,7 +285,7 @@ function viewFlux() {
     <section class="panel" id="kb-age"><h3>Tickets en cours, du plus ancien au plus récent <span class="muted">(${w.n})</span></h3>${kbAgeHTML(w)}</section>
     <section class="panel" id="kb-thru"><h3>Débit par semaine</h3>${th.total ? `<p><b>${esc(kbRate(th.avg))}</b> <span class="muted">en moyenne sur ${plural(th.weeks.length, 'semaine')} · ${th.now} cette semaine</span></p>${kbThruSVG(th)}${tbl}` : '<p class="muted">Aucun ticket terminé ces dernières semaines : le débit apparaîtra avec les premiers tickets terminés.</p>'}</section>
   </div>
-  <section class="panel" id="kb-cfd"><h3>Flux cumulé <span class="muted">(${KB_THRU_WEEKS} dernières semaines)</span></h3>${cfd.rows.length > 1 ? kbCfdSVG(cfd) + kbCfdKeyHTML(cfd.rows[0].d) : '<p class="muted">Pas encore assez de jours à représenter.</p>'}
+  <section class="panel" id="kb-cfd"><h3>Flux cumulé <span class="muted">(${cfd.recent && cfd.rows.length ? `depuis le début, le ${esc(frDate(cfd.rows[0].d))}` : `${KB_THRU_WEEKS} dernières semaines`})</span></h3>${cfd.rows.length > 1 ? kbCfdSVG(cfd) + kbCfdKeyHTML(cfd.rows[0].d) : '<p class="muted">Pas encore assez de jours à représenter.</p>'}
     <p class="muted">L’historique des statuts vient de Jira (lu après chaque lecture du backlog) ; sans historique, un ticket compte « à faire » jusqu’à sa clôture.</p></section>`;
 }
 

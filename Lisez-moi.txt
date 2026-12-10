@@ -1705,9 +1705,10 @@ PLUSIEURS ÉQUIPES
   disparaît :
   · « Suivi du flux » : travail en cours face à sa limite, tickets qui
     vieillissent (en cours depuis plus longtemps que 85 % des tickets
-    terminés), débit par semaine et flux cumulé des 8 dernières semaines 
-    (pour un espace Jira récent, le débit se calcule depuis le premier
-    ticket, sur une semaine au moins). Sous le flux cumulé, une légende et
+    terminés), débit par semaine et flux cumulé des 8 dernières semaines
+    (pour un espace Jira récent, le flux cumulé commence au premier ticket,
+    et le débit se calcule depuis ce ticket, sur une semaine au moins).
+    Sous le flux cumulé, une légende et
     « Comment lire ce graphique » expliquent les trois bandes (à faire, en
     cours, terminés) et ce que signale une bande qui s'élargit ;
   · « Revue de période » : ce qui a été terminé dans la période, ce qui est
