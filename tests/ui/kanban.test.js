@@ -58,6 +58,10 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   });
   ok('Débit d’un espace récent : calculé sur les semaines réelles (1 au moins)', recent.w1 === 1 && recent.avg1 && recent.w3 === 3 && recent.avg3 && recent.full === 8, JSON.stringify(recent));
   ok('Flux cumulé dessiné', await p.locator('#kb-cfd svg.kb-svg').count() === 1);
+  const sw = await p.$$eval('#kb-cfd .bd-legend .kb-sw', l => l.map(e => getComputedStyle(e).backgroundColor));
+  ok('Flux cumulé : trois couleurs visibles et distinctes en légende', sw.length === 3 && !sw.includes('rgba(0, 0, 0, 0)') && new Set(sw).size === 3, JSON.stringify(sw));
+  const read = await txt('#kb-cfd-read');
+  ok('Flux cumulé : mode de lecture sous le graphique', ['Comment lire', 'épaisseur', 'En cours', 'Terminés'].every(s => read.includes(s)) && !/sprint/i.test(read), read);
   const age = await txt('#kb-age');
   ok('Tickets en cours : PAY-105 vieillit', age.includes('PAY-105') && await p.locator('#kb-age .kb-old').count() >= 1, age.slice(0, 300));
   await p.screenshot({ path: SHOT + '/01-suivi-flux.png', fullPage: true });
