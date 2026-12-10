@@ -194,6 +194,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
       await p.keyboard.press('Escape'); await p.waitForTimeout(50);
     }
   }
+  await p.evaluate(() => go('teams')); await p.waitForSelector('#team-cards');   // page « Équipes », hors bandeau
+  found.push(...await scan('page Équipes'));
   for (const [n, f] of [['prêt à tirer', 'openSprint'], ['santé', 'openHealth'], ['changements', 'openChanges']]) {
     await p.evaluate(x => window[x](), f); await p.waitForTimeout(150);
     found.push(...await scan('panneau ' + n)); await p.evaluate(() => closeDrawer());
