@@ -38,12 +38,18 @@ document.addEventListener('change', e => {
 });
 
 /* ------------------------------ Actions ------------------------------ */
-// Ouvrir une autre équipe : état enregistré, puis page rechargée sur cette équipe
-async function teamGo(id) {
+// Ouvrir une autre équipe : état enregistré, puis page rechargée sur cette équipe ; home : arriver sur l'Accueil (carte de la
+// page « Équipes »), même sans backlog lu
+const TEAM_HOME = 'opo-team-home';
+function teamArrivalHome() {   // demande lue une seule fois, au démarrage
+  try { const v = sessionStorage.getItem(TEAM_HOME); sessionStorage.removeItem(TEAM_HOME); return !!v; } catch { return false; }
+}
+async function teamGo(id, home = false) {
   if (id === TEAM || !teamById(id)) return;
   clearTimeout(saveTimer); saveTimer = null;
   try { await persist(); } catch (e) { teamPaint(); return toast('Erreur de sauvegarde : ' + e.message, 'err'); }
   try { localStorage.setItem(TEAM_CUR, id); } catch {}
+  if (home) try { sessionStorage.setItem(TEAM_HOME, '1'); } catch {}
   location.reload();
 }
 // Nouvelle équipe : espace vide (même site Jira et même adresse que l'équipe affichée), puis ouverte
@@ -242,7 +248,7 @@ function teamWith(st, fn) {
 function teamFiguresHTML() {
   const t = todayS(), jira = S.order.length > 0, kb = isKanban(), row = (k, v) => `<div class="team-fig"><dt>${k}</dt><dd>${v}</dd></div>`, out = [];
   const r = jira ? sprintReport() : null;
-  if (!jira) out.push(row('Backlog', '<span class="muted">Pas encore lu : connectez Jira dans cette équipe.</span>'));
+  if (!jira) out.push(row('Backlog', `<span class="muted">${S.lastSync ? 'Aucun ticket à la dernière lecture de Jira.' : 'Pas encore lu : connectez Jira dans cette équipe.'}</span>`));
   else if (kb) {
     const w = kbWip(), th = kbThroughput();
     out.push(row('Travail en cours', w.lim > 0 ? `${w.n} pour une limite de ${w.lim}${w.above ? ' <b>(limite dépassée)</b>' : ''}` : `${w.n} (aucune limite fixée)`));
@@ -252,7 +258,7 @@ function teamFiguresHTML() {
     if (!s) out.push(row(voc('cur'), '<span class="muted">Aucun sprint en cours dans les tickets lus.</span>'));
     else {
       const f = sprFigures(s), m = sprTime(s, t), total = f.items.length;
-      out.push(row(voc('cur'), `<b>${esc(s.name)}</b>${m.left === null ? ' · dates inconnues' : ` · ${plural(Math.max(0, m.left), 'jour ouvré')} restant${m.left > 1 ? 's' : ''}`}${total ? ` · ${f.done.length} sur ${plural(total, 'ticket')} terminé${f.done.length > 1 ? 's' : ''}` : ' · aucun ticket'}`));
+      out.push(row(voc('cur'), `<b>${esc(s.name)}</b>${m.left === null ? ' · dates inconnues' : ` · ${plural(Math.max(0, m.left), 'jour ouvré', 'jours ouvrés')} restant${m.left > 1 ? 's' : ''}`}${total ? ` · ${f.done.length} sur ${plural(total, 'ticket')} terminé${f.done.length > 1 ? 's' : ''}` : ' · aucun ticket'}`));
     }
   }
   out.push(row('À faire', plural(tdOpen().length + tdAutos(t, r).open.length, 'élément')));
@@ -285,6 +291,6 @@ function viewTeams() {
   const head = `<div class="page-head"><h2>Équipes</h2></div><p class="sub">Un résumé de chaque équipe, calculé sur ce qui est déjà enregistré sur ce poste : rien n’est relu dans Jira, rien n’est modifié.</p>`;
   if (!TU.loaded) return `${head}<p class="muted" role="status">Lecture des équipes…</p>`;
   return `${head}<ul class="team-cards" id="team-cards">${teamCards().map(({ t, html }) => `<li class="panel team-card" data-team="${esc(t.id)}">
-    <h3>${esc(teamName(t))}${t.id === TEAM ? ' <span class="chip">affichée</span>' : ''}</h3><dl class="team-figs">${html}</dl>
-    ${t.id === TEAM ? '' : `<p><button class="btn small" data-act="team-go" data-team="${esc(t.id)}" aria-label="Ouvrir l’équipe ${esc(teamName(t))}">Ouvrir</button></p>`}</li>`).join('')}</ul>`;
+    <h3>${esc(teamName(t))}${t.id === TEAM ? ' <span class="chip">Affichée</span>' : ''}</h3><dl class="team-figs">${html}</dl>
+    ${t.id === TEAM ? '' : `<p><button class="btn small" data-act="team-go" data-team="${esc(t.id)}" data-home="1" aria-label="Ouvrir l’équipe ${esc(teamName(t))}">Ouvrir</button></p>`}</li>`).join('')}</ul>`;
 }

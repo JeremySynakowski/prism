@@ -108,6 +108,15 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
     const { issues, order, ...user } = st;
     await DB.putMany('state', [[teamKey('main', 'zflux'), user], [teamKey('jira', 'zflux'), { issues, order }]]);
     await DB.put('state', teamKey('main', 'zbad'), 'abîmé');   // état abîmé
+    const lu = Object.assign({}, user, { jmode: clone(S.jmode), lastSync: '2026-12-09T08:00:00.000Z' });   // Jira lu, aucun ticket
+    await DB.putMany('state', [[teamKey('main', 'zzlu'), lu], [teamKey('jira', 'zzlu'), { issues: {}, order: [] }]]);
+    TEAMS.push({ id: 'zzlu', name: 'Équipe Zzz lue', at: Date.now() });
+    const sc = clone(S), sprint = { id: 12, name: 'Sprint 12', state: 'active', start: '2026-10-28', end: '2026-11-10' };
+    sc.boardSprints = [];
+    sc.order.map(k => sc.issues[k]).filter(i => !i.subtask && i.level <= 0).slice(0, 6).forEach(i => { i.sprints = [sprint]; });
+    const { issues: scI, order: scO, ...scU } = sc;
+    await DB.putMany('state', [[teamKey('main', 'zscrum'), scU], [teamKey('jira', 'zscrum'), { issues: scI, order: scO }]]);
+    TEAMS.push({ id: 'zscrum', name: 'Équipe Sprint daté', at: Date.now() });
     TEAMS.push({ id: 'zflux', name: 'Équipe Zéro flux', at: Date.now() }, { id: 'zbad', name: 'Équipe abîmée', at: Date.now() }, { id: 'zvide', name: 'Équipe sans état', at: Date.now() });   // registre en mémoire seulement
   });
   const snap = () => p.evaluate(() => JSON.stringify(S));
@@ -116,10 +125,16 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   await p.evaluate(() => go('teams'));
   await p.waitForSelector('#team-cards');
   const names = await p.$$eval('#team-cards h3', h => h.map(x => x.textContent.replace(/\s+/g, ' ').trim()));
-  ok('Équipes : une ligne par équipe lisible, l’affichée d’abord puis par nom, l’illisible ignorée', JSON.stringify(names) === JSON.stringify(['Équipe Scrum affichée', 'Équipe Kanban', 'Équipe Zéro flux']), JSON.stringify(names));
+  ok('Équipes : une ligne par équipe lisible, l’affichée d’abord puis par nom, l’illisible ignorée', JSON.stringify(names) === JSON.stringify(['Équipe Scrum Affichée', 'Équipe Kanban', 'Équipe Sprint daté', 'Équipe Zéro flux', 'Équipe Zzz lue']), JSON.stringify(names));
   const card = id => p.locator(`#team-cards li[data-team="${id}"]`);
   const cs = await card('').textContent();
   ok('Équipes : carte Scrum (équipe affichée, état en mémoire) : sprint, À faire, santé, lecture de Jira', cs.includes('Sprint en cours') && cs.includes('À faire') && cs.includes('Santé du backlog') && cs.includes('Dernière lecture de Jira') && !cs.includes('Jamais lu') && await card('').locator('[data-act="team-go"]').count() === 0, cs);
+  const cd = await card('zscrum').textContent();
+  ok('Équipes : carte Scrum : jours ouvrés restants et tickets terminés sur le total', /Sprint 12 · 4 jours ouvrés restants/.test(cd) && /\d+ sur 6 tickets terminés?/.test(cd), cd);
+  const decales = await p.$$eval('#team-cards .team-fig', l => l.filter(f => Math.abs(f.querySelector('dt').getBoundingClientRect().top - f.querySelector('dd').getBoundingClientRect().top) > 4).map(f => f.textContent));
+  ok('Équipes : chaque valeur reste en face de son libellé', !decales.length, JSON.stringify(decales));
+  const cl = await card('zzlu').textContent();
+  ok('Équipes : Jira lu sans aucun ticket : dit tel quel, sans inviter à connecter Jira', cl.includes('Aucun ticket') && !cl.includes('Pas encore lu') && !cl.includes('Jamais lu') && !cl.includes('Santé du backlog'), cl);
   const cf = await card('zflux').textContent(), cfh = await card('zflux').innerHTML();
   ok('Équipes : carte d’une autre équipe lue dans son état enregistré, en Kanban (flux, limite, débit)', cf.includes('Travail en cours') && cf.includes('limite de 3') && cf.includes('Débit') && cf.includes('Dernière lecture de Jira'), cf);
   ok('Équipes : aucun « sprint » sur la carte d’une équipe Kanban (texte, title, aria-label)', !/sprint/i.test(cfh), cfh.slice(0, 200));
@@ -129,7 +144,16 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   ok('Équipes : aucune requête vers Jira, S inchangé, rien d’écrit', await jiraCalls() === callsBefore && await snap() === stateBefore && await p.evaluate(() => DB.get('state', 'main').then(m => m.savedAt)) === mainBefore);
   ok('Équipes : l’état affiché est bien rétabli (équipe d’origine, 49 tickets)', await p.evaluate(() => TEAM === '' && S.order.length === 49 && S.jmode.mode === 'scrum'));
   await p.screenshot({ path: SHOT + '/03-page-equipes.png' });
-  await p.evaluate(async () => { TEAMS = TEAMS.filter(t => !['zflux', 'zbad', 'zvide'].includes(t.id)); await DB.del('state', teamKey('main', 'zflux')); await DB.del('state', teamKey('jira', 'zflux')); await DB.del('state', teamKey('main', 'zbad')); go('home'); });
+  await p.evaluate(async () => { TEAMS = TEAMS.filter(t => !['zflux', 'zbad', 'zvide', 'zzlu', 'zscrum'].includes(t.id)); await DB.del('state', teamKey('main', 'zscrum')); await DB.del('state', teamKey('jira', 'zscrum')); await DB.del('state', teamKey('main', 'zzlu')); await DB.del('state', teamKey('jira', 'zzlu')); await DB.del('state', teamKey('main', 'zflux')); await DB.del('state', teamKey('jira', 'zflux')); await DB.del('state', teamKey('main', 'zbad')); go('home'); });
+  // 3e. « Ouvrir » depuis une carte : arrivée sur l'Accueil, même sans backlog lu ; au rechargement suivant, arrivée habituelle
+  await p.evaluate(() => go('teams'));
+  await p.waitForSelector('#team-cards');
+  await p.focus(`#team-cards li[data-team="${idK}"] [data-act="team-go"]`);
+  await reloading(() => p.keyboard.press('Enter'));
+  ok('Carte « Ouvrir » : équipe affichée et arrivée sur l’Accueil', await p.evaluate(id => TEAM === id && tab === 'home', idK), await p.evaluate(() => TEAM + ' / ' + tab));
+  await reloading(() => p.reload());
+  ok('Rechargement suivant : arrivée habituelle (onglet Jira tant que le backlog n’est pas lu)', await p.evaluate(() => tab === 'jira'), await p.evaluate(() => tab));
+  await reloading(() => p.selectOption('#team-sel', ''));
   await reloading(() => p.selectOption('#team-sel', idK));
   s = await st();
   ok('Et inversement', s.team === idK && s.order === 0 && JSON.stringify(s.todo) === JSON.stringify(['Tâche de l’équipe Kanban']));

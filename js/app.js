@@ -334,7 +334,7 @@ const ACT = {
   'pc-now': () => pcCheck(true),
   'pc-off': () => pcSetFolder(''),
   'team-add': () => teamAddModal(),
-  'team-go': a => teamGo(a.dataset.team),
+  'team-go': a => teamGo(a.dataset.team, !!a.dataset.home),
   'team-ren': a => teamRenameModal(a.dataset.team),
   'team-del': a => teamDeleteModal(a.dataset.team),
   'trash-restore': a => trashRestore(a.dataset.team),
@@ -683,7 +683,7 @@ function aboutPrism() {
   let lock = Promise.resolve();
   try { await DB.open(); await teamsLoad(); lock = TAB.ready = tabLockInit(); loadState(await readState()); }
   catch (e) { loadState(null); toast('Stockage local indisponible : ' + e.message, 'err'); }
-  if (!S.order.length) tab = 'jira';
+  if (!teamArrivalHome() && !S.order.length) tab = 'jira';
   render();
   lock.then(() => { if (pendingRestored && !TAB.ro) save(); });
   // Synchronisation entre postes (si activée sur ce poste) et documents restés sur un autre poste

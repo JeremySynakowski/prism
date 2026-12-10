@@ -1666,9 +1666,12 @@ PLUSIEURS ÉQUIPES
   Ctrl + K propose aussi « Changer d'équipe : <nom> » pour chaque autre
   équipe.
 - La page « Équipes » (adresse interne, pas encore dans le bandeau)
-  résume chaque équipe sur une ligne : sprint en cours (ou, en Kanban,
-  travail en cours face à la limite et débit), éléments « À faire »,
-  santé du backlog, dernière lecture de Jira (« Jamais lu » sinon).
+  montre une carte par équipe : sprint en cours avec les jours ouvrés
+  restants et les tickets terminés (ou, en Kanban, travail en cours
+  face à la limite et débit), éléments « À faire », santé du backlog,
+  dernière lecture de Jira (« Jamais lu » sinon). La carte de votre
+  équipe porte la pastille « Affichée » ; « Ouvrir », sur une autre
+  carte, bascule sur cette équipe et arrive sur son Accueil.
   Les chiffres viennent de ce qui est déjà enregistré sur ce poste :
   aucune relecture de Jira, rien n'est modifié, aucune mesure par
   personne. Une équipe dont les données sont illisibles est ignorée.
