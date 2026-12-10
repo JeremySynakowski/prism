@@ -29,7 +29,7 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   const st = () => p.evaluate(() => ({ team: TEAM, teams: TEAMS, order: S.order.length, todo: S.todo.items.map(x => x.text), site: S.settings.jira.site, project: S.settings.jira.project }));
   const keys = () => p.evaluate(() => new Promise(res => { const r = indexedDB.open('outil-po'); r.onsuccess = () => { const q = r.result.transaction('state').objectStore('state').getAllKeys(); q.onsuccess = () => { res(q.result); r.result.close(); }; }; }));
   const addTodo = (id, text) => p.evaluate(([id, text]) => { S.todo.items.push({ id, text, due: '', week: false, key: '', done: '', created: todayS() }); save(); render(); }, [id, text]);
-  const options = () => p.$$eval('#team-sel option', o => o.filter(x => x.value !== '@ajouter').map(x => x.textContent));
+  const options = () => p.$$eval('#team-sel option', o => o.filter(x => !x.value.startsWith('@')).map(x => x.textContent));
   const tick = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   const modalBtn = name => p.locator('.modal-back footer button', { hasText: name });
 
@@ -45,6 +45,9 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
 
   // 1. Une seule équipe : rien dans le bandeau, une ligne dans Réglages
   ok('Une seule équipe : pas de liste d’équipes dans le bandeau', await p.locator('#team-sw').isHidden());
+  await p.keyboard.press('Control+k'); await p.fill('#pal-q', 'ensemble');
+  ok('Une seule équipe : pas de vue d’ensemble dans la palette', !(await p.textContent('#pal-list')).includes('Vue d’ensemble des équipes'));
+  await p.keyboard.press('Escape');
   await tab('settings');
   const panel = await p.textContent('#team-panel');
   ok('Réglages : section « Équipes » avec l’équipe affichée, sans « Supprimer »', panel.includes('Mon équipe') && panel.includes('affichée') && await p.locator('#team-panel [data-act="team-del"]').count() === 0, panel.slice(0, 120));
@@ -81,7 +84,7 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   // 3b. Sélecteur : « ＋ Ajouter une équipe… » en dernière entrée (clavier compris), annuler laisse l'équipe affichée
   const allOpts = () => p.$$eval('#team-sel option', o => o.map(x => x.textContent));
   const lastOpt = (await allOpts()).slice(-1)[0];
-  ok('Sélecteur : « ＋ Ajouter une équipe… » en dernière entrée, après les équipes', lastOpt === '＋ Ajouter une équipe…' && (await allOpts()).length === 3, JSON.stringify(await allOpts()));
+  ok('Sélecteur : « ＋ Ajouter une équipe… » en dernière entrée, après les équipes', lastOpt === '＋ Ajouter une équipe…' && (await allOpts()).length === 4, JSON.stringify(await allOpts()));
   const teamsBefore = await p.evaluate(() => teamsLive().length);
   await p.focus('#team-sel'); await p.keyboard.press('End');
   await p.waitForSelector('.modal-back .modal, .modal-back');
@@ -89,6 +92,28 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   ok('Sélecteur : l’équipe affichée reste sélectionnée pendant la fenêtre', await p.inputValue('#team-sel') === '');
   await modalBtn('Annuler').click();
   ok('Annuler : rien n’est créé, le sélecteur reste sur l’équipe affichée', await p.evaluate(() => teamsLive().length) === teamsBefore && await p.inputValue('#team-sel') === '' && await p.evaluate(() => TEAM) === '' && await p.locator('.modal-back').count() === 0);
+
+  // 3b bis. Sélecteur : « Vue d'ensemble des équipes… » après les équipes ; elle reste la sélection tant qu'on est sur la page
+  ok('Sélecteur : « Vue d’ensemble des équipes… » après les équipes, avant l’ajout', (await allOpts())[2] === 'Vue d’ensemble des équipes…', JSON.stringify(await allOpts()));
+  await p.selectOption('#team-sel', '@vue');
+  await p.waitForSelector('#team-cards', { timeout: 3000 }).catch(() => {});
+  ok('Vue d’ensemble : ouvre la page « Équipes », sans changer d’équipe', await p.evaluate(() => tab === 'teams' && TEAM === ''));
+  ok('Vue d’ensemble : le sélecteur la montre comme sélection', await p.inputValue('#team-sel') === '@vue');
+  await p.selectOption('#team-sel', '@ajouter');
+  await modalBtn('Annuler').click();
+  ok('Vue d’ensemble : annuler un ajout laisse la vue sélectionnée', await p.inputValue('#team-sel') === '@vue' && await p.evaluate(() => tab === 'teams'));
+  await p.selectOption('#team-sel', '');
+  ok('Vue d’ensemble : choisir l’équipe affichée mène à son Accueil', await p.evaluate(() => tab === 'home' && TEAM === '') && await p.inputValue('#team-sel') === '');
+  await p.selectOption('#team-sel', '@vue');
+  await reloading(() => p.selectOption('#team-sel', idK));
+  ok('Vue d’ensemble : choisir une autre équipe mène à son Accueil, même sans backlog lu', await p.evaluate(id => TEAM === id && tab === 'home', idK) && await p.inputValue('#team-sel') === idK, await p.evaluate(() => TEAM + ' / ' + tab));
+  await reloading(() => p.selectOption('#team-sel', ''));
+  await p.keyboard.press('Control+k'); await p.fill('#pal-q', 'ensemble');
+  ok('Palette : « Vue d’ensemble des équipes »', (await p.textContent('#pal-list')).includes('Vue d’ensemble des équipes'));
+  await p.keyboard.press('Enter');
+  ok('Palette : la commande ouvre la page « Équipes », sélecteur compris', await p.evaluate(() => tab === 'teams') && await p.inputValue('#team-sel') === '@vue');
+  await p.evaluate(() => go('home'));
+  ok('Vue quittée : le sélecteur revient sur l’équipe affichée', await p.inputValue('#team-sel') === '');
 
   // 3c. Palette (Ctrl + K) : « Changer d'équipe : <nom> » pour chaque autre équipe, jamais pour l'équipe affichée
   await p.keyboard.press('Control+k');
@@ -252,6 +277,15 @@ const fileOf = (state, rev, name = 'POSTE-A') => ({ app: 'outil-po', kind: 'sync
   s = await st();
   ok('Ajout depuis le sélecteur : équipe créée, ouverte, espace vide', s.teams.some(t => t.name === 'Équipe Sélecteur' && !t.deleted) && s.team !== '' && s.order === 0, JSON.stringify(s.teams));
   ok('Ajout depuis le sélecteur : la nouvelle équipe est choisie, l’entrée d’ajout reste la dernière', await p.inputValue('#team-sel') === s.team && (await p.$$eval('#team-sel option', o => o.slice(-1)[0].textContent)) === '＋ Ajouter une équipe…');
+
+  // 12. Vue d'ensemble ouverte : une équipe supprimée sur un autre poste en disparaît après la synchronisation du registre
+  await p.selectOption('#team-sel', '@vue');
+  await p.waitForSelector('#team-cards li[data-team="equipec"]', { timeout: 5000 });
+  r = await remote();
+  await post({ teams: r.teams.teams.map(t => t.id === 'equipec' ? Object.assign({}, t, { deleted: Date.now() + 1000, at: Date.now() + 1000, by: 'POSTE-B' }) : t) });
+  await tick();
+  ok('Équipe supprimée ailleurs : sa carte disparaît de la vue d’ensemble', await until(async () => await p.locator('#team-cards li[data-team="equipec"]').count() === 0 && await p.locator('#team-cards li').count() > 0));
+  ok('Équipe supprimée ailleurs : retirée du sélecteur, la vue reste sélectionnée', !(await options()).includes('Équipe C') && await p.inputValue('#team-sel') === '@vue' && await p.evaluate(() => tab === 'teams'));
 
   ok('Aucune erreur JavaScript', errors.length === 0, errors.join(' | '));
   await b.close();

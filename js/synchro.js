@@ -81,7 +81,8 @@ async function pcTeams() {
     }
     if (gone.length) trashPaint();
     if (!teamById(TEAM)) { try { localStorage.removeItem(TEAM_CUR); } catch {} location.reload(); return false; }
-    teamPaint(); if (tab === 'settings') render();
+    if (tab === 'teams') TU.loaded = false;   // vue d'ensemble : états relus (équipe ajoutée ou supprimée ailleurs)
+    teamPaint(); if (tab === 'settings' || tab === 'teams') render();
   }
   if (canon(merged) !== canon(remote) && !(pcTeamsTrivial(merged) && !r.data.exists)) {
     const w = await pcApi('/api/sync/teams', { body: JSON.stringify({ app: 'outil-po', kind: 'equipes', teams: merged }) });
