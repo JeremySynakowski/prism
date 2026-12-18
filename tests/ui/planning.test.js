@@ -61,17 +61,18 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Tickets non estimés et pas prêts signalés', sum.includes('2 tickets non estimés') && sum.includes('3 tickets pas prêts') && sum.includes('PAY-106') && sum.includes('PAY-107') && sum.includes('PAY-200'), sum);
   ok('Capacité tirée de la vélocité, disponibilité 100 %', (await txt('#planning .pl-capbox')).includes('Capacité estimée : 12,7 points') && (await txt('#planning .pl-capbox')).includes('100 %'), await txt('#planning .pl-capbox'));
   const r0 = await rows();
-  ok('Candidats dans l’ordre du backlog, sans les tickets d’un autre sprint (12, 14) ni terminés', r0.indexOf('PAY-105') < r0.indexOf('PAY-109') && r0.indexOf('PAY-109') < r0.indexOf('PAY-110') && r0.indexOf('PAY-110') < r0.indexOf('PAY-200')
+  ok('Tickets du sprint Jira en haut dans l’ordre du backlog (105 à 109, 200), puis le reste du backlog dans l’ordre de Jira, sans les tickets d’un autre sprint (12, 14) ni terminés',
+    JSON.stringify(r0.slice(0, 6)) === '["PAY-105","PAY-106","PAY-107","PAY-108","PAY-109","PAY-200"]' && r0.indexOf('PAY-110') === 6 && r0.indexOf('PAY-110') < r0.indexOf('PAY-111') && r0.indexOf('PAY-111') < r0.indexOf('PAY-112')
     && !r0.includes('PAY-113') && !r0.includes('PAY-103') && !r0.includes('PAY-100') && !r0.includes('PAY-125'), r0.join(','));
   ok('Cochés : les tickets du sprint Jira', JSON.stringify((await checked()).slice().sort()) === '["PAY-105","PAY-106","PAY-107","PAY-108","PAY-109","PAY-200"]', JSON.stringify(await checked()));
-  // Dans une Epic : du WSJF le plus haut au plus bas (sans note à la fin) ; le cumul suit l'ordre affiché, d'une Epic à l'autre
+  // Le cumul suit l'ordre affiché (rang Jira dans le bloc du sprint)
   const disp = await p.$$eval('#planning tr.pl-ticket.on', l => l.map(x => [x.dataset.plRow, x.children[3].innerText.trim()]));
-  ok('Dans l’Epic : tickets du WSJF le plus haut au plus bas (PAY-105 8, PAY-109 1,6, PAY-108 0,6, puis sans note)', JSON.stringify(disp.map(x => x[0])) === '["PAY-105","PAY-109","PAY-108","PAY-106","PAY-107","PAY-200"]', JSON.stringify(disp));
-  ok('Cumul des points de la première à la dernière ligne affichée, d’une Epic à l’autre', JSON.stringify(disp.map(x => x[1])) === '["1","9","14","14","17","17"]', JSON.stringify(disp));
+  ok('Proposés dans l’ordre du backlog Jira', JSON.stringify(disp.map(x => x[0])) === '["PAY-105","PAY-106","PAY-107","PAY-108","PAY-109","PAY-200"]', JSON.stringify(disp));
+  ok('Cumul des points de la première à la dernière ligne affichée', JSON.stringify(disp.map(x => x[1])) === '["1","1","4","9","17","17"]', JSON.stringify(disp));
   const over = await p.$$eval('#planning tr.pl-over', l => l.map(x => x.dataset.plRow));
-  ok('Ticket qui dépasse la capacité signalé sur sa ligne (PAY-108, cumul 14 > 12,7)', over[0] === 'PAY-108' && await p.locator('#planning tr.pl-over [title*="Capacité atteinte"]').count() >= 1, over.join(','));
-  const casc = await p.$$eval('#planning .pl-table tbody tr', l => l.map(x => x.dataset.plEpic !== undefined ? 'E:' + x.dataset.plEpic : x.dataset.plRel !== undefined ? 'R:' + x.dataset.plRel : x.dataset.plRow));
-  ok('Cascade : chaque ticket est rangé sous une ligne Epic, qui précède ses tickets', casc[0].startsWith('E:') || casc[0].startsWith('R:') && casc[1].startsWith('E:'), casc.join(','));
+  ok('Ticket qui dépasse la capacité signalé sur sa ligne (PAY-109, cumul 17 > 12,7)', over[0] === 'PAY-109' && await p.locator('#planning tr.pl-over [title*="Capacité atteinte"]').count() >= 1, over.join(','));
+  const casc = await p.$$eval('#planning .pl-table tbody tr', l => l.map(x => x.dataset.plGroup !== undefined ? 'G:' + x.dataset.plGroup : x.dataset.plRow));
+  ok('Deux blocs : « Déjà dans le sprint Jira » puis « Backlog », chacun précède ses tickets', casc[0] === 'G:sprint' && casc[7] === 'G:backlog' && casc[8] === 'PAY-110', casc.join(','));
   ok('Raison « pas prêt » sur la ligne', (await txt('#planning [data-pl-row="PAY-107"]')).includes('bloqué par PAY-103'), await txt('#planning [data-pl-row="PAY-107"]'));
   ok('Pastille « Sprint Jira » sur les tickets déjà placés', await p.locator('#planning [data-pl-row="PAY-105"] .chip:has-text("Sprint Jira")').count() === 1 && await p.locator('#planning [data-pl-row="PAY-110"] .chip').count() === 0);
   await p.screenshot({ path: SHOT + '/01-planning.png', fullPage: true });
@@ -166,7 +167,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 7. Rechargement : la préparation est conservée
   await p.reload(); await p.waitForSelector('nav.tabs'); await tab('planning'); await p.waitForSelector('#planning');
   ok('Après rechargement : objectif, disponibilité et proposition conservés', await p.inputValue('#pl-goal') === 'Payer sans contact en magasin' && await p.inputValue('#pl-avail') === '80'
-    && (await checked()).join(',') === 'PAY-105,PAY-106,PAY-107,PAY-110,PAY-200', (await checked()).join(','));
+    && (await checked()).join(',') === 'PAY-105,PAY-106,PAY-107,PAY-200,PAY-110', (await checked()).join(','));
 
   // 8. Depuis le panneau « Prochain sprint » : préparer le Sprint 14
   await tab('home'); await p.click('#home-sprint [data-act="sprint"]'); await p.waitForSelector('#sprint');
