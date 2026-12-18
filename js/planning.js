@@ -300,7 +300,7 @@ const PL_HELP = () => [
   ['capacite', 'La capacité', `<p>La capacité part de la <b>vélocité</b> de la prévision de release (historique des sprints Jira, ou vélocité saisie dans Réglages), prise en <b>moyenne</b> sur les derniers sprints terminés. Le verdict compare les points proposés à cette capacité : « Trop chargé » au-delà, « De la marge » sous 80 %.</p>
     <p>La <b>disponibilité</b> la corrige pour ce sprint : 80 % si un cinquième de l’équipe est absent, 50 % pendant les congés. C’est un repère, pas un engagement : ajustez-le avec l’équipe.</p>`],
   ['proposition', 'La proposition', `<ul class="disc-help-ul"><li>Les tickets candidats sont les stories, bugs et tâches ouverts, dans l’ordre du backlog Jira, qui ne sont pas déjà dans un autre sprint en cours ou à venir.</li>
-    <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster (ou « Retirer ») ; les tickets sont rangés sous leur Epic, du WSJF le plus haut au plus bas ; le cumul des points suit l’ordre affiché, de la première à la dernière ligne, et montre où la capacité est dépassée.</li>
+    <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster (ou « Retirer ») ; les tickets déjà placés dans le sprint Jira sont en haut, puis le reste du backlog dans l’ordre de Jira ; le cumul des points suit l’ordre affiché, de la première à la dernière ligne, et montre où la capacité est dépassée.</li>
     <li>Un ticket hors de la liste (déjà dans un autre sprint, d’un autre type…) s’ajoute par sa clé (ex. PAY-123) ou en le cherchant par son titre parmi les tickets lus, dans « Ajouter un ticket ». Les sous-tâches suivent leur ticket parent.</li>
     <li>Un ticket « pas prêt » ne respecte pas la Definition of Ready (règles du panneau « Prochain sprint » : estimé, rattaché à un parent, non bloqué…) : à régler avant de s’engager.</li></ul>`],
   ['engagement', 'Valider la séance', `<p>À la fin de la réunion, <b>« Valider la séance »</b> (après confirmation, avec les points d’attention : tickets pas prêts, capacité dépassée, objectif absent, sprint Jira différent) garde la proposition retenue (tickets, points, objectif) à la date du jour : elle servira à comparer ce qui était prévu à ce qui a été livré. Objectif, disponibilité et tickets sont alors <b>figés</b> : champs en lecture seule, cases et ajout retirés.</p>
@@ -317,22 +317,14 @@ const plHelp = sec => helpModal('pl-help-root', 'Sprint planning : comment ça m
 // Décision notée à la review (jamais appliquée toute seule : la sélection reste celle du PO)
 const carryDecChip = i => { const d = carryDecision(i); return d ? ` <span class="chip" title="Décision notée à la sprint review : rien n’est modifié, la sélection reste la vôtre">Review : ${esc(carryLabel(d).toLowerCase())}</span>` : ''; };
 function plRowsHTML(m) {
-  const hi = m.cap.high, lock = plLocked(m.p), cums = new Map(), by = new Map(m.cand.map(x => [x.i.key, x]));
-  // Tickets rangés sous leur Epic (et leur release), du WSJF le plus haut au plus bas dans une même Epic (sans note à la fin, ordre du backlog à égalité)
-  const cas = sprCascade(m.cand.map(x => x.i));
-  cas.forEach(g => g.epics.forEach(e => {
-    const pos = new Map(e.l.map((i, n) => [i.key, n]));
-    e.l.sort((a, b) => (wsjf(a.key) === null) - (wsjf(b.key) === null) || (wsjf(b.key) || 0) - (wsjf(a.key) || 0) || pos.get(a.key) - pos.get(b.key));
-  }));
-  // « Reportés d'abord » : dans chaque Epic, puis les Epics et les releases, les tickets déjà reportés (sprints terminés traversés) passent devant
-  if (PL.carried) {
-    const top = l => Math.max(0, ...l.map(carryTimes)), byN = (a, b) => b - a;
-    cas.forEach(g => { g.epics.forEach(e => e.l.sort((a, b) => carryTimes(b) - carryTimes(a))); g.epics.sort((a, b) => byN(top(a.l), top(b.l))); });
-    cas.sort((a, b) => byN(top(a.epics.flatMap(e => e.l)), top(b.epics.flatMap(e => e.l))));
-  }
-  // Cumul des points dans l'ordre affiché, de la première à la dernière ligne, quel que soit le WSJF d'une Epic à l'autre
+  const hi = m.cap.high, lock = plLocked(m.p), cums = new Map();
+  // Deux blocs, chacun dans l'ordre du backlog Jira (rang) : d'abord les tickets déjà placés dans ce sprint dans Jira, puis le reste du backlog
+  const groups = [{ id: 'sprint', l: m.cand.filter(x => x.jira) }, { id: 'backlog', l: m.cand.filter(x => !x.jira) }].filter(g => g.l.length);
+  // « Reportés d'abord » : dans chaque bloc, les tickets déjà reportés (sprints terminés traversés) passent devant (tri stable : ordre du backlog à égalité)
+  if (PL.carried) groups.forEach(g => g.l.sort((a, b) => carryTimes(b.i) - carryTimes(a.i)));
+  // Cumul des points dans l'ordre affiché, de la première à la dernière ligne
   let cum = 0;
-  cas.forEach(g => g.epics.forEach(e => e.l.forEach(i => { const x = by.get(i.key); if (x.on) cum += num(i.sp) || 0; cums.set(i.key, x.on ? cum : null); })));
+  groups.forEach(g => g.l.forEach(x => { if (x.on) cum += num(x.i.sp) || 0; cums.set(x.i.key, x.on ? cum : null); }));
   const row = x => {
     const i = x.i, sp = num(i.sp), c = cums.get(i.key), over = x.on && hi !== null && c > hi;
     const ready = !isOpen(i) ? stBadge(i) : x.why.length ? `<span class="home-warn">${ico('warn')} Pas prêt</span> <span class="muted">${x.why.map(w => esc(w.r.label + ' : ' + w.d)).join(' · ')}</span>` : `<span class="home-ok">${ico('check')} Prêt</span>`;
@@ -347,9 +339,8 @@ function plRowsHTML(m) {
       <td>${x.jira ? '<span class="chip" title="Déjà placé dans ce sprint dans Jira">Sprint Jira</span>' : ''}${other.length ? `<span class="chip" title="Dans un autre sprint dans Jira : il le quittera si le sprint Jira est mis à jour">${esc(other.join(', '))}</span>` : ''}</td>
       <td>${x.on && !lock ? `<button class="btn small" data-act="pl-remove" data-key="${esc(i.key)}" title="Retirer ce ticket de la proposition">Retirer</button>` : ''}</td></tr>`;
   };
-  const withRel = cas.some(g => g.rel);
-  return cas.map(g => `${withRel ? `<tr class="pl-relrow" data-pl-rel="${esc(g.rel ? g.rel.id : '')}"><td colspan="8">${sprRelLabel(g)}</td></tr>` : ''}${g.epics.map(e =>
-    `<tr class="pl-epicrow" data-pl-epic="${esc(e.f ? e.f.key : '')}"><td colspan="8">${sprEpicLabel(e)} <span class="muted">· ${plural(e.l.length, 'ticket')}</span></td></tr>${e.l.map(i => row(by.get(i.key))).join('')}`).join('')}`).join('');
+  const label = { sprint: 'Déjà dans le sprint Jira', backlog: 'Backlog, dans l’ordre de Jira' };
+  return groups.map(g => `<tr class="pl-epicrow" data-pl-group="${g.id}"><td colspan="8">${label[g.id]} <span class="muted">· ${plural(g.l.length, 'ticket')}</span></td></tr>${g.l.map(row).join('')}`).join('');
 }
 function plSumHTML(m) {
   const n = m.sel.length, cap = m.cap;
@@ -412,7 +403,7 @@ function viewPlanning() {
       ${lock ? '' : '<button class="btn" data-act="pl-jira" title="Remettre la proposition sur les tickets placés dans ce sprint dans Jira">Repartir du sprint Jira</button>'}
       <span class="grow"></span>${p && !lock ? '<button class="btn danger" data-act="pl-del">Effacer la préparation</button>' : ''}</div>
     ${lock ? '' : plCommitHTML(m)}
-    <h3>Tickets candidats <span class="muted">(${PL.carried ? 'reportés d’abord, puis ' : ''}ordre du backlog)</span></h3>
+    <h3>Tickets candidats <span class="muted">(${PL.carried ? 'reportés d’abord, puis ' : ''}ordre du backlog Jira, tickets du sprint en premier)</span></h3>
     ${m.cand.some(x => isOpen(x.i) && carryTimes(x.i)) ? `<label class="pl-carried"><input type="checkbox" data-pl="carried"${PL.carried ? ' checked' : ''}> Reportés d’abord <span class="muted">(tickets encore ouverts après un ou plusieurs sprints terminés)</span></label>` : ''}
     ${lock ? '' : `<div class="toolbar pl-addbox"><label class="f" for="pl-add" style="margin:0">Ajouter un ticket :</label>
       <input type="search" class="f-input" id="pl-add" data-pl="add" autocomplete="off" placeholder="Clé ou titre, ex. PAY-123 ou paiement" style="max-width:360px" title="Même déjà dans un autre sprint ou d’un autre type : par sa clé, ou cherché par son titre parmi les tickets lus">
