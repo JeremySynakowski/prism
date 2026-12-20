@@ -94,12 +94,13 @@ function parseIssue(x) {
 // jour de la clôture du sprint et pas avant son début (un ticket terminé après, sur un sprint suivant, ou avant, « terminé en dehors du sprint »
 // du rapport de Jira, ne compte pas dans celui-ci). Sans date de résolution (statut terminé sans résolution), un ticket reporté sur un sprint
 // suivant (Jira ne reporte que ce qui n'est pas terminé à la clôture) ne compte que dans son dernier sprint.
+// Avec une étiquette d'équipe (lab), seuls les tickets qui la portent comptent : un sprint partagé entre sous-équipes ne mêle pas leurs points.
 // Retourne { 'nom du sprint': points } ; un sprint illisible (droits, erreur) est simplement absent : fcHistory garde alors son calcul.
-async function sprintVelocities(list, F) {
+async function sprintVelocities(list, F, lab = '') {
   const n = Math.max(1, Math.round(+S.settings.forecast.sprints) || 3), byId = new Map();
   list.forEach(i => (i.sprints || []).forEach(s => { if (s.state === 'closed' && s.id && !byId.has(s.id)) byId.set(s.id, s); }));
   const last = [...byId.values()].sort((a, b) => (a.end || '').localeCompare(b.end || '') || a.name.localeCompare(b.name, 'fr', { numeric: true })).slice(-n);
-  const out = {}, fields = ['status', 'issuetype', 'resolutiondate', F.sp, F.sprint].filter(Boolean).join(',');
+  const out = {}, fields = ['status', 'issuetype', 'resolutiondate', F.sp, F.sprint, lab ? 'labels' : ''].filter(Boolean).join(',');
   if (!F.sp) return out;
   for (const sp of last) {
     try {
@@ -119,7 +120,7 @@ async function sprintVelocities(list, F) {
           const level = typeof it.hierarchyLevel === 'number' ? it.hierarchyLevel : (it.subtask ? -1 : /epic|épopée/i.test(it.name || '') ? 1 : 0);
           const res = String(f.resolutiondate || '').slice(0, 10), p = num(f[F.sp]), sl = F.sprint ? sprintList(f[F.sprint]) : [], later = sl.length && sl[sl.length - 1].id !== sp.id;
           const tr = Date.parse(f.resolutiondate), inside = isDate(res) ? (isNaN(t1) || tr <= t1) && (isNaN(t0) || tr >= t0) : !later;
-          if (done && !it.subtask && level <= 0 && p !== null && inside) pts += p;
+          if (done && !it.subtask && level <= 0 && p !== null && inside && jiraLabelHas(f, lab)) pts += p;
         });
         total = (d && d.total) || 0; at += page.length || total;
       }
@@ -151,8 +152,10 @@ async function jiraMode(j, list, F, boards) {
 }
 /* Sprints à venir et en cours du board Scrum (GET /rest/agile/1.0/board/{id}/sprint?state=future,active, lecture seule, paginé) :
    un sprint tout juste créé dans Jira, encore vide, n'apparaît dans aucun ticket. Une erreur (droits, 400, 404) est silencieuse : les
-   sprints des tickets restent la source. → [{ id, name, state, start, end, goal }] */
-async function boardSprints(boards) {
+   sprints des tickets restent la source. Avec une étiquette d'équipe (lab), un board partagé entre sous-équipes : seuls restent les sprints
+   d'un ticket lu (list) et les sprints vides (GET /rest/agile/1.0/sprint/{id}/issue?maxResults=1 ; illisible : gardé).
+   → [{ id, name, state, start, end, goal }] */
+async function boardSprints(boards, list, lab = '') {
   const out = [], seen = new Set();
   for (const b of (boards || []).filter(x => x.type === 'scrum' && x.id > 0)) {
     try {
@@ -169,7 +172,39 @@ async function boardSprints(boards) {
       }
     } catch {}
   }
+  if (!lab) return out;
+  const mine = new Set(); (list || []).forEach(i => (i.sprints || []).forEach(x => mine.add(x.name)));
+  const keep = [];
+  for (const x of out) {
+    if (mine.has(x.name)) { keep.push(x); continue; }
+    try { const d = await jira(`/rest/agile/1.0/sprint/${x.id}/issue?fields=labels&maxResults=1`); if (!((d && d.total) || ((d && d.issues) || []).length)) keep.push(x); } catch { keep.push(x); }
+  }
+  return keep;
   return out;
+}
+/* ---- Étiquette de l'équipe : une sous-équipe repérée par un label dans un backlog Jira partagé (ex. deux sous-équipes du projet BT) ----
+   Une seule étiquette, sans espace (Jira n'en accepte pas). Elle limite toutes les lectures de l'équipe : le backlog (requête composée
+   ci-dessous, parents lus en plus comme toujours), la vélocité des sprints clos et les sprints du board (sprintVelocities, boardSprints). */
+const jiraLabel = j => String((j && j.label) || '').trim();
+const jiraLabelOk = l => !l || (l.length <= 255 && /^\S+$/.test(l));
+const jiraLabelHas = (f, lab) => !lab || (Array.isArray(f && f.labels) && f.labels.some(x => String(x).toLowerCase() === lab.toLowerCase()));
+const jqlStr = s => '"' + String(s).replace(/[\\"]/g, c => '\\' + c) + '"';
+// Requête lue : celle saisie, sinon le projet dans l'ordre du backlog ; l'étiquette s'y ajoute (clause ORDER BY gardée à la fin). '' : rien à lire
+function jiraQuery(j) {
+  const base = String(j.jql || '').trim(), lab = jiraLabel(j);
+  if (!base && !j.project) return '';
+  if (!lab) return base || `project = "${j.project}" ORDER BY rank`;
+  const cond = `labels = ${jqlStr(lab)}`;
+  if (!base) return `project = "${j.project}" AND ${cond} ORDER BY rank`;
+  const m = base.match(/^([\s\S]*?)\s*\bORDER\s+BY\b\s*([\s\S]*)$/i), where = (m ? m[1] : base).trim();
+  return (where ? `(${where}) AND ${cond}` : cond) + (m ? ' ORDER BY ' + m[2].trim() : '');
+}
+// Ligne « Requête lue » de l'onglet Jira (mise à jour pendant la frappe, app.js)
+function jiraQueryHTML() {
+  const j = J();
+  if (!jiraLabelOk(jiraLabel(j))) return '<span class="jira-q-err">L’étiquette ne doit pas contenir d’espace : Jira n’en accepte pas.</span>';
+  const q = jiraQuery(j);
+  return q ? `Requête lue : <code>${esc(q)}</code>` : '';
 }
 async function searchAll(jql, fields, onProgress) {
   let next = null; const out = [];
@@ -240,7 +275,8 @@ async function jiraSync(auto = false) {
   if (TAB.starting) await TAB.ready;
   if (TAB.ro) { if (!auto) tabBlocked(); return; }   // onglet en lecture seule : l'onglet actif lit le backlog (stockage.js)
   const j = J();
-  const jql = j.jql || (j.project ? `project = "${j.project}" ORDER BY rank` : '');
+  if (!jiraLabelOk(jiraLabel(j))) { go('jira'); return toast('Étiquette de l’équipe invalide : sans espace (Jira n’en accepte pas)', 'err'); }
+  const jql = jiraQuery(j);
   if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
   const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'created', 'resolutiondate', 'issuelinks',
@@ -263,8 +299,8 @@ async function jiraSync(auto = false) {
     // Mode d'abord : une équipe Kanban n'a pas de vélocité de sprint (le débit la remplace), rien à lire
     const boards = await jiraBoards(j, list);
     S.jmode = await jiraMode(j, list, F, boards);
-    const bsp = S.jmode.mode === 'kanban' ? [] : await boardSprints(boards);
-    const vels = S.jmode.mode === 'kanban' ? null : await sprintVelocities(list, F);
+    const bsp = S.jmode.mode === 'kanban' ? [] : await boardSprints(boards, list, jiraLabel(j));
+    const vels = S.jmode.mode === 'kanban' ? null : await sprintVelocities(list, F, jiraLabel(j));
     const prev = S.issues, hadSync = S.order.length > 0;
     S.issues = {}; S.order = []; jiraDirty = true;
     list.forEach(i => {
@@ -481,6 +517,7 @@ const JIRA_HELP = () => [
     <p>Le token reste dans le serveur de Prism, sur ce poste : il n’est jamais envoyé à la page ni mis dans les sauvegardes. Mémorisé, il est chiffré par Windows.</p>`],
   ['backlog', 'Le backlog à lire', `<p>Indiquez la clé du projet (ex. PAY), ou une requête JQL pour un périmètre plus précis. Gardez <b>ORDER BY rank</b> : Prism suit l’ordre du backlog Jira.</p>
     <p>Incluez les tickets terminés : ils servent à l’avancement des epics et features, et à la vélocité.</p>
+    <p>Backlog partagé entre plusieurs équipes, chacune repérée par une étiquette Jira : créez une équipe Prism par équipe (Réglages › Équipes) et indiquez son <b>étiquette</b>. Prism ne lit alors que les tickets qui la portent (et leurs parents) ; ${isKanban() ? 'le débit ne compte qu’eux' : 'la vélocité ne compte qu’eux, et seuls les sprints de l’équipe (ou encore vides) sont proposés'}.</p>
     <p class="disc-help-tip">Ensuite, « Synchroniser » (en haut de l’écran) relit Jira depuis n’importe quel onglet ; la lecture automatique se règle dans l’onglet Jira.</p>`],
   ['fields', 'Les champs', `<p>Les noms des champs varient d’une entreprise à l’autre : « Charger les champs Jira », puis vérifiez l’association.</p>
     <dl class="disc-help-dl">${isKanban() ? '<dt>Équipe, story points</dt><dd>Regroupements de la roadmap, estimations.</dd>' : '<dt>Équipe, story points, sprint</dt><dd>Regroupements de la roadmap, estimations, sprints et vélocité.</dd>'}
@@ -531,6 +568,11 @@ function viewJira() {
       <div style="grid-column:span 2"><label class="f">Requête JQL (facultatif)</label>
         <input type="text" class="f-input" data-j="jql" value="${esc(j.jql)}" placeholder="${esc(`project = "${j.project || 'PAY'}" ORDER BY rank`)}"></div>
     </div>
+    <div class="grid3" style="margin-top:10px">
+      <div><label class="f">Étiquette de l’équipe (facultatif)</label><input type="text" class="f-input" data-j="label" value="${esc(j.label || '')}" placeholder="ex. equipe-reseau"></div>
+      <div style="grid-column:span 2"><p class="sub" style="margin:22px 0 0">Backlog partagé entre plusieurs équipes : seuls les tickets portant cette étiquette (label Jira) sont lus, avec leurs Epics et Features parents.</p></div>
+    </div>
+    <p class="muted" id="jira-query">${jiraQueryHTML()}</p>
     <p class="muted">Gardez <b>ORDER BY rank</b> pour conserver l’ordre du backlog Jira. Incluez les tickets terminés pour calculer l’avancement des epics et features.</p>
     <p class="muted">Au quotidien, relisez Jira avec <b>Synchroniser</b> en haut de l’écran, depuis n’importe quel onglet. Lecture automatique : section ci-dessous.</p>
     <div class="toolbar"><button class="btn" data-act="jira-sync">Enregistrer et lire le backlog</button></div>

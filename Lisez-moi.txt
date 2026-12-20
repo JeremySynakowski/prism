@@ -55,6 +55,14 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    tout seul au démarrage.
 3. Indiquez la clé du projet (ex. PAY). La requête JQL est facultative ;
    gardez « ORDER BY rank » pour respecter l'ordre du backlog Jira.
+   « Étiquette de l'équipe » (facultatif) : si plusieurs équipes se
+   partagent un backlog Jira et que chacune est repérée par une
+   étiquette (label), indiquez la sienne (sans espace). Prism ne lit
+   alors que les tickets qui la portent, avec leurs Epics et Features
+   parents, et l'ajoute à votre requête JQL s'il y en a une. La
+   vélocité ne compte que ces tickets, et le sprint planning ne propose
+   que les sprints qui en contiennent (ou encore vides). La ligne
+   « Requête lue » montre la requête envoyée à Jira.
 4. « Charger les champs Jira » : l'outil propose les champs Équipe,
    Story points, Sprint (et vos champs WSJF s'ils existent :
    « Taille stories / tâches (Fibonacci) » reconnaît « Story point
@@ -1659,6 +1667,10 @@ PLUSIEURS ÉQUIPES
   séances, liste « À faire » et réglages. Rien n'est partagé entre
   équipes. Le site et la connexion Jira restent les mêmes : indiquez
   seulement le projet de la nouvelle équipe (onglet Jira).
+  Sous-équipes d'un même backlog Jira (par exemple deux équipes du
+  projet BT et une du projet DGEF, chacune repérée par une étiquette) :
+  une équipe Prism par sous-équipe, avec son projet et son « Étiquette
+  de l'équipe » (onglet Jira).
 - À partir de deux équipes, une liste à gauche du bandeau permet de
   passer de l'une à l'autre (Prism enregistre, puis se recharge sur
   l'équipe choisie). L'équipe affichée est propre à chaque poste.
