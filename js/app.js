@@ -4,12 +4,13 @@
 /* =====================================================================
    Navigation et rendu
    ===================================================================== */
-let tab = 'home';   // page d'arrivée (onglet Jira tant que le backlog n'a pas été lu)
+let tab = 'home';   // page d'arrivée (Configuration, section Connexion, tant que le backlog n'a pas été lu)
 let drawerKey = null;
 let tlScroll = null;
 let lastModel = null;
 const filters = { q: '' };
-function go(t) { tab = t; render(); window.scrollTo(0, 0); }
+// Anciens onglets Jira et Réglages : page Configuration, sur leur section d'arrivée (reglages.js)
+function go(t) { if (CFG_HOME[t]) { CFG.sec = CFG_HOME[t]; t = 'config'; } tab = t; render(); window.scrollTo(0, 0); }
 function render() {
   if (SEA.kind && SEA.kind !== tab) { seaReset(); fullscreenOff(); }   // changement d'onglet pendant une présentation : elle se ferme
   invalidateModel();
@@ -17,6 +18,7 @@ function render() {
   vocPaint();
   // Onglet affiché : couleur (classe on) et, pour les lecteurs d'écran, aria-current="page"
   $$('nav.tabs button[data-tab]').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const cfgB = $('#cfg-btn'); cfgB.classList.toggle('on', tab === 'config'); if (tab === 'config') cfgB.setAttribute('aria-current', 'page'); else cfgB.removeAttribute('aria-current');
   $$('nav.tabs .tab-group').forEach(g => {
     const cur = $(`[data-tab="${tab}"]`, g);
     g.classList.toggle('on', !!cur); $('.tab-group-btn', g).classList.toggle('on', !!cur);
@@ -131,7 +133,7 @@ const ACT = {
   'td-auto': a => todoAuto(a.dataset.id, a.dataset.do),
   'td-ref': a => todoRef(a.dataset.id),
   'td-disc': a => todoDisc(a.dataset.id, a.dataset.part),
-  'health-settings': () => { closeDrawer(); go('settings'); },
+  'health-settings': () => { closeDrawer(); cfgOpen('set-sante-du-backlog'); },
   'close-drawer': () => closeDrawer(),
   'goto': a => go(a.dataset.tab),
   'home-met': a => homeMetGo(a.dataset.persp),
@@ -143,7 +145,7 @@ const ACT = {
   'wsjf-push': () => wsjfPush(),
   'wsjf-help': () => wsjfHelp(),
   'rm-set': a => { S.settings.roadmap[a.dataset.k] = a.dataset.v; if (a.dataset.k === 'scale') tlScroll = null; save(); render(); },
-  'fc-settings': () => { go('settings'); const el = $('#fc-settings'); if (el) el.scrollIntoView(); },
+  'fc-settings': () => cfgOpen('fc-settings'),
   'rm-rank': () => { const r = S.settings.roadmap.rank; r.show = !r.show; save(); render(); },
   'rm-rank-set': a => { S.settings.roadmap.rank[a.dataset.k] = a.dataset.k === 'level' ? +a.dataset.v : a.dataset.v; save(); render(); },
   'rm-export': () => download(new Blob([roadmapExport()], { type: 'text/html' }), `roadmap-${todayS()}.html`),
@@ -236,9 +238,8 @@ const ACT = {
   'itw-help': () => itwHelp(),
   'opp-help': () => oppHelp(),
   'doc-help': () => docHelp(),
-  'jira-help': () => jiraHelp(),
-  'set-help': () => setHelp(),
-  'set-go': a => setGo(a),
+  'cfg-help': () => cfgHelp(),
+  'cfg-go': a => cfgGo(a),
   'disc-help-sec': a => helpShow(a.closest('.disc-help-root'), a.dataset.sec),
   'disc-guide': a => discHelp(a.dataset.sec),
   'disc-go': a => discGo(a.dataset.part),
@@ -328,7 +329,7 @@ const ACT = {
   'backup': () => exportBackup(),
   'restore': () => $('#file-backup').click(),
   'tab-take': () => tabTake(),
-  'pc-status': () => { if (PC.conflict) pcConflictBox(); else go('settings'); },
+  'pc-status': () => { if (PC.conflict) pcConflictBox(); else cfgOpen('pc-panel'); },
   'pc-suggest': () => { $('#pc-folder').value = PC.cfg.suggested; },
   'pc-folder': () => pcSetFolder($('#pc-folder').value.trim()),
   'pc-now': () => pcCheck(true),
@@ -614,7 +615,7 @@ let resizeTimer = 0;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { const sc = $('#tl-scroll'); if (sc && Math.abs(sc.clientWidth - tlAvail) > 1) render(); }, 150); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { if (REF.show) refShowOff(); if (SEA.kind) seaOff(); } });
 
-const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, opportunities: viewOpportunities, invest: viewInvest, docs: viewDocs, jira: viewJira, settings: viewSettings, pilot: viewPilotage, teams: viewTeams };
+const VIEWS = { home: viewHome, prep: viewPrep, wsjf: viewWsjf, roadmap: viewRoadmap, releases: viewReleases, storymap: viewStorymap, discovery: viewDiscovery, experiences: viewExperiences, refinement: viewRefinement, planning: viewPlanning, suivi: viewSuivi, review: viewReview, interviews: viewInterviews, opportunities: viewOpportunities, invest: viewInvest, docs: viewDocs, config: viewConfig, pilot: viewPilotage, teams: viewTeams };
 const BIND = { opportunities: bindOpportunities, roadmap: bindRoadmap, discovery: bindDiscovery, storymap: bindStorymap, refinement: bindRefinement, docs: bindDocs };
 
 /* ------------------------------ Thème clair / sombre ------------------------------ */
@@ -683,13 +684,13 @@ function aboutPrism() {
   let lock = Promise.resolve();
   try { await DB.open(); await teamsLoad(); lock = TAB.ready = tabLockInit(); loadState(await readState()); }
   catch (e) { loadState(null); toast('Stockage local indisponible : ' + e.message, 'err'); }
-  if (!teamArrivalHome() && !S.order.length) tab = 'jira';
+  if (!teamArrivalHome() && !S.order.length) { CFG.sec = CFG_HOME.jira; tab = 'config'; }
   render();
   lock.then(() => { if (pendingRestored && !TAB.ro) save(); });
   // Synchronisation entre postes (si activée sur ce poste) et documents restés sur un autre poste
   pcInit(); checkDocsAbsent(); storeInit();
   // Corbeille des équipes supprimées : copies de plus de 30 jours effacées, message d'une suppression venue d'un autre poste (equipes.js)
-  trashPurgeOld().then(() => { trashPaint(); if (tab === 'settings') render(); }).catch(() => {});
+  trashPurgeOld().then(() => { trashPaint(); if (tab === 'config') render(); }).catch(() => {});
   // Reconnexion automatique à Jira si un token est mémorisé sur ce poste
   await jiraRefresh();
   if (!jiraSess.authenticated && jiraSess.hasSavedToken) {
@@ -697,7 +698,7 @@ function aboutPrism() {
     await jiraLogin('', true, true);
   }
   render();
-  // Lecture du backlog à l'ouverture, si demandée (onglet Jira) et possible sans ressaisie
+  // Lecture du backlog à l'ouverture, si demandée (Configuration) et possible sans ressaisie
   if (J().autoSync && jiraSess.authenticated && S.order.length) jiraSync(true);
   // Rafraîchissement automatique (Réglages) : contrôle toutes les 30 s, et au retour sur l'onglet
   setInterval(() => { autoSyncTick(); pcTick(); }, 30000);

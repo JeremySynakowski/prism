@@ -22,8 +22,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
-  await p.fill('[data-j="project"]', 'PAY');
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY');
   ok('Sans étiquette : requête lue = projet dans l’ordre du backlog', await query() === 'Requête lue : project = "PAY" ORDER BY rank', await query());
 
   // 1. Lecture de référence, sans étiquette

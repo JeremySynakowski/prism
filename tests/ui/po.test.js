@@ -14,14 +14,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   // Onglet : directement, ou via son menu (ouvert au survol)
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   // Attend la fin d'une lecture du backlog (bandeau du haut ou onglet Jira)
   const synced = async go => { const t0 = await p.evaluate(() => S.lastSync || 0); await go(); await p.waitForFunction(t => !jiraBusy && (S.lastSync || 0) > t, t0, { timeout: 15000 }); };
   const syncTop = () => synced(() => p.click('header [data-act="jira-sync"]'));
 
   // 0. Migration d'un état v1
-  await p.goto(URL0); await p.waitForSelector('nav.tabs button.on');
+  await p.goto(URL0); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   await p.evaluate(async () => {
     const v1 = { version: 1, items: [{ id: 'a', key: 'PAY-100', bv: 13, tc: 8, rr: 1, js: 2, objective: 'Conversion', horizon: 0 }, { id: 'b', key: '', title: 'local' },
       { id: 'c', key: 'PAY-2', bv: 8, tc: 5, rr: 3, js: 5 }],   // epic notée en Fibonacci avant les deux familles
@@ -31,17 +31,17 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.reload(); await p.waitForSelector('text=Connexion à Jira Cloud');
   let s = await st();
   ok('Migration v1 → v2 (scores et réglages repris)', s.version === 2 && s.local['PAY-100'].bv === 13 && s.settings.jira.project === 'PAY' && s.settings.jira.fields.bv === 'customfield_10050');
-  ok('Démarre sur l’onglet Jira quand rien n’est synchronisé', await p.locator('nav.tabs button.on[data-tab="jira"]').count() === 1);
+  ok('Démarre sur la Configuration, section Connexion, quand rien n’est synchronisé', await p.locator('#cfg-btn[aria-current="page"]').count() === 1 && await p.locator('#jira-cnx').isVisible());
 
   // 1. Connexion + champs + synchro
   await p.fill('#jira-token', 'bon-token');
   await p.click('[data-act="jira-login"]'); await p.waitForSelector('.okbox:has-text("Connecté à")');
   ok('Connexion Jira (session serveur)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
   const F = (await st()).settings.jira.fields;
   ok('Champs reconnus : équipe, story points, WSJF (plus de date de début Jira)', !F.start && F.team === 'customfield_10001' && F.sp === 'customfield_10016' && F.ws === 'customfield_10060' && F.sprint === 'customfield_10020', JSON.stringify(F));
   ok('Tailles reconnues : « Story point estimate » (stories / tâches), « Effort » (epics / features)', F.js === 'customfield_10016' && F.jd === 'customfield_10070', JSON.stringify(F));
-  await p.fill('[data-j="jql"]', 'project = PAY AND type != Epic ORDER BY rank');
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="jql"]', 'project = PAY AND type != Epic ORDER BY rank');
   ok('Onglet Jira réservé au paramétrage', (await p.textContent('.panel [data-act="jira-sync"]')).includes('Enregistrer et lire le backlog') && await p.locator('#jira-result').count() === 0);
   await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
   s = await st();
@@ -170,17 +170,17 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.locator('.modal-back button', { hasText: 'Annuler' }).click();
 
   // 2 ter. Famille d'un type de ticket réglable dans l'onglet Jira (par défaut : selon le niveau)
-  await tab('jira');
+  await tab('jira'); await p.click('#cfg-nav [data-to="jira-fam"]');
   const famSel = p.locator('select[data-famtype="Bug"]');
   ok('Famille par type : défaut selon le niveau', await famSel.inputValue() === '' && (await famSel.locator('option[value=""]').textContent()).includes('Stories / Tâches'));
   await famSel.selectOption('big');
   ok('Type déplacé vers Epics / Features', (await st()).settings.wsjf.famTypes.Bug === 'big');
-  await p.locator('.panel', { has: p.locator('h2', { hasText: 'Backlog à lire' }) }).screenshot({ path: SHOT + '/02-familles.png' });
+  await p.locator('#jira-fam').screenshot({ path: SHOT + '/02-familles.png' });
   await tab('wsjf');
   ok('Les bugs passent dans la famille Epics / Features', await rowsOf().filter({ has: p.locator('button.key', { hasText: /^PAY-104$/ }) }).count() === 0);
   await famBtn('big').click();
   ok('Bug noté en jours parmi les epics / features', await days('PAY-104').count() === 1 && (await p.locator('[data-score="PAY-104"]').textContent()).trim() === '–');
-  await tab('jira'); await p.locator('select[data-famtype="Bug"]').selectOption('');
+  await tab('jira'); await p.click('#cfg-nav [data-to="jira-fam"]'); await p.locator('select[data-famtype="Bug"]').selectOption('');
   ok('Retour à la famille par défaut', !(await st()).settings.wsjf.famTypes.Bug);
   await tab('wsjf'); await famBtn('work').click();
 
@@ -430,7 +430,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('.drawer header [data-act="close-drawer"]');
   ok('Ordre du backlog Jira inchangé', JSON.stringify((await st()).order) === order0);
   await p.evaluate(() => window.scrollTo(0, 0)); await p.screenshot({ path: SHOT + '/03b-roadmap-classement.png' });
-  await p.reload(); await p.waitForSelector('nav.tabs button.on'); await p.evaluate(() => go('roadmap')); await p.waitForSelector(rank);
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on'); await p.evaluate(() => go('roadmap')); await p.waitForSelector(rank);
   const rk = (await st()).settings.roadmap.rank;
   ok('Panneau et choix mémorisés', rk.show === true && rk.level === 0 && rk.sort === 'wsjf' && (await grpKeys('PAY-10'))[0] === 'PAY-104', JSON.stringify(rk));
   await rmMenu('export');
@@ -574,13 +574,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // Rechargement aussitôt après une frappe : l'enregistrement IndexedDB est abandonné avec la page
   await p.locator('.tl-left button', { hasText: 'Déclarer un litige' }).click();
   await p.fill('[data-lf="notes"]', 'Dernière frappe gardée');
-  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   ok('Frappe gardée malgré un rechargement immédiat', (await st()).local['PAY-13'].notes === 'Dernière frappe gardée', (await st()).local['PAY-13'].notes);
   // Un état en attente plus ancien que la base (autre onglet fermé avant) ne l'écrase pas ; l'état repris ci-dessus est
   // enregistré une fois connu l'onglet qui a la main (300 ms au plus, stockage.js : tabLockInit)
   await p.waitForFunction(() => !TAB.starting && localStorage.getItem('opo-pending') === null, null, { timeout: 5000 });
   await p.evaluate(() => localStorage.setItem('opo-pending', JSON.stringify({ at: 1, user: Object.assign({}, S, { local: {} }) })));
-  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   ok('État en attente périmé ignoré', (await st()).local['PAY-13'].notes === 'Dernière frappe gardée' && await p.evaluate(() => localStorage.getItem('opo-pending')) === null);
 
   // 6. Documents
@@ -711,7 +711,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.click('.drawer header [data-act="close-drawer"]');
   // Réglages : règles activées une à une, ancienneté réglable
   await tab('settings');
-  await p.uncheck('[data-hrule="wsjf"]');
+  await p.click('#cfg-nav [data-to="set-sante-du-backlog"]'); await p.uncheck('[data-hrule="wsjf"]');
   s = await st();
   ok('Règle désactivée dans Réglages', s.settings.health.off.includes('wsjf') && await badge() < nBadge, `${await badge()} / ${nBadge}`);
   await p.fill('[data-hdays]', '365'); await p.locator('[data-hdays]').blur();
@@ -741,11 +741,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await mock('base'); await syncTop();
 
   // 7 ter. Synchronisation automatique (onglet Jira) : à l'ouverture et à intervalle régulier
-  await tab('jira'); await p.check('[data-jopt="autoSync"]');
+  await tab('jira'); await p.click('#cfg-nav [data-to="jira-auto"]'); await p.check('[data-jopt="autoSync"]');
   await p.selectOption('[data-syncevery]', '15');
-  ok('Fréquence de rafraîchissement enregistrée', (await st()).settings.sync.every === 15 && await p.locator('nav.tabs button.on[data-tab="jira"]').count() === 1);
+  ok('Fréquence de rafraîchissement enregistrée', (await st()).settings.sync.every === 15 && await p.locator('#jira-auto').isVisible());
   const tAuto = (await st()).lastSync;
-  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   const auto = await p.waitForFunction(t => !jiraBusy && S.lastSync > t, tAuto, { timeout: 15000 }).then(() => true, () => false);
   ok('Lecture automatique du backlog à l’ouverture', auto);
   ok('Bandeau : heure de la prochaine lecture automatique', /Prochaine lecture automatique vers \d\d:\d\d/.test(await p.getAttribute('#sync-status', 'title')), await p.getAttribute('#sync-status', 'title'));
@@ -760,12 +760,12 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Lecture automatique à l’échéance', ran);
   tDue = await p.evaluate(() => S.lastSync); await p.evaluate(() => autoSyncTick());
   ok('Pas de lecture avant l’échéance', await p.evaluate(t => !jiraBusy && S.lastSync === t, tDue));
-  await tab('jira'); await p.uncheck('[data-jopt="autoSync"]'); await p.selectOption('[data-syncevery]', '0');
+  await tab('jira'); await p.click('#cfg-nav [data-to="jira-auto"]'); await p.uncheck('[data-jopt="autoSync"]'); await p.selectOption('[data-syncevery]', '0');
 
   // 8. Sauvegarde / restauration / rechargement
   const [bk] = await Promise.all([p.waitForEvent('download'), p.click('#sync-info').then(() => p.click('#status-pop [data-act="backup"]'))]);
   const bkPath = SHOT + '/' + bk.suggestedFilename(); await bk.saveAs(bkPath);
-  await tab('settings'); await p.click('[data-act="wipe"]'); await confirm();
+  await tab('settings'); await p.click('#cfg-nav [data-to="set-donnees"]'); await p.click('[data-act="wipe"]'); await confirm();
   await p.waitForFunction(() => S.order.length === 0);
   await p.setInputFiles('#file-backup', bkPath); await confirm();
   await p.waitForFunction(() => S.order.length === 49);
@@ -773,7 +773,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   s = await st();
   ok('Sauvegarde / restauration / rechargement', s.order.length === 49 && s.docs.length === 2 && s.local['PAY-13'].deps.includes('PAY-12'));
   await p.evaluate(async () => { await DB.del('state', 'jira'); await DB.put('state', 'main', S); });
-  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   ok('Ancien format d’enregistrement (tickets dans « main ») relu', (await st()).order.length === 49);
 
   // 9. Accueil : page d'arrivée quand le backlog a été lu

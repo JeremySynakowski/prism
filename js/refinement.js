@@ -334,7 +334,7 @@ function viewRefinement() {
           <button class="btn danger" data-act="ref-del">Supprimer la séance</button></div>
         ${refAgendaHTML(s, k)}
         <label class="f" for="ref-q">Ajouter une Story</label>
-        <input type="search" class="f-input" id="ref-q" data-ref="q" value="${esc(REF.q)}" autocomplete="off" placeholder="${S.order.length ? 'Clé ou titre, ex. PAY-101 ou paiement (Entrée : ajoute la première)' : 'Clé de la Story, ex. PAY-101 (lisez le backlog dans l’onglet Jira pour chercher par titre)'}">
+        <input type="search" class="f-input" id="ref-q" data-ref="q" value="${esc(REF.q)}" autocomplete="off" placeholder="${S.order.length ? 'Clé ou titre, ex. PAY-101 ou paiement (Entrée : ajoute la première)' : 'Clé de la Story, ex. PAY-101 (lisez le backlog dans la Configuration pour chercher par titre)'}">
         <div id="ref-results">${refResultsHTML(s)}</div>
         ${refSuggestHTML(s)}
       </section>

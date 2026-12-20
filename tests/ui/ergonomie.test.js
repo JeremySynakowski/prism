@@ -12,7 +12,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const toasts = () => p.$$eval('#toast > div', l => l.map(d => ({ msg: d.querySelector('.toast-msg') ? d.querySelector('.toast-msg').textContent : d.textContent, cls: d.className })));
   const clearToasts = () => p.evaluate(() => { $('#toast').innerHTML = ''; });
   const synced = async fn => { await fn(); await p.waitForFunction(() => !jiraBusy, null, { timeout: 15000 }); };
@@ -24,7 +24,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.fill('[data-j="project"]', 'PAY');
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY');
   await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
   ok('Backlog lu', await p.evaluate(() => S.order.length) === 49);
 
@@ -33,11 +33,11 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Menu « Discovery » : fiches, entretiens, opportunités, expériences', await grp('discovery') === 'discovery,interviews,opportunities,experiences', await grp('discovery'));
   ok('Menu « Backlog » : Préparation, WSJF, INVEST, Refinement', await grp('backlog') === 'prep,wsjf,invest,refinement', await grp('backlog'));
   ok('Menu « Roadmap & releases » : Roadmap, Releases, Story map', await grp('roadmap') === 'roadmap,releases,storymap', await grp('roadmap'));
-  ok('Menu « Configuration » : Jira, Réglages', await grp('config') === 'jira,settings', await grp('config'));
-  ok('Bandeau : Accueil, quatre menus, Pilotage, Documents et Configuration, dans l’ordre', JSON.stringify(await p.$$eval('nav.tabs > button, nav.tabs > .tab-group', l => l.map(x => x.matches('button') ? x.dataset.tab : x.dataset.group)))
-    === '["home","discovery","backlog","roadmap","sprint","pilot","docs","config"]');
-  ok('Titres de menu : Discovery, Backlog, Roadmap & releases, Sprint, Configuration', JSON.stringify(await p.$$eval('nav.tabs .tab-group-btn', l => l.map(b => { const c = b.cloneNode(true); c.querySelector('.cur').remove(); return c.textContent.trim(); })))
-    === '["Discovery","Backlog","Roadmap & releases","Sprint","Configuration"]');
+  ok('Plus de menu « Configuration » : l’engrenage du bandeau le remplace', await p.locator('nav.tabs .tab-group[data-group="config"]').count() === 0 && await p.locator('header #cfg-btn').count() === 1);
+  ok('Bandeau : Accueil, quatre menus, Pilotage et Documents, dans l’ordre', JSON.stringify(await p.$$eval('nav.tabs > button, nav.tabs > .tab-group', l => l.map(x => x.matches('button') ? x.dataset.tab : x.dataset.group)))
+    === '["home","discovery","backlog","roadmap","sprint","pilot","docs"]');
+  ok('Titres de menu : Discovery, Backlog, Roadmap & releases, Sprint', JSON.stringify(await p.$$eval('nav.tabs .tab-group-btn', l => l.map(b => { const c = b.cloneNode(true); c.querySelector('.cur').remove(); return c.textContent.trim(); })))
+    === '["Discovery","Backlog","Roadmap & releases","Sprint"]');
   ok('Chaque onglet du menu a un libellé court distinct du titre du menu', await p.$$eval('nav.tabs .tab-menu button[data-tab]', l => l.every(b => b.dataset.short && (() => { const c = b.closest('.tab-group').querySelector('.tab-group-btn').cloneNode(true); c.querySelector('.cur').remove(); return b.dataset.short !== c.textContent.trim(); })())));
   // Portable (1366 px), titre de menu le plus long : l'état de Jira reste lisible, bandeau sur une ligne
   await p.setViewportSize({ width: 1366, height: 768 }); await tab('storymap');
@@ -53,7 +53,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Clavier : Échap referme le menu', !(await p.locator('nav.tabs .tab-group[data-group="roadmap"] .tab-menu').isVisible()));
   // Titres de menu sans flèche : le menu s'annonce par aria-haspopup et par le titre éclairé au survol, menu ouvert
   const ttl = await p.$$eval('nav.tabs .tab-group-btn', l => l.map(b => ({ svg: b.querySelectorAll('svg').length, pop: b.getAttribute('aria-haspopup'), exp: b.getAttribute('aria-expanded'), txt: /[▾▼⌄›>]/.test(b.textContent) })));
-  ok('Titres de menu : ni flèche ni glyphe, aria-haspopup et aria-expanded gardés', ttl.length === 5 && ttl.every(t => !t.svg && !t.txt && t.pop === 'true' && t.exp === 'false'), JSON.stringify(ttl));
+  ok('Titres de menu : ni flèche ni glyphe, aria-haspopup et aria-expanded gardés', ttl.length === 4 && ttl.every(t => !t.svg && !t.txt && t.pop === 'true' && t.exp === 'false'), JSON.stringify(ttl));
   ok('Onglets directs (Accueil, Pilotage, Documents) sans aria-haspopup', await p.$$eval('nav.tabs > button', l => l.length >= 3 && l.every(b => !b.hasAttribute('aria-haspopup'))));
   const bgOf = sel => p.$eval(sel, b => getComputedStyle(b).backgroundColor);
   const bkSel = 'nav.tabs .tab-group[data-group="backlog"] .tab-group-btn', bkRest = await bgOf(bkSel);
@@ -65,10 +65,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Pointeur sorti : le titre revient à son fond de repos', (await bgOf(bkSel)) === bkRest);
   ok('Menu « Sprint » : planning, suivi, review', await grp('sprint') === 'planning,suivi,review', await grp('sprint'));
   ok('Libellé « Priorisation WSJF » dans le bandeau et la page', (await p.textContent('nav.tabs button[data-tab="wsjf"]')).trim() === 'Priorisation WSJF');
-  ok('Onglet Jira : section « Synchronisation avec Jira » (fréquence et lecture à l’ouverture)', (await p.textContent('#view')).includes('Synchronisation avec Jira')
-    && await p.locator('#view [data-syncevery]').count() === 1 && await p.locator('#view [data-jopt="autoSync"]').count() === 1);
-  await tab('settings');
-  ok('Réglages : plus de section « Synchronisation avec Jira »', !(await p.textContent('#view')).includes('Synchronisation avec Jira') && await p.locator('#view [data-syncevery]').count() === 0);
+  ok('Configuration : section « Lecture automatique » (fréquence et lecture à l’ouverture)', (await p.textContent('#jira-auto h2')).trim() === 'Lecture automatique'
+    && await p.locator('#jira-auto [data-syncevery]').count() === 1 && await p.locator('#jira-auto [data-jopt="autoSync"]').count() === 1);
+  ok('Configuration : plus de section « Synchronisation avec Jira », un seul réglage de fréquence', !(await p.textContent('#view')).includes('Synchronisation avec Jira') && await p.locator('#view [data-syncevery]').count() === 1);
   await tab('wsjf');
   ok('Page WSJF titrée « Priorisation WSJF »', (await p.textContent('#view .page-head h2')).trim() === 'Priorisation WSJF');
   await tab('jira');
@@ -159,7 +158,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await si.click();
   ok('Jira déconnecté : le panneau mène à l’onglet Jira', (await pop.textContent()).includes('Non connecté') && await p.locator('#status-pop [data-act="goto"][data-tab="jira"]').isVisible());
   await p.click('#status-pop [data-act="goto"][data-tab="jira"]');
-  ok('Jira déconnecté : onglet Jira ouvert', await p.locator('nav.tabs button[data-tab="jira"].on').count() === 1 && await pop.isHidden());
+  ok('Jira déconnecté : Configuration ouverte sur la connexion', await p.locator('#cfg-btn[aria-current="page"]').count() === 1 && await p.locator('#jira-cnx').isVisible() && await pop.isHidden());
   // Une seule ligne sur un portable (1280 px), même chargé : déconnecté, ou conflit entre postes et changements
   await p.setViewportSize({ width: 1280, height: 800 }); await tab('storymap');
   const hh = () => p.evaluate(() => document.querySelector('header.top').offsetHeight);
@@ -225,7 +224,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   // 4 bis. En-tête commun des onglets : titre, explication, aide « Comment ça marche ? » toujours en haut à droite
   const HEADS = { wsjf: ['Priorisation WSJF', 'wsjf-help'], roadmap: [null, 'rm-help'], storymap: ['Story map', 'sm-help'], invest: ['Découpage INVEST', 'iv-help'],
     planning: ['Sprint planning', 'pl-help'], review: ['Sprint review', 'rv-help'], discovery: ['Discovery', 'disc-guide'], interviews: ['Entretiens', 'itw-help'], opportunities: ['Plan d’exploration', 'opp-help'],
-    experiences: ['Expériences', 'disc-guide'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], pilot: ['Pilotage', 'met-help'], jira: ['Jira', 'jira-help'], settings: ['Réglages', 'set-help'] };
+    experiences: ['Expériences', 'disc-guide'], refinement: ['Refinement', 'ref-help'], docs: ['Documents', 'doc-help'], pilot: ['Pilotage', 'met-help'], jira: ['Configuration', 'cfg-help'] };
   for (const [t, [title, act]] of Object.entries(HEADS)) {
     await tab(t);
     const h = await p.evaluate(() => {

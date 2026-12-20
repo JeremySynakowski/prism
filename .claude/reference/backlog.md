@@ -20,7 +20,7 @@ Lecture seule : aucun calcul n’appelle ni n’écrit dans Jira.
 ### Prioriser (Priorisation WSJF)
 
 **Prioriser** : tuiles « Tickets affichés » et « Notés » (barre « n sur N », même ossature que les tuiles de l’Accueil, aussi dans le Découpage INVEST) ; aide « Comment ça marche ? » (principe et formule, familles, Fibonacci, taille, ordre Jira / WSJF, envoi vers Jira, export CSV, exemple, erreurs courantes) et infobulle sur chaque en-tête du tableau (nom complet et question à se poser) ; notation WSJF en deux familles, chacune avec son classement : Epics / Features (taille en jours) et Stories / Tâches (taille en Fibonacci, classées à l'intérieur de leur parent).
-Famille réglable par type de ticket (onglet Jira), comparaison rang Jira / rang WSJF, couleurs relatives à la famille, export CSV, envoi des notes et du score WSJF dans les champs Jira (après aperçu ; chaque taille dans le champ de sa famille, par exemple « Story point estimate » et « Effort ») ; avant l’aperçu, les tickets notés sont relus dans Jira (lecture seule, lots de 50) : l’« ancienne valeur » est celle de Jira à l’instant, un ticket modifié dans Jira depuis votre lecture est signalé, et si la relecture échoue rien n’est écrit (« Réessayer »).
+Famille réglable par type de ticket (Configuration › Familles WSJF), comparaison rang Jira / rang WSJF, couleurs relatives à la famille, export CSV, envoi des notes et du score WSJF dans les champs Jira (après aperçu ; chaque taille dans le champ de sa famille, par exemple « Story point estimate » et « Effort ») ; avant l’aperçu, les tickets notés sont relus dans Jira (lecture seule, lots de 50) : l’« ancienne valeur » est celle de Jira à l’instant, un ticket modifié dans Jira depuis votre lecture est signalé, et si la relecture échoue rien n’est écrit (« Réessayer »).
 
 ### Affiner (Refinement)
 
@@ -33,11 +33,11 @@ Pour chaque Story : son Example Mapping (règles en bleu, exemples en vert sous 
 
 ### Suivre (lecture Jira et changements)
 
-**Suivre** : « Synchroniser » (bandeau du haut), ou automatiquement à l'ouverture de Prism et à la fréquence choisie dans l’onglet Jira, relit Jira.
+**Suivre** : « Synchroniser » (bandeau du haut), ou automatiquement à l'ouverture de Prism et à la fréquence choisie dans Configuration › Lecture automatique, relit Jira.
 Le bandeau tient sur une ligne dès 1280 px de large : à droite, seulement ce qui demande d'agir (pastille de santé (icône de pouls), « ⇄ Conflit » entre postes), puis de petites icônes sans texte : « Synchroniser » (↻), l'indicateur d'état (heure de lecture), le thème clair / sombre, « À propos de Prism » (ⓘ : auteur, numéro de version, « Pourquoi Prism ? » et « Que fait Prism ? » dépliables) et l'arrêt de Prism (⏻ : confirmation, enregistrement, puis le serveur local se ferme ; relancer avec « Lancer-Prism.cmd »).
 L'indicateur d'état montre l'état de Jira (l'heure de dernière lecture, « 11:25 », ou « Jira déconnecté » en orange) et le nombre de changements depuis la lecture précédente (« +3 ») ; il ouvre un panneau (clavier : Entrée, Échap) qui regroupe la connexion Jira, la dernière lecture et ses changements (« requête Jira modifiée » si la requête ou le projet a changé : pas de comparaison cette fois), la synchronisation entre postes et l'export d'une sauvegarde.
 Les changements sont détaillés dans un panneau (tickets nouveaux, terminés, modifiés, sortis du backlog ; filtre sprint actif / backlog général si le champ Sprint est associé, avec un bilan du sprint actif : tickets du sprint, terminés, ajoutés ou retirés depuis la lecture précédente) et signalés par une pastille dans l'onglet Priorisation WSJF.
-L'onglet Jira est réservé au paramétrage.
+La page Configuration (engrenage du bandeau, `reglages.js`, sections Jira de `jiraBody()` dans `jira.js`) est réservée au paramétrage : menu latéral généré depuis les `section.panel h2` (groupe déduit de l’id : `jira-*`, `SET_KEEP` pour « Ce poste », le reste pour « Équipe »), une section affichée à la fois (`CFG.sec`, `cfgGo`), `cfgOpen(id)` pour y mener depuis un lien ; chaque section est proposée par Ctrl + K.
 
 ### Assainir (santé du backlog)
 

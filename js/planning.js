@@ -203,7 +203,7 @@ function plSync(s, m, r, stale) {
   const lists = `${add.length ? `<h4>À ajouter au sprint ${esc(s.name)} dans Jira (${add.length})</h4><ul>${add.map(li).join('')}</ul>` : ''}
     ${rem.length ? `<h4>À retirer du sprint ${esc(s.name)} (retour au backlog Jira) (${rem.length})</h4><ul>${rem.map(li).join('')}</ul>` : ''}`;
   if (!jiraSess.authenticated) return modal('Sprint à mettre à jour dans Jira', `<div id="pl-sync-none"><p>La séance est validée dans Prism, mais le sprint Jira diffère.
-    <b>Connectez-vous à Jira (onglet Jira), puis cliquez sur « Mettre à jour Jira… »</b> pour le mettre à jour.</p>${lists}</div>`, [{ label: 'Fermer' }], plFocusBanner);
+    <b>Connectez-vous à Jira (Configuration), puis cliquez sur « Mettre à jour Jira… »</b> pour le mettre à jour.</p>${lists}</div>`, [{ label: 'Fermer' }], plFocusBanner);
   const md = modal('Mettre à jour le sprint dans Jira', `<div id="pl-sync"><p>La séance est validée dans Prism. Le sprint « ${esc(s.name)} » diffère dans Jira : le mettre à jour ?</p>
     ${x.state === 'active' ? '<div class="hint">Ce sprint est en cours : le modifier change son périmètre, visible dans les rapports de sprint de Jira.</div>' : ''}
     ${fresh}
@@ -231,7 +231,7 @@ async function plSend(s, x, add, rem, md) {
     }
     if (!r.data || !r.data.ok) {
       [...a, ...b].forEach(k => failed.push({ key: k, error: (r.data && r.data.error) || `Erreur ${r.status}` }));
-      if (r.status === 401) { jiraSess.authenticated = false; stop = 'Session Jira absente ou expirée : connectez-vous dans l’onglet Jira, puis relancez « Mettre à jour Jira… ».'; break; }
+      if (r.status === 401) { jiraSess.authenticated = false; stop = 'Session Jira absente ou expirée : connectez-vous dans la Configuration, puis relancez « Mettre à jour Jira… ».'; break; }
       continue;
     }
     r.data.results.forEach(y => (y.ok ? done : failed).push(y));
@@ -297,7 +297,7 @@ const PL_HELP_BTN = '<button class="btn small disc-help-btn" data-act="pl-help" 
 const PL_HELP = () => [
   ['role', 'Le rôle du PO', `<p>Au sprint planning, le PO arrive avec <b>un objectif de sprint</b> (pourquoi ce sprint a de la valeur) et <b>une proposition de tickets</b>, pris en haut du backlog ordonné. L’équipe choisit ce qu’elle peut faire : c’est elle qui s’engage.</p>
     <p>Cet onglet prépare cette proposition avant la réunion et la projette pendant : objectif, capacité, tickets, points d’attention.</p>`],
-  ['capacite', 'La capacité', `<p>La capacité part de la <b>vélocité</b> de la prévision de release (historique des sprints Jira, ou vélocité saisie dans Réglages), prise en <b>moyenne</b> sur les derniers sprints terminés. Le verdict compare les points proposés à cette capacité : « Trop chargé » au-delà, « De la marge » sous 80 %.</p>
+  ['capacite', 'La capacité', `<p>La capacité part de la <b>vélocité</b> de la prévision de release (historique des sprints Jira, ou vélocité saisie dans la Configuration), prise en <b>moyenne</b> sur les derniers sprints terminés. Le verdict compare les points proposés à cette capacité : « Trop chargé » au-delà, « De la marge » sous 80 %.</p>
     <p>La <b>disponibilité</b> la corrige pour ce sprint : 80 % si un cinquième de l’équipe est absent, 50 % pendant les congés. C’est un repère, pas un engagement : ajustez-le avec l’équipe.</p>`],
   ['proposition', 'La proposition', `<ul class="disc-help-ul"><li>Les tickets candidats sont les stories, bugs et tâches ouverts, dans l’ordre du backlog Jira, qui ne sont pas déjà dans un autre sprint en cours ou à venir.</li>
     <li>Au départ, la proposition reprend les tickets déjà placés dans le sprint Jira. Cochez ou décochez pour l’ajuster (ou « Retirer ») ; les tickets déjà placés dans le sprint Jira sont en haut, puis le reste du backlog dans l’ordre de Jira ; le cumul des points suit l’ordre affiché, de la première à la dernière ligne, et montre où la capacité est dépassée.</li>
@@ -382,7 +382,7 @@ function viewPlanning() {
   if (SEA.kind === 'planning') return seaHTML(plModel(s));
   const m = plModel(s), p = m.p, cap = m.cap, st = { future: 'à venir', active: 'en cours' };
   const opts = plChoices().map(x => `<option value="${esc(x.name)}" ${x.name === s.name ? 'selected' : ''}>${esc(x.name)}${x.state ? ` (${st[x.state]})` : ' (préparé dans Prism)'}</option>`).join('');
-  const capTxt = cap.high === null ? `<b>Capacité inconnue</b> : sans vélocité, la proposition ne peut pas être comparée. Saisissez-la dans <button class="link" data-act="fc-settings">Réglages</button>.`
+  const capTxt = cap.high === null ? `<b>Capacité inconnue</b> : sans vélocité, la proposition ne peut pas être comparée. Saisissez-la dans <button class="link" data-act="fc-settings">Configuration</button>.`
     : `<b>Capacité estimée : ${fcPts(cap.high)} points</b> <span class="muted">(vélocité moyenne ${sprVel(cap.v)}, ${sprVelSrc(cap.v)} × disponibilité ${cap.avail} %)</span>`;
   const lock = plLocked(p), ro = lock ? ' readonly aria-readonly="true"' : '';
   const jiraGoal = !lock && s.goal && s.goal !== (p ? p.goal : '') ? `<p class="muted" id="pl-jira-goal">Objectif saisi dans Jira : « ${esc(s.goal)} » <button class="btn small" data-act="pl-goal-jira">Reprendre</button></p>` : '';

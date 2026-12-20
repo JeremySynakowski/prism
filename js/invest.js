@@ -223,7 +223,7 @@ async function ivAnalyze() {
   const prev = S.analyses[featureKeyOf(input)], memory = ivRejMemory(prev);
   if (hasReviewWork(prev) && !await confirmBox(`Ce ticket ${lvl1Label()} a déjà des User Stories acceptées, rejetées ou modifiées.\nRelancer l’analyse remplacera ce travail. Continuer ?`)) return;
   const c = aiCfg(), mode = c.enabled && c.apiKey ? 'IA avancée' : 'moteur local';
-  if (ivKey() && !jiraSess.authenticated) toast(`Non connecté à Jira : le ticket ${lvl1Label()} ne sera pas lu (onglet Jira)`, 'err');
+  if (ivKey() && !jiraSess.authenticated) toast(`Non connecté à Jira : le ticket ${lvl1Label()} ne sera pas lu (Configuration)`, 'err');
   const documents = [];
   for (const d of docsSel) {
     if (d.size > 20 * 1024 * 1024) { toast(`${d.name} dépasse 20 Mo : ignoré`, 'err'); continue; }

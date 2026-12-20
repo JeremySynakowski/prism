@@ -17,7 +17,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const cur = () => p.evaluate(() => discCur());
   const pathStates = () => p.$$eval('.disc-path li:not(.idle)', l => l.map(x => x.classList.contains('done') ? 'done' : x.classList.contains('todo') ? 'todo' : x.classList.contains('on') ? 'on' : '').join(','));
@@ -29,7 +29,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   const key = async k => { await openCtx(); await p.fill('[data-disc="jiraKey"]', k); await p.locator('[data-disc="jiraKey"]').blur(); };
   const sync = async () => {
     const at = await p.evaluate(() => S.lastSync);
-    await tab('jira'); await p.locator('.panel [data-act="jira-sync"]').click();
+    await tab('jira'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.locator('.panel [data-act="jira-sync"]').click();
     await p.waitForFunction(a => !jiraBusy && S.lastSync && S.lastSync !== a, at, { timeout: 15000 });
   };
   const today = process.env.PRISM_TEST_TODAY || new Date().toLocaleDateString('sv-SE');   // date figée par le faux serveur
@@ -40,7 +40,7 @@ const mock = v => fetch(ORIGIN + '/__test/jira', { method: 'POST', body: JSON.st
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
   ok('Backlog du faux serveur : PAY-15 terminée, PAY-10 en cours', await p.evaluate(() => iss('PAY-15').cat === 'done' && iss('PAY-10').cat !== 'done'));
 

@@ -1,57 +1,73 @@
-/* Prism — Onglet Réglages. */
+/* Prism — Page Configuration (engrenage du bandeau) : sections Jira (jira.js) et réglages. */
 'use strict';
 
 /* ----------------------------- Réglages ----------------------------- */
-/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
-const SET_HELP_BTN = '<button class="btn small disc-help-btn" data-act="set-help" title="Ce que règle chaque section, où vont vos données">Comment ça marche ?</button>';
+/* ---- Aide « Comment ça marche ? » de la page Configuration (fenêtre à sommaire helpModal, discovery.js ; cfgHelp), contenu statique ---- */
+const CFG_HELP_BTN = '<button class="btn small disc-help-btn" data-act="cfg-help" title="Se connecter à Jira, ce que Prism y écrit, ce que règle chaque section, où vont vos données">Comment ça marche ?</button>';
 const SET_HELP = () => [
   ['save', 'Enregistrement', `<p>Tout réglage est enregistré dès que vous le modifiez, dans le navigateur de ce poste : pas de bouton « Enregistrer ».</p>`],
-  ['sections', 'Les sections', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », releases.</dd>
+  ['sections', 'Les réglages de l’équipe', `<dl class="disc-help-dl"><dt>Roadmap et story map</dt><dd>Cadence des PI (échelle « PI »), colonnes de la vue « Maintenant / Ensuite / Plus tard », releases.</dd>
     <dt>Santé du backlog</dt><dd>Les règles comptées par la pastille de santé du bandeau ; décochez celles qui ne vous concernent pas.</dd>
     <dt>Pilotage</dt><dd>La fenêtre des mesures de flux, les noms des types « Bug » et le statut de départ du cycle time.</dd>
     ${isKanban() ? '<dt>Équipe Kanban</dt><dd>La durée des périodes de revue, leur premier jour et la limite de travail en cours ; la prévision de release suit le débit lu dans Jira.</dd>' : '<dt>Prévision de release</dt><dd>La vélocité utilisée : historique des sprints Jira, ou la vôtre.</dd>'}
-    <dt>Équipes</dt><dd>Un espace complet par équipe : périmètre Jira, backlog, roadmap, releases, Discovery, séances, liste « À faire » et réglages ; la liste du bandeau change d’équipe.</dd>
+</dl>`],
+  ['poste', 'Ce poste', `<dl class="disc-help-dl"><dt>Équipes</dt><dd>Un espace complet par équipe : périmètre Jira, backlog, roadmap, releases, Discovery, séances, liste « À faire » et réglages ; la liste du bandeau change d’équipe.</dd>
     <dt>Synchronisation entre postes</dt><dd>Vos données recopiées dans un dossier OneDrive, pour travailler sur plusieurs postes.</dd></dl>`],
   ['data', 'Vos données', `<p>« Exporter une sauvegarde » crée un fichier .json de toutes vos données, documents compris ; « Restaurer une sauvegarde » le recharge, y compris sur un autre poste.</p>
     <p>Le token Jira et la clé IA ne sont jamais dans une sauvegarde.</p>
     <p class="disc-help-tip">« Effacer toutes les données » demande une confirmation et ne touche pas à Jira.</p>`],
 ];
-function setHelp() { helpModal('set-help', 'Réglages : comment ça marche', SET_HELP(), null, [{ label: 'Fermer' }]); }
+// Une seule aide pour la page : rubriques Jira (jira.js : JIRA_HELP) puis réglages
+function cfgHelp() { helpModal('cfg-help', 'Configuration : comment ça marche', [...JIRA_HELP(), ...SET_HELP()], null, [{ label: 'Fermer' }]); }
 
-function viewSettings() {
-  const live = teamsLive(), body = setAnchors(settingsBody());
-  return `${pageHead({ title: live.length > 1 ? `Réglages de l’équipe ${teamName(teamById(TEAM))}` : 'Réglages', help: SET_HELP_BTN,
-    sub: 'Les réglages de Prism sur ce poste, enregistrés dès que vous les modifiez. Le sommaire mène directement à chaque section.',
-    extra: setTocHTML(body.secs, live.length) })}
-  ${body.html}`;
-}
-/* ---- Sommaire (#207) : construit à partir des sections de la page (une seule source) ----
-   Chaque <section class="panel"> suivie de son <h2> reçoit un id (l'existant est gardé) ; son titre devient
-   focalisable (tabindex="-1") et porte un lien « Sommaire » (flèche haut). Équipes, synchronisation et données en tête du sommaire. */
-const SET_KEEP = ['team-panel', 'pc-panel', 'set-donnees'];
+/* ---- Page Configuration (#250) : ouverte par l'engrenage du bandeau, un menu latéral, une section affichée à la fois ----
+   Sections Jira (jira.js : jiraBody) puis réglages (settingsBody). Le menu latéral est construit à partir des sections
+   de la page (une seule source) : chaque <section class="panel"> suivie de son <h2> reçoit un id (l'existant est gardé),
+   un groupe (Jira, Équipe, Ce poste) et, sauf la section ouverte, l'attribut hidden ; son titre devient focalisable. */
+const CFG = { sec: '' };   // section ouverte (propre à la session, non enregistrée)
+const CFG_HOME = { jira: 'jira-cnx', settings: 'set-roadmap-et-story-map' };   // anciens onglets : section d'arrivée
+const SET_KEEP = ['team-panel', 'pc-panel', 'set-donnees'];   // groupe « Ce poste »
+const cfgGroup = id => id.startsWith('jira-') ? 'jira' : SET_KEEP.includes(id) ? 'poste' : 'team';
 const setSlug = t => 'set-' + t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-function setAnchors(html) {
+// Ouvre la page Configuration sur une section (id), ou sur la dernière consultée
+function cfgOpen(sec) { if (sec) CFG.sec = sec; go('config'); }
+function setAnchors(html, cur) {
   const secs = [];
   html = html.replace(/<section class="panel"( id="([^"]+)")?>(\s*)<h2>([^<]+)<\/h2>/g, (m, _a, id, sp, title) => {
     id = id || setSlug(title);
-    secs.push({ id, title });
-    return `<section class="panel set-sec" id="${id}">${sp}<div class="set-sec-head"><h2 id="${id}-h" tabindex="-1">${title}</h2>`
-      + `<a class="set-up" href="#set-toc" data-act="set-go" data-to="set-toc">${ico('up')} Sommaire</a></div>`;
+    secs.push({ id, title, grp: cfgGroup(id) });
+    return `<section class="panel set-sec" id="${id}" aria-labelledby="${id}-h"${id === cur ? '' : ' hidden'}>${sp}<h2 id="${id}-h" tabindex="-1">${title}</h2>`;
   });
   return { html, secs };
 }
-function setTocHTML(secs, nTeams) {
-  const link = (x, label) => `<li><a href="#${x.id}" data-act="set-go" data-to="${x.id}">${label || x.title}</a></li>`;
-  const keep = SET_KEEP.map(id => secs.find(x => x.id === id)).filter(Boolean), rest = secs.filter(x => !keep.includes(x));
-  const grp = (name, list) => list.length ? `<div class="set-toc-grp"><span class="set-toc-lbl" id="set-toc-${setSlug(name)}">${name}</span>`
-    + `<ul aria-labelledby="set-toc-${setSlug(name)}">${list.map(x => link(x, x.id === 'team-panel' && nTeams < 2 ? 'Équipes : ajouter une équipe' : '')).join('')}</ul></div>` : '';
-  return `<nav class="set-toc" id="set-toc" tabindex="-1" aria-label="Sommaire des réglages">${grp('Équipes et données', keep)}${grp('Réglages de travail', rest)}</nav>`;
+// Sections de la page, sans l'afficher (menu latéral, recherche globale)
+const cfgSections = () => setAnchors(jiraBody() + settingsBody()).secs;
+const cfgGroups = () => [['jira', 'Jira'], ['team', teamsLive().length > 1 ? `Équipe « ${teamName(teamById(TEAM))} »` : 'Équipe'], ['poste', 'Ce poste']];
+function viewConfig() {
+  let secs = cfgSections();
+  if (!secs.some(x => x.id === CFG.sec)) CFG.sec = secs[0].id;
+  const body = setAnchors(jiraBody() + settingsBody(), CFG.sec);
+  secs = body.secs;
+  return `${pageHead({ title: 'Configuration', help: CFG_HELP_BTN,
+    sub: 'Connexion à Jira, réglages de l’équipe et de ce poste, enregistrés dès que vous les modifiez. Au quotidien, relisez Jira avec « Synchroniser », à droite de l’engrenage.' })}
+  ${HAS_PROXY ? '' : `<div class="warnbox"><b>Connexion Jira indisponible.</b> Prism a été ouvert directement. Fermez cet onglet et lancez <b>Lancer-Prism.cmd</b>.</div>`}
+  <div class="cfg">${cfgNavHTML(secs, teamsLive().length)}<div class="cfg-main">${body.html}</div></div>`;
 }
-// Lien du sommaire ou retour « Sommaire » : défilement sous le bandeau (scroll-margin-top), puis focus sur le titre visé
-function setGo(a) {
-  const sec = document.getElementById(a.dataset.to); if (!sec) return;
-  const target = sec.id === 'set-toc' ? sec : document.getElementById(sec.id + '-h') || sec;
-  sec.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true });
+function cfgNavHTML(secs, nTeams) {
+  const link = x => `<li><a href="#${x.id}" data-act="cfg-go" data-to="${x.id}"${x.id === CFG.sec ? ' aria-current="true"' : ''}>${x.id === 'team-panel' && nTeams < 2 ? 'Équipes : ajouter une équipe' : x.title}</a></li>`;
+  return `<nav class="cfg-nav" id="cfg-nav" aria-label="Sections de la configuration">${cfgGroups().map(([g, name]) => {
+    const list = secs.filter(x => x.grp === g);
+    return list.length ? `<div class="cfg-grp"><span class="cfg-grp-lbl" id="cfg-grp-${g}">${esc(name)}</span><ul aria-labelledby="cfg-grp-${g}">${list.map(link).join('')}</ul></div>` : '';
+  }).join('')}</nav>`;
+}
+// Lien du menu latéral : la section s'affiche (sans redessiner la page), le focus va sur son titre
+function cfgGo(a) {
+  const id = a.dataset.to, sec = document.getElementById(id); if (!sec) return;
+  CFG.sec = id;
+  $$('.cfg-main > .set-sec').forEach(x => { x.hidden = x.id !== id; });
+  $$('#cfg-nav a[data-to]').forEach(x => { if (x.dataset.to === id) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+  window.scrollTo(0, 0);
+  const h = document.getElementById(id + '-h'); if (h) h.focus({ preventScroll: true });
 }
 function settingsBody() {
   const s = S.settings;

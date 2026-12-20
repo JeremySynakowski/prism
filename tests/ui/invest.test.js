@@ -30,7 +30,7 @@ function parseCsv(t) {
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   // Onglet : directement, ou via son menu (ouvert au survol)
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const card = () => p.locator('.iv-story');
   // Vue maître-détail : une seule US est dans la page, on l'affiche par le sommaire
@@ -48,10 +48,10 @@ function parseCsv(t) {
   ok('Connexion : token mémorisé', (await p.textContent('.okbox')).includes('token mémorisé'));
   ok('Le token n’est pas gardé par le navigateur', !(await p.evaluate(() => JSON.stringify(sessionStorage) + JSON.stringify(localStorage) + JSON.stringify(S))).includes('bon-token'));
   await p.click('[data-act="jira-logout"]'); await p.waitForSelector('#jira-token');
-  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   await p.waitForFunction(() => jiraSess.authenticated, null, { timeout: 10000 });
   ok('Reconnexion automatique au démarrage (token mémorisé)', (await p.getAttribute('#sync-info', 'title')).includes('Connecté à Jira'));
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
   ok('Lecture du backlog via la session serveur', (await st()).order.length === 49);
 

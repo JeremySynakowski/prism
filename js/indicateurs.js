@@ -180,7 +180,7 @@ function metCompareHTML() {
         ${row('WSJF prévu', esc(A.wsjf) || 'non noté', esc(B.wsjf) || 'non noté')}${row('Avancement', `${esc(A.tickets)}<br>${esc(A.pts)}`, `${esc(B.tickets)}<br>${esc(B.pts)}`)}
         ${row('Lead time', esc(A.lead) || none, esc(B.lead) || none)}${row('Cycle time', esc(A.cycle) || none, esc(B.cycle) || none)}
         ${row('Indicateurs rattachés', A.inds.map(metIndTxt).join('<br>') || '<span class="muted">Aucun indicateur rattaché</span>', B.inds.map(metIndTxt).join('<br>') || '<span class="muted">Aucun indicateur rattaché</span>')}</tbody></table>
-        <p class="muted met-hint">Lead time et cycle time : jours ouvrés, tickets terminés dans la fenêtre des Réglages (3 tickets au moins). Aucun classement automatique : la décision reste la vôtre.</p>`;
+        <p class="muted met-hint">Lead time et cycle time : jours ouvrés, tickets terminés dans la fenêtre de la Configuration (3 tickets au moins). Aucun classement automatique : la décision reste la vôtre.</p>`;
     }
   }
   return `<section class="panel" id="met-compare"><h3>Comparer deux Epics</h3><p class="muted">Pour arbitrer : le WSJF prévu, l’avancement, les délais et les indicateurs rattachés, côte à côte.</p>${sel}${body}</section>`;

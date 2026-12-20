@@ -28,7 +28,9 @@ function palTabs() {
   return $$('nav.tabs button[data-tab]').filter(b => !b.hidden).map(b => {
     const g = b.closest('.tab-group'), gl = g ? palBtnText($('.tab-group-btn', g)) : '';
     return palItem('tab', b.dataset.tab, palBtnText(b), gl ? 'Menu ' + gl : 'Onglet', () => go(b.dataset.tab), '', gl);
-  });
+  }).concat(palItem('tab', 'config', 'Configuration', 'Engrenage du bandeau', () => go('config'), '', 'réglages jira'),
+    // Chaque section de la page Configuration (reglages.js), ouverte directement
+    cfgSections().map(x => palItem('tab', 'cfg-' + x.id, x.title, 'Configuration', () => cfgOpen(x.id), '', 'configuration réglages')));
 }
 const PAL_SPRINT = { active: 'en cours', future: 'à venir', closed: 'terminé' };
 const PAL_SOURCES = [

@@ -148,7 +148,7 @@ function rvRelTxt(r) {
   return [FC_LIGHTS[r.light], r.delivered ? `livrée le ${frDate(r.delivered)}` : d ? `date probable ${d}` : '', r.target ? `prévue le ${frDate(r.target)}` : ''].filter(Boolean).join(', ');
 }
 function rvRelHTML() {
-  if (!J().fields.sp) return '<p class="muted">Associez le champ « Story points » (onglet Jira) pour voir la prévision des releases.</p>';
+  if (!J().fields.sp) return '<p class="muted">Associez le champ « Story points » (Configuration) pour voir la prévision des releases.</p>';
   const l = rvRels();
   if (!l.length) return `<p class="muted">Aucune ${esc(relBigLabel())} rattachée à une release : rattachez-les dans l’onglet Releases pour montrer ce que ${isKanban() ? 'la période' : 'le sprint'} change aux dates.</p>`;
   return `<ul class="home-list">${l.map(r => `<li data-rel="${esc(r.sc.rel.id)}"><b>${esc(r.sc.name)}</b> <span class="fc-light ${r.light}">${esc(FC_LIGHTS[r.light])}</span>

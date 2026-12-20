@@ -5,7 +5,7 @@
 // Calculé sur les tickets déjà lus (champ « Sprint », story points, liens) : aucune requête ni écriture Jira.
 // Pour chaque sprint à venir : tickets ouverts (stories, bugs, tâches, hors sous-tâches, comme la vélocité), points
 // comparés à la vélocité moyenne de la prévision de release (fcVelocity, capacité estimée), et tickets pas prêts
-// selon une Definition of Ready tirée des règles de santé (DOR_RULES, désactivables dans Réglages comme la santé).
+// selon une Definition of Ready tirée des règles de santé (DOR_RULES, désactivables dans la Configuration comme la santé).
 // Sprint en cours : tickets ouverts qui risquent de déborder (reportés d'un sprint terminé, ou encore « à faire » dans
 // le dernier tiers du sprint).
 const SPRINT = '#sprint';
@@ -60,7 +60,7 @@ const sprVerdict = (pts, cap) => pts > cap ? 'over' : pts < cap * SPR_MARGIN ? '
 const sprWhen = d => { const k = daysUntil(d); return k === 0 ? 'aujourd’hui' : k > 0 ? `dans ${k} j` : `il y a ${-k} j`; };
 function sprintNeed() {
   if (isKanban()) return '';   // équipe Kanban : rien à associer, les périodes viennent des réglages (kanban.js)
-  if (!J().fields.sprint) return 'Associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») pour voir si le prochain sprint est prêt.';
+  if (!J().fields.sprint) return 'Associez le champ « Sprint » (Configuration › Champs Jira utilisés) pour voir si le prochain sprint est prêt.';
   if (!Object.values(S.issues).some(i => Array.isArray(i.sprints))) return 'Relisez le backlog (« Synchroniser ») pour connaître les sprints des tickets.';
   return '';
 }
@@ -265,7 +265,7 @@ function sprintReport() {
   });
   return { vel, rules, future, active };
 }
-const sprVelSrc = v => v.src === 'history' ? 'historique des sprints Jira' : 'vélocité saisie dans Réglages';
+const sprVelSrc = v => v.src === 'history' ? 'historique des sprints Jira' : 'vélocité saisie dans la Configuration';
 const sprVerdictHTML = (x, v) => x.verdict
   ? `${sprPt(x.pts)} pour une vélocité de ${sprVel(v)} : <span class="spr-v ${x.verdict}">${SPR_VERDICT[x.verdict]}</span>`
   : `${sprPt(x.pts)} <span class="muted">· Vélocité inconnue : pas de comparaison</span>`;
@@ -278,9 +278,9 @@ function sprintHTML() {
   if (r.need) return `<div class="hint">${esc(r.need)}</div>`;
   const v = r.vel;
   const cap = v.src ? `<b>Capacité estimée : ${sprVel(v)} points par sprint</b> <span class="muted">(${sprVelSrc(v)})</span>. C’est un repère tiré de la vélocité, pas un engagement : ajustez-le avec l’équipe (absences, congés).`
-    : '<b>Capacité inconnue</b> : sans vélocité, la charge ne peut pas être comparée. Saisissez-la dans Réglages (prévision de release).';
+    : '<b>Capacité inconnue</b> : sans vélocité, la charge ne peut pas être comparée. Saisissez-la dans la Configuration (prévision de release).';
   const ok = r.rules.map(x => DOR_OK[x.id] || `sans « ${esc(x.label)} »`), last = ok.pop();
-  const dor = last ? `<b>Ticket prêt</b> (Definition of Ready) : ${ok.length ? `${ok.join(', ')} et ${last}` : last}.` : '<b>Ticket prêt</b> : aucune règle active (Réglages, santé du backlog).';
+  const dor = last ? `<b>Ticket prêt</b> (Definition of Ready) : ${ok.length ? `${ok.join(', ')} et ${last}` : last}.` : '<b>Ticket prêt</b> : aucune règle active (Configuration, santé du backlog).';
   const head = `<ul class="spr-help">
     <li>${cap}</li>
     <li>${dor}</li>

@@ -206,7 +206,7 @@ function discPickRows(f, q) {
 }
 function discPick() {
   const f = discCur(); if (!f) return;
-  if (!discBacklogRead()) return toast('Le backlog n’a pas encore été lu : synchronisez-le (onglet Jira), ou saisissez la clé à la main.', 'err');
+  if (!discBacklogRead()) return toast('Le backlog n’a pas encore été lu : synchronisez-le (Configuration), ou saisissez la clé à la main.', 'err');
   const lab = lvl1Label();
   const m = modal(`Lier la fiche à un ticket ${lab}`, `<p class="muted" style="margin:0 0 8px">Tickets ${esc(lab)} du backlog lu, ceux sans fiche d’abord. Le choix remplit la clé de la fiche, comme une saisie à la main ; rien n’est écrit dans Jira.</p>
     <label class="f" for="disc-pick-q">Chercher par clé ou par titre</label><input type="search" class="f-input" id="disc-pick-q" autocomplete="off" placeholder="ex. PAY-12 ou paiement">

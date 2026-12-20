@@ -169,7 +169,7 @@ function seaPlGoal(m) {
 }
 function seaPlCap(m) {
   const cap = m.cap, hi = cap.high, t = sprTime(m.s, todayS());
-  return `<div class="sea-figs" id="sea-cap">${seaBig('Vélocité moyenne', cap.v.src ? `${esc(sprVel(cap.v))} pts` : 'inconnue', cap.v.src ? esc(sprVelSrc(cap.v)) : 'saisissez-la dans Réglages')}
+  return `<div class="sea-figs" id="sea-cap">${seaBig('Vélocité moyenne', cap.v.src ? `${esc(sprVel(cap.v))} pts` : 'inconnue', cap.v.src ? esc(sprVelSrc(cap.v)) : 'saisissez-la dans la Configuration')}
     ${seaBig('Disponibilité', `${cap.avail} %`, 'absences, congés')}
     ${seaBig('Capacité estimée', hi === null ? 'inconnue' : `${esc(fcPts(hi))} pts`, `sprint de ${esc(plural(t.len, 'jour ouvré'))}`)}
     ${seaBig('Proposé', `${esc(fcPts(m.pts))} pts`, `${esc(plural(m.sel.length, 'ticket'))}${m.verdict ? ` · <span class="spr-v ${m.verdict}">${esc(SPR_VERDICT[m.verdict])}</span>` : ''}`)}</div>

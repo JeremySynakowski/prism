@@ -15,7 +15,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   const st = () => p.evaluate(() => S);
-  await p.goto(URL0); await p.waitForSelector('nav.tabs button.on');
+  await p.goto(URL0); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   // Analyse de démonstration (une acceptée, une rejetée avec motif, une à valider) et fiche Discovery liée
   await p.evaluate(() => {
     const us = (n, t, rs) => ({ id: 'US-0' + n, title: t, story: `En tant que client, je veux ${t}, afin de gagner du temps.`, role: 'client', want: t, benefit: 'gagner du temps', scenarios: [], reviewStatus: rs, covers: [n] });
@@ -91,7 +91,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await confirm(); await p.waitForSelector('#iv-closed');
   ok('SCRUM-39 : étape « Découper » validée et lien mémorisé sur la fiche', await p.evaluate(() => discCutDone(S.discovery[1]) && S.discovery[1].analysisKey === 'SCRUM-39' && discDone(S.discovery[1]) && discStepStates(S.discovery[1])[3] === 'done'));
   ok('SCRUM-39 : fiche déjà figée avant correctif (analysisKey vide) reconnue par sa clé Jira', await p.evaluate(() => { S.discovery[1].analysisKey = ''; return discCutDone(S.discovery[1]) && discDone(S.discovery[1]); }));
-  await p.evaluate(() => flushSave()); await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.evaluate(() => flushSave()); await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   ok('Rechargement : historique conservé', (await st()).invClosed.length === 3);
   ok('Forme contrôlée : entrées abîmées ignorées ou nettoyées', await p.evaluate(() => {
     const r = ivcClean([null, 3, { id: 'a' }, { id: 'b', featureKey: 'X-1', stories: [1, { id: 'US-01' }], coverage: [{ text: 'e', by: [1, 'US-01'] }, 5], at: 4 }, { id: 'b', featureKey: 'X-2' }]);

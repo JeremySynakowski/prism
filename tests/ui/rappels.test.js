@@ -22,13 +22,13 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // Lecture du backlog (variante « sprint » : Sprint 12 en cours, Sprint 13 et 14 à venir, tickets pas prêts dans le Sprint 13)
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
-  await p.hover('nav.tabs .tab-group[data-group="config"]'); await p.click('nav.tabs button[data-tab="jira"]');
+  await p.click('#cfg-btn'); await p.click('#cfg-nav [data-to="jira-cnx"]');
   await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length > 0, null, { timeout: 15000 });
   await p.click('nav.tabs button[data-tab="home"]'); await p.waitForSelector('#home-todo');
 

@@ -18,7 +18,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
   const txt = async sel => (await p.textContent(sel)).replace(/\s+/g, ' ').trim();
   const col = id => p.$$eval(`#prep-${id} [data-item]`, l => l.map(x => x.dataset.item));
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
 
   await p.goto(URL0); await p.waitForSelector('text=Connexion à Jira Cloud');
 
@@ -136,7 +136,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
 
   // 11. Réglages : seuil et autonomie minimale, forme contrôlée
   await load({ vel: 10, sessions: true });
-  await p.hover('nav.tabs .tab-group[data-group="config"]'); await p.click('nav.tabs button[data-tab="settings"]');
+  await p.click('#cfg-btn'); await p.click('#cfg-nav [data-to="prep-settings"]');
   await p.fill('#prep-max', '5'); await p.locator('#prep-max').blur();
   await p.fill('#prep-min', '3'); await p.locator('#prep-min').blur();
   ok('Réglages enregistrés : seuil 5, autonomie minimale 3', await p.evaluate(() => S.settings.prep.maxSp === 5 && S.settings.prep.minAutonomy === 3), await p.evaluate(() => JSON.stringify(S.settings.prep)));

@@ -97,7 +97,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok('Enregistrement réussi : bandeau retiré', await a.locator('#save-err').count() === 0);
 
   // 7. Réglages : dernière sauvegarde exportée et stockage persistant
-  await a.evaluate(() => go('settings'));
+  await a.evaluate(() => cfgOpen('set-donnees'));
   ok('Réglages : aucune sauvegarde exportée pour l’instant', (await a.textContent('#store-info')).includes('Dernière sauvegarde exportée depuis ce poste : aucune pour l’instant'));
   await a.waitForFunction(() => STORE.persisted !== null, null, { timeout: 5000 }).catch(() => {});
   ok('Réglages : stockage persistant ou non indiqué', /Stockage (non )?persistant/.test(await a.textContent('#store-info')), await a.textContent('#store-info'));

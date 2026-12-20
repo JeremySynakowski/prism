@@ -40,7 +40,7 @@ Rien vers Jira ni l’IA, mesures collectives.
 **Rituel de décision** (étape 3) : la date de réévaluation d’une décision devient un rappel « À faire » (règle `met-review` de `TD_RULES`, de 2 jours ouvrés avant la date à 20 jours ouvrés après, la plus ancienne non réévaluée d’abord ; clé d’occurrence = mesure + échéance ; « Réévaluer » ouvre Pilotage sur la perspective de l’indicateur, le journal pour un indicateur disparu ; barrée « Nouvelle décision le … » dès qu’une décision plus récente est notée sur la même mesure, `metDecNext` ; seule règle qui parle sans backlog lu) et la Sprint review a un bloc « Qu’avons-nous appris ?
 Quelle décision ? » (voir Sprint review).
 Forme contrôlée par `metClean` (anciennes formes `metricId` / `verdict` écartées : jamais écrites par l’interface), dans les sauvegardes et la synchronisation ; aucun auteur ni assigné.
-Réglages (onglet Réglages, section Pilotage) : fenêtre (30 à 365 jours), statuts de départ du cycle time, motif des types « Bug ».
+Réglages (Configuration › Pilotage, `#pilot-settings`) : fenêtre (30 à 365 jours), statuts de départ du cycle time, motif des types « Bug ».
 Mesures collectives, jamais par personne ; rien vers Jira ni l’IA.
 
 ### Jours ouvrés

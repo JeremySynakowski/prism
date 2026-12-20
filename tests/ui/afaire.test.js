@@ -48,15 +48,15 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Annonce de l’ajout', (await live()).includes('Tâche ajoutée'));
   await p.press('#td-text', 'Escape');
   ok('Échap : saisie fermée, focus sur « + Ajouter une tâche »', await p.locator('#home-todo-form').count() === 0 && await p.evaluate(() => document.activeElement.dataset.act) === 'td-open');
-  await p.hover('nav.tabs .tab-group[data-group="config"]'); await p.click('nav.tabs button[data-tab="jira"]');
+  await p.click('#cfg-btn'); await p.click('#cfg-nav [data-to="jira-cnx"]');
 
   // 2. Backlog lu : la liste reste en tête, avec les tâches enregistrées
   await p.fill('[data-j="site"]', 'monentreprise.atlassian.net'); await p.locator('[data-j="site"]').blur();
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length > 0, null, { timeout: 15000 });
   const calls0 = (await jiraCalls()).length;
   // Les rappels automatiques (sprint, releases) ont leur suite, rappels.test.js : ici, la liste des tâches saisies seule
