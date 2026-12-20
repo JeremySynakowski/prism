@@ -182,7 +182,7 @@ async function boardSprints(boards, list, lab = '') {
   return keep;
   return out;
 }
-/* ---- Étiquette de l'équipe : une sous-équipe repérée par un label dans un backlog Jira partagé (ex. deux sous-équipes du projet BT) ----
+/* ---- Étiquette de l'équipe : une sous-équipe repérée par un label dans un backlog Jira partagé (plusieurs sous-équipes d'un même projet) ----
    Une seule étiquette, sans espace (Jira n'en accepte pas). Elle limite toutes les lectures de l'équipe : le backlog (requête composée
    ci-dessous, parents lus en plus comme toujours), la vélocité des sprints clos et les sprints du board (sprintVelocities, boardSprints). */
 const jiraLabel = j => String((j && j.label) || '').trim();

@@ -1667,10 +1667,10 @@ PLUSIEURS ÉQUIPES
   séances, liste « À faire » et réglages. Rien n'est partagé entre
   équipes. Le site et la connexion Jira restent les mêmes : indiquez
   seulement le projet de la nouvelle équipe (onglet Jira).
-  Sous-équipes d'un même backlog Jira (par exemple deux équipes du
-  projet BT et une du projet DGEF, chacune repérée par une étiquette) :
-  une équipe Prism par sous-équipe, avec son projet et son « Étiquette
-  de l'équipe » (onglet Jira).
+  Sous-équipes d'un même backlog Jira, chacune repérée par une
+  étiquette (label), qu'elles partagent un projet ou non : une équipe
+  Prism par sous-équipe, avec son projet et son « Étiquette de
+  l'équipe » (onglet Jira).
 - À partir de deux équipes, une liste à gauche du bandeau permet de
   passer de l'une à l'autre (Prism enregistre, puis se recharge sur
   l'équipe choisie). L'équipe affichée est propre à chaque poste.
