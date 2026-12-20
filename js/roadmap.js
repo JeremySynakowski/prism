@@ -339,7 +339,7 @@ const rmHelpBtn = sec => `<button type="button" class="btn small disc-help-btn" 
 function rmHelpSections() {
   const tip = html => `<p class="disc-help-tip">${html}</p>`;
   return [
-    ['views', 'Les deux vues', `<dl class="disc-help-dl"><dt>Chronologie</dt><dd>Une frise : une ligne par Epic / Feature, une barre de sa date de début à sa date de fin, sur une échelle « Mois », « Trimestres » ou « PI » (cadence des PI dans Réglages). Le trait rouge marque « Aujourd’hui » ; le pourcentage à côté du titre, la part des stories terminées.</dd>
+    ['views', 'Les deux vues', `<dl class="disc-help-dl"><dt>Chronologie</dt><dd>Une frise : une ligne par Epic / Feature, une barre de sa date de début à sa date de fin, sur une échelle « Mois », « Trimestres » ou « PI » (cadence des PI dans la Configuration). Le trait rouge marque « Aujourd’hui » ; le pourcentage à côté du titre, la part des stories terminées.</dd>
       <dt>Maintenant / Ensuite / Plus tard</dt><dd>Des colonnes, sans dates : glissez les cartes de « À planifier » vers une colonne, ou d’une colonne à l’autre. Près du haut ou du bas de la fenêtre, la page défile toute seule.</dd></dl>
       <p>Le bouton « Classement » ajoute, à côté de l’une ou l’autre vue, le classement des epics, features ou stories dans l’ordre Jira ou WSJF.</p>
       ${tip('<b>Rien n’est écrit dans Jira</b> depuis la roadmap : dates ajustées, jalons, releases et colonnes restent dans Prism (sauvegardes et synchronisation entre postes comprises).')}`, 'Lire la roadmap'],

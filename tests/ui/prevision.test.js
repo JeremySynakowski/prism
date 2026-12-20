@@ -18,7 +18,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   // Ligne du tableau de prévision : texte affiché des cellules par nom de colonne (data-c), et leurs infobulles (cTip)
   const cellsOf = sel => p.evaluate(sel => {
     const tr = document.querySelector(sel);
@@ -39,8 +39,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
   const sp9 = await p.evaluate(() => S.issues['PAY-129'].sprints);
   ok('Dates des sprints lues avec l’historique (même champ, aucune requête de plus)', sp9.length === 2 && sp9.every(s => /^\d{4}-\d{2}-\d{2}$/.test(s.start) && /^\d{4}-\d{2}-\d{2}$/.test(s.end)), JSON.stringify(sp9));
@@ -155,33 +155,33 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Release renommée : le tableau suit', (await row(mvpId)).name.includes('Lot 1'));
 
   // 3. Réglages : nombre de sprints pris en compte
-  await tab('settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="fc-settings"]');
   ok('Réglages : section « Prévision de release »', (await p.textContent('#view')).includes('Prévision de release') && await p.locator('[data-fc="sprints"]').count() === 1);
   await setFc('sprints', 2);
   await tab('releases');
   let v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('2 derniers sprints : vélocité moyenne 14', v.includes('Vélocité moyenne 14 points par sprint') && v.includes('2 derniers sprints terminés') && !v.includes('Sprint 9'), v);
-  await tab('settings'); await setFc('sprints', 4);
+  await tab('settings'); await p.click('#cfg-nav [data-to="fc-settings"]'); await setFc('sprints', 4);
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('4 derniers sprints : le sprint 8 (3 points) compte', v.includes('Vélocité moyenne 10,3 points par sprint') && v.includes('Sprint 8 : 3'), v);
-  await tab('settings'); await setFc('sprints', 3);
+  await tab('settings'); await p.click('#cfg-nav [data-to="fc-settings"]'); await setFc('sprints', 3);
 
   // 4. Vélocité saisie : au choix du PO
   await setFc('source', 'manual');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('Vélocité saisie choisie mais vide : vélocité inconnue', v.includes('Vélocité inconnue') && (await row('v:R2')).light === 'unknown', v);
-  await tab('settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="fc-settings"]');
   ok('Réglages : un seul champ de vélocité saisie (pas de basse / haute)', await p.locator('[data-fc="vel"]').count() === 1 && await p.locator('[data-fc="low"], [data-fc="high"]').count() === 0
     && !(await p.textContent('#view')).includes('basse') && !(await p.textContent('#view')).includes('haute'));
   await setFc('vel', 6.5);
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
-  ok('Vélocité moyenne saisie dans Réglages : 6,5 points, une seule valeur, source indiquée', v.includes('Vélocité moyenne 6,5 points par sprint') && !v.includes(' à ') && v.includes('saisie dans Réglages') && !v.includes('Sprint 9'), v);
+  ok('Vélocité moyenne saisie dans Réglages : 6,5 points, une seule valeur, source indiquée', v.includes('Vélocité moyenne 6,5 points par sprint') && !v.includes(' à ') && v.includes('saisie dans la Configuration') && !v.includes('Sprint 9'), v);
   ok('R2 avec 6,5 points : date au rythme moyen (6,5), 6 sprints, voyant rouge', r.date === `${await wd(57)} dans 6 sprints` && r.light === 'late', JSON.stringify(r));
-  await tab('settings'); await setFc('weeks', 3); await setFc('source', 'auto');
+  await tab('settings'); await p.click('#cfg-nav [data-to="fc-settings"]'); await setFc('weeks', 3); await setFc('source', 'auto');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   ok('Retour à l’historique : durée des sprints Jira prioritaire sur la durée saisie', v.includes('Vélocité moyenne 12,7 points par sprint') && v.includes('sprints de 10 jours'), v);
@@ -191,7 +191,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R2');
   ok('Sans historique de sprint : vélocité saisie reprise, et dit pourquoi', v.includes('Vélocité moyenne 6,5 points par sprint') && v.includes('historique des sprints') && v.includes('sprints de 15 jours') && r.date === `${await wd(86)} dans 6 sprints`, v + ' ' + JSON.stringify(r));
-  await tab('settings'); await setFc('vel', '');
+  await tab('settings'); await p.click('#cfg-nav [data-to="fc-settings"]'); await setFc('vel', '');
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');
   r = await row('v:R1');
@@ -217,7 +217,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Migration : valeurs abîmées contrôlées', mig[5][0] === 7 && mig[5][3] === 'auto' && mig[5][4] === 3, JSON.stringify(mig[5]));
   // Ancienne sauvegarde (export `outil-po` avec low / high) restaurée : la vélocité moyenne apparaît dans Réglages
   await p.evaluate(() => { const st = JSON.parse(JSON.stringify(S)); st.settings.forecast = { show: false, source: 'manual', sprints: 3, low: 4, high: 10, weeks: 2, targets: {} }; loadState(st); save(); render(); });
-  await tab('settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="fc-settings"]');
   ok('Ancienne sauvegarde : réglages affichent la vélocité moyenne saisie (7)', await p.inputValue('[data-fc="vel"]') === '7' && await p.locator('[data-fc="low"], [data-fc="high"]').count() === 0);
   await tab('releases');
   v = (await p.textContent('#forecast .fc-vel')).replace(/\s+/g, ' ');

@@ -20,7 +20,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const iso = k => p.evaluate(k => addDays(todayS(), k), k);
   const day = k => p.evaluate(k => frDate(addDays(todayS(), k)), k);
   const exp = () => p.getAttribute('[data-act="rel-hist"]', 'aria-expanded');
@@ -35,8 +35,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
 
   // Données de démonstration : trois livrées (Alpha -30, Bravo -12, Charlie -2), Delta ouverte, Echo clôturée mais rouverte

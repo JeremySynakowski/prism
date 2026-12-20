@@ -77,7 +77,7 @@ const log = async () => (await fetch(ORIGIN + '/__test/log')).json();
 
   // 4. Recherche : accents, casse, plusieurs mots
   await open(); await type('reglages');
-  ok('« reglages » trouve l’onglet Réglages (sans accents)', (await opts()).some(t => t.startsWith('Réglages')) && (await groups())[0] === 'Onglets');
+  ok('« reglages » trouve la Configuration (sans accents)', (await opts()).some(t => t.startsWith('Configuration')) && (await groups())[0].startsWith('Onglets'), JSON.stringify(await groups()));
   await type('PLANNING');
   ok('Recherche insensible à la casse : « PLANNING » trouve Sprint planning', (await opts()).some(t => /Sprint planning/.test(t)));
   await type('sprint 12');

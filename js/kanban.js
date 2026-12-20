@@ -175,7 +175,7 @@ function kbReady() {
 function kbReadyHTML() {
   if (!S.order.length) return needJira();
   const r = kbReady(), ok = r.rules.map(x => DOR_OK[x.id] || `sans « ${esc(x.label)} »`), last = ok.pop();
-  const dor = last ? `<b>Ticket prêt</b> (Definition of Ready) : ${ok.length ? `${ok.join(', ')} et ${last}` : last}.` : '<b>Ticket prêt</b> : aucune règle active (Réglages, santé du backlog).';
+  const dor = last ? `<b>Ticket prêt</b> (Definition of Ready) : ${ok.length ? `${ok.join(', ')} et ${last}` : last}.` : '<b>Ticket prêt</b> : aucune règle active (Configuration, santé du backlog).';
   const head = `<ul class="spr-help">
     <li><b>Le haut du backlog</b> : les ${r.n} premiers tickets « à faire » dans l’ordre de Jira, ${r.th.total ? `soit environ deux semaines au débit habituel (${esc(kbRate(r.th.avg))})` : 'faute de débit connu'}. C’est ce que l’équipe tirera ensuite.</li>
     <li>${dor}</li>
@@ -245,11 +245,11 @@ const kbCfdKeyHTML = from => `<ul class="bd-legend">
 const KB_FLOW_HELP_BTN = '<button class="btn small disc-help-btn" data-act="kb-flow-help" title="Le travail en cours, le débit, le flux cumulé, les tickets qui vieillissent, les périodes">Comment ça marche ?</button>';
 const KB_FLOW_HELP = () => [
   ['role', 'Le rôle du PO', `<p>En Kanban, l’équipe tire le travail en haut du backlog dès qu’elle a de la place. Le PO veille à ce que <b>le haut du backlog soit prêt</b> et ordonné, et regarde si le flux est fluide : peu de travail commencé à la fois, des tickets qui ne traînent pas, un débit régulier.</p>`],
-  ['wip', 'Le travail en cours', `<p>Nombre de stories, bugs et tâches dans un statut « en cours ». Avec une <b>limite</b> (Réglages, Équipe Kanban), Prism signale quand elle est dépassée : finir avant de commencer.</p>`],
+  ['wip', 'Le travail en cours', `<p>Nombre de stories, bugs et tâches dans un statut « en cours ». Avec une <b>limite</b> (Configuration, Équipe Kanban), Prism signale quand elle est dépassée : finir avant de commencer.</p>`],
   ['age', 'Les tickets qui vieillissent', `<p>L’âge d’un ticket en cours est compté en jours ouvrés depuis son entrée en cours (historique des statuts lu dans Jira). Il est signalé au-delà du 85e percentile du cycle time des tickets terminés : la plupart des tickets sont finis avant cet âge.</p>`],
   ['debit', 'Le débit', `<p>Tickets terminés chaque semaine (date de clôture Jira), sur les ${KB_THRU_WEEKS} dernières semaines complètes. Il remplace la vélocité : la prévision de release compte les tickets restants divisés par ce débit.</p>`],
   ['cfd', 'Le flux cumulé', `<p>Chaque jour ouvré, les tickets à faire, en cours et terminés, empilés. Une bande « en cours » qui s’élargit : on commence plus qu’on ne finit. Une bande « terminés » qui monte régulièrement : le flux est sain.</p>`],
-  ['periode', 'Les périodes', `<p>Le temps est découpé en périodes de ${KB().weeks} semaine${sx(KB().weeks)} (Réglages, Équipe Kanban). Elles ne portent aucun engagement : ce sont les rendez-vous de la <b>revue de période</b> avec les parties prenantes. Rien n’est écrit dans Jira.</p>`],
+  ['periode', 'Les périodes', `<p>Le temps est découpé en périodes de ${KB().weeks} semaine${sx(KB().weeks)} (Configuration, Équipe Kanban). Elles ne portent aucun engagement : ce sont les rendez-vous de la <b>revue de période</b> avec les parties prenantes. Rien n’est écrit dans Jira.</p>`],
 ];
 const kbFlowHelp = sec => helpModal('kb-flow-help-root', 'Suivi du flux : comment ça marche ?', KB_FLOW_HELP(), sec, [{ label: 'Fermer' }]);
 function kbAgeHTML(w, max = 12) {

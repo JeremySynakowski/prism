@@ -23,7 +23,7 @@ const ndjson = (key, title) => [
   });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   const st = () => p.evaluate(() => S);
-  await p.goto(URL0); await p.waitForSelector('nav.tabs button.on');
+  await p.goto(URL0); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   const fiche = (id, title, extra) => p.evaluate(([id, title, extra]) => { S.discovery.push(Object.assign({ id, title, status: 'valid', jiraKey: '', analysisKey: '', hypotheses: [], decisions: [], created: Date.now(), updated: Date.now(),
     problem: 'Le client abandonne son panier.', persona: 'Client', outcome: 'Moins d’abandons.', success: 'Taux < 20 %' }, extra)); save(); }, [id, title, extra || {}]);
   const cut = async id => { await p.evaluate(id => { DISC.sel = id; go('discovery'); }, id); await p.waitForSelector('[data-act="disc-cut"]'); await p.click('[data-act="disc-cut"]'); await p.waitForSelector('[data-iv="input"]'); };
@@ -87,7 +87,7 @@ const ndjson = (key, title) => [
   await p.screenshot({ path: SHOT + '/02-rattrapage.png', fullPage: true });
 
   // 5. Forme contrôlée et rechargement
-  await p.evaluate(() => flushSave()); await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.evaluate(() => flushSave()); await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   ok('Rechargement : identifiant conservé sur les découpages terminés', (await st()).invClosed.filter(c => c.ficheId).length >= 3);
   ok('Forme contrôlée : ficheId non texte ignoré', await p.evaluate(() => { const r = ivcClean([{ id: 'a', featureKey: 'X-1', ficheId: 5 }, { id: 'b', featureKey: 'X-2', ficheId: 'f1' }]); return r[0].ficheId === '' && r[1].ficheId === 'f1'; }));
   ok('Aucune écriture vers Jira', (await readLog()).filter(l => l.p.startsWith('/jira/')).every(l => l.m === 'GET'));

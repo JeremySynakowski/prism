@@ -67,7 +67,7 @@ function teamAddModal() {
   const m = modal('Ajouter une équipe', `<p class="sub">La nouvelle équipe a son propre espace : périmètre Jira, backlog, roadmap, releases, Discovery, séances, liste « À faire » et réglages. Rien n’est partagé avec les autres équipes.</p>
     <label class="f" for="team-new-name">Nom de la nouvelle équipe</label><input type="text" class="f-input" id="team-new-name" maxlength="${TEAM_NAME_MAX}">
     ${first ? `<label class="f" for="team-cur-name" style="margin-top:10px">Nom de l’équipe actuelle</label><input type="text" class="f-input" id="team-cur-name" maxlength="${TEAM_NAME_MAX}" value="${esc(J().project || '')}" placeholder="Mon équipe">` : ''}
-    <p class="muted">Prism ouvre la nouvelle équipe : indiquez ensuite son projet Jira (onglet Jira). Le site et la connexion Jira restent les mêmes.</p>`, [
+    <p class="muted">Prism ouvre la nouvelle équipe : indiquez ensuite son projet Jira (Configuration). Le site et la connexion Jira restent les mêmes.</p>`, [
     { label: 'Annuler' },
     { label: 'Ajouter et ouvrir', cls: 'primary', act: async () => {
       const name = teamNameIn($('#team-new-name', m).value), curName = first ? teamNameIn($('#team-cur-name', m).value) || 'Mon équipe' : null;
@@ -109,7 +109,7 @@ function teamRenameModal(id) {
    Avant d'effacer une équipe de ce poste (suppression ici, ou propagée depuis un autre poste par la synchronisation), sa copie
    complète sur ce poste est mise de côté 30 jours : clé IndexedDB « trash@<id> » du magasin « state »,
    { id, name, deletedAt (ms), by (nom du poste qui a supprimé), main, jira, files: { id du document: Blob } }.
-   Restaurable depuis Réglages > Équipes ou depuis le message affiché après la suppression ; exportable comme une sauvegarde.
+   Restaurable depuis Configuration › Équipes ou depuis le message affiché après la suppression ; exportable comme une sauvegarde.
    Jamais synchronisée, ni envoyée à Jira ou à l'IA. Purgée après TRASH_DAYS jours calendaires (au démarrage). */
 const TRASH_DAYS = 30, TRASH_MSG = 'opo-team-trash-msg';
 const trashKey = id => 'trash@' + id;
@@ -196,7 +196,7 @@ function teamDeleteModal(id) {
   const t = teamById(id); if (!t) return;
   if (id === TEAM) return toast('Ouvrez une autre équipe avant de supprimer celle-ci', 'err');
   modal('Supprimer une équipe', `<p>Supprimer l’équipe <b>${esc(teamName(t))}</b> et toutes ses données (notes, roadmap, releases, fiches Discovery, entretiens, séances, liste « À faire », documents, réglages) ?</p>
-    <p>Jira n’est pas concerné. ${pcOn() ? 'La suppression s’applique aussi à vos autres postes : les documents importés sur ces postes y seront effacés. Chaque poste en garde une copie ' : 'Ce poste en garde une copie '}${TRASH_DAYS} jours, restaurable depuis Réglages > Équipes ; exportez sa sauvegarde pour la garder plus longtemps.</p>`, [
+    <p>Jira n’est pas concerné. ${pcOn() ? 'La suppression s’applique aussi à vos autres postes : les documents importés sur ces postes y seront effacés. Chaque poste en garde une copie ' : 'Ce poste en garde une copie '}${TRASH_DAYS} jours, restaurable depuis Configuration › Équipes ; exportez sa sauvegarde pour la garder plus longtemps.</p>`, [
     { label: 'Annuler' },
     { label: 'Exporter sa sauvegarde', act: async () => { await exportBackup(id); return false; } },
     { label: 'Supprimer l’équipe', cls: 'danger', act: async () => {
@@ -204,7 +204,7 @@ function teamDeleteModal(id) {
       await teamPurge(id, { by, at });
       t.deleted = t.at = at; t.by = by;
       await teamsSave(); pcSoon(); teamPaint(); render();
-      toast(`Équipe « ${teamName(t)} » supprimée (restaurable ${TRASH_DAYS} jours depuis Réglages)`, 'ok');
+      toast(`Équipe « ${teamName(t)} » supprimée (restaurable ${TRASH_DAYS} jours depuis la Configuration)`, 'ok');
     } },
   ]);
 }

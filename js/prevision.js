@@ -527,18 +527,18 @@ function relRows(v, today) {
 function fcVelHTML(v) {
   if (isKanban()) return v.src ? `<div><b>Débit moyen ${esc(kbRate(v.avg))}</b></div><div class="muted">Tickets terminés (stories, bugs, tâches) chaque semaine sur les ${v.used.length} dernières semaines complètes, d’après leur date de clôture dans Jira : de ${v.th.min} à ${v.th.max}. Chaque ticket ouvert compte pour un.</div>`
     : '<div><b>Débit inconnu</b> : aucun ticket terminé ces dernières semaines, les dates ne peuvent pas être calculées.</div>';
-  const days = `sprints de ${v.days.n} jours (${v.days.jira ? 'dates des sprints Jira' : 'durée saisie dans Réglages'})`;
-  const set = '<button class="link" data-act="fc-settings">Réglages</button>';
+  const days = `sprints de ${v.days.n} jours (${v.days.jira ? 'dates des sprints Jira' : 'durée saisie dans la Configuration'})`;
+  const set = '<button class="link" data-act="fc-settings">Configuration</button>';
   const pace = () => `<b>Vélocité moyenne ${fcPts(v.avg)} points par sprint</b>`;
   if (v.src === 'history') {
     const n = v.used.length;
     return `<div>${pace()}</div>
       <div class="muted">Points des tickets terminés ${v.used.every(x => x.jira) ? 'lus dans les sprints Jira, comme le rapport de vélocité, ' : ''}sur ${n > 1 ? `les ${n} derniers sprints terminés` : 'le dernier sprint terminé'} : ${v.used.map(x => `${esc(x.name)} : ${fcPts(x.pts)}`).join(' · ')} · ${days} · ${set}</div>`;
   }
-  if (v.src === 'manual') return `<div>${pace()}, saisie dans Réglages</div>
+  if (v.src === 'manual') return `<div>${pace()}, saisie dans la Configuration</div>
     <div class="muted">${v.fallback ? 'Faute d’historique des sprints exploitable (champ Sprint associé, tickets terminés et estimés lus dans Jira). ' : ''}${days} · ${set}</div>`;
   return `<div><b>Vélocité inconnue</b> : les dates ne peuvent pas être calculées, les points restent affichés.</div>
-    <div class="muted">${FC().source === 'manual' ? 'Saisissez-la' : 'Pas d’historique des sprints exploitable (associez le champ « Sprint » dans l’onglet Jira et lisez les tickets terminés), ou saisissez-la'} dans ${set}.</div>`;
+    <div class="muted">${FC().source === 'manual' ? 'Saisissez-la' : 'Pas d’historique des sprints exploitable (associez le champ « Sprint » dans la Configuration et lisez les tickets terminés), ou saisissez-la'} dans ${set}.</div>`;
 }
 // D'où viennent les tickets ouverts d'une version : regroupés par feature (parent de niveau Feature ou au-dessus)
 function fcFromHTML(r) {
@@ -567,7 +567,7 @@ function relAddHTML(s) {
 function forecastHTML() {
   const head = '';   // titre porté par l'en-tête de l'onglet Releases (viewReleases)
   const kb = isKanban();
-  if (!J().fields.sp && !kb) return `<section class="panel" id="forecast">${head}<div class="hint">Associez le champ « Story points » (onglet Jira, « Champs Jira utilisés ») puis relisez le backlog : la prévision repose sur les estimations.</div></section>`;
+  if (!J().fields.sp && !kb) return `<section class="panel" id="forecast">${head}<div class="hint">Associez le champ « Story points » (Configuration › Champs Jira utilisés) puis relisez le backlog : la prévision repose sur les estimations.</div></section>`;
   const v = fcVelocity(), today = todayS(), rels = relRows(v, today), all = fcVersions().map(sc => fcRow(sc, v, today));
   const vers = all.filter(r => r.open), doneV = all.filter(r => !r.open && r.n).length;
   const dd = s => s ? frDate(s) : '';
@@ -600,7 +600,7 @@ function forecastHTML() {
     return cell('prog', `<button type="button" class="link fc-burnbtn" data-act="rel-burn" data-id="${esc(r.sc.rel.id)}" aria-expanded="${relBurnOpen.has(r.sc.rel.id)}" title="${hist ? 'Afficher ou masquer les Epics / Features de la release' : 'Afficher ou masquer le burnup de la release'}"><span class="fc-bar fc-relbar" role="img" aria-label="${esc(lbl)}" title="${esc(lbl + (r.delivered ? '' : ' (moyenne de leur avancement, une terminée compte pour 100 %)') + (hist ? ' : cliquez pour ses Epics / Features' : ' : cliquez pour le burnup'))}" data-pct="${pc}"><i style="width:${pc}%"></i></span></button>`);
   };
   // Pas de date probable : un tiret, et pourquoi en infobulle
-  const NODATE = { done: 'Tout est terminé', unknown: kb ? 'Débit inconnu : aucun ticket terminé ces dernières semaines' : 'Vélocité inconnue : voir « Réglages » au-dessus du tableau', noest: 'Aucun point restant estimé',
+  const NODATE = { done: 'Tout est terminé', unknown: kb ? 'Débit inconnu : aucun ticket terminé ces dernières semaines' : 'Vélocité inconnue : voir « Configuration » au-dessus du tableau', noest: 'Aucun point restant estimé',
     empty: 'Aucune Epic / Feature rattachée', ready: 'Toutes ses Epics / Features sont terminées' };
   const REL_DATE = 'Fin de tout son travail réuni : celui de toutes ses Epics / Features, après le travail restant des releases qui la précèdent. Chaque Epic / Feature est comptée seule, depuis le début de la release : elle peut être en avance alors que la release est en retard.';
   const fin = (r, tip = '') => {
@@ -773,7 +773,7 @@ function relHelpSections() {
       <p>Clôturée, elle affiche « Livrée le … » et « Terminée » ; seule une Epic / Feature terminée peut encore y être rattachée, après confirmation. Un ticket rouvert dans Jira après la livraison est signalé (« ${ico('warn')} Rouverte après livraison »), sans rouvrir la release. Effacer la date de livraison (« Gérer les releases ») ou « Rouvrir… » sur sa ligne la rouvre.</p>
       <p>Les releases livrées passent dans la section « Livrées (n) », repliée par défaut : un clic sur son titre la déplie (le choix est mémorisé sur ce poste). Chaque livrée tient sur une ligne : date de livraison, écart avec la date prévue en jours ouvrés (d’après la date saisie) et nombre d’Epics / Features ; ses Epics / Features ne s’affichent que lorsqu’on la déplie (une livrée n’a plus de burnup). Une release clôturée dont une Epic / Feature a été rouverte reste dans la liste principale, pour que le signal ne passe pas inaperçu.</p>
       <p>Une Epic / Feature terminée garde sa release : sa ligne est sur fond vert et son rattachement est figé.</p>`, 'Livrer'],
-    ['calc', isKanban() ? 'Débit et calcul' : 'Vélocité et calcul', `<p>${isKanban() ? 'Le débit est le nombre de tickets terminés par semaine, lu dans Jira sur les dernières semaines ; chaque ticket ouvert compte pour un.' : 'La vélocité vient de l’historique des sprints lu dans Jira, ou de celle saisie dans Réglages (« Prévision de release ») ; sa source est indiquée au-dessus du tableau.'} Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent.</p>
+    ['calc', isKanban() ? 'Débit et calcul' : 'Vélocité et calcul', `<p>${isKanban() ? 'Le débit est le nombre de tickets terminés par semaine, lu dans Jira sur les dernières semaines ; chaque ticket ouvert compte pour un.' : 'La vélocité vient de l’historique des sprints lu dans Jira, ou de celle saisie dans la Configuration (« Prévision de release ») ; sa source est indiquée au-dessus du tableau.'} Les releases s’enchaînent dans l’ordre : chacune attend le travail restant de celles qui la précèdent.</p>
       <p>Le détail est dans le tableau lui-même (« Comment c’est calculé ? »). Le même calcul place les barres estimées de la frise.</p>
       ${tip('<b>Rien n’est écrit dans Jira</b> depuis cet onglet : releases, rattachements, dates prévues et dates de livraison restent dans Prism.')}`, 'Livrer'],
   ];

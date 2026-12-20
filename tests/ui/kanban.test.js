@@ -19,7 +19,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   const confirm = () => p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const txt = async sel => (await p.textContent(sel)).replace(/\s+/g, ' ');
   const sync = async () => { await p.evaluate(() => jiraSync()); await p.waitForFunction(() => !jiraBusy, null, { timeout: 15000 }); };
 
@@ -29,8 +29,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
   await p.waitForFunction(() => Object.values(S.issues).some(i => Array.isArray(i.hist) && i.hist.length), null, { timeout: 15000 });
   const board = (await readLog()).filter(l => l.p.startsWith('/jira/rest/agile/1.0/board'));
@@ -74,9 +74,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.screenshot({ path: SHOT + '/01-suivi-flux.png', fullPage: true });
 
   // 4. Réglages : périodes et limite de travail en cours
-  await tab('settings'); await p.waitForSelector('#kb-settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="kb-settings"]');
   ok('Réglages Kanban à la place des sprints', await p.locator('#kb-settings').count() === 1 && await p.locator('#kb-weeks').count() === 1);
-  await p.fill('#kb-wip', '1'); await p.locator('#kb-wip').dispatchEvent('change');
+  await p.click('#cfg-nav [data-to="kb-settings"]'); await p.fill('#kb-wip', '1'); await p.locator('#kb-wip').dispatchEvent('change');
   ok('Limite enregistrée', await p.evaluate(() => S.settings.kanban.wip === 1));
   await p.fill('#kb-start', '2026-01-06'); await p.locator('#kb-start').dispatchEvent('change');
   ok('Premier jour qui n’est pas un lundi refusé', await p.evaluate(() => S.settings.kanban.start === ''));
@@ -103,9 +103,9 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => { const r = rvEnsure(kbPeriods()[1].name); r.note = 'Ancienne revue de la période précédente'; save(); });
   const mig = await p.evaluate(() => scrumClean({ reviews: [{ sprint: 'Période du 3 nov. au 14 nov. 2025' }, { sprint: 'Période du 29 déc. au 9 janv. 2026' }, { sprint: 'Sprint 12' }] }).reviews.map(r => [r.sprint, r.from, r.to].join()));
   ok('Migration : dates déduites du nom d’une ancienne revue de période, rien pour une sprint review', mig.join(' ; ') === 'Période du 3 nov. au 14 nov. 2025,2025-11-03,2025-11-14 ; Période du 29 déc. au 9 janv. 2026,2025-12-29,2026-01-09 ; Sprint 12,,', mig.join(' ; '));
-  await tab('settings'); await p.waitForSelector('#kb-settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="kb-settings"]');
   ok('Réglages : le texte annonce le rattachement des revues', /rattachée à la nouvelle période/.test(await txt('#kb-settings')) && !/sprint/i.test(await txt('#kb-settings')));
-  await p.fill('#kb-start', '2026-11-09'); await p.locator('#kb-start').dispatchEvent('change'); await p.waitForTimeout(200);
+  await p.click('#cfg-nav [data-to="kb-settings"]'); await p.fill('#kb-start', '2026-11-09'); await p.locator('#kb-start').dispatchEvent('change'); await p.waitForTimeout(200);
   ok('Premier jour dans le futur refusé, avec une explication', await p.evaluate(() => S.settings.kanban.start === '') && /pas dans le futur/.test(await txt('#toast')));
   ok('Premier jour futur écarté au chargement', await p.evaluate(() => kbClean({ weeks: 2, start: '2026-11-09' }).start === '' && kbClean({ weeks: 2, start: '2026-10-19' }).start === '2026-10-19'));
   ok('Chargement : premier jour futur écarté, ses revues suivent les nouvelles périodes', await p.evaluate(() => {
@@ -129,8 +129,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   const old = await txt('#kb-rv-old');
   ok('« Revues d’anciennes périodes » : replié, dates réelles, lecture seule', await p.evaluate(() => !$('#kb-rv-old').open) && old.includes('Du 19/10/2026 au 30/10/2026') && old.includes('Ancienne revue de la période précédente')
     && await p.locator('#kb-rv-old input, #kb-rv-old textarea, #kb-rv-old button').count() === 0 && !/sprint/i.test(old), old.slice(0, 300));
-  await tab('settings'); await p.waitForSelector('#kb-settings');
-  await p.selectOption('#kb-weeks', '2'); await p.waitForSelector('.modal-back');
+  await tab('settings'); await p.click('#cfg-nav [data-to="kb-settings"]');
+  await p.click('#cfg-nav [data-to="kb-settings"]'); await p.selectOption('#kb-weeks', '2'); await p.waitForSelector('.modal-back');
   ok('Retour à 2 semaines : les deux revues retrouvent leur période', (await txt('.modal-back')).includes('2 revues seront rattachées'), await txt('.modal-back'));
   await confirm(); await p.waitForTimeout(300);
   ok('Retour à 2 semaines : chaque revue à sa période, plus d’anciennes périodes', await rvNames() === before && await p.evaluate(() => !kbOldReviews().length), await rvNames());
@@ -216,7 +216,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     found.push(...await scan('tiroir ' + k)); await p.evaluate(() => closeDrawer());
   }
   // Confirmation de l'effacement des données (fermée sans confirmer)
-  await tab('settings'); await p.click('[data-act="wipe"]'); await p.waitForSelector('.modal-back');
+  await tab('settings'); await p.click('#cfg-nav [data-to="set-donnees"]'); await p.click('[data-act="wipe"]'); await p.waitForSelector('.modal-back');
   found.push(...await scan('confirmation de l’effacement'));
   await p.locator('.modal-back button', { hasText: 'Annuler' }).last().click();
   // Synchronisation entre postes : différences entre deux états (préparations et revues comprises)

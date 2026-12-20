@@ -20,7 +20,7 @@ const log = readLog;
   // Fond attendu en thème sombre : celui du jeton --panel (css/prism.css), qui ne doit pas être le blanc du thème clair
   const panelBg = () => p.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--panel)'; document.body.appendChild(d);
     const c = getComputedStyle(d).backgroundColor; d.remove(); return c === 'rgb(255, 255, 255)' ? 'thème clair appliqué' : c; });
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const fiche = async () => (await st()).discovery[0];
   const closeCut = () => p.evaluate(() => { const k = discCur().analysisKey; if (!ivcOpenFor(k)) S.invClosed.unshift({ id: uid(), featureKey: k, title: '', at: new Date().toISOString(), reopenedAt: '', stories: [], rejectedByQuality: [], requirements: [], coverage: [] }); save(); render(); });
@@ -47,7 +47,7 @@ const log = readLog;
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
 
   // 1. Onglet et fiche vide
@@ -94,7 +94,7 @@ const log = readLog;
   ok('En test : toujours à l’étape ① Cadrer', (await pathOn()).includes('Tester'));
   await p.fill('[data-disc="persona"]', 'Client particulier, achat ponctuel en ligne');
   await p.waitForTimeout(600);   // enregistrement différé pendant la frappe (saveSoon)
-  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   await tab('discovery');
   s = await st();
   ok('Fiche conservée après rechargement (frappe enregistrée)', s.discovery.length === 1 && s.discovery[0].persona === 'Client particulier, achat ponctuel en ligne' && (await p.inputValue('[data-disc="problem"]')).includes('300 €'), JSON.stringify(s.discovery).slice(0, 300));

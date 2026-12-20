@@ -118,8 +118,8 @@ const readLog = async () => (await fetch(ORIGIN + '/__test/log')).json();
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
-  await p.fill('[data-j="project"]', 'PAY');
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY');
   await sync();
   const a = await p.evaluate(() => ({ h102: S.issues['PAY-102'].hist, h100: S.issues['PAY-100'].hist, h101: S.issues['PAY-101'].hist, newH: S.issues['PAY-200'].hist, epic: S.issues['PAY-1'].hist,
     sub: S.issues['PAY-300'].hist, c102: cycleDays(S.issues['PAY-102']), st: S.issues['PAY-102'].histStatus, json: JSON.stringify(S) }));

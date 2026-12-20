@@ -489,7 +489,7 @@ function tabBlocked() {
 }
 /* Actions permises en lecture seule : consulter, naviguer, exporter, présenter, aide ; toute autre action est refusée
    (garde unique dans la délégation des clics, app.js). Un oubli ici ne perd rien : rien n'est enregistré en lecture seule. */
-const TAB_RO_OK = new Set(['tab-take', 'set-go', 'open', 'close-drawer', 'goto', 'changes', 'health', 'palette', 'sprint', 'pl-open', 'pl-more', 'prep-more', 'rv-open',
+const TAB_RO_OK = new Set(['tab-take', 'cfg-go', 'open', 'close-drawer', 'goto', 'changes', 'health', 'palette', 'sprint', 'pl-open', 'pl-more', 'prep-more', 'rv-open',
   'home-met', 'filters-clear', 'wsjf-showdone', 'wsjf-sort', 'wsjf-family', 'wsjf-csv', 'rm-export', 'rm-print', 'sm-export', 'sm-print', 'sm-fold', 'sm-levels',
   'doc-preview', 'doc-download', 'iv-goto', 'iv-step', 'iv-filter', 'iv-copyall', 'iv-csv', 'ivc-view', 'ivc-copy', 'disc-sel', 'disc-tab', 'disc-seg', 'disc-filter', 'disc-go', 'disc-guide',
   'disc-help-sec', 'disc-copy', 'disc-export', 'exp-open', 'exp-f-clear', 'itw-sel', 'itw-open', 'opp-plan-sel', 'opp-view', 'opp-show', 'opp-fold', 'ref-sel', 'ref-copy', 'ref-show', 'ref-show-off', 'ref-prev', 'ref-next',
@@ -505,7 +505,7 @@ async function storeInit() {
   if (!n || typeof n.persisted !== 'function') return;
   try { STORE.persisted = await n.persisted() || (typeof n.persist === 'function' ? await n.persist() : false); } catch { STORE.persisted = null; }
   try { if (typeof n.estimate === 'function') STORE.usage = (await n.estimate()).usage; } catch {}
-  if (typeof tab !== 'undefined' && tab === 'settings') render();
+  if (typeof tab !== 'undefined' && tab === 'config') render();
 }
 /* Date (AAAA-MM-JJ) de la dernière sauvegarde exportée, propre au poste et à l'équipe (une sauvegarde est un fichier de ce
    poste) : localStorage « opo-backup-at », « opo-backup-at@<id> ». « opo-backup-since » : premier jour où des données ont
@@ -534,7 +534,7 @@ async function exportBackup(id = TEAM) {
   await backupDownload(st, blobs, teamsLive().length > 1 ? teamName(teamById(id)) : '');
   try { localStorage.setItem(teamKey(BACKUP_AT, id), todayS()); } catch {}
   toast('Sauvegarde téléchargée', 'ok');
-  if (id === TEAM && (tab === 'settings' || tab === 'home')) render();   // date affichée dans Réglages, rappel « À faire »
+  if (id === TEAM && (tab === 'config' || tab === 'home')) render();   // date affichée dans la Configuration, rappel « À faire »
 }
 // Fichier de sauvegarde : état, contenu des documents (Blob par identifiant), nom de l'équipe ('' : une seule équipe, pas de nom)
 async function backupDownload(st, blobs, team) {

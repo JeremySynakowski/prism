@@ -9,7 +9,7 @@ const L = k => (S.local[k] = S.local[k] || {});
 const LV = k => S.local[k] || {};
 const ordered = () => S.order.map(iss).filter(Boolean);
 /* Familles WSJF : « big » (Epics / Features, niveau Feature ou au-dessus, taille en jours « jd ») et
-   « work » (Stories / Tâches, taille Fibonacci « js »). Un type peut changer de famille (onglet Jira). */
+   « work » (Stories / Tâches, taille Fibonacci « js »). Un type peut changer de famille (Configuration). */
 function famOfType(type, level) { const f = (S.settings.wsjf.famTypes || {})[type]; return f === 'big' || f === 'work' ? f : level >= 1 ? 'big' : 'work'; }
 const famOf = i => famOfType(i.type, i.level);
 const sizeKey = i => famOf(i) === 'big' ? 'jd' : 'js';

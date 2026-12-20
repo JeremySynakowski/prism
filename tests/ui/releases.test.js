@@ -24,7 +24,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const cells = sel => p.evaluate(sel => {
     const tr = document.querySelector(sel);
     if (!tr) return null;
@@ -50,8 +50,8 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await p.click('[data-act="jira-fields"]'); await p.waitForFunction(() => S.settings.jira.allFields.length > 0);
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
   const [mvp, r2, r3] = await p.evaluate(() => S.slices.map(s => s.id));
 
@@ -271,7 +271,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
     st.local['PAY-12'] = Object.assign({}, st.local['PAY-12'], { relTarget: d3 });   // ancienne date prévue saisie dans Prism
     await DB.put('state', 'main', st);
   }, [await iso(20), await iso(25), await iso(60), await iso(10)]);
-  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   let s = await st();
   ok('Reprise : la date du jalon de même nom devient celle de la release', s.slices[0].date === await iso(20) && s.slices[2].date === await iso(60) && s.slices[1].date === '', JSON.stringify(s.slices));
   ok('Reprise : jalon absorbé, les autres jalons restent', s.milestones.map(m => m.label).join() === 'Démo client,R1', JSON.stringify(s.milestones));
@@ -280,7 +280,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Reprise : ancienne date prévue saisie sur une Feature abandonnée (l’échéance Jira compte)', !('relTarget' in (s.local['PAY-12'] || {})), JSON.stringify(s.local['PAY-12']));
   await tab('roadmap');
   ok('Reprise : un seul jalon MVP sur la frise', await p.locator('.tl-canvas .ms', { hasText: 'MVP' }).count() === 1);
-  await p.reload(); await p.waitForSelector('nav.tabs button.on');
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on');
   ok('Reprise sans effet au rechargement suivant', JSON.stringify((await st()).slices) === JSON.stringify(s.slices) && (await st()).milestones.length === 2);
 
   // 6. Jira Scrum : Epic → Story (pas de Feature) ; une Epic rattachée apporte ses stories

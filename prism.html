@@ -52,25 +52,19 @@
     </div>
     <button data-tab="pilot">Pilotage</button>
     <button data-tab="docs">Documents</button>
-    <div class="tab-group" data-group="config">
-      <button class="tab-group-btn" aria-haspopup="true" aria-expanded="false">Configuration<span class="cur"></span></button>
-      <div class="tab-menu" role="menu">
-        <button data-tab="jira" data-short="Jira" role="menuitem">Jira</button>
-        <button data-tab="settings" data-short="Réglages" role="menuitem">Réglages</button>
-      </div>
-    </div>
   </nav>
   <div class="spacer"></div>
   <button class="health-pill" id="health-badge" data-act="health" hidden></button>
   <button class="pc-pill" id="pc-status" data-act="pc-status" hidden></button>
   <button class="hdr-ico" id="search-btn" data-act="palette" type="button" title="Rechercher dans Prism (Ctrl + K)" aria-label="Rechercher dans Prism" aria-keyshortcuts="Control+K"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg></button>
+  <button class="hdr-ico" id="cfg-btn" data-act="goto" data-tab="config" type="button" title="Configuration : Jira, réglages de l’équipe et de ce poste" aria-label="Configuration"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M12.68 6.55 14.27 6.73 14.27 9.27 12.68 9.45 12.33 10.29 13.33 11.54 11.54 13.33 10.29 12.33 9.45 12.68 9.27 14.27 6.73 14.27 6.55 12.68 5.71 12.33 4.46 13.33 2.67 11.54 3.67 10.29 3.32 9.45 1.73 9.27 1.73 6.73 3.32 6.55 3.67 5.71 2.67 4.46 4.46 2.67 5.71 3.67 6.55 3.32 6.73 1.73 9.27 1.73 9.45 3.32 10.29 3.67 11.54 2.67 13.33 4.46 12.33 5.71Z"/><circle cx="8" cy="8" r="2.1"/></svg></button>
     <button class="hdr-ico" id="sync-btn" data-act="jira-sync" type="button" title="Synchroniser : relire les tickets dans Jira" aria-label="Synchroniser"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2v3.5H10"/></svg></button>
   <div class="hdr-status">
     <button class="hdr-st-btn" id="sync-info" data-act="status-pop" aria-expanded="false" aria-controls="status-pop"><i class="hdr-dot" aria-hidden="true"></i><span id="sync-short"></span><span class="hdr-new" id="sync-new" hidden></span></button>
     <div class="hdr-pop" id="status-pop" role="region" aria-label="État de Prism : Jira, dernière lecture, synchronisation entre postes, sauvegarde" hidden>
       <div class="hdr-pop-sec"><h4>Jira</h4><p id="st-jira"></p></div>
       <div class="hdr-pop-sec"><h4>Dernière lecture</h4><p class="sync-status" id="sync-status"></p><p class="hdr-pop-note" id="sync-next" hidden></p></div>
-      <div class="hdr-pop-sec"><h4>Synchronisation entre postes</h4><p id="st-pc"></p><button class="btn small" data-act="pc-status" id="st-pc-btn">Réglages</button></div>
+      <div class="hdr-pop-sec"><h4>Synchronisation entre postes</h4><p id="st-pc"></p><button class="btn small" data-act="pc-status" id="st-pc-btn">Configuration</button></div>
       <div class="hdr-pop-sec"><h4>Sauvegarde</h4><p class="hdr-pop-note">Prism enregistre tout automatiquement. Une sauvegarde sert à garder une copie ou à reprendre vos données sur un autre poste.</p>
         <button class="btn small" data-act="backup" aria-label="Exporter une sauvegarde" title="Exporter une sauvegarde : un fichier JSON de toutes vos données, à garder ou à restaurer sur un autre poste. Inutile pour enregistrer votre travail : Prism enregistre tout automatiquement."><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2v8.5M4.5 7 8 10.5 11.5 7"/><path d="M2.5 13.5h11"/></svg> Exporter une sauvegarde</button></div>
     </div>

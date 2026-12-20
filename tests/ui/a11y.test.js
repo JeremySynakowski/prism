@@ -10,7 +10,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); await p.mouse.move(5, 700); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); await p.mouse.move(5, 700); };
   const active = () => p.evaluate(() => { const a = document.activeElement; return { tag: a.tagName, id: a.id, text: (a.textContent || '').trim().slice(0, 40), mark: a.dataset ? a.dataset.mark || '' : '' }; });
   const backs = () => p.locator('#modal-root .modal-back').count();
 
@@ -49,7 +49,7 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   ok('Clic sur le fond : la fenêtre se ferme', await backs() === 0 && await p.evaluate(() => window.__conf) === false);
 
   // Fenêtre à formulaire : le focus va au premier champ (ajout d'une équipe, Réglages)
-  await tab('settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="team-panel"]');
   const add = p.locator('#view [data-act="team-add"]');
   await add.focus(); await add.press('Enter');
   await p.waitForSelector('#modal-root .modal');
@@ -99,12 +99,14 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.fill('[data-j="project"]', 'PAY');
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY');
   await synced(() => p.locator('.panel [data-act="jira-sync"]').click());
-  await synced(() => p.locator('#view [data-act="jira-fields"]').click());
+  await p.click('#cfg-nav [data-to="jira-fields"]'); await synced(() => p.locator('#view [data-act="jira-fields"]').click());
   const tabs = await p.$$eval('nav.tabs button[data-tab]', l => l.map(x => x.dataset.tab));
   const missing = [];
   for (const t of tabs) { await tab(t); await p.waitForTimeout(100); (await unnamed()).forEach(x => missing.push(`${t}: ${x}`)); }
+  await tab('jira');   // Configuration : une section affichée à la fois, chacune contrôlée
+  for (const id of await p.$$eval('#cfg-nav a[data-to]', l => l.map(a => a.dataset.to))) { await p.click(`#cfg-nav [data-to="${id}"]`); (await unnamed()).forEach(x => missing.push(`config ${id}: ${x}`)); }
   ok('Tous les onglets : aucun champ visible sans nom accessible', !missing.length, missing.join(' | '));
   // Tiroir du détail d'un ticket (dates de roadmap, objectif, release) : un ticket de chaque niveau
   const keys = await p.evaluate(() => { const l = S.order.map(k => S.issues[k]).filter(Boolean); return [...new Set(l.map(i => i.level))].map(v => l.find(i => i.level === v).key); });
@@ -113,31 +115,31 @@ const R = []; const ok = (n, c, x = '') => R.push(`${c ? 'PASS' : 'FAIL'}  ${n}$
   await p.evaluate(() => closeDrawer());
   ok(`Tiroir (${keys.length} niveaux de ticket) : aucun champ sans nom accessible`, keys.length > 1 && !inDrawer.length, inDrawer.join(' | '));
   // Un libellé visible relié : le nom est le libellé, et un clic sur le libellé place le focus dans le champ
-  await tab('jira');
+  await tab('jira'); await p.click('#cfg-nav [data-to="jira-fields"]');
   const sp = p.locator('#view label.f', { hasText: /^Story points$/ });
   ok('Jira : « Story points » nomme sa liste', await p.getByRole('combobox', { name: 'Story points', exact: true }).count() === 1);
   await sp.click();
   ok('Jira : un clic sur le libellé place le focus dans la liste', await p.evaluate(() => document.activeElement.tagName === 'SELECT' && document.activeElement.labels[0].textContent === 'Story points'));
-  await tab('settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="fc-settings"]');
   ok('Réglages : « Vélocité utilisée » nomme sa liste', await p.getByRole('combobox', { name: 'Vélocité utilisée' }).count() === 1);
-  /* -------------------- Réglages : sommaire et accès direct aux sections (#207) -------------------- */
-  const toc = () => p.$$eval('#set-toc a', l => l.map(a => a.dataset.to));
-  const tocIds = await toc();
+  /* -------------------- Configuration : menu latéral, une section affichée à la fois (#250, d'après le sommaire #207) -------------------- */
+  const nav = () => p.$$eval('#cfg-nav a', l => l.map(a => a.dataset.to));
+  const navIds = await nav();
   const secIds = await p.$$eval('#view section.set-sec', l => l.map(x => x.id));
-  ok('Réglages : un lien du sommaire par section, chacune avec son ancre', tocIds.length === secIds.length && tocIds.length >= 7 && secIds.every(id => tocIds.includes(id)), tocIds.join(','));
-  ok('Réglages : « Équipes », « Synchronisation » et « Données » en tête du sommaire', tocIds.slice(0, 3).join(',') === 'team-panel,pc-panel,set-donnees', tocIds.slice(0, 3).join(','));
-  ok('Réglages : sommaire nommé « Sommaire des réglages »', await p.getByRole('navigation', { name: 'Sommaire des réglages' }).count() === 1);
-  ok('Réglages, une seule équipe : le sommaire propose d’ajouter une équipe', await p.locator('#set-toc a[data-to="team-panel"]').textContent() === 'Équipes : ajouter une équipe');
-  ok('Réglages, une seule équipe : titre « Réglages »', (await p.textContent('#view .page-head h2')).trim() === 'Réglages');
-  await p.focus('#set-toc a[data-to="set-donnees"]'); await p.keyboard.press('Enter');
-  const go = await p.evaluate(() => { const h = $('#set-donnees-h'), r = h.getBoundingClientRect(), top = $('header.top').getBoundingClientRect().bottom;
-    return { focus: document.activeElement === h, under: r.top >= top - 1, seen: r.bottom <= innerHeight, scrolled: scrollY > 0 }; });
-  ok('Entrée sur « Données » : focus sur le titre, visible sous le bandeau', go.focus && go.under && go.seen && go.scrolled, JSON.stringify(go));
-  await p.focus('#set-donnees .set-up'); await p.keyboard.press('Enter');
-  ok('« Sommaire » de la section : retour au sommaire, focus sur lui', await p.evaluate(() => document.activeElement.id === 'set-toc'));
+  ok('Configuration : un lien du menu latéral par section, généré depuis les sections', navIds.length === secIds.length && navIds.length >= 10 && secIds.every(id => navIds.includes(id)), navIds.join(','));
+  ok('Configuration : groupes « Jira », « Équipe » et « Ce poste », dans cet ordre', JSON.stringify(await p.$$eval('#cfg-nav .cfg-grp-lbl', l => l.map(x => x.textContent))) === '["Jira","Équipe","Ce poste"]');
+  ok('Configuration : « Ce poste » regroupe Équipes, Synchronisation entre postes et Données', JSON.stringify(await p.$$eval('#cfg-nav ul[aria-labelledby="cfg-grp-poste"] a', l => l.map(a => a.dataset.to))) === '["team-panel","pc-panel","set-donnees"]');
+  ok('Configuration : menu nommé « Sections de la configuration »', await p.getByRole('navigation', { name: 'Sections de la configuration' }).count() === 1);
+  ok('Configuration, une seule équipe : le menu propose d’ajouter une équipe', await p.locator('#cfg-nav a[data-to="team-panel"]').textContent() === 'Équipes : ajouter une équipe');
+  ok('Configuration : titre « Configuration »', (await p.textContent('#view .page-head h2')).trim() === 'Configuration');
+  ok('Configuration : une seule section affichée, signalée dans le menu', await p.locator('#view section.set-sec:visible').count() === 1 && await p.locator('#cfg-nav a[aria-current="true"]').count() === 1);
+  await p.focus('#cfg-nav a[data-to="set-donnees"]'); await p.keyboard.press('Enter');
+  const go = await p.evaluate(() => ({ focus: document.activeElement === $('#set-donnees-h'), shown: !$('#set-donnees').hidden, n: $$('#view section.set-sec:not([hidden])').length,
+    cur: $('#cfg-nav a[aria-current]').dataset.to, top: scrollY === 0 }));
+  ok('Entrée sur « Données » : seule section affichée, focus sur son titre, signalée dans le menu', go.focus && go.shown && go.n === 1 && go.cur === 'set-donnees' && go.top, JSON.stringify(go));
   await p.evaluate(() => { S.jmode = { ...(S.jmode || {}), mode: 'kanban', from: 'board' }; render(); });
-  const kTxt = await p.textContent('#set-toc');
-  ok('Kanban : sommaire sans « sprint », avec la section « Équipe Kanban »', !/sprint/i.test(kTxt) && (await toc()).includes('kb-settings') && !(await toc()).includes('fc-settings'), kTxt);
+  const kTxt = await p.textContent('#cfg-nav');
+  ok('Kanban : menu latéral sans « sprint », avec la section « Équipe Kanban »', !/sprint/i.test(kTxt) && (await nav()).includes('kb-settings') && !(await nav()).includes('fc-settings'), kTxt);
   await p.evaluate(() => { S.jmode = { ...(S.jmode || {}), mode: 'scrum' }; render(); });
   // Bouton de fermeture des notifications d'erreur : cible de 24 × 24 px au moins
   await p.evaluate(() => toast('Erreur de test', 'err'));

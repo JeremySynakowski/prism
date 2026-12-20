@@ -82,7 +82,7 @@ async function pcTeams() {
     if (gone.length) trashPaint();
     if (!teamById(TEAM)) { try { localStorage.removeItem(TEAM_CUR); } catch {} location.reload(); return false; }
     if (tab === 'teams') TU.loaded = false;   // vue d'ensemble : états relus (équipe ajoutée ou supprimée ailleurs)
-    teamPaint(); if (tab === 'settings' || tab === 'teams') render();
+    teamPaint(); if (tab === 'config' || tab === 'teams') render();
   }
   if (canon(merged) !== canon(remote) && !(pcTeamsTrivial(merged) && !r.data.exists)) {
     const w = await pcApi('/api/sync/teams', { body: JSON.stringify({ app: 'outil-po', kind: 'equipes', teams: merged }) });
@@ -96,7 +96,7 @@ async function pcInit() {
   if (!HAS_PROXY) return;
   try { const r = await pcApi('/api/sync/config'); if (r.data && r.data.ok) PC.cfg = r.data; } catch {}
   if (pcOn()) pcSet('ok');
-  if (tab === 'settings') render(); else pcPaint();
+  if (tab === 'config') render(); else pcPaint();
   if (pcOn()) pcCheck();
 }
 // Après chaque enregistrement (persist) : contrôle différé, une seule écriture pour une série de saisies
@@ -224,7 +224,7 @@ function pcConflictBox() {
   modal('Modifications sur deux postes', `<div id="pc-conflict">
     <p>Vos données ont été modifiées sur ce poste <b>et</b> sur le poste <b>${esc(who)}</b> (${esc(pcWhen(r.savedAt))}) depuis la dernière synchronisation.</p>
     ${diff.length ? `<p>Différences entre les deux versions :</p><ul>${diff.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
-    <p class="muted">Choisissez la version à garder. L’autre est copiée dans le dossier « conflits » du dossier synchronisé : vous pourrez la rouvrir avec « Restaurer une sauvegarde » (Réglages). Les tickets Jira ne sont pas concernés.</p></div>`, [
+    <p class="muted">Choisissez la version à garder. L’autre est copiée dans le dossier « conflits » du dossier synchronisé : vous pourrez la rouvrir avec « Restaurer une sauvegarde » (Configuration › Données). Les tickets Jira ne sont pas concernés.</p></div>`, [
     { label: 'Plus tard' },
     { label: 'Garder la version de ce poste', act: () => { chosen = true; pcResolve('mine'); } },
     { label: `Prendre la version de ${who}`, cls: 'primary', act: () => { chosen = true; pcResolve('theirs'); } },
@@ -265,7 +265,7 @@ function pcPaint() {
   const el = $('#pc-status'), line = $('#pc-line'), row = $('#st-pc'), btn = $('#st-pc-btn');
   if (line) line.textContent = pcLine();
   if (row) row.textContent = pcLine();
-  if (btn) btn.innerHTML = PC.conflict ? 'Choisir la version à garder' : 'Réglages ' + ico('next');
+  if (btn) btn.innerHTML = PC.conflict ? 'Choisir la version à garder' : 'Configuration ' + ico('next');
   if (!el) return;
   // Bandeau : seulement quand il faut agir (conflit, erreur) ; sinon l'état est dans le panneau de l'indicateur d'état
   el.hidden = !pcOn() || !['conflict', 'err'].includes(PC.state);

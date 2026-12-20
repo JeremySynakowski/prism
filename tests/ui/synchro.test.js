@@ -24,7 +24,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   p.on('pageerror', e => errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push('console: ' + m.text()); });
   p.on('dialog', d => { errors.push('dialog: ' + d.message()); d.dismiss(); });
-  const tab = async t => { const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
+  const tab = async t => { if (t === 'jira' || t === 'settings') { await p.click('#cfg-btn'); return p.click(`#cfg-nav [data-to="${t === 'jira' ? 'jira-cnx' : 'set-roadmap-et-story-map'}"]`); } const g = p.locator('nav.tabs .tab-group', { has: p.locator(`[data-tab="${t}"]`) }); if (await g.count()) await g.hover(); await p.locator(`nav.tabs button[data-tab="${t}"]`).click(); };
   const st = () => p.evaluate(() => S);
   const base = () => p.evaluate(() => JSON.parse(localStorage.getItem('opo-sync-base') || 'null'));
   const blur = () => p.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -47,16 +47,16 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   await p.fill('[data-j="email"]', 'po@entreprise.com');
   await p.fill('#jira-token', 'bon-token'); await p.click('[data-act="jira-login"]');
   await p.waitForSelector('.okbox:has-text("Connecté à")');
-  await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
+  await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.click('#cfg-nav [data-to="jira-backlog"]'); await p.fill('[data-j="project"]', 'PAY'); await p.locator('.panel [data-act="jira-sync"]').click();
   await p.waitForFunction(() => !jiraBusy && S.order.length === 49, null, { timeout: 15000 });
 
   // 1. Désactivée par défaut : rien n'est envoyé, réglage proposé avec OneDrive détecté
   ok('Désactivée par défaut : pas d’indicateur, aucun appel d’écriture', await p.locator('#pc-status').isHidden() && (await writes()).length === 0);
-  await tab('settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="pc-panel"]');
   ok('Réglages : section « Synchronisation entre postes », OneDrive détecté, nom du poste par défaut',
     (await p.textContent('#pc-panel')).includes('Synchronisation entre postes') && (await p.textContent('#pc-panel')).includes('C:\\Users\\po\\OneDrive\\Prism')
     && await p.inputValue('[data-pc="name"]') === 'PC-TEST');
-  await p.fill('#pc-folder', 'dossier-relatif'); await p.click('[data-act="pc-folder"]');
+  await p.click('#cfg-nav [data-to="pc-panel"]'); await p.fill('#pc-folder', 'dossier-relatif'); await p.click('[data-act="pc-folder"]');
   ok('Chemin relatif refusé', await toastHas('chemin complet'));
   await p.fill('#pc-folder', 'C:\\inexistant'); await p.click('[data-act="pc-folder"]');
   ok('Dossier inexistant refusé', await toastHas('n’existe pas') && !(await remote()).folder);
@@ -96,7 +96,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   ok('Écriture conditionnelle : version attendue = version connue', w[1].expect === rev1 && f.parentRev === rev1 && f.state.local['PAY-13'].bv === 20 && f.state.local['PAY-13'].tc === 8);
 
   // 4. Rechargement sans modification : rien n'est réécrit
-  await p.reload(); await p.waitForSelector('nav.tabs button.on'); await wait(4000);
+  await p.reload(); await p.waitForSelector('nav.tabs button.on, #cfg-btn.on'); await wait(4000);
   ok('Rechargement : aucune écriture inutile', (await writes()).length === 2 && (await p.textContent('#st-pc')).startsWith('Activée'));
 
   // 5. Version plus récente d'un autre poste, ce poste n'a rien modifié : reprise automatique
@@ -186,7 +186,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   await p.screenshot({ path: SHOT + '/04-document-absent.png', fullPage: true });
 
   // 10. Nom du poste modifiable : repris dans la prochaine écriture
-  await tab('settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="pc-panel"]');
   await p.fill('[data-pc="name"]', 'Portable PO'); await blur();
   await note('PAY-14', 'bv', '8');
   await until(async () => (await remote()).file.parentRev === 'rev-a-5');
@@ -196,7 +196,7 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
   const copy = (await remote()).conflicts[1];
   delete copy._name;
   fs.writeFileSync(SHOT + '/copie-conflit.json', JSON.stringify(copy));
-  await tab('settings');
+  await tab('settings'); await p.click('#cfg-nav [data-to="pc-panel"]');
   await p.setInputFiles('#file-backup', SHOT + '/copie-conflit.json');
   await p.locator('.modal-back button', { hasText: 'Confirmer' }).last().click();
   await toastHas('Sauvegarde restaurée');
@@ -205,8 +205,8 @@ const fromA = (state, rev, parentRev, name = 'POSTE-A') => ({ app: 'outil-po', k
 
   // 12. Désactivation : plus aucun appel
   await until(async () => (await remote()).file.state.local['PAY-13'].bv === 20);
-  await tab('settings');
-  await p.click('[data-act="pc-off"]');
+  await tab('settings'); await p.click('#cfg-nav [data-to="pc-panel"]');
+  await p.click('#cfg-nav [data-to="pc-panel"]'); await p.click('[data-act="pc-off"]');
   await p.waitForSelector('#pc-status', { state: 'hidden' });
   const nOff = await syncCalls();
   await note('PAY-13', 'bv', '1'); await tick(); await wait(4000);

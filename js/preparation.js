@@ -80,7 +80,7 @@ function prepAutoHTML(m) {
   if (isKanban()) return kbPrepAutoHTML(m);
   const pr = m.pts.ready, un = m.unest ? ` <span class="muted">· ${plural(m.unest, 'ticket prêt non estimé', 'tickets prêts non estimés')}</span>` : '';
   let body;
-  if (m.sprints === null) body = `<p id="prep-auto-v"><b>${sprPt(pr)} prêts</b>${un}</p><p class="muted">Vélocité inconnue : l’autonomie en sprints ne peut pas être calculée. Saisissez-la dans <button class="link" data-act="fc-settings">Réglages</button> (prévision de release).</p>`;
+  if (m.sprints === null) body = `<p id="prep-auto-v"><b>${sprPt(pr)} prêts</b>${un}</p><p class="muted">Vélocité inconnue : l’autonomie en sprints ne peut pas être calculée. Saisissez-la dans <button class="link" data-act="fc-settings">Configuration</button> (prévision de release).</p>`;
   else if (!pr) body = `<p id="prep-auto-v"><b>Aucun point prêt</b>${un}</p><p class="muted">${m.cols.ready.length ? 'Les tickets prêts n’ont pas de story points : estimez-les pour mesurer l’autonomie.' : 'Aucun ticket n’est prêt pour un sprint.'}</p>`;
   else body = `<p id="prep-auto-v"><b>${prepSprintsTxt(m.sprints)} d’avance</b> <span class="muted">· ${sprPt(pr)} prêts pour une vélocité moyenne de ${sprVel(m.vel)} pts par sprint</span>${un}</p>
     ${homeBar(m.sprints / Math.max(prepMin() * 2, 1) * 100, m.low ? 'warn' : 'rel', `${prepSprintsTxt(m.sprints)} d’avance, minimum souhaité ${fcPts(prepMin())} (milieu de la barre)`)}`;

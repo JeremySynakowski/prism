@@ -26,7 +26,7 @@ requis) : https://github.com/JeremySynakowski/prism/releases/latest
    Si Windows affiche « Windows a protégé votre ordinateur » :
    « Informations complémentaires », puis « Exécuter quand même ».
 
-Mettre à jour : exportez d'abord une sauvegarde (Réglages, « Exporter une
+Mettre à jour : exportez d'abord une sauvegarde (Configuration, « Exporter une
 sauvegarde »), fermez Prism par le bouton ⏻ du bandeau, remplacez l'ancien
 dossier par le nouveau et relancez. Vos données, votre token Jira mémorisé
 et la synchronisation entre postes sont conservés : ils sont rangés dans le
@@ -156,12 +156,12 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    Sous 5 tickets (3 pour une Epic) ou 3 sprints, la carte dit « Données
    insuffisantes » plutôt que d'afficher un chiffre fragile. Ces minimums, la
    fenêtre, les statuts de départ et les noms de « Bug » se règlent dans
-   Réglages > Pilotage (minimums de 2 à 20 tickets, de 2 à 10 sprints,
+   Configuration › Pilotage (minimums de 2 à 20 tickets, de 2 à 10 sprints,
    releases ou fiches ; en dessous de 3, la mesure pèse très peu). Ces
    mesures sont collectives : n'en tirez jamais de comparaison entre
    personnes, ni d'objectif de vélocité.
-   Synchronisation automatique : onglet Jira, section « Synchronisation
-   avec Jira ». Choisissez la fréquence du rafraîchissement (toutes les 5,
+   Synchronisation automatique : Configuration, section « Lecture
+   automatique ». Choisissez la fréquence du rafraîchissement (toutes les 5,
    15 ou 30 minutes, toutes les heures ou toutes les 2 heures) et cochez
    « Lire le backlog à l'ouverture de Prism » pour qu'il soit relu au
    démarrage (token mémorisé). Prism attend que vous ayez fini une saisie,
@@ -172,7 +172,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
 6. Juste avant le bouton, l'indicateur d'état montre Jira et l'heure de
    la dernière lecture (« ● Jira · 11:25 ») et, s'il y en a, le nombre de
    changements depuis la lecture précédente (« +3 »). S'il affiche
-   « Jira déconnecté » (en orange), reconnectez-vous dans l'onglet Jira.
+   « Jira déconnecté » (en orange), reconnectez-vous dans la Configuration.
    Cliquez dessus (ou Entrée au clavier ; Échap pour le refermer) : un
    petit panneau regroupe la connexion Jira, la dernière lecture et ses
    changements, la synchronisation entre postes et l'export d'une
@@ -207,7 +207,7 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    sous-tâches ne sont pas contrôlées, ni les tickets terminés quand la
    règle ne les concerne pas. Cliquez sur une clé pour ouvrir le ticket,
    puis « ← Santé » pour revenir à la liste. Corrigez dans Jira, puis
-   relisez le backlog : Prism ne modifie rien. Onglet Réglages, section
+   relisez le backlog : Prism ne modifie rien. Configuration, section
    « Santé du backlog » : activez ou désactivez chaque règle et choisissez
    l'ancienneté d'un ticket ancien et le nombre de sprints terminés à
    partir duquel un ticket est « reporté ». Ces tickets portent une
@@ -234,27 +234,42 @@ LES ONGLETS
 -----------
 En haut de l'écran, « Accueil » ouvre la page d'arrivée, affichée au
 lancement de Prism dès que le backlog a été lu (avant cela, Prism
-s'ouvre sur l'onglet Jira). Les autres onglets sont rangés par moment du
-travail du PO, en cinq menus : « Discovery » (Fiches de cadrage, Entretiens,
-Plan d'exploration, Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage INVEST,
-Refinement),
-« Roadmap & releases » (Roadmap, Releases, Story map), « Sprint » (Sprint
-planning, Suivi du sprint, Sprint review) et « Configuration » (Jira,
-Réglages). Documents reste un onglet direct. Les titres de menu n'ont pas
-de flèche : un titre s'éclaire et son menu s'ouvre dès qu'on le survole.
-Survolez un menu (ou cliquez
+s'ouvre sur la Configuration, section « Connexion à Jira Cloud »). Les
+autres onglets sont rangés par moment du travail du PO, en quatre menus :
+« Discovery » (Fiches de cadrage, Entretiens, Plan d'exploration,
+Expériences), « Backlog » (Préparation, Priorisation WSJF, Découpage
+INVEST, Refinement), « Roadmap & releases » (Roadmap, Releases, Story
+map) et « Sprint » (Sprint planning, Suivi du sprint, Sprint review).
+Pilotage et Documents restent des onglets directs. Les titres de menu
+n'ont pas de flèche : un titre s'éclaire et son menu s'ouvre dès qu'on le
+survole. Survolez un menu (ou cliquez
 dessus, ou tabulez jusqu'à lui puis Entrée, Espace ou Flèche bas) puis
 choisissez ; au clavier, les flèches haut et bas parcourent le menu,
 Début et Fin vont à la première et à la dernière entrée, les flèches
 gauche et droite passent au menu voisin, Échap le referme. Le menu
 affiche l'outil ouvert (« Sprint · Suivi », « Backlog · WSJF »).
-Réglages commence par un sommaire : « Équipes et données » (Équipes,
-Synchronisation entre postes, Données : sauvegarde et restauration)
-puis les réglages de travail. Un lien (ou Tab puis Entrée) mène à la
-section et place le focus sur son titre ; le lien « Sommaire », à droite de
-chaque titre, y ramène. Avec une seule équipe, le lien « Équipes :
-ajouter une équipe » montre où en créer une ; avec plusieurs, le titre
-rappelle l'équipe réglée (« Réglages de l'équipe Mobile »).
+
+CONFIGURATION (ENGRENAGE)
+-------------------------
+L'engrenage du bandeau, juste à gauche de « Synchroniser », ouvre la
+Configuration : une seule page, avec un menu à gauche en trois groupes,
+et une section affichée à la fois.
+- Jira : Connexion à Jira Cloud, Backlog à lire (clé du projet, requête
+  JQL, étiquette de l'équipe), Familles WSJF, Lecture automatique, Champs
+  Jira utilisés.
+- Équipe (« Équipe « Mobile » » avec plusieurs équipes) : Roadmap et story
+  map, Santé du backlog, Préparation du backlog, Pilotage, Prévision de
+  release (ou Équipe Kanban).
+- Ce poste : Équipes, Synchronisation entre postes, Données (sauvegarde
+  et restauration).
+Un lien du menu (ou Tab puis Entrée) affiche la section et place le focus
+sur son titre ; l'engrenage rouvre la dernière section consultée. Une
+fois connecté, « Étape suivante » mène au backlog à lire. Avec une seule
+équipe, le lien « Équipes : ajouter une équipe » montre où en créer une.
+Ctrl + K propose chaque section (« lecture automatique », « pilotage »…).
+Une seule aide « Comment ça marche ? » couvre toute la page.
+Dans ce mode d'emploi, « Configuration › Pilotage » désigne la section
+Pilotage de cette page.
 Dans Sprint planning, Suivi du sprint et Sprint review, les tickets sont
 rangés en cascade : release, puis Epic / Feature, puis ses stories.
 Fenêtres (confirmations, aides, formulaires) : à l'ouverture, le curseur
@@ -311,7 +326,7 @@ RECHERCHE GLOBALE (loupe du bandeau, ou Ctrl + K)
   tapez quelques lettres, choisissez avec les flèches haut et bas, puis
   Entrée. Échap referme la recherche et vous ramène où vous étiez.
 - La recherche ne tient compte ni des majuscules ni des accents
-  (« reglages » trouve « Réglages »). Plusieurs mots : tous doivent
+  (« reglages » trouve « Configuration »). Plusieurs mots : tous doivent
   se retrouver (« sprint 12 »).
 - Elle cherche dans : les onglets, les tickets Jira lus (clé ou titre),
   les fiches de cadrage, les entretiens (pseudonyme et thèmes
@@ -400,18 +415,18 @@ ACCUEIL
   l'onglet correspondant (« + Nouvelle fiche » est dans le bloc Discovery ;
   pour relire Jira, l'icône ↻ est dans le bandeau).
 - « Prochain sprint » : le premier sprint à venir (champ « Sprint »
-  associé dans l'onglet Jira), son nombre de tickets et ses points
+  associé dans la Configuration), son nombre de tickets et ses points
   comparés à la vélocité de l'équipe : « Trop chargé », « Dans la
   capacité » ou « De la marge ». Cette capacité est une estimation
   tirée de la vélocité (celle de la prévision de release : historique
-  des sprints Jira, ou vélocité saisie dans Réglages) : confirmez-la
+  des sprints Jira, ou vélocité saisie dans la Configuration) : confirmez-la
   avec l'équipe. « Préparer le sprint planning » (comme un clic sur l'indicateur en haut
   de l'Accueil) ouvre l'onglet Sprint planning de ce sprint ; « Le sprint
   est-il prêt ? » ouvre le détail de chaque
   sprint à venir : les tickets pas prêts et pourquoi (sans estimation,
   sans parent, bloqué par un ticket ouvert ; WSJF non noté dès que
   vous notez des Stories / Tâches en WSJF ; les règles désactivées dans
-  Réglages, santé du backlog, ne comptent pas), les tickets prêts, et
+  Configuration, santé du backlog, ne comptent pas), les tickets prêts, et
   les tickets du sprint en cours qui risquent de déborder (reportés
   d'un sprint terminé, ou encore « à faire » dans le dernier tiers du
   sprint). Cliquez sur une clé pour ouvrir le ticket. Préparez le
@@ -443,7 +458,7 @@ SPRINT PLANNING (menu Sprint)
 - Objectif du sprint : une phrase, pourquoi ce sprint a de la valeur.
   Si un objectif est déjà saisi dans Jira, « Reprendre » le recopie.
 - Capacité : la vélocité de la prévision de release (historique des
-  sprints Jira, ou vélocité saisie dans Réglages), une seule valeur moyenne,
+  sprints Jira, ou vélocité saisie dans la Configuration), une seule valeur moyenne,
   multipliée par la disponibilité de l'équipe (100 % par défaut ; 80 %
   si un cinquième de l'équipe est absent). C'est un repère : ajustez-le
   avec l'équipe.
@@ -670,7 +685,7 @@ PRÉPARATION (menu Backlog, première entrée)
   quatre colonnes avec leur nombre de tickets et leurs points. Un ticket
   n'est que dans une colonne : la première dont le critère est vrai.
   « À cadrer » : sans parent dans Jira. « Trop gros » : plus de 13 points
-  (seuil réglable dans Réglages) ou reporté de plusieurs sprints.
+  (seuil réglable dans la Configuration) ou reporté de plusieurs sprints.
   « À affiner » : sans story points, dernière séance de refinement à
   affiner, à revoir ou reportée, séance passée sans critère
   d'acceptation, bloqué par un ticket ouvert, WSJF non noté. « Prêt » :
@@ -684,7 +699,7 @@ PRÉPARATION (menu Backlog, première entrée)
   moyenne, en sprints (« 2,1 sprints d'avance »), avec une barre et une
   alerte sous le minimum réglé (2 sprints par défaut). Sans vélocité, les
   points prêts seuls ; les tickets prêts sans estimation sont comptés.
-- Réglages : seuil « trop gros » et autonomie minimale. Calculé sur le
+- Configuration › Préparation du backlog : seuil « trop gros » et autonomie minimale. Calculé sur le
   dernier backlog lu : rien n'est lu ni écrit dans Jira en plus.
 
 WSJF (PRIORISATION)
@@ -774,7 +789,7 @@ WSJF (PRIORISATION)
   pour un atelier de priorisation ou pour réordonner ensuite dans Jira
   (famille affichée ; avec le parent pour les stories / tâches).
 - « Envoyer vers Jira » : écrit vos notes et le score WSJF dans les champs
-  Jira associés (onglet Jira, « Champs Jira utilisés », dont « Score
+  Jira associés (Configuration › Champs Jira utilisés, dont « Score
   WSJF », commun aux deux familles). Chaque taille va dans le champ de
   sa famille, nommé dans l'aperçu (« Story point estimate : 3 → 5 »,
   « Effort : — → 45 ») : modifier les story points touche l'estimation
@@ -808,7 +823,7 @@ ROADMAP
   courantes). La prévision de release a son propre onglet, « Releases » :
   la section « Prévision de release » de l'aide y renvoie.
 - Vue « Chronologie » : frise par mois, trimestres ou PI (cadence des PI
-  dans Réglages), repère « Aujourd'hui ». La frise occupe toute la
+  dans la Configuration), repère « Aujourd'hui ». La frise occupe toute la
   largeur disponible, quelle que soit l'échelle, et s'ajuste quand la
   fenêtre change de taille ; elle ne défile que si la période affichée
   est trop longue pour rester lisible. Un titre coupé dans la colonne
@@ -922,7 +937,7 @@ RELEASES
   est rappelée en haut du tableau, dans un bloc « Légende des voyants » :
   ouvert à la première visite, replié ensuite). Le
   détail du calcul est replié sous « Comment c'est calculé ? ». Il faut
-  le champ « Story points » associé (onglet Jira).
+  le champ « Story points » associé (Configuration).
 - Sous chaque release, une ligne par Epic / Feature rattachée, rangées
   par date prévue (à date égale, ordre du backlog), qui porte
   ses chiffres : clé, titre, tickets terminés sur le total (stories,
@@ -1059,7 +1074,7 @@ RELEASES
   dans leur dernier sprint. La durée d'un sprint vient des dates des sprints Jira.
   Sans historique exploitable (tickets lus avant cette version de Prism,
   champ Sprint non associé, tickets terminés hors de la requête), ou si
-  vous le choisissez, Prism prend la vélocité saisie dans Réglages,
+  vous le choisissez, Prism prend la vélocité saisie dans la Configuration,
   section « Prévision de release » (une vélocité moyenne en points par
   sprint ; durée d'un sprint en semaines). Les anciennes saisies basse et
   haute sont reprises seules : leur moyenne, ou la valeur qui existait. La source utilisée est
@@ -1631,9 +1646,9 @@ VOS DONNÉES
   rien à faire pour enregistrer votre travail.
 - Pour en garder une copie, exportez une sauvegarde : « ⤓ Exporter une
   sauvegarde » dans le panneau de l'indicateur d'état (en haut à droite),
-  ou « Exporter une sauvegarde » (onglet Réglages)
+  ou « Exporter une sauvegarde » (Configuration › Données)
   (fichier .json, documents inclus). « Restaurer une sauvegarde »
-  (onglet Réglages) recharge une sauvegarde, y compris sur un autre poste.
+  (Configuration › Données) recharge une sauvegarde, y compris sur un autre poste.
 - Au démarrage, à la restauration d'une sauvegarde ou à la reprise de la
   synchronisation, les fiches Discovery et les entretiens abîmés sont
   remis en forme sans rien perdre de valide (deux fiches ou entretiens
@@ -1641,7 +1656,7 @@ VOS DONNÉES
   inutilisables ont dû être écartés, un message en donne le nombre.
 - Vider les données du navigateur efface aussi les données de l'outil.
   Au démarrage, Prism demande au navigateur de ne pas effacer ses
-  données de lui-même (stockage persistant). Réglages > Données indique
+  données de lui-même (stockage persistant). Configuration › Données indique
   si le navigateur l'a accepté et la date de votre dernière sauvegarde
   exportée depuis ce poste.
 - Sans synchronisation entre postes, un rappel « Exporter une sauvegarde
@@ -1662,21 +1677,21 @@ VOS DONNÉES
   équipes différentes restent tous deux modifiables.
 
 PLUSIEURS ÉQUIPES
-- Réglages > « Équipes » > « Ajouter une équipe ». Chaque équipe a son
+- Configuration › « Équipes » > « Ajouter une équipe ». Chaque équipe a son
   propre espace : projet Jira, backlog, roadmap, releases, Discovery,
   séances, liste « À faire » et réglages. Rien n'est partagé entre
   équipes. Le site et la connexion Jira restent les mêmes : indiquez
-  seulement le projet de la nouvelle équipe (onglet Jira).
+  seulement le projet de la nouvelle équipe (Configuration).
   Sous-équipes d'un même backlog Jira, chacune repérée par une
   étiquette (label), qu'elles partagent un projet ou non : une équipe
   Prism par sous-équipe, avec son projet et son « Étiquette de
-  l'équipe » (onglet Jira).
+  l'équipe » (Configuration).
 - À partir de deux équipes, une liste à gauche du bandeau permet de
   passer de l'une à l'autre (Prism enregistre, puis se recharge sur
   l'équipe choisie). L'équipe affichée est propre à chaque poste.
   Après les équipes, « Vue d'ensemble des équipes… » ouvre la page
   « Équipes », et « ＋ Ajouter une équipe… » la fenêtre d'ajout (comme
-  dans Réglages ; « Annuler » ne change rien). Ctrl + K propose aussi
+  dans la Configuration ; « Annuler » ne change rien). Ctrl + K propose aussi
   « Vue d'ensemble des équipes » et « Changer d'équipe : <nom> » pour
   chaque autre équipe.
 - La page « Équipes » (la liste du bandeau affiche alors « Vue
@@ -1699,7 +1714,7 @@ PLUSIEURS ÉQUIPES
   à vos autres postes, documents importés sur ces postes compris.
 - Filet de sécurité : avant d'effacer une équipe, chaque poste en garde
   une copie (données et documents de ce poste, saisie pas encore
-  enregistrée comprise) pendant 30 jours. Réglages > Équipes > « Équipes
+  enregistrée comprise) pendant 30 jours. Configuration › Équipes > « Équipes
   supprimées (restaurables) » : « Restaurer » la remet en place (et sur
   vos autres postes), « Exporter » en fait une sauvegarde ordinaire.
   Quand l'équipe a été supprimée depuis un autre poste, un message le
@@ -1730,7 +1745,7 @@ PLUSIEURS ÉQUIPES
     les retours. Pas de présentation plein écran pour l'instant.
 - « Prêt à tirer » (Accueil, pastille du bandeau) : le haut du backlog,
   environ deux semaines de débit, vérifié par la Definition of Ready.
-- Réglages > « Équipe Kanban » : durée d'une période de revue (1 à
+- Configuration › « Équipe Kanban » : durée d'une période de revue (1 à
   6 semaines, 2 par défaut), son premier jour (un lundi qui n'est pas dans
   le futur) et la limite de travail en cours (0 : aucune). Changer la durée
   ou le premier jour redécoupe les périodes : Prism dit d'abord combien de
@@ -1751,7 +1766,7 @@ PLUSIEURS ÉQUIPES
   la vélocité des sprints n'est plus lue dans Jira (le débit la remplace).
 
 PLUSIEURS POSTES : SYNCHRONISATION ENTRE POSTES
-- Réglages > « Synchronisation entre postes ». Sur chaque poste, choisissez
+- Configuration › « Synchronisation entre postes ». Sur chaque poste, choisissez
   le MÊME dossier synchronisé par OneDrive (Prism propose le dossier Prism
   de votre OneDrive), puis « Activer la synchronisation ».
 - Prism y recopie vos notes WSJF, dates, jalons, releases, fiches
@@ -1801,7 +1816,7 @@ EN CAS DE PROBLÈME
 - Plus de 5 000 tickets : affinez la requête JQL.
 - Synchronisation entre postes : « Dossier de synchronisation introuvable »
   → OneDrive est-il démarré, le dossier a-t-il été déplacé ? Choisissez-le
-  à nouveau dans Réglages.
+  à nouveau dans la Configuration.
 
 
 CONTENU DU DOSSIER

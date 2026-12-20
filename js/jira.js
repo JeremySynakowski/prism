@@ -37,7 +37,7 @@ async function jira(path) {
   if (!r.ok) {
     let msg = typeof data === 'string' ? data : '';
     if (data && typeof data === 'object') msg = [...(data.errorMessages || []), ...Object.values(data.errors || {})].join(' ; ') || data.message || '';
-    if (r.status === 401) { jiraSess.authenticated = false; msg = 'Session Jira absente ou expirée : connectez-vous dans l’onglet Jira. ' + msg; }
+    if (r.status === 401) { jiraSess.authenticated = false; msg = 'Session Jira absente ou expirée : connectez-vous dans la Configuration. ' + msg; }
     throw new Error(`Jira ${r.status} – ${msg || r.statusText}`);
   }
   return data;
@@ -264,7 +264,7 @@ async function jiraRereadWait(title, keys, sprintId) {
 // Relecture en échec : l'écriture est bloquée (pas d'« écrire quand même ») ; « Réessayer » relance la relecture puis l'aperçu
 function jiraRereadFailed(title, msg, retry, onClose) {
   modal(title, `<div class="errbox" id="jira-reread-err">Prism n’a pas pu relire les tickets dans Jira : rien n’a été écrit.<br>${esc(msg)}</div>
-    <p>Prism n’écrit que sur des valeurs relues juste avant. Réessayez quand Jira répond, ou après vous être reconnecté (onglet Jira). Si un ticket a été supprimé dans Jira, relisez d’abord le backlog (« Synchroniser »).</p>`,
+    <p>Prism n’écrit que sur des valeurs relues juste avant. Réessayez quand Jira répond, ou après vous être reconnecté (Configuration). Si un ticket a été supprimé dans Jira, relisez d’abord le backlog (« Synchroniser »).</p>`,
     [{ label: 'Fermer' }, { label: 'Réessayer', cls: 'primary', act: () => { setTimeout(retry); } }], onClose);
 }
 
@@ -275,9 +275,9 @@ async function jiraSync(auto = false) {
   if (TAB.starting) await TAB.ready;
   if (TAB.ro) { if (!auto) tabBlocked(); return; }   // onglet en lecture seule : l'onglet actif lit le backlog (stockage.js)
   const j = J();
-  if (!jiraLabelOk(jiraLabel(j))) { go('jira'); return toast('Étiquette de l’équipe invalide : sans espace (Jira n’en accepte pas)', 'err'); }
+  if (!jiraLabelOk(jiraLabel(j))) { cfgOpen('jira-backlog'); return toast('Étiquette de l’équipe invalide : sans espace (Jira n’en accepte pas)', 'err'); }
   const jql = jiraQuery(j);
-  if (!jql) { go('jira'); return toast('Indiquez la clé du projet Jira', 'err'); }
+  if (!jql) { cfgOpen('jira-backlog'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
   const fields = ['summary', 'issuetype', 'status', 'parent', 'fixVersions', 'labels', 'components', 'duedate', 'created', 'resolutiondate', 'issuelinks',
     ...new Set(['team', 'sp', 'sprint', 'bv', 'tc', 'rr', 'js', 'jd', 'ws'].map(k => F[k]).filter(Boolean))].join(',');
@@ -332,7 +332,7 @@ async function jiraSync(auto = false) {
     if (!auto) toast(`Jira synchronisé : ${plural(list.length, 'ticket')}${n ? ` · ${n} changement${n > 1 ? 's' : ''}` : ''}`, 'ok');
     else if (n) toast(`Jira relu automatiquement : ${n} changement${n > 1 ? 's' : ''}`, 'ok');
     if (hr.failed && !auto) toast(`${plural(hr.failed, 'ticket')} sans historique lisible : le cycle time l’ignore`, 'err');
-    if (raw.length >= 5000) toast('Limite de 5 000 tickets atteinte : affinez la requête JQL (onglet Jira)', 'err');
+    if (raw.length >= 5000) toast('Limite de 5 000 tickets atteinte : affinez la requête JQL (Configuration)', 'err');
   } catch (e) { toast(e.message, 'err'); }
   finally { jiraBusy = null; paintSync(); }
 }
@@ -383,7 +383,7 @@ function paintStatus() {
     + (n ? ` · ${nw.title}` : '') + '. Cliquez pour l’état de Prism : Jira, dernière lecture, synchronisation entre postes, sauvegarde.';
   const j = $('#st-jira');
   j.innerHTML = on ? `Connecté à <b>${esc(jiraSess.url || 'Jira')}</b>${jiraSess.name ? ` en tant que <b>${esc(jiraSess.name)}</b>` : ''}.`
-    : `Non connecté. <button class="link" data-act="goto" data-tab="jira">Se connecter (onglet Jira) ${ico('next')}</button>`;
+    : `Non connecté. <button class="link" data-act="goto" data-tab="jira">Se connecter (Configuration) ${ico('next')}</button>`;
 }
 function statusPop(open) {
   const pop = $('#status-pop'), b = $('#sync-info'); if (!pop) return;
@@ -452,7 +452,7 @@ function changesHTML() {
   const inScope = v => e => v === 'all' || (v === 'sprint') === !!e.i.sprint;
   const seg = hasSprint ? `<div class="seg" role="group" aria-label="Périmètre">${[['all', 'Tous'], ['sprint', 'Sprint actif'], ['backlog', 'Backlog général']]
     .map(([v, l]) => `<button class="${scope === v ? 'on' : ''}" data-act="chg-scope" data-v="${v}">${l} (${entries.filter(inScope(v)).length})</button>`).join('')}</div>`
-    : kb ? '' : '<p class="muted">Pour distinguer le sprint actif du backlog général, associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») puis relisez le backlog.</p>';
+    : kb ? '' : '<p class="muted">Pour distinguer le sprint actif du backlog général, associez le champ « Sprint » (Configuration › Champs Jira utilisés) puis relisez le backlog.</p>';
   const item = e => {
     const i = e.i, u = jiraUrl(i.key);
     const key = !e.gone ? keyBtn(i.key) : u ? `<a class="key" href="${esc(u)}" target="_blank" rel="noopener">${esc(i.key)}</a>` : `<span class="key">${esc(i.key)}</span>`;
@@ -509,16 +509,15 @@ async function jiraFields() {
     save(); render(); toast(`${plural(j.allFields.length, 'champ')} personnalisé${sx(j.allFields.length)} trouvé${sx(j.allFields.length)}`, 'ok');
   } catch (e) { toast(e.message, 'err'); }
 }
-/* ---- Aide « Comment ça marche ? » de l'onglet (fenêtre à sommaire helpModal, discovery.js), contenu statique ---- */
-const JIRA_HELP_BTN = '<button class="btn small disc-help-btn" data-act="jira-help" title="Se connecter, choisir le backlog, associer les champs, ce que Prism écrit dans Jira">Comment ça marche ?</button>';
+/* ---- Aide « Comment ça marche ? » de la page Configuration (fenêtre à sommaire helpModal, discovery.js ; cfgHelp), contenu statique ---- */
 const JIRA_HELP = () => [
   ['connect', 'Se connecter', `<dl class="disc-help-dl"><dt>Adresse</dt><dd>Celle de votre Jira Cloud : https://votre-entreprise.atlassian.net.</dd>
     <dt>E-mail et token API</dt><dd>Votre e-mail Atlassian et un token créé sur id.atlassian.com › Sécurité › Tokens d’API.</dd></dl>
     <p>Le token reste dans le serveur de Prism, sur ce poste : il n’est jamais envoyé à la page ni mis dans les sauvegardes. Mémorisé, il est chiffré par Windows.</p>`],
   ['backlog', 'Le backlog à lire', `<p>Indiquez la clé du projet (ex. PAY), ou une requête JQL pour un périmètre plus précis. Gardez <b>ORDER BY rank</b> : Prism suit l’ordre du backlog Jira.</p>
     <p>Incluez les tickets terminés : ils servent à l’avancement des epics et features, et à la vélocité.</p>
-    <p>Backlog partagé entre plusieurs équipes, chacune repérée par une étiquette Jira : créez une équipe Prism par équipe (Réglages › Équipes) et indiquez son <b>étiquette</b>. Prism ne lit alors que les tickets qui la portent (et leurs parents) ; ${isKanban() ? 'le débit ne compte qu’eux' : 'la vélocité ne compte qu’eux, et seuls les sprints de l’équipe (ou encore vides) sont proposés'}.</p>
-    <p class="disc-help-tip">Ensuite, « Synchroniser » (en haut de l’écran) relit Jira depuis n’importe quel onglet ; la lecture automatique se règle dans l’onglet Jira.</p>`],
+    <p>Backlog partagé entre plusieurs équipes, chacune repérée par une étiquette Jira : créez une équipe Prism par équipe (Configuration › Équipes) et indiquez son <b>étiquette</b>. Prism ne lit alors que les tickets qui la portent (et leurs parents) ; ${isKanban() ? 'le débit ne compte qu’eux' : 'la vélocité ne compte qu’eux, et seuls les sprints de l’équipe (ou encore vides) sont proposés'}.</p>
+    <p class="disc-help-tip">Ensuite, « Synchroniser » (à droite de l’engrenage) relit Jira depuis n’importe quel onglet ; Configuration › Lecture automatique le fait pour vous.</p>`],
   ['fields', 'Les champs', `<p>Les noms des champs varient d’une entreprise à l’autre : « Charger les champs Jira », puis vérifiez l’association.</p>
     <dl class="disc-help-dl">${isKanban() ? '<dt>Équipe, story points</dt><dd>Regroupements de la roadmap, estimations.</dd>' : '<dt>Équipe, story points, sprint</dt><dd>Regroupements de la roadmap, estimations, sprints et vélocité.</dd>'}
     <dt>Champs WSJF</dt><dd>Leurs valeurs servent de point de départ à vos notes.</dd></dl>`],
@@ -527,7 +526,6 @@ const JIRA_HELP = () => [
     ${isKanban() ? '' : '<li>« Valider la séance » (Sprint planning) : le sprint des tickets retenus.</li>'}</ul>
     <p>Il ne crée jamais de ticket et ne change jamais l’ordre du backlog.</p>`],
 ];
-function jiraHelp() { helpModal('jira-help', 'Jira : comment ça marche', JIRA_HELP(), null, [{ label: 'Fermer' }]); }
 // Mode de l'équipe détecté à la lecture (S.jmode, propre au poste) : rien à régler, il suit le board Jira
 function jiraModeHTML() {
   const m = S.jmode || {}; if (!S.lastSync) return '';
@@ -535,7 +533,8 @@ function jiraModeHTML() {
     : m.from === 'sprints' ? (m.mode === 'kanban' ? 'aucun board lisible, et aucun ticket dans une itération' : 'aucun board lisible, des tickets sont dans des sprints') : 'par défaut, faute de board lisible';
   return `<p class="muted" id="jira-mode">Mode de l’équipe : <b>${m.mode === 'kanban' ? 'Kanban' : 'Scrum'}</b> (${how}). Il est relu à chaque lecture du backlog.</p>`;
 }
-function viewJira() {
+// Sections Jira de la page Configuration (reglages.js : viewConfig) ; leur id commence par « jira- » (groupe Jira du menu latéral)
+function jiraBody() {
   const j = J(), f = j.fields, all = j.allFields || [];
   const sel = (k, types) => {
     // En Kanban, le champ Sprint (associé tout seul, sélecteur masqué) n'est proposé nulle part
@@ -545,14 +544,13 @@ function viewJira() {
       ${f[k] && !opts.some(x => x.id === f[k]) ? `<option value="${esc(f[k])}" selected>${esc(f[k])}</option>` : ''}</select>`;
   };
   const tp = typesPresent();
-  return `${pageHead({ title: 'Jira', help: JIRA_HELP_BTN,
-    sub: 'Connexion à Jira Cloud et paramétrage de la lecture du backlog. Au quotidien, relisez Jira avec « Synchroniser », en haut de l’écran.' })}
-  ${HAS_PROXY ? '' : `<div class="warnbox"><b>Connexion Jira indisponible.</b> Prism a été ouvert directement. Fermez cet onglet et lancez <b>Lancer-Prism.cmd</b>.</div>`}
-  <section class="panel">
+  return `
+  <section class="panel" id="jira-cnx">
     <h2>Connexion à Jira Cloud</h2>
-    <p class="sub">Prism lit Jira sans le modifier, sauf à votre demande et après aperçu : « Envoyer vers Jira » (onglet Priorisation WSJF) écrit vos notes et le score WSJF dans les champs associés ci-dessous${isKanban() ? '' : ', et « Valider la séance » (Sprint planning) peut mettre à jour le sprint des tickets'}. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
+    <p class="sub">Prism lit Jira sans le modifier. Il n’y écrit qu’à votre demande, après aperçu : « Envoyer vers Jira » (Priorisation WSJF) écrit vos notes et le score WSJF${isKanban() ? '' : ', « Valider la séance » (Sprint planning) le sprint des tickets'}. Créer un token : <b>id.atlassian.com › Sécurité › Tokens d’API</b>.</p>
     ${jiraSess.authenticated ? `<div class="okbox">Connecté à <b>${esc(jiraSess.url)}</b> en tant que <b>${esc(jiraSess.name)}</b> (${esc(jiraSess.email)})${jiraSess.hasSavedToken ? ' · token mémorisé sur ce poste (chiffré par Windows)' : ''}.</div>
-      <div class="toolbar"><button class="btn" data-act="jira-logout">Se déconnecter</button>${jiraSess.hasSavedToken ? '<button class="btn danger" data-act="jira-forget">Se déconnecter et oublier le token</button>' : ''}</div>` : `
+      <div class="toolbar"><button class="btn" data-act="jira-logout">Se déconnecter</button>${jiraSess.hasSavedToken ? '<button class="btn danger" data-act="jira-forget">Se déconnecter et oublier le token</button>' : ''}</div>
+      ${S.lastSync ? '' : `<p class="muted" id="jira-next">Étape suivante : <a href="#jira-backlog" data-act="cfg-go" data-to="jira-backlog">indiquer le backlog à lire ${ico('next')}</a></p>`}` : `
     <div class="grid3">
       <div><label class="f">Adresse Jira</label><input type="url" class="f-input" data-j="site" value="${esc(j.site)}" placeholder="https://votre-entreprise.atlassian.net"></div>
       <div><label class="f">E-mail Atlassian</label><input type="email" class="f-input" data-j="email" value="${esc(j.email)}" placeholder="prenom.nom@entreprise.com"></div>
@@ -561,7 +559,7 @@ function viewJira() {
     <div class="toolbar" style="margin-top:12px"><button class="btn primary" data-act="jira-login">Se connecter</button>
       <label class="chk"><input type="checkbox" id="jira-remember" ${jiraSess.hasSavedToken || !S.lastSync ? 'checked' : ''}> Mémoriser le token sur ce poste (chiffré par Windows pour votre compte)</label></div>`}
   </section>
-  <section class="panel">
+  <section class="panel" id="jira-backlog">
     <h2>Backlog à lire</h2>
     <div class="grid3">
       <div><label class="f">Clé du projet</label><input type="text" class="f-input" data-j="project" value="${esc(j.project)}" placeholder="ex. PAY"></div>
@@ -574,37 +572,40 @@ function viewJira() {
     </div>
     <p class="muted" id="jira-query">${jiraQueryHTML()}</p>
     <p class="muted">Gardez <b>ORDER BY rank</b> pour conserver l’ordre du backlog Jira. Incluez les tickets terminés pour calculer l’avancement des epics et features.</p>
-    <p class="muted">Au quotidien, relisez Jira avec <b>Synchroniser</b> en haut de l’écran, depuis n’importe quel onglet. Lecture automatique : section ci-dessous.</p>
-    <div class="toolbar"><button class="btn" data-act="jira-sync">Enregistrer et lire le backlog</button></div>
+    <div class="toolbar"><button class="btn primary" data-act="jira-sync">Enregistrer et lire le backlog</button></div>
     ${jiraModeHTML()}
-    ${tp.length ? `<p class="muted">Hiérarchie détectée : ${tp.map(t => `${esc(t.name)} <span class="muted">(niv. ${t.level})</span>`).join(' · ')}</p>
-    <p class="muted" style="margin-bottom:4px">Familles WSJF : les Epics / Features (niveau Feature ou au-dessus) sont dimensionnées en jours, les Stories / Tâches en Fibonacci, et chaque famille a son propre classement. Déplacez un type si besoin :</p>
+  </section>
+  ${tp.length ? `<section class="panel" id="jira-fam">
+    <h2>Familles WSJF</h2>
+    <p class="sub">Hiérarchie détectée : ${tp.map(t => `${esc(t.name)} (niv. ${t.level})`).join(' · ')}. Les Epics / Features (niveau Feature ou au-dessus) sont dimensionnées en jours, les Stories / Tâches en Fibonacci, et chaque famille a son propre classement. Déplacez un type si besoin.</p>
     <div class="toolbar chips">${tp.map(t => { const def = t.level >= 1 ? 'big' : 'work', cur = (S.settings.wsjf.famTypes || {})[t.name] || '';
       return `<label class="chk">${typeBadge({ type: t.name, level: t.level })} <select data-famtype="${esc(t.name)}" aria-label="${esc('Famille WSJF : ' + t.name)}">
-        <option value="">${esc(FAMS[def])} (par défaut)</option>${['big', 'work'].filter(f => f !== def).map(f => `<option value="${f}" ${cur === f ? 'selected' : ''}>${esc(FAMS[f])}</option>`).join('')}</select></label>`; }).join('')}</div>` : ''}
-  </section>
-  <section class="panel">
-    <h2>Synchronisation avec Jira</h2>
-    <p class="sub">Prism relit le backlog Jira tout seul, avec la connexion ci-dessus. Il attend que vous ayez fini une saisie, une fenêtre ou un glisser-déposer, et rattrape la lecture quand vous revenez sur son onglet.</p>
+        <option value="">${esc(FAMS[def])} (par défaut)</option>${['big', 'work'].filter(f => f !== def).map(f => `<option value="${f}" ${cur === f ? 'selected' : ''}>${esc(FAMS[f])}</option>`).join('')}</select></label>`; }).join('')}</div>
+  </section>` : ''}
+  <section class="panel" id="jira-auto">
+    <h2>Lecture automatique</h2>
+    <p class="sub">Prism peut relire le backlog Jira tout seul, avec votre connexion. Il attend que vous ayez fini une saisie, une fenêtre ou un glisser-déposer, et rattrape la lecture quand vous revenez sur son onglet.</p>
     <div class="grid3"><div><label class="f">Rafraîchissement automatique</label>
       <select class="f-input" data-syncevery="1">${SYNC_EVERY.map(([v, l]) => `<option value="${v}" ${S.settings.sync.every === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" data-jopt="autoSync" ${S.settings.jira.autoSync ? 'checked' : ''}> Lire le backlog à l’ouverture de Prism (token mémorisé sur ce poste)</label>
   </section>
-  <section class="panel">
+  <section class="panel" id="jira-fields">
     <h2>Champs Jira utilisés</h2>
-    <p class="sub">Facultatif. Les noms de champs varient d’une entreprise à l’autre : chargez-les puis vérifiez l’association. Relancez ensuite une lecture du backlog.</p>
-    <button class="btn" data-act="jira-fields">Charger les champs Jira</button>
-    <div class="grid4" style="margin-top:6px">
+    <p class="sub">Les noms de champs varient d’une entreprise à l’autre : chargez-les, vérifiez l’association, puis relisez le backlog.</p>
+    <div class="toolbar"><button class="btn" data-act="jira-fields">Charger les champs Jira</button></div>
+    <h3 class="cfg-sub">Champs de lecture</h3>
+    <div class="grid4">
       <div><label class="f">Équipe (regroupement)</label>${sel('team', null)}</div>
       <div><label class="f">Story points</label>${sel('sp', ['number'])}</div>
       ${isKanban() ? '' : `<div><label class="f">Sprint (sprint actif, tickets reportés)</label>${sel('sprint', ['array'])}</div>`}
     </div>
-    <p class="muted" style="margin-top:12px">Champs WSJF de Jira : leurs valeurs servent de point de départ à vos notes, et « Envoyer vers Jira » (onglet Priorisation WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
+    <h3 class="cfg-sub">Champs WSJF</h3>
+    <p class="muted">Leurs valeurs servent de point de départ à vos notes ; « Envoyer vers Jira » (Priorisation WSJF) y écrit vos notes et le score calculé, après aperçu.</p>
     <div class="grid4">${WSJF_FIELDS.filter(([k]) => k !== 'js').map(([k, l]) => `<div><label class="f">${l}</label>${sel(k, ['number'])}</div>`).join('')}
       <div><label class="f">Score WSJF (les deux familles)</label>${sel('ws', ['number'])}</div></div>
     <div class="grid4" style="margin-top:8px">
       <div><label class="f">Taille stories / tâches (Fibonacci)</label>${sel('js', ['number'])}</div>
       <div><label class="f">Taille epics / features (jours)</label>${sel('jd', ['number'])}</div></div>
-    <p class="muted">La taille des stories / tâches est souvent le champ « Story point estimate », celui des story points : c’est voulu, mais « Envoyer vers Jira » modifie alors l’estimation de l’équipe (l’aperçu le signale).</p>
+    <p class="muted">La taille des stories / tâches est souvent le champ « Story point estimate », celui des story points : « Envoyer vers Jira » modifie alors l’estimation de l’équipe (l’aperçu le signale).</p>
   </section>`;
 }

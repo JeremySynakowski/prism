@@ -111,7 +111,7 @@ const WSJF_HELP = () => [
     <li>La colonne <b>Rang WSJF</b> montre l’écart : <b class="delta up">${ico('up')}2</b>, le ticket monterait de 2 places ; <b class="delta down">${ico('down')}1</b>, il descendrait d’une place.</li></ul>
     <p>Prism ne modifie <b>jamais</b> l’ordre du backlog dans Jira. Le classement WSJF est une proposition : à vous de réordonner le backlog dans Jira si vous le décidez.</p>`, 'Utiliser'],
   ['envoi', 'Envoyer vers Jira', `<p>Vos notes restent dans Prism tant que vous ne les envoyez pas.</p>
-    <ol class="disc-help-ul"><li>Une fois : onglet Jira, « Champs Jira utilisés », associez les champs WSJF de Jira (Valeur métier, Urgence, Réduction de risque, tailles, Score WSJF).</li>
+    <ol class="disc-help-ul"><li>Une fois : Configuration › Champs Jira utilisés, associez les champs WSJF de Jira (Valeur métier, Urgence, Réduction de risque, tailles, Score WSJF).</li>
     <li>« Envoyer vers Jira » ouvre un <b>aperçu</b> : ticket par ticket, l’ancienne et la nouvelle valeur. Seules les valeurs qui diffèrent sont envoyées.</li>
     <li>« Écrire dans Jira » confirme l’envoi ; « Annuler » n’écrit rien.</li></ol>
     <p>Prism écrit <b>seulement vos notes</b>, la taille et le score WSJF, dans les champs associés : jamais l’ordre du backlog, jamais un autre champ.</p>
@@ -172,7 +172,7 @@ function viewWsjf() {
       <label class="chk"><input type="checkbox" data-wsjfopt="showDone" ${w.showDone ? 'checked' : ''}> Inclure les tickets terminés</label>
     </div>
     <div class="toolbar chips"><span class="muted">Types :</span>
-      ${famTypes.map(t => `<label class="chk"><input type="checkbox" data-wtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('') || '<span class="muted">aucun type dans cette famille (réglage : onglet Jira)</span>'}
+      ${famTypes.map(t => `<label class="chk"><input type="checkbox" data-wtype="${esc(t.name)}" ${types.includes(t.name) ? 'checked' : ''}> ${typeBadge({ type: t.name, level: t.level })}</label>`).join('') || '<span class="muted">aucun type dans cette famille (réglage : Configuration › Familles WSJF)</span>'}
       <span class="grow"></span>
       <button class="btn" data-act="wsjf-csv">Exporter le classement (CSV)</button>
       <button class="btn" data-act="wsjf-push" title="Écrit vos notes et le score WSJF dans les champs Jira associés, après aperçu">Envoyer vers Jira</button>
@@ -228,7 +228,7 @@ async function wsjfPush() {
   const F = J().fields;
   if (TAB.ro) return tabBlocked();
   if (!jiraSess.authenticated) { go('jira'); return toast('Connectez-vous à Jira pour envoyer vos notes', 'err'); }
-  if (![...WSJF_FIELDS.map(([f]) => f), 'jd', 'ws'].some(f => F[f])) { go('jira'); return toast('Associez d’abord vos champs WSJF (onglet Jira, « Champs Jira utilisés »)', 'err'); }
+  if (![...WSJF_FIELDS.map(([f]) => f), 'jd', 'ws'].some(f => F[f])) { cfgOpen('jira-fields'); return toast('Associez d’abord vos champs WSJF (Configuration › Champs Jira utilisés)', 'err'); }
   if (ordered().some(i => !i.jw)) return toast('Relisez d’abord le backlog Jira : Prism doit connaître les valeurs actuelles de Jira', 'err');
   const keys = wsjfPending(true).map(x => x.i.key);
   if (!keys.length) return toast('Rien à envoyer : Jira a déjà vos notes', 'ok');

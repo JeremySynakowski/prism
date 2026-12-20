@@ -24,7 +24,7 @@ const HEALTH_RULES = [
   { id: 'orphan', label: 'Sans parent', hint: 'rattachez-les à une feature ou un epic',
     test: (i, c) => isOpen(i) && i.level < c.top && !i.parent ? 'aucun parent dans Jira' : '' },
   { id: 'estimate', label: 'Sans estimation', hint: 'stories et bugs sans story points',
-    need: () => J().fields.sp ? '' : 'Associez le champ « Story points » (onglet Jira, « Champs Jira utilisés ») pour repérer les tickets sans estimation.',
+    need: () => J().fields.sp ? '' : 'Associez le champ « Story points » (Configuration › Champs Jira utilisés) pour repérer les tickets sans estimation.',
     test: i => isOpen(i) && i.level <= 0 && (i.sp === null || i.sp === undefined) ? 'pas de story points' : '' },
   { id: 'wsjf', label: 'WSJF non noté', hint: 'types retenus dans l’onglet Priorisation WSJF ; taille en jours pour les epics / features',
     test: (i, c) => isOpen(i) && c.wtypes.has(i.type) && wsjf(i.key) === null
@@ -49,7 +49,7 @@ const HEALTH_RULES = [
       return isOpen(i) && n > c.oldDays ? `créé le ${frDate(i.created)} (il y a ${n} jours)` : '';
     } },
   { id: 'carried', get label() { return `Reportés (${minSprints()} sprints ou plus)`; }, hint: 'encore ouverts après plusieurs sprints terminés : trop gros ou bloqués ?',
-    need: () => !J().fields.sprint ? 'Associez le champ « Sprint » (onglet Jira, « Champs Jira utilisés ») pour repérer les tickets reportés de sprint en sprint.'
+    need: () => !J().fields.sprint ? 'Associez le champ « Sprint » (Configuration › Champs Jira utilisés) pour repérer les tickets reportés de sprint en sprint.'
       : Object.values(S.issues).some(i => Array.isArray(i.sprints)) ? '' : 'Relisez le backlog (« Synchroniser ») pour connaître l’historique des sprints des tickets.',
     test: (i, c) => { const l = closedSprints(i); return l.length >= c.minSprints ? `${l.length} sprints terminés sans être fini : ${l.map(x => x.name).join(', ')}` : ''; } },
 ];
@@ -92,7 +92,7 @@ function healthHTML() {
   if (!S.order.length) return needJira();
   const h = healthReport(), n = h.keys.size;
   const head = `<p class="muted">${n ? `${n} ticket${n > 1 ? 's' : ''} à corriger` : 'Rien à signaler'} dans le backlog lu${S.lastSync ? ` le ${new Date(S.lastSync).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}. Les sous-tâches ne sont pas contrôlées.
-    Corrigez dans Jira, puis relisez le backlog. Règles et ancienneté : <button class="link" data-act="health-settings">Réglages</button>.</p>`;
+    Corrigez dans Jira, puis relisez le backlog. Règles et ancienneté : <button class="link" data-act="health-settings">Configuration</button>.</p>`;
   const notes = h.notes.map(t => `<div class="hint">${esc(t)}</div>`).join('');
   const item = x => `<div class="chg-item"><div>${typeBadge(x.i)} <button class="link key" data-act="open" data-key="${esc(x.i.key)}">${esc(x.i.key)}</button> ${esc(x.i.summary)}</div><div class="muted">${esc(x.detail)}</div></div>`;
   const groups = h.groups.map(({ r, items }) => `<details data-rule="${r.id}" ${items.length <= 25 ? 'open' : ''}><summary><b>${esc(r.label)} (${items.length})</b> <span class="muted">· ${esc(r.hint)}</span></summary>${items.map(item).join('')}</details>`).join('');
