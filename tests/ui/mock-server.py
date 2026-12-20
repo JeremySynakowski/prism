@@ -424,6 +424,10 @@ class H(http.server.BaseHTTPRequestHandler):
             jql = q['jql'][0]; fields = q.get('fields', [''])[0].split(',')
             m = re.match(r'key in \((.*)\)', jql)
             pool = [x for x in I if x['key'] in m.group(1).split(',')] if m else I
+            lab = re.search(r'labels = "((?:[^"\\]|\\.)*)"', jql)   # étiquette de l'équipe (sous-équipe d'un backlog partagé)
+            if lab:
+                v = re.sub(r'\\(.)', r'\1', lab.group(1)).lower()
+                pool = [x for x in pool if v in [str(l).lower() for l in (x['fields'].get('labels') or [])]]
             exp = 'changelog' in q.get('expand', [''])[0]
             def one(x):
                 o = {"key": x["key"], "id": x["id"], "fields": {k: v for k, v in x["fields"].items() if k in fields}}

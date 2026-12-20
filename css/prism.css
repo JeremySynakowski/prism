@@ -215,6 +215,7 @@ main { padding: 20px; max-width: 1600px; margin: 0 auto; }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.danger { color: var(--danger); border-color: var(--danger-soft); }
 .btn.danger:hover { background: var(--danger-soft); }
+.jira-q-err { color: var(--danger); }
 .btn.small { padding: 3px 8px; min-height: 26px; font-size: var(--t-xs); }
 /* Bouton inactif : texte atténué mais lisible, sans fond, bordure en tirets (ne ressemble ni à un bouton actif ni à une étiquette) */
 .btn:disabled, .btn:disabled:hover { opacity: 1; background: transparent; border-color: var(--line-strong); border-style: dashed; color: var(--muted); font-weight: 400; filter: none; cursor: not-allowed; }

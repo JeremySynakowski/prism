@@ -373,7 +373,7 @@ document.addEventListener('input', e => {
   if (d.filter === 'q') { filters.q = el.value; const pos = el.selectionStart; render(); const n = $('[data-filter="q"]'); n.focus(); n.setSelectionRange(pos, pos); return; }
   if (d.lf) { L(drawerKey)[d.lf] = el.value; saveSoon(); return; }
   if (d.rm === 'title') { S.settings.roadmap.title = el.value; saveSoon(); return; }
-  if (d.j) { J()[d.j] = d.j === 'project' ? el.value.trim().toUpperCase() : el.value.trim(); saveSoon(); return; }
+  if (d.j) { J()[d.j] = d.j === 'project' ? el.value.trim().toUpperCase() : el.value.trim(); const q = $('#jira-query'); if (q) q.innerHTML = jiraQueryHTML(); saveSoon(); return; }
   if (d.iv === 'input') { IV.input = el.value; return; }
   if (d.td) { tdDraft()[d.td] = el.value; return; }
   if (d.disc) { discInput(el); return; }
