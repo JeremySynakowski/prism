@@ -63,6 +63,15 @@ PREMIÈRE CONNEXION À JIRA CLOUD
    vélocité ne compte que ces tickets, et le sprint planning ne propose
    que les sprints qui en contiennent (ou encore vides). La ligne
    « Requête lue » montre la requête envoyée à Jira.
+   « Tableau Jira » (facultatif) : si plusieurs espaces Jira se
+   ressemblent (même clé apparente, même étiquette), cliquez sur
+   « Charger les tableaux », puis choisissez celui de l'équipe : la
+   liste montre l'espace Jira de chaque tableau (nom, clé et numéro).
+   Prism lit alors exactement les tickets du tableau (son filtre Jira,
+   avec l'étiquette en plus s'il y en a une), et en déduit le mode
+   (Scrum ou Kanban) et les sprints proposés. Une requête JQL saisie
+   l'emporte sur le filtre du tableau. « — aucun : tout le projet — »
+   revient à la clé du projet.
 4. « Charger les champs Jira » : l'outil propose les champs Équipe,
    Story points, Sprint (et vos champs WSJF s'ils existent :
    « Taille stories / tâches (Fibonacci) » reconnaît « Story point
@@ -255,7 +264,7 @@ L'engrenage du bandeau, juste à gauche de « Synchroniser », ouvre la
 Configuration : une seule page, avec un menu à gauche en trois groupes,
 et une section affichée à la fois.
 - Jira : Connexion à Jira Cloud, Backlog à lire (clé du projet, requête
-  JQL, étiquette de l'équipe), Familles WSJF, Lecture automatique, Champs
+  JQL, étiquette de l'équipe, tableau Jira), Familles WSJF, Lecture automatique, Champs
   Jira utilisés.
 - Équipe (« Équipe « Mobile » » avec plusieurs équipes) : Roadmap et story
   map, Santé du backlog, Préparation du backlog, Pilotage, Prévision de
@@ -1685,7 +1694,8 @@ PLUSIEURS ÉQUIPES
   Sous-équipes d'un même backlog Jira, chacune repérée par une
   étiquette (label), qu'elles partagent un projet ou non : une équipe
   Prism par sous-équipe, avec son projet et son « Étiquette de
-  l'équipe » (Configuration).
+  l'équipe » (Configuration). Deux espaces Jira qui se ressemblent :
+  choisissez aussi le « Tableau Jira » de chaque équipe.
 - À partir de deux équipes, une liste à gauche du bandeau permet de
   passer de l'une à l'autre (Prism enregistre, puis se recharge sur
   l'équipe choisie). L'équipe affichée est propre à chaque poste.

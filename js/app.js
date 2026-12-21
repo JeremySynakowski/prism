@@ -320,6 +320,7 @@ const ACT = {
   'map-q-add': a => mapQAdd(a),
   'map-q-del': a => mapQDel(a),
   'jira-fields': () => jiraFields(),
+  'jira-boards': () => jiraBoardsLoad(),
   'jira-sync': () => jiraSync(),
   'quit': () => quitPrism(),
   'about': () => aboutPrism(),
@@ -437,6 +438,7 @@ document.addEventListener('change', async e => {
     S.docs.filter(x => !before.has(x.id)).forEach(x => { IV.picked[x.id] = true; }); el.value = ''; render(); return;
   }
   if (d.jopt) { J()[d.jopt] = el.checked; save(); return; }
+  if (d.jboard) { jiraBoardPick(el.value); return; }
   if (d.hrule) {
     const off = healthOff().filter(x => x !== d.hrule); if (!el.checked) off.push(d.hrule);
     S.settings.health.off = off; save(); render(); return;

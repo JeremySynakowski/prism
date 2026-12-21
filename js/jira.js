@@ -134,6 +134,10 @@ async function sprintVelocities(list, F, lab = '') {
    Sans board lisible (droits, projet géré par l'équipe, requête JQL sur plusieurs projets) : un ticket dans un sprint = Scrum,
    aucun = Kanban, si le champ Sprint est associé ; sinon le mode déjà connu reste. → { mode, from: 'board' | 'sprints' | '', at } */
 async function jiraBoards(j, list) {
+  const bid = jiraBoardId(j);
+  if (bid) {   // tableau choisi : lui seul donne le mode et les sprints
+    try { const b = await jira(`/rest/agile/1.0/board/${bid}`); return [{ id: bid, type: String((b && b.type) || '') }]; } catch { return []; }
+  }
   const keys = new Map();
   list.forEach(i => { const p = String(i.key).split('-')[0]; keys.set(p, (keys.get(p) || 0) + 1); });
   const proj = j.project || ([...keys].sort((a, b) => b[1] - a[1])[0] || [])[0] || '';
@@ -189,14 +193,23 @@ const jiraLabel = j => String((j && j.label) || '').trim();
 const jiraLabelOk = l => !l || (l.length <= 255 && /^\S+$/.test(l));
 const jiraLabelHas = (f, lab) => !lab || (Array.isArray(f && f.labels) && f.labels.some(x => String(x).toLowerCase() === lab.toLowerCase()));
 const jqlStr = s => '"' + String(s).replace(/[\\"]/g, c => '\\' + c) + '"';
-// Requête lue : celle saisie, sinon le projet dans l'ordre du backlog ; l'étiquette s'y ajoute (clause ORDER BY gardée à la fin). '' : rien à lire
+/* ---- Tableau Jira de l'équipe : plusieurs espaces (projets, tableaux) qui se ressemblent (même clé apparente, même étiquette) ----
+   Facultatif. Le tableau choisi (S.settings.jira.board, nom dans boardName) donne son filtre Jira (boardFilter, lu par
+   GET /rest/agile/1.0/board/{id}/configuration à son choix puis à chaque lecture) : le backlog lu est « filter = N », exactement les
+   tickets du tableau. Il donne aussi le mode (Scrum ou Kanban) et les sprints proposés (jiraBoards). Une requête JQL saisie l'emporte
+   sur son filtre. Lectures GET seulement. */
+const jiraBoardId = j => { const n = +(j && j.board) || 0; return Number.isInteger(n) && n > 0 ? n : 0; };
+const jiraBoardFilter = j => { const n = +(j && j.boardFilter) || 0; return jiraBoardId(j) && Number.isInteger(n) && n > 0 ? n : 0; };
+// Requête lue : celle saisie, sinon le filtre du tableau choisi, sinon le projet dans l'ordre du backlog ; l'étiquette s'y ajoute
+// (clause ORDER BY gardée à la fin). '' : rien à lire
 function jiraQuery(j) {
-  const base = String(j.jql || '').trim(), lab = jiraLabel(j);
-  if (!base && !j.project) return '';
-  if (!lab) return base || `project = "${j.project}" ORDER BY rank`;
-  const cond = `labels = ${jqlStr(lab)}`;
-  if (!base) return `project = "${j.project}" AND ${cond} ORDER BY rank`;
-  const m = base.match(/^([\s\S]*?)\s*\bORDER\s+BY\b\s*([\s\S]*)$/i), where = (m ? m[1] : base).trim();
+  const typed = String(j.jql || '').trim(), lab = jiraLabel(j), flt = jiraBoardFilter(j);
+  const scope = flt ? `filter = ${flt}` : j.project ? `project = "${j.project}"` : '';
+  if (!typed && !scope) return '';
+  const cond = lab ? `labels = ${jqlStr(lab)}` : '';
+  if (!typed) return `${scope}${cond ? ' AND ' + cond : ''} ORDER BY rank`;
+  if (!cond) return typed;
+  const m = typed.match(/^([\s\S]*?)\s*\bORDER\s+BY\b\s*([\s\S]*)$/i), where = (m ? m[1] : typed).trim();
   return (where ? `(${where}) AND ${cond}` : cond) + (m ? ' ORDER BY ' + m[2].trim() : '');
 }
 // Ligne « Requête lue » de l'onglet Jira (mise à jour pendant la frappe, app.js)
@@ -204,7 +217,55 @@ function jiraQueryHTML() {
   const j = J();
   if (!jiraLabelOk(jiraLabel(j))) return '<span class="jira-q-err">L’étiquette ne doit pas contenir d’espace : Jira n’en accepte pas.</span>';
   const q = jiraQuery(j);
-  return q ? `Requête lue : <code>${esc(q)}</code>` : '';
+  if (!q) return '';
+  const b = jiraBoardId(j), name = esc(j.boardName || `n° ${b}`);
+  const note = !b ? '' : String(j.jql || '').trim() ? ` <span class="sub">La requête JQL saisie l’emporte sur le filtre du tableau <b>${name}</b>, qui donne encore ${isKanban() ? 'le mode de travail' : 'le mode de travail et les sprints proposés'}.</span>`
+    : ` <span class="sub">(filtre du tableau <b>${name}</b>)</span>`;
+  return `Requête lue : <code>${esc(q)}</code>${note}`;
+}
+// Tableaux proposés (chargés à la demande : bouton « Charger les tableaux ») : ceux du projet indiqué, sinon tous ceux du site.
+// Le nom de l'espace Jira de chaque tableau (location) les distingue quand plusieurs se ressemblent. Lecture seule, paginée.
+let jiraBoardList = null;
+async function jiraBoardsLoad() {
+  const j = J(), proj = /^[A-Z][A-Z0-9_]*$/.test(j.project || '') ? j.project : '';
+  try {
+    const out = [];
+    for (let at = 0, last = false; !last && at < 1000;) {
+      const d = await jira(`/rest/agile/1.0/board?${proj ? 'projectKeyOrId=' + encodeURIComponent(proj) + '&' : ''}startAt=${at}&maxResults=50`), page = (d && d.values) || [];
+      page.forEach(b => {
+        const id = +(b && b.id) || 0, loc = (b && b.location) || {};
+        if (id > 0) out.push({ id, name: String((b && b.name) || '').trim() || `Tableau ${id}`, type: String((b && b.type) || ''),
+          where: [loc.displayName || loc.projectName, loc.projectKey ? `${loc.projectKey}${loc.projectId ? ' · id ' + loc.projectId : ''}` : ''].filter(Boolean).join(' — ') });
+      });
+      at += page.length; last = !page.length || (d && d.isLast === true);
+    }
+    jiraBoardList = out;
+    render(); cfgOpen('jira-backlog');
+    toast(out.length ? `${plural(out.length, 'tableau', 'tableaux')} trouvé${sx(out.length)}` : `Aucun tableau lisible${proj ? ' pour le projet ' + proj : ''}`, out.length ? 'ok' : 'err');
+  } catch (e) { toast(e.message, 'err'); }
+}
+const jiraBoardLabel = b => `${b.name}${b.where ? ' (' + b.where + ')' : ''}${b.type ? ' · ' + (b.type === 'kanban' ? 'Kanban' : b.type === 'scrum' ? 'Scrum' : b.type) : ''}`;
+// Filtre Jira d'un tableau (lecture seule) → numéro, ou une erreur si le tableau est illisible ou sans filtre
+async function jiraBoardFilterRead(id) {
+  const d = await jira(`/rest/agile/1.0/board/${id}/configuration`), f = +(d && d.filter && d.filter.id) || 0;
+  if (!(Number.isInteger(f) && f > 0)) throw new Error('Ce tableau Jira n’a pas de filtre lisible');
+  return f;
+}
+// Choix dans la liste (data-jboard) : '' = aucun tableau, tout le projet
+async function jiraBoardPick(v) {
+  const j = J(), id = +v || 0;
+  if (!id) { j.board = 0; j.boardName = ''; j.boardFilter = 0; save(); render(); cfgOpen('jira-backlog'); return; }
+  try {
+    const f = await jiraBoardFilterRead(id), b = (jiraBoardList || []).find(x => x.id === id);
+    j.board = id; j.boardName = b ? jiraBoardLabel(b) : `Tableau ${id}`; j.boardFilter = f;
+    save(); render(); cfgOpen('jira-backlog'); toast('Tableau enregistré : lisez le backlog pour l’appliquer', 'ok');
+  } catch (e) { render(); cfgOpen('jira-backlog'); toast(`Tableau illisible : ${e.message}`, 'err'); }
+}
+function jiraBoardHTML(j) {
+  const cur = jiraBoardId(j), list = jiraBoardList || [];
+  return `<select class="f-input" data-jboard="1"><option value="">— aucun : tout le projet —</option>
+    ${list.map(b => `<option value="${b.id}" ${b.id === cur ? 'selected' : ''}>${esc(jiraBoardLabel(b))}</option>`).join('')}
+    ${cur && !list.some(b => b.id === cur) ? `<option value="${cur}" selected>${esc(j.boardName || 'Tableau ' + cur)}</option>` : ''}</select>`;
 }
 async function searchAll(jql, fields, onProgress) {
   let next = null; const out = [];
@@ -276,6 +337,11 @@ async function jiraSync(auto = false) {
   if (TAB.ro) { if (!auto) tabBlocked(); return; }   // onglet en lecture seule : l'onglet actif lit le backlog (stockage.js)
   const j = J();
   if (!jiraLabelOk(jiraLabel(j))) { cfgOpen('jira-backlog'); return toast('Étiquette de l’équipe invalide : sans espace (Jira n’en accepte pas)', 'err'); }
+  // Tableau choisi : son filtre est relu (il a pu changer dans Jira) ; illisible : rien n'est lu, plutôt qu'un autre périmètre
+  if (jiraBoardId(j)) {
+    try { j.boardFilter = await jiraBoardFilterRead(jiraBoardId(j)); }
+    catch (e) { if (!auto) cfgOpen('jira-backlog'); return toast(`Tableau Jira « ${j.boardName || jiraBoardId(j)} » illisible : ${e.message}. Choisissez-en un autre (Configuration).`, 'err'); }
+  }
   const jql = jiraQuery(j);
   if (!jql) { cfgOpen('jira-backlog'); return toast('Indiquez la clé du projet Jira', 'err'); }
   const F = j.fields;
@@ -569,6 +635,10 @@ function jiraBody() {
     <div class="grid3" style="margin-top:10px">
       <div><label class="f">Étiquette de l’équipe (facultatif)</label><input type="text" class="f-input" data-j="label" value="${esc(j.label || '')}" placeholder="ex. equipe-reseau"></div>
       <div style="grid-column:span 2"><p class="sub" style="margin:22px 0 0">Backlog partagé entre plusieurs équipes : seuls les tickets portant cette étiquette (label Jira) sont lus, avec leurs Epics et Features parents.</p></div>
+    </div>
+    <div class="grid3" style="margin-top:10px">
+      <div><label class="f">Tableau Jira (facultatif)</label>${jiraBoardHTML(j)}</div>
+      <div style="grid-column:span 2"><p class="sub" style="margin:22px 0 0">Plusieurs espaces Jira se ressemblent (même clé, même étiquette) ? Choisissez le tableau de l’équipe : Prism lit exactement ses tickets (son filtre Jira), ${isKanban() ? 'et son mode de travail' : 'ses sprints et son mode de travail'}. <button class="btn small" data-act="jira-boards">Charger les tableaux</button></p></div>
     </div>
     <p class="muted" id="jira-query">${jiraQueryHTML()}</p>
     <p class="muted">Gardez <b>ORDER BY rank</b> pour conserver l’ordre du backlog Jira. Incluez les tickets terminés pour calculer l’avancement des epics et features.</p>
