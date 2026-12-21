@@ -21,7 +21,7 @@ const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'aoû
 const GROUPS = [['release', 'Release'], ['none', 'Aucun regroupement'], ['parent', 'Parent (epic)'], ['team', 'Équipe'], ['component', 'Composant'], ['label', 'Label'], ['objective', 'Objectif (outil)'], ['type', 'Type de ticket']];
 const MS_KINDS = ['Release', 'Démo', 'Échéance', 'PI Planning', 'Autre'];
 const DEFAULT_SETTINGS = {
-  jira: { site: '', email: '', project: '', jql: '', label: '', autoSync: false, fields: { start: '', team: '', sp: '', sprint: '', bv: '', tc: '', rr: '', js: '', jd: '', ws: '' }, allFields: [] },
+  jira: { site: '', email: '', project: '', jql: '', label: '', board: 0, boardName: '', boardFilter: 0, autoSync: false, fields: { start: '', team: '', sp: '', sprint: '', bv: '', tc: '', rr: '', js: '', jd: '', ws: '' }, allFields: [] },
   sync: { every: 0 },
   changes: { scope: 'all' },   // panneau des changements : all, sprint (sprint actif) ou backlog   // rafraîchissement automatique, en minutes (0 : désactivé)
   health: { off: [], oldDays: 90, sprints: 2 },   // santé du backlog : règles désactivées, ancienneté (jours) d'un ticket « ancien », sprints terminés d'un ticket « reporté »

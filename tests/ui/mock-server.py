@@ -74,11 +74,20 @@ def changelog_of(x):
 BOARD = {'type': 'scrum'}
 # Sprints du board en plus de ceux des tickets (variante « sprint-vide » : un sprint à venir sans ticket) ; 'unreadable' : le board répond 404
 BOARD_SPRINTS = {'extra': [], 'unreadable': False}
+# Second tableau (variante « deux-tableaux ») : un autre espace qui ressemble au premier (même nom de tableau), de type Kanban,
+# dont le filtre Jira (102) ne garde que les tickets de numéro impair ; le filtre du premier tableau (101) garde tout
+BOARD2 = {'on': False}
+BOARD_FILTER = {1: 101, 2: 102}
+def board_list():
+    out = [{"id": 1, "name": "Tableau PAY", "type": BOARD['type'], "location": {"projectId": 10000, "projectKey": "PAY", "displayName": "Paiement (PAY)"}}] if BOARD['type'] else []
+    if BOARD2['on']: out.append({"id": 2, "name": "Tableau PAY", "type": "kanban", "location": {"projectId": 10001, "projectKey": "PAY", "displayName": "Paiement bis (PAY)"}})
+    return out
 def variant(name):
     # Route de test seulement (POST /__test/jira) : simule des changements dans Jira entre deux lectures
     I[:] = copy.deepcopy(BASE)
     BOARD['type'] = 'kanban' if name in ('kanban', 'kanban-historique') else None if name in ('kanban-sans-board', 'scrum-sans-board') else 'scrum'
     BOARD_SPRINTS['unreadable'] = name == 'sprint-board-illisible'
+    BOARD2['on'] = name == 'deux-tableaux'
     BOARD_SPRINTS['extra'] = [{"id": 15, "name": "Sprint 15", "state": "future", "boardId": 1, "goal": "Objectif du sprint vide"}] if name == 'sprint-vide' else []
     get = lambda k: next(x for x in I if x['key'] == k)
     for k, f in WRITES.items(): get(k)['fields'].update(f)
@@ -424,6 +433,11 @@ class H(http.server.BaseHTTPRequestHandler):
             jql = q['jql'][0]; fields = q.get('fields', [''])[0].split(',')
             m = re.match(r'key in \((.*)\)', jql)
             pool = [x for x in I if x['key'] in m.group(1).split(',')] if m else I
+            flt = re.match(r'filter = (\d+)\b', jql)   # filtre d'un tableau (Configuration › Tableau Jira)
+            if flt:
+                fid = int(flt.group(1))
+                if fid not in BOARD_FILTER.values(): return self.send(400, {"errorMessages": ["filtre inconnu"]})
+                if fid == 102: pool = [x for x in pool if int(x['key'].split('-')[1]) % 2 == 1]
             lab = re.search(r'labels = "((?:[^"\\]|\\.)*)"', jql)   # étiquette de l'équipe (sous-équipe d'un backlog partagé)
             if lab:
                 v = re.sub(r'\\(.)', r'\1', lab.group(1)).lower()
@@ -441,11 +455,17 @@ class H(http.server.BaseHTTPRequestHandler):
             if not last: d["nextPageToken"] = str(start + size)
             return self.send(200, d)
         if p == '/rest/agile/1.0/board':   # boards du projet (lecture seule) : leur type dit si l'équipe est Scrum ou Kanban
-            return self.send(200, {"startAt": 0, "maxResults": 50, "total": 1 if BOARD['type'] else 0, "isLast": True,
-                                   "values": [{"id": 1, "name": "Tableau PAY", "type": BOARD['type']}] if BOARD['type'] else []})
+            bl = board_list()
+            return self.send(200, {"startAt": 0, "maxResults": 50, "total": len(bl), "isLast": True, "values": bl})
+        m = re.match(r'/rest/agile/1\.0/board/(\d+)(/configuration)?$', p)
+        if m:   # un tableau, ou sa configuration (son filtre Jira) : lecture seule
+            b = next((x for x in board_list() if x['id'] == int(m.group(1))), None)
+            if not b: return self.send(404, {"errorMessages": ["tableau inconnu"]})
+            if m.group(2): return self.send(200, {"id": b['id'], "name": b['name'], "filter": {"id": str(BOARD_FILTER[b['id']])}})
+            return self.send(200, b)
         m = re.match(r'/rest/agile/1\.0/board/(\d+)/sprint$', p)
         if m:   # sprints du board (lecture seule) : à venir et en cours, dont un sprint à venir encore vide ; 404 si le board est illisible
-            if BOARD['type'] != 'scrum' or BOARD_SPRINTS['unreadable']: return self.send(404, {"errorMessages": ["board illisible"]})
+            if m.group(1) != '1' or BOARD['type'] != 'scrum' or BOARD_SPRINTS['unreadable']: return self.send(404, {"errorMessages": ["board illisible"]})
             seen = {}
             for x in I:
                 for s in (x['fields'].get('customfield_10020') or []):
